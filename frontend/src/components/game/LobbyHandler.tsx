@@ -6,7 +6,7 @@ import { useParams } from "react-router-dom";
 import { RootState } from "../../redux/store";
 import GameLoading from "./gamelobby/GameLoading";
 import GameLobby from "./gamelobby/GameLobby";
-import QuizDisplay from "./quiz/QuizDisplay";
+import QuizDisplay, { PlayerState } from "./quiz/QuizDisplay";
 import {
   clearLobby,
   setCurrency,
@@ -49,7 +49,7 @@ interface GameState {
   currentQuestion: number;
   questionIds: string[];
   question: QuizQuestion;
-  playerStates: any;
+  playerStates: Record<string, PlayerState>;
   answerRevealed: boolean;
   lastUpdate: Date;
 }
@@ -148,7 +148,7 @@ const LobbyHandler: React.FC = () => {
       setHost(data.host);
       const pictures: { [username: string]: string } = {};
       Object.entries(data.players).forEach(
-        ([username, player]: [string, any]) => {
+        ([username, player]: [string, { profilePicture?: string }]) => {
           pictures[username] = player.profilePicture || "";
         }
       );

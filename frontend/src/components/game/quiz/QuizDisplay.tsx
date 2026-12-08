@@ -38,14 +38,24 @@ interface KnowledgeQuestion {
 
 type QuizQuestion = ClassicQuestion | KnowledgeQuestion;
 
+export interface PlayerState {
+  score: number;
+  answerHistory: { [questionNum: number]: string };
+  ready?: boolean;
+  selectedOption?: number;
+  correctScore?: number;
+  streakBonus?: number;
+  submitted?: boolean;
+}
+
 interface GameState {
   currentQuestion: number;
   questionIds: string[];
   question: QuizQuestion;
-  playerStates: any;
+  playerStates: Record<string, PlayerState>;
   answerRevealed: boolean;
   lastUpdate: Date;
-  team?: any;
+  team?: React.ComponentProps<typeof Classic>["teamStates"];
   countdownStarted?: boolean;
   countdownStartTime?: Date;
 }

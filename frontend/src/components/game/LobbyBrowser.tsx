@@ -1,6 +1,10 @@
 import React, { useEffect, useState, useRef } from "react";
 import { AgGridReact } from "ag-grid-react";
-import { ColDef } from "ag-grid-community";
+import {
+  ColDef,
+  ICellRendererParams,
+  ValueGetterParams
+} from "ag-grid-community";
 import { useNavigate } from "react-router-dom";
 import "../../styles/LobbyBrowser.css";
 import PauseOverlay from "./PauseOverlay";
@@ -14,12 +18,26 @@ import { setError } from "../../redux/errorSlice";
 import { motion } from "framer-motion";
 import CurrencyBar from "./subcomponents/CurrencyBar";
 
+interface LobbyRow {
+  lobbyId: string;
+  host: string;
+  players?: Record<string, unknown>;
+  gameType: string;
+  gameSettings: {
+    name?: string;
+    numQuestions: number;
+    timePerQuestion: number;
+    difficulty: string;
+    categories?: string[];
+  };
+}
+
 const LobbyBrowser: React.FC = () => {
   useInitSound("Lobby");
   const { bgmBlocked, handleResume } = useBGMResumeOverlay("Lobby");
   const [isSoundPopupOpen, setIsSoundPopupOpen] = useState<boolean>(false);
 
-  const [rowData, setRowData] = useState<any[]>([]);
+  const [rowData, setRowData] = useState<LobbyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const gridRef = useRef<AgGridReact>(null);
   const navigate = useNavigate();
@@ -50,14 +68,14 @@ const LobbyBrowser: React.FC = () => {
     fetchLobbies();
   }, []);
 
-  const columnDefs: ColDef[] = [
+  const columnDefs: ColDef<LobbyRow>[] = [
     {
       headerName: "Lobby Name",
       field: "gameSettings.name",
       sortable: true,
       filter: true,
       flex: 1.5,
-      cellRenderer: (params: any) => (
+      cellRenderer: (params: ICellRendererParams<LobbyRow>) => (
         <span
           style={{ color: "#3498db", cursor: "pointer" }}
           onClick={() => {
@@ -78,7 +96,7 @@ const LobbyBrowser: React.FC = () => {
     },
     {
       headerName: "Players",
-      valueGetter: (params: any) =>
+      valueGetter: (params: ValueGetterParams<LobbyRow>) =>
         Object.keys(params.data.players || {}).length,
       sortable: true,
       filter: true,
@@ -114,7 +132,7 @@ const LobbyBrowser: React.FC = () => {
     },
     {
       headerName: "Categories",
-      valueGetter: (params: any) =>
+      valueGetter: (params: ValueGetterParams<LobbyRow>) =>
         (params.data.gameSettings.categories || []).join(", "),
       sortable: true,
       filter: true,

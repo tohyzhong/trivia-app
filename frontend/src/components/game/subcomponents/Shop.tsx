@@ -50,7 +50,7 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
     }
   ];
 
-  const handleTopUp = async (item: any) => {
+  const handleTopUp = async (item: (typeof topups)[number]) => {
     try {
       const res = await fetch(
         `${import.meta.env.VITE_API_URL}/api/shop/create-checkout-session`,
@@ -84,7 +84,7 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
     }
   };
 
-  const handlePurchase = async (item: any) => {
+  const handlePurchase = async (item: (typeof powerups)[number]) => {
     try {
       const res = await fetch(
         `${import.meta.env.VITE_API_URL}/api/shop/buy-powerup`,

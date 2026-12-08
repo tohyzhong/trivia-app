@@ -1,0 +1,281 @@
+{
+  "src/App.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/authentication/subcomponents/ErrorPopup.tsx": {
+    "react-hooks/rules-of-hooks": {
+      "count": 2
+    }
+  },
+  "src/components/authentication/subcomponents/LoginPage.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/authentication/subcomponents/PasswordReset.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/authentication/subcomponents/SignupPage.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/contact/ContactForm.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/GameMainpage.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/JoinLobbyHandler.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/LobbyBrowser.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/LobbyHandler.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/gamelobby/GameChat.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/components/game/gamelobby/GameLobby.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/gamelobby/GameSettings.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "src/components/game/gamelobby/GameUsers.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-constant-binary-expression": {
+      "count": 1
+    }
+  },
+  "src/components/game/gamelobby/ReportUser.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/quiz/Classic.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/quiz/Knowledge.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/quiz/QuizDisplay.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/components/game/subcomponents/CurrencyBar.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/subcomponents/ModeSelect.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 6
+    }
+  },
+  "src/components/game/subcomponents/Shop.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/game/subcomponents/SoundSettings.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/homepage/HomePage.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/leaderboard/Leaderboard.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/leaderboard/subcomponents/LeaderboardPodium.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/leaderboard/subcomponents/LeaderboardTable.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/navigationbar/NavigationBar.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/profilepage/FriendsList.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/profilepage/ManageUser.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/profilepage/MatchHistory.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/profilepage/Profile.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/questionrequest/AdminApprovalDashboard.tsx": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "src/components/questionrequest/ClassicQuestionSubmissionForm.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/questionrequest/KnowledgeQuestionSubmissionForm.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/settingspage/Settings.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/settingspage/SettingsActions.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/context/SocketContext.tsx": {
+    "react-refresh/only-export-components": {
+      "count": 1
+    }
+  },
+  "tests/authentication/PasswordReset.test.jsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "tests/authentication/SignupPage.test.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/profile/FriendsList.test.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/profile/ManageUsers.test.jsx": {
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "tests/profile/Profile.test.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/questionrequest/AdminApprovalDashboard.test.jsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "tests/questionrequest/QuestionSubmission.test.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/settings/Settings.test.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  }
+}

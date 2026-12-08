@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import type { Socket } from "socket.io-client";
 
 import "../../../styles/gamelobby.css";
 import GameSettings from "./GameSettings";
@@ -37,7 +38,7 @@ interface GameLobbyProps {
   lobbyChat: ChatMessage[];
   profilePictures: { [username: string]: string };
   gameType: string;
-  socket: any;
+  socket: Socket;
   handleLeave: () => void;
   host: string;
 }
