@@ -268,11 +268,6 @@
       "count": 2
     }
   },
-  "tests/questionrequest/QuestionSubmission.test.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "tests/settings/Settings.test.jsx": {
     "max-lines-per-function": {
       "count": 1
