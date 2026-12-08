@@ -1,0 +1,7 @@
+package-lock.json
+**/dist/
+**/coverage/
+test-results/
+playwright-report/
+backend/questiondata/*.json
+.github/workflows/deployfrontend.yml
