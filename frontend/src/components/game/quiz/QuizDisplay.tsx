@@ -9,8 +9,6 @@ import { RootState } from "../../../redux/store";
 import { motion } from "motion/react";
 
 import { useInitSound } from "../../../hooks/useInitSound";
-import PauseOverlay from "../PauseOverlay";
-import { useBGMResumeOverlay } from "../../../hooks/useBGMResumeOverlay";
 import { playClickSound } from "../../../utils/soundManager";
 import { IoClose, IoSettingsOutline } from "react-icons/io5";
 import SoundSettings from "../subcomponents/SoundSettings";
@@ -86,7 +84,6 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
   host
 }) => {
   useInitSound("Quiz");
-  const { bgmBlocked, handleResume } = useBGMResumeOverlay("Quiz");
   const [isSoundPopupOpen, setIsSoundPopupOpen] = useState<boolean>(false);
 
   const loggedInUser = useSelector((state: RootState) => state.user.username);
@@ -223,7 +220,6 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
     >
       <CurrencyBar />
       <div className="game-lobby-full">
-        {bgmBlocked && <PauseOverlay onResume={handleResume} />}
         <div className="game-lobby-container">
           <div className="question-display-container">
             <div className="question-display-lobby-details">

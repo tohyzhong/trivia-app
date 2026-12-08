@@ -5,8 +5,6 @@ import { useDispatch } from "react-redux";
 import GameLoading from "./gamelobby/GameLoading";
 import { useLobbySocketRedirect } from "../../hooks/useLobbySocketRedirect";
 import { useInitSound } from "../../hooks/useInitSound";
-import useBGMResumeOverlay from "../../hooks/useBGMResumeOverlay";
-import PauseOverlay from "./PauseOverlay";
 import { IoClose, IoSettingsOutline } from "react-icons/io5";
 import { playClickSound } from "../../utils/soundManager";
 import SoundSettings from "./subcomponents/SoundSettings";
@@ -17,7 +15,6 @@ import CurrencyBar from "./subcomponents/CurrencyBar";
 
 const JoinLobbyHandler: React.FC = () => {
   useInitSound("Lobby");
-  const { bgmBlocked, handleResume } = useBGMResumeOverlay("Lobby");
   const [isSoundPopupOpen, setIsSoundPopupOpen] = useState<boolean>(false);
 
   const [status, setStatus] = useState<
@@ -98,7 +95,6 @@ const JoinLobbyHandler: React.FC = () => {
         transition={{ duration: 0.3 }}
       >
         <CurrencyBar />
-        {bgmBlocked && <PauseOverlay onResume={handleResume} />}
         <IoSettingsOutline
           onClick={() => {
             playClickSound();
@@ -127,7 +123,6 @@ const JoinLobbyHandler: React.FC = () => {
 
   return (
     <div>
-      {bgmBlocked && <PauseOverlay onResume={handleResume} />}
       <IoSettingsOutline
         onClick={() => {
           playClickSound();

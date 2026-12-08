@@ -14,13 +14,6 @@ vi.mock("../../src/hooks/useInitSound", () => ({
   useInitSound: vi.fn()
 }));
 
-vi.mock("../../src/hooks/useBGMResumeOverlay", () => ({
-  useBGMResumeOverlay: () => ({
-    bgmBlocked: false,
-    handleResume: vi.fn()
-  })
-}));
-
 vi.mock("../../src/utils/soundManager", async () => {
   const actual = await vi.importActual("../../src/utils/soundManager");
   return {
