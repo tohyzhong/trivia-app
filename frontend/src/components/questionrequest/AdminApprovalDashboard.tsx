@@ -454,8 +454,7 @@ const AdminApprovalDashboard: React.FC = () => {
         setSearchResults(
           (prev) =>
             prev.filter((q) => q._id !== questionId) as
-              | KnowledgeQuestion[]
-              | ClassicQuestion[]
+              KnowledgeQuestion[] | ClassicQuestion[]
         );
       } else {
         {
