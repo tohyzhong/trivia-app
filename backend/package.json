@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest",
     "test:ui": "vitest --ui",
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "typecheck": "tsc -p jsconfig.json --noEmit"
   },
   "keywords": [],
   "author": "",
@@ -35,13 +36,14 @@
   "devDependencies": {
     "@types/node": "^24.1.0",
     "@vitest/ui": "^3.2.4",
-    "istanbul-lib-coverage": "^3.2.2",
-    "istanbul-lib-report": "^3.0.1",
-    "istanbul-reports": "^3.1.7",
-    "jsdom": "^26.1.0",
     "mongodb-memory-server": "^10.1.4",
     "nodemon": "^3.1.10",
     "supertest": "^7.1.4",
-    "vitest": "^3.2.4"
+    "typescript": "~6.0",
+    "vitest": "^3.2.4",
+    "istanbul-lib-coverage": "^3.2.2",
+    "istanbul-lib-report": "^3.0.1",
+    "istanbul-reports": "^3.1.7",
+    "jsdom": "^26.1.0"
   }
 }
