@@ -1,0 +1,7 @@
+// Dummy configuration so the suite never reads a developer .env or shell secret. Import before the app.
+process.env.JWT_SECRET = "test-secret";
+process.env.STRIPE_SECRET_KEY = "sk_test_dummy";
+process.env.STRIPE_WEBHOOK_SECRET = "whsec_dummy";
+process.env.EMAIL_USER = "test@example.test";
+process.env.EMAIL_PASS = "dummy";
+process.env.FRONTEND_URL = "http://localhost:5173";
