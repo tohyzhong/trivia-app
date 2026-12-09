@@ -2,7 +2,7 @@
 
 ## Sessions
 
-A player signs in with username and password. The server answers with a session cookie and checks that session against the database on every HTTP request except the public endpoints (sign-in, sign-up, logout, the account-recovery and verification links, the contact form and the payment webhook) and when a socket connects. The cookie holds no role, email or ban state, so a demotion or a deleted account applies to the next request. A game ban is checked when a lobby is created, joined or started, not on every in-game request. A socket that is already connected is not checked again until it reconnects, except that a password reset or change and an account deletion close that user's open sockets at once.
+A player signs in with username and password. The server answers with a session cookie and checks that session against the database on every HTTP request except the public endpoints (sign-in, sign-up, logout, the account-recovery and verification links, the contact form and the payment webhook) and when a socket connects. The cookie holds no role, email or ban state, so a demotion or a deleted account applies to the next request. A game ban is checked when a lobby is created, joined or started, not on every in-game request. A socket that is already connected is not checked again until it reconnects, except that a password reset or change, a role change and an account deletion close that user's open sockets at once.
 
 | Setting                     | Value                                                                                                           | Where                      |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------- |
@@ -20,7 +20,8 @@ The token carries only `typ` (always `session`), `sub` (the user's `_id`), `tv` 
 
 `User.tokenVersion` starts at 0. Every session token carries the value current at sign-in, and a token whose value no longer matches is refused. The value rises when:
 
-- the password changes (the change-password link or the reset link).
+- the password changes (the change-password link or the reset link),
+- the role changes.
 
 A deleted account has no row, so its `sub` finds nothing. A new account with the same username gets a new `_id`, so the old cookie cannot act on it.
 
@@ -51,3 +52,7 @@ A link has no stored state. The write it makes is conditional on the state it wa
 ### Link key
 
 Links are signed with `LINK_SECRET` when it is set. Otherwise the key is derived (HKDF-SHA256) from the newest session signing key, so no deploy setting is needed. Rotating the session key, or setting `LINK_SECRET`, invalidates every link still in flight; the owner requests a new one (links live at most 1 hour).
+
+## Account deletion
+
+A delete-account link is refused (409) for the last superadmin: only a superadmin can promote one, so deleting the last would need a database edit to recover. The check deletes first and then looks for a remaining superadmin, restoring the deleted document when none is left, so two superadmins deleting at the same moment cannot both succeed. There is a short window between the delete and the restore in which no superadmin exists. This is accepted: closing it needs a transaction, which needs a replica set, and the end-to-end database is a single node.
