@@ -5,9 +5,6 @@
     }
   },
   "routes/knowledgelobby.js": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -19,7 +16,7 @@
   },
   "routes/lobby.js": {
     "complexity": {
-      "count": 8
+      "count": 7
     },
     "max-depth": {
       "count": 38

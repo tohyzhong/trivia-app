@@ -80,6 +80,32 @@ describe("lobby creation", () => {
   });
 });
 
+describe("lobby settings category allow-list", () => {
+  it("rejects a category no approved question has", async () => {
+    const user = await createUser();
+    const created = await post("/api/lobby/create", user.cookie, {
+      gameType: "solo-classic"
+    });
+
+    const res = await post(
+      `/api/lobby/updateSettings/${created.body.lobbyId}`,
+      user.cookie,
+      {
+        gameSettings: {
+          name: "Test lobby",
+          numQuestions: 3,
+          timePerQuestion: 30,
+          difficulty: 3,
+          categories: ["Nonexistent"],
+          publicVisible: false
+        }
+      }
+    );
+
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("identity from the session", () => {
   it("approves with the lobby's own game type, whatever the body says", async () => {
     const host = await createUser();

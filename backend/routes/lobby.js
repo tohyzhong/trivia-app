@@ -10,6 +10,7 @@ import {
   getKnowledgeQuestionById
 } from "../utils/generatequestions.js";
 import User from "../models/User.js";
+import ClassicQuestion from "../models/ClassicQuestion.js";
 import { POWERUP_FIELDS, schemas, validate } from "../utils/validate.js";
 import { ownSelection, publicGameState } from "../game/publicState.js";
 import { ANSWER_GRACE_SECONDS, answerScore } from "../game/scoring.js";
@@ -33,6 +34,10 @@ const freshPowerups = () => ({
 });
 
 const notRejected = { approved: { $ne: false } };
+const approvedCategories = async () => [
+  ...(await ClassicQuestion.distinct("category", notRejected)),
+  "Community"
+];
 
 const createGuards = [validate({ body: schemas.classicLobbyCreate })];
 const kickGuards = [validate({ body: schemas.kick })];
@@ -845,46 +850,26 @@ router.post("/ready/:lobbyId", async (req, res) => {
   }
 });
 
-router.post("/updateSettings/:lobbyId", async (req, res) => {
+async function knownCategories(req, res, next) {
+  try {
+    const allowedCategories = await approvedCategories();
+    const { categories } = req.body.gameSettings;
+    if (!categories.every((category) => allowedCategories.includes(category))) {
+      return res.status(400).json({ message: "Unknown category selected." });
+    }
+    next();
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error updating game settings" });
+  }
+}
+
+/** Saves already validated settings for the host of a waiting lobby; the knowledge routes share it. */
+export async function saveSettings(req, res) {
   try {
     const { lobbyId } = req.params;
     const { gameSettings } = req.body;
     const { username } = req.user;
-
-    const { numQuestions, timePerQuestion, difficulty, categories, name } =
-      gameSettings;
-
-    if (name.length > 30 || name.length < 5) {
-      return res.status(400).json({
-        message: "Lobby name must be between 5 and 30 characters (inclusive)."
-      });
-    }
-
-    if (numQuestions < 3 || numQuestions > 20) {
-      return res.status(400).json({
-        message: "Number of questions must be between 3 and 20 (inclusive)."
-      });
-    }
-    if (timePerQuestion < 5 || timePerQuestion > 60) {
-      return res.status(400).json({
-        message: "Time per question must be between 5 and 60 (inclusive)."
-      });
-    }
-    if (difficulty < 1 || difficulty > 5) {
-      return res
-        .status(400)
-        .json({ message: "Difficulty must be between 1 and 5 (inclusive)." });
-    }
-    if (categories.length === 0) {
-      return res
-        .status(400)
-        .json({ message: "At least one category must be selected." });
-    }
-    if (categories.length > 1 && categories.includes("Community")) {
-      return res.status(400).json({
-        message: "Community Mode cannot be selected with other modes."
-      });
-    }
 
     const newChatMessage = {
       sender: "System",
@@ -892,13 +877,23 @@ router.post("/updateSettings/:lobbyId", async (req, res) => {
       timestamp: new Date()
     };
 
+    // One $set per field, so a settings update can never replace the whole object.
+    const fields = Object.fromEntries(
+      Object.entries(gameSettings).map(([key, value]) => [
+        `gameSettings.${key}`,
+        value
+      ])
+    );
+
     const updatedLobby = await Lobby.collection.findOneAndUpdate(
-      { lobbyId, [`players.${username}`]: { $exists: true }, host: username },
       {
-        $set: {
-          gameSettings,
-          lastActivity: new Date()
-        },
+        lobbyId,
+        [`players.${username}`]: { $exists: true },
+        host: username,
+        status: "waiting"
+      },
+      {
+        $set: { ...fields, lastActivity: new Date() },
         $push: {
           chatMessages: newChatMessage
         }
@@ -907,6 +902,11 @@ router.post("/updateSettings/:lobbyId", async (req, res) => {
     );
 
     if (!updatedLobby) {
+      if (await Lobby.exists({ lobbyId, host: username })) {
+        return res.status(409).json({
+          message: "Settings cannot be changed after the game has started."
+        });
+      }
       return res
         .status(404)
         .json({ message: "Lobby not found or access denied." });
@@ -927,7 +927,13 @@ router.post("/updateSettings/:lobbyId", async (req, res) => {
     console.error(error);
     res.status(500).json({ message: "Error updating game settings" });
   }
-});
+}
+
+const settingsGuards = [
+  validate({ body: schemas.classicSettings }),
+  knownCategories
+];
+router.post("/updateSettings/:lobbyId", settingsGuards, saveSettings);
 
 router.get("/startlobby/:lobbyId", async (req, res) => {
   try {

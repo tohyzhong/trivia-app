@@ -1,9 +1,9 @@
 import express from "express";
-import { getSocketIO } from "../socket.js";
 import * as crypto from "node:crypto";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { saveSettings } from "./lobby.js";
 import { escapeRegex, schemas, validate } from "../utils/validate.js";
 
 // Use /api/knowledgelobby/*
@@ -158,78 +158,11 @@ router.post("/create", createGuards, async (req, res) => {
 });
 
 // Settings updates for knowledge mode
-router.post("/updateSettings/:lobbyId", async (req, res) => {
-  try {
-    const { lobbyId } = req.params;
-    const { gameSettings } = req.body;
-    const { username } = req.user;
-
-    const { numQuestions, timePerQuestion, difficulty, name } = gameSettings;
-
-    if (name.length > 30 || name.length < 5) {
-      return res.status(400).json({
-        message: "Lobby name must be between 5 and 30 characters (inclusive)."
-      });
-    }
-
-    if (numQuestions < 3 || numQuestions > 20) {
-      return res.status(400).json({
-        message: "Number of questions must be between 3 and 20 (inclusive)."
-      });
-    }
-    if (timePerQuestion < 5 || timePerQuestion > 60) {
-      return res.status(400).json({
-        message: "Time per question must be between 5 and 60 (inclusive)."
-      });
-    }
-    if (difficulty < 1 || difficulty > 5) {
-      return res
-        .status(400)
-        .json({ message: "Difficulty must be between 1 and 5 (inclusive)." });
-    }
-
-    const newChatMessage = {
-      sender: "System",
-      message: `${username} has updated the game settings.`,
-      timestamp: new Date()
-    };
-
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
-      { lobbyId, [`players.${username}`]: { $exists: true }, host: username },
-      {
-        $set: {
-          gameSettings,
-          lastActivity: new Date()
-        },
-        $push: {
-          chatMessages: newChatMessage
-        }
-      },
-      { returnDocument: "after" }
-    );
-
-    if (!updatedLobby) {
-      return res
-        .status(404)
-        .json({ message: "Lobby not found or access denied." });
-    }
-
-    const socketIO = getSocketIO();
-    socketIO.to(lobbyId).emit("updateChat", {
-      chatMessages: updatedLobby.chatMessages
-    });
-    socketIO.to(lobbyId).emit("updateSettings", {
-      gameSettings: updatedLobby.gameSettings
-    });
-
-    return res
-      .status(200)
-      .json({ message: "Game settings updated successfully" });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Error updating game settings" });
-  }
-});
+router.post(
+  "/updateSettings/:lobbyId",
+  [validate({ body: schemas.knowledgeSettings })],
+  saveSettings
+);
 
 // Searching possible answer inputs
 router.get("/search-inputs", searchGuards, async (req, res) => {
