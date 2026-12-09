@@ -1,4 +1,5 @@
 {
+  "name": "trivia-app",
   "scripts": {
     "setup": "npm i --legacy-peer-deps && cd frontend && npm i --legacy-peer-deps && cd ../backend && npm i",
     "dev": "concurrently \"npm run dev --prefix frontend\" \"npm run dev --prefix backend\"",
