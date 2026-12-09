@@ -48,7 +48,7 @@
     }
   },
   "routes/settings.js": {
-    "max-lines-per-function": {
+    "complexity": {
       "count": 1
     }
   },
