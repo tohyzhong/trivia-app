@@ -38,20 +38,26 @@ export function tokenFromMail(message) {
 
 function createSocketFake() {
   const emitted = [];
+  const disconnected = [];
   const userSocketMap = new Map();
   const io = {
     to: (room) => ({
       emit: (event, payload) => emitted.push({ room, event, payload })
     }),
-    emit: (event, payload) => emitted.push({ room: null, event, payload })
+    emit: (event, payload) => emitted.push({ room: null, event, payload }),
+    in: (room) => ({
+      disconnectSockets: (close) => disconnected.push({ room, close })
+    })
   };
 
   return {
     io,
     emitted,
+    disconnected,
     userSocketMap,
     reset() {
       emitted.length = 0;
+      disconnected.length = 0;
       userSocketMap.clear();
     }
   };

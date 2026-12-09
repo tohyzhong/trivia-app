@@ -7,6 +7,7 @@ import Friend from "../models/Friend.js";
 import UsedToken from "../models/UsedToken.js";
 import sendEmail from "../utils/email.js";
 import authenticate from "./authMiddleware.js";
+import { closeUserSockets } from "../utils/revoke.js";
 import { clearSession } from "../utils/session.js";
 import {
   passwordRules,
@@ -214,7 +215,9 @@ router.post("/verify-action", async (req, res) => {
         user.previousPasswords.shift();
       }
 
+      user.tokenVersion += 1;
       await user.save();
+      closeUserSockets(user.username);
 
       clearSession(res);
 
@@ -250,6 +253,7 @@ router.post("/verify-action", async (req, res) => {
             })
           ]);
 
+          closeUserSockets(user.username);
           clearSession(res);
 
           res.json({ message: "Account deleted successfully" });

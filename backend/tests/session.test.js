@@ -24,6 +24,40 @@ async function loggedIn(options) {
   return { ...account, cookie: await loginAs(request, account) };
 }
 
+describe("a session ends with the password or the account", () => {
+  it("refuses a cookie issued before the password was changed", async () => {
+    const user = await loggedIn();
+    await request
+      .post("/api/settings/change-password")
+      .set("Cookie", user.cookie)
+      .send({ username: user.username });
+    const change = await request.post("/api/settings/verify-action").send({
+      token: mailedToken(user.email),
+      action: "change-password",
+      newPassword: "Newpass123"
+    });
+    expect(change.status).toBe(200);
+
+    expect((await whoAmI(user.cookie)).status).toBe(401);
+    const fresh = await loginAs(request, {
+      username: user.username,
+      password: "Newpass123"
+    });
+    expect((await whoAmI(fresh)).status).toBe(200);
+  });
+
+  it("refuses a cookie issued before the password was reset by email", async () => {
+    const user = await loggedIn();
+    await request.post("/api/auth/forgotpassword").send({ email: user.email });
+    const reset = await request
+      .post("/api/auth/resetpassword")
+      .send({ token: mailedToken(user.email), password: "Newpass123" });
+    expect(reset.status).toBe(200);
+
+    expect((await whoAmI(user.cookie)).status).toBe(401);
+  });
+});
+
 describe("role and email come from the database, not the cookie", () => {
   it("reads the role from the database, so a demoted admin is refused at once", async () => {
     const admin = await loggedIn({ role: "admin" });
@@ -49,6 +83,23 @@ describe("accounts stored before the session fields existed", () => {
     const cookie = await loginAs(request, legacy);
 
     expect((await whoAmI(cookie)).status).toBe(200);
+  });
+
+  it("signs a legacy account out when its password changes", async () => {
+    const legacy = await createUser();
+    await User.collection.updateOne(
+      { _id: legacy.user._id },
+      { $unset: { tokenVersion: "" } }
+    );
+    const cookie = await loginAs(request, legacy);
+    await request
+      .post("/api/auth/forgotpassword")
+      .send({ email: legacy.email });
+    await request
+      .post("/api/auth/resetpassword")
+      .send({ token: mailedToken(legacy.email), password: "Newpass123" });
+
+    expect((await whoAmI(cookie)).status).toBe(401);
   });
 
   it("treats an account stored without a role as a plain user", async () => {

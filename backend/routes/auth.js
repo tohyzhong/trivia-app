@@ -5,6 +5,7 @@ import User from "../models/User.js";
 import UsedToken from "../models/UsedToken.js";
 import Profile from "../models/Profile.js";
 import authenticate from "./authMiddleware.js";
+import { closeUserSockets } from "../utils/revoke.js";
 import { clearSession, issueSession } from "../utils/session.js";
 import { schemas, validate } from "../utils/validate.js";
 import sendEmail from "../utils/email.js";
@@ -317,7 +318,10 @@ router.post(
         user.previousPasswords.shift();
       }
 
+      user.tokenVersion += 1;
       await user.save();
+      closeUserSockets(user.username);
+      clearSession(res);
       return res.status(200).json({ message: "Password reset successfully." });
     } catch (err) {
       return res.status(400).json({ error: "Invalid or expired token.", err });
