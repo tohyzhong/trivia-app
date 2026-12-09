@@ -38,10 +38,7 @@
   },
   "routes/question.js": {
     "complexity": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
+      "count": 2
     },
     "no-unused-vars": {
       "count": 1
@@ -64,11 +61,6 @@
   },
   "tests/settings.test.js": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "utils/email.js": {
-    "preserve-caught-error": {
       "count": 1
     }
   }

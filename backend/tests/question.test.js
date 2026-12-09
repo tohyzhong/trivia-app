@@ -344,7 +344,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
 
   beforeEach(async () => {
     const created = await KnowledgeQuestion.create({
-      question: "meme.jpg",
+      question: "https://cdn.example.test/meme.jpg",
       correctOption: "Success Kid",
       difficulty: 1,
       approved: false,
@@ -413,20 +413,20 @@ describe("PUT /approve-knowledge/:questionId", () => {
       approvedBy: "admin",
       difficulty: 2,
 
-      question: "meme.jpg",
+      question: "https://cdn.example.test/meme.jpg",
       correctOption: "Success Kid",
       createdBy: "basic_user"
     });
 
     const [approval] = mail.to(CONTRIBUTOR_EMAIL);
     expect(approval.html).toContain("Success Kid");
-    expect(approval.html).toContain("meme.jpg");
+    expect(approval.html).toContain("https://cdn.example.test/meme.jpg");
     expect(approval.html).toContain("<strong>Difficulty:</strong> 2");
   });
 
   it("should allow superadmin to approve another knowledge question and email", async () => {
     const another = await KnowledgeQuestion.create({
-      question: "doge.jpg",
+      question: "https://cdn.example.test/doge.jpg",
       correctOption: "Doge",
       difficulty: 1,
       approved: false,
@@ -447,14 +447,14 @@ describe("PUT /approve-knowledge/:questionId", () => {
       approvedBy: "superadmin",
       difficulty: 4,
 
-      question: "doge.jpg",
+      question: "https://cdn.example.test/doge.jpg",
       correctOption: "Doge",
       createdBy: "basic_user"
     });
 
     const [approval] = mail.to(CONTRIBUTOR_EMAIL);
     expect(approval.html).toContain("Doge");
-    expect(approval.html).toContain("doge.jpg");
+    expect(approval.html).toContain("https://cdn.example.test/doge.jpg");
     expect(approval.html).toContain("<strong>Difficulty:</strong> 4");
   });
 });
@@ -675,7 +675,9 @@ describe("POST /request", () => {
     });
 
     expect(stored).not.toBeNull();
-    expect(stored?.question).toContain("[Contributed by basic_user]");
+    expect(stored?.question).toContain(
+      `[Contributed by ${fixtures.basic.username}]`
+    );
     expect(stored?.approved).toBe(false);
     expect(stored?.options).toEqual(payload.options);
     expect(stored?.correctOption).toBe(payload.correctOption);
@@ -728,6 +730,6 @@ describe("POST /requestknowledge", () => {
     expect(stored?.correctOption).toBe(payload.answer);
     expect(stored?.difficulty).toBe(payload.difficulty);
     expect(stored?.approved).toBe(false);
-    expect(stored?.createdBy).toBe(payload.createdBy);
+    expect(stored?.createdBy).toBe(fixtures.basic.username);
   });
 });

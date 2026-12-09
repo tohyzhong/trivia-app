@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
@@ -99,6 +100,47 @@ describe("report body", () => {
   });
 });
 
+describe("meme image in moderation mail", () => {
+  const approveMeme = async (question, correctOption = "Sigma") => {
+    await createUser({ username: "author", email: "author@example.com" });
+    const stored = await KnowledgeQuestion.create({
+      question,
+      correctOption,
+      difficulty: 1,
+      approved: false,
+      createdBy: "author"
+    });
+    await request
+      .put(`/api/questions/approve-knowledge/${stored._id}`)
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ difficulty: 2 });
+    return mail.to("author@example.com")[0].html;
+  };
+
+  it.each(["javascript:alert(1)", "data:text/html,x", "meme1.jpg"])(
+    "does not render %s as an image",
+    async (src) => {
+      expect(await approveMeme(src)).not.toContain("<img");
+    }
+  );
+
+  it("renders an https image", async () => {
+    expect(await approveMeme("https://cdn.example.test/m.jpg")).toMatch(
+      /<img\s+src="https:\/\/cdn\.example\.test\/m\.jpg"/
+    );
+  });
+
+  it("keeps an attribute-breakout payload inside the attribute and the text", async () => {
+    const payload = 'x" onerror="alert(1)';
+
+    const html = await approveMeme(`https://e.test/${payload}`, payload);
+
+    expect(html).toContain("<img");
+    expect(html).not.toContain('" onerror="');
+    expect(html).toContain("&quot; onerror=&quot;alert(1)");
+  });
+});
+
 describe("header injection", () => {
   // Builds the message nodemailer would send and returns its header block.
   const headersOf = async (message) => {
@@ -140,5 +182,18 @@ describe("header injection", () => {
     expect(mail.sent.length).toBeGreaterThan(0);
     for (const message of mail.sent)
       expect(await headersOf(message)).not.toMatch(/^Bcc:/im);
+  });
+});
+
+describe("loading the templates", () => {
+  it("does not build the SMTP transport", async () => {
+    const create = vi.spyOn(nodemailer, "createTransport");
+    vi.resetModules();
+
+    await import("../utils/mailTemplates.js");
+    await import("../utils/questionMailTemplates.js");
+
+    expect(create).not.toHaveBeenCalled();
+    create.mockRestore();
   });
 });
