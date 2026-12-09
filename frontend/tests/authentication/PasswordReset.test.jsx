@@ -9,14 +9,12 @@ import { MemoryRouter } from "react-router-dom";
 
 const mockNavigate = vi.fn();
 const mockDispatch = vi.fn((action) => store.dispatch(action));
-const mockUseSearchParams = vi.fn(() => [{ get: () => null }, vi.fn()]);
 
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual("react-router-dom");
   return {
     ...actual,
-    useNavigate: () => mockNavigate,
-    useSearchParams: () => mockUseSearchParams()
+    useNavigate: () => mockNavigate
   };
 });
 
@@ -115,16 +113,40 @@ describe("PasswordReset", () => {
     });
   });
 
-  describe("when token exists", () => {
+  it("shows the message of a refused email address", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve({
+          ok: false,
+          json: () => Promise.resolve({ message: "Email is not valid" })
+        })
+      )
+    );
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <PasswordReset />
+        </MemoryRouter>
+      </Provider>
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Email/i), {
+      target: { value: "test@example.com" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Send Email/i }));
+
+    await waitFor(() => {
+      expect(store.getState().error.errorMessage).toBe("Email is not valid");
+    });
+  });
+
+  describe("when the link carries a token in the fragment", () => {
     beforeEach(() => {
       vi.resetAllMocks();
       localStorage.clear();
       mockNavigate.mockClear();
       mockDispatch.mockClear();
-      mockUseSearchParams.mockReturnValue([
-        { get: () => "valid-token" },
-        vi.fn()
-      ]);
     });
 
     it("renders reset password form on valid token", async () => {
@@ -146,7 +168,9 @@ describe("PasswordReset", () => {
 
       render(
         <Provider store={store}>
-          <MemoryRouter>
+          <MemoryRouter
+            initialEntries={["/auth/forgotpassword#token=valid-token"]}
+          >
             <PasswordReset />
           </MemoryRouter>
         </Provider>
@@ -180,7 +204,9 @@ describe("PasswordReset", () => {
 
       render(
         <Provider store={store}>
-          <MemoryRouter>
+          <MemoryRouter
+            initialEntries={["/auth/forgotpassword#token=valid-token"]}
+          >
             <PasswordReset />
           </MemoryRouter>
         </Provider>
@@ -212,7 +238,9 @@ describe("PasswordReset", () => {
 
       render(
         <Provider store={store}>
-          <MemoryRouter>
+          <MemoryRouter
+            initialEntries={["/auth/forgotpassword#token=valid-token"]}
+          >
             <PasswordReset />
           </MemoryRouter>
         </Provider>
@@ -270,7 +298,9 @@ describe("PasswordReset", () => {
 
       render(
         <Provider store={store}>
-          <MemoryRouter>
+          <MemoryRouter
+            initialEntries={["/auth/forgotpassword#token=valid-token"]}
+          >
             <PasswordReset />
           </MemoryRouter>
         </Provider>
@@ -328,7 +358,9 @@ describe("PasswordReset", () => {
 
       render(
         <Provider store={store}>
-          <MemoryRouter>
+          <MemoryRouter
+            initialEntries={["/auth/forgotpassword#token=valid-token"]}
+          >
             <PasswordReset />
           </MemoryRouter>
         </Provider>
