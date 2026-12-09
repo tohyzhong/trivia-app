@@ -246,10 +246,15 @@ const GameChat: React.FC<GameChatProps> = (props) => {
                   )}
                   <div className="chat-bubble">
                     {!isSystemMessage && (
-                      <span className="chat-sender-name">{msg.sender}</span>
+                      <span className="chat-sender-name">
+                        {String(msg.sender ?? "")}
+                      </span>
                     )}
                     <span className="chat-text">
-                      {getFilteredMessage(msg.message, profanityEnabled)}
+                      {getFilteredMessage(
+                        String(msg.message ?? ""),
+                        profanityEnabled
+                      )}
                     </span>
                   </div>
                 </div>
@@ -265,6 +270,7 @@ const GameChat: React.FC<GameChatProps> = (props) => {
           <input
             type="text"
             className="chat-input"
+            maxLength={300}
             placeholder="Type your message here..."
             value={chatInput}
             onChange={handleInputChange}

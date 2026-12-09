@@ -131,7 +131,12 @@ const LobbyHandler: React.FC = () => {
     });
 
     socket.on("updateChat", (data) => {
-      setGameChat(data.chatMessages);
+      // A chat line arrives alone; other lobby events still carry the full history.
+      if (data.chatMessage) {
+        setGameChat((chat) => [...(chat ?? []), data.chatMessage]);
+      } else {
+        setGameChat(data.chatMessages);
+      }
     });
 
     socket.on("updateSettings", (data) => {
