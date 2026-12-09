@@ -13,6 +13,11 @@ const answer = async (lobby, player, body) =>
     .set("Cookie", player.cookie)
     .send(body);
 
+const startLobby = (lobby) =>
+  request
+    .get(`/api/lobby/startlobby/${lobby.lobbyId}`)
+    .set("Cookie", lobby.host.cookie);
+
 const startedSecondsAgo = (lobby, seconds) =>
   Lobby.collection.updateOne(
     { lobbyId: lobby.lobbyId },
@@ -100,6 +105,46 @@ describe("an answer that lands while the round is being revealed", () => {
     expect(state.answerHistory[1]).toBe("correct");
     expect(state.score).toBe(state.correctScore);
     expect(state.correctScore).toBeGreaterThanOrEqual(40);
+  });
+});
+
+describe("a start that is not the first", () => {
+  it("answers 409 and leaves the started game as the first start made it", async () => {
+    const lobby = await createLobby({ type: "solo-classic", members: 1 });
+    let startedBySecond;
+    let second;
+    interleave("findOneAndUpdate", {
+      matches: (_filter, update) => update.$set?.status === "in-progress",
+      during: async () => {
+        second = await startLobby(lobby);
+        startedBySecond = await lobby.document();
+      }
+    });
+
+    const first = await startLobby(lobby);
+
+    expect([second.status, first.status]).toEqual([200, 409]);
+    expect(await lobby.document()).toEqual(startedBySecond);
+  });
+
+  it("answers 409 and starts nothing when the settings changed since they were read", async () => {
+    const lobby = await createLobby({ type: "solo-classic", members: 1 });
+    const settings = (await lobby.document()).gameSettings;
+    interleave("findOneAndUpdate", {
+      matches: (_filter, update) => update.$set?.status === "in-progress",
+      during: () =>
+        request
+          .post(`/api/lobby/updateSettings/${lobby.lobbyId}`)
+          .set("Cookie", lobby.host.cookie)
+          .send({ gameSettings: { ...settings, numQuestions: 4 } })
+    });
+
+    const res = await startLobby(lobby);
+
+    expect(res.status).toBe(409);
+    const stored = await lobby.document();
+    expect(stored.status).toBe("waiting");
+    expect(stored.gameSettings.numQuestions).toBe(4);
   });
 });
 

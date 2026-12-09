@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import Lobby from "../models/Lobby.js";
+import Profile from "../models/Profile.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
 import { createUser } from "./helpers/users.js";
@@ -22,6 +23,16 @@ beforeEach(async () => {
   await ClassicQuestion.create(classicQuestion());
 });
 
+// Plays a solo classic lobby through every round; the last advance settles the match.
+async function playToTheEnd(lobby) {
+  await lobby.start();
+  const [player] = lobby.players;
+  for (let round = 0; round < 3; round++) {
+    await lobby.submit(player, await lobby.correctOption());
+    await lobby.advance(player);
+  }
+}
+
 async function revealsForAnUnrelatedPlayer() {
   const lobby = await createLobby({ type: "solo-classic", members: 1 });
   await lobby.start();
@@ -41,6 +52,31 @@ describe("a lobby type that is a prototype key", () => {
       "All players submitted. Answer revealed."
     );
     expect(Object.prototype).not.toHaveProperty("total");
+  });
+});
+
+describe("a category that is a prototype key", () => {
+  it("settles a match without touching Object.prototype", async () => {
+    await ClassicQuestion.insertMany(
+      [1, 2, 3].map((n) => classicQuestion("__proto__", n))
+    );
+    const lobby = await createLobby({
+      type: "solo-classic",
+      members: 1,
+      settings: { categories: ["__proto__"] }
+    });
+
+    await playToTheEnd(lobby);
+
+    expect((await lobby.document()).status).toBe("waiting");
+    expect(Object.prototype).not.toHaveProperty("total");
+    const profile = await Profile.collection.findOne({
+      username: lobby.players[0].username
+    });
+    expect(profile.leaderboardStats.classic.solo.overall.total).toBe(3);
+    expect(await revealsForAnUnrelatedPlayer()).toBe(
+      "All players submitted. Answer revealed."
+    );
   });
 });
 
@@ -67,6 +103,13 @@ describe("membership by own property", () => {
 
     expect(res.status).toBe(400);
     expect((await lobby.document()).gameState.lastUpdate).toEqual(before);
+  });
+
+  it("refuses such a user advancing another lobby", async () => {
+    const { lobby, outsider } = await victimLobby();
+    await lobby.submit(lobby.players[0], await lobby.correctOption());
+    // A non-member is answered as if the lobby did not exist.
+    expect((await lobby.advance(outsider)).status).toBe(404);
   });
 
   it("rejects an unknown power-up name", async () => {
