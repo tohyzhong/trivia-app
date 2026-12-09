@@ -1,5 +1,4 @@
 import express from "express";
-import { body, validationResult } from "express-validator";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
@@ -8,21 +7,14 @@ import Friend from "../models/Friend.js";
 import UsedToken from "../models/UsedToken.js";
 import sendEmail from "../utils/email.js";
 import authenticate from "./authMiddleware.js";
+import {
+  passwordRules,
+  respondInvalid,
+  schemas,
+  validate
+} from "../utils/validate.js";
 
 const router = express.Router();
-
-// Helper function to check password validity
-const passwordValidation = [
-  body("newPassword")
-    .isLength({ min: 8 })
-    .withMessage("Password must be at least 8 characters long.")
-    .matches(/[A-Z]/)
-    .withMessage("Password must contain at least one uppercase letter.")
-    .matches(/[a-z]/)
-    .withMessage("Password must contain at least one lowercase letter.")
-    .matches(/[0-9]/)
-    .withMessage("Password must contain at least one number.")
-];
 
 // Helper function to generate a token
 const generateToken = (userId, action, newEmail = null) => {
@@ -94,7 +86,7 @@ router.post("/change-password", authenticate, async (req, res) => {
 router.post(
   "/change-email",
   authenticate,
-  [body("newEmail").isEmail().withMessage("Invalid email format.")],
+  validate({ body: schemas.changeEmail }),
   async (req, res) => {
     const { username, newEmail } = req.body;
 
@@ -192,13 +184,8 @@ router.post("/verify-action", async (req, res) => {
 
     if (decoded.action === "change-password") {
       const { newPassword } = req.body;
-      await Promise.all(
-        passwordValidation.map((validation) => validation.run(req))
-      );
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
+      const checked = passwordRules.safeParse(newPassword);
+      if (!checked.success) return respondInvalid(res, checked.error);
 
       for (const prevPassword of user.previousPasswords) {
         const isMatch = await bcrypt.compare(newPassword, prevPassword);
@@ -333,7 +320,7 @@ const formatMessage = (raw) => {
 
 router.post(
   "/contact",
-  [body("email").isEmail().withMessage("Invalid email format.")],
+  validate({ body: schemas.contact }),
   async (req, res) => {
     const { name, username, email, subject, message } = req.body;
 

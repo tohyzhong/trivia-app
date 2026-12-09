@@ -262,3 +262,43 @@ describe("Authentication: Email Verification", () => {
     expect(res.status).toBe(500);
   });
 });
+
+// Reset and verification mail go to one address, taken from a plain string
+describe("Authentication: mail address inputs", () => {
+  const ATTACKER = "attacker@evil.test";
+
+  it.each([
+    ["an array", [EMAIL, ATTACKER]],
+    ["an object", { $ne: null }],
+    ["a number", 7],
+    ["an empty string", ""],
+    ["missing", undefined]
+  ])(
+    "forgotpassword refuses an email that is %s and mails nobody",
+    async (_, email) => {
+      await createUser({ email: EMAIL });
+      const res = await request
+        .post("/api/auth/forgotpassword")
+        .send({ email });
+      expect(res.status).toBe(400);
+      expect(mail.sent).toHaveLength(0);
+    }
+  );
+
+  it.each([
+    ["an array", ["testuser", "other"]],
+    ["an object", { $ne: null }],
+    ["an empty string", ""],
+    ["missing", undefined]
+  ])(
+    "send-verification-email refuses a username that is %s and mails nobody",
+    async (_, username) => {
+      await createUser({ username: "testuser", email: EMAIL, verified: false });
+      const res = await request
+        .post("/api/auth/send-verification-email")
+        .send({ username });
+      expect(res.status).toBe(400);
+      expect(mail.sent).toHaveLength(0);
+    }
+  );
+});
