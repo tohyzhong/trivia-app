@@ -163,6 +163,14 @@ export const schemas = {
     user: retired
   }),
   sessionPlayer: z.strictObject({ player: retired }),
+  chat: z.strictObject({
+    message: z
+      .string("Message must be text.")
+      .trim()
+      .min(1, "Message cannot be empty.")
+      .max(300, "Message must be at most 300 characters long."),
+    player: retired
+  }),
   powerup: z.strictObject({
     powerupName: z.enum(POWERUP_NAMES, "Invalid power-up.")
   }),
