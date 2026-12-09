@@ -12,7 +12,6 @@ import {
 } from "../utils/links.js";
 import { serverError } from "../utils/http.js";
 import sendEmail from "../utils/email.js";
-import authenticate from "./authMiddleware.js";
 import { closeUserSockets } from "../utils/revoke.js";
 import { clearSession } from "../utils/session.js";
 import { schemas, validate } from "../utils/validate.js";
@@ -36,7 +35,7 @@ async function deleteUser(claims) {
 }
 
 // Change Profile Picture
-router.post("/update-profile-picture", authenticate, async (req, res) => {
+router.post("/update-profile-picture", async (req, res) => {
   const { username, profilePictureUrl } = req.body;
 
   if (req.user.username !== username)
@@ -60,7 +59,7 @@ router.post("/update-profile-picture", authenticate, async (req, res) => {
 });
 
 // Change Password
-router.post("/change-password", authenticate, async (req, res) => {
+router.post("/change-password", async (req, res) => {
   const { username } = req.body;
 
   if (req.user.username !== username)
@@ -98,7 +97,6 @@ router.post("/change-password", authenticate, async (req, res) => {
 // Change Email
 router.post(
   "/change-email",
-  authenticate,
   validate({ body: schemas.changeEmail }),
   async (req, res) => {
     const { username, newEmail } = req.body;
@@ -156,7 +154,7 @@ router.post(
 );
 
 // Delete Account
-router.post("/delete-account", authenticate, async (req, res) => {
+router.post("/delete-account", async (req, res) => {
   const { username } = req.body;
 
   if (req.user.username !== username)

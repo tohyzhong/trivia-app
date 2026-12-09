@@ -1,11 +1,10 @@
 import express from "express";
-import authenticate from "./authMiddleware.js";
 import Friend from "../models/Friend.js";
 
 const router = express.Router();
 
 // Retrieve friends info
-router.post("/:username/all", authenticate, async (req, res) => {
+router.post("/:username/all", async (req, res) => {
   const { username } = req.params;
   const { mutual, incoming } = req.body; // mutual: boolean, incoming: boolean
   try {
@@ -99,7 +98,7 @@ router.post("/:username/all", authenticate, async (req, res) => {
 });
 
 // Add friend
-router.put("/:username/add", authenticate, async (req, res) => {
+router.put("/:username/add", async (req, res) => {
   const { username } = req.params;
   const { friendUsername } = req.body;
 
@@ -134,7 +133,7 @@ router.put("/:username/add", authenticate, async (req, res) => {
 });
 
 // Remove friend
-router.put("/:username/remove", authenticate, async (req, res) => {
+router.put("/:username/remove", async (req, res) => {
   const { username } = req.params;
   const { friendUsername } = req.body;
 

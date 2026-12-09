@@ -1,12 +1,11 @@
 import express from "express";
-import authenticate from "./authMiddleware.js";
 import Profile from "../models/Profile.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 
 const router = express.Router();
 
 // Fetch unique categories for leaderboard dropdown rendering
-router.get("/categories", authenticate, async (req, res) => {
+router.get("/categories", async (req, res) => {
   try {
     const categories = await ClassicQuestion.distinct("category");
     res.json(categories);
@@ -15,7 +14,7 @@ router.get("/categories", authenticate, async (req, res) => {
   }
 });
 
-router.get("/stats", authenticate, async (req, res) => {
+router.get("/stats", async (req, res) => {
   const { gameFormat, mode, category } = req.query;
   try {
     const users = await Profile.aggregate([

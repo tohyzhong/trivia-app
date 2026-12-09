@@ -59,7 +59,7 @@ describe("GET /fetch-classic", () => {
       .get("/api/questions/fetch-classic")
       .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You are not authorised to view this page.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it.each(["admin", "superadmin"])(
@@ -94,7 +94,7 @@ describe("GET /fetch-knowledge", () => {
       .get("/api/questions/fetch-knowledge")
       .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You are not authorised to view this page.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it.each(["admin", "superadmin"])(
@@ -124,7 +124,7 @@ describe("GET /search-classic", () => {
       .get("/api/questions/search-classic?searchQuery=2")
       .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You are not authorised to view this page.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return matching classic questions for admin", async () => {
@@ -174,7 +174,7 @@ describe("GET /search-knowledge", () => {
       .get("/api/questions/search-knowledge?searchQuery=mike")
       .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You are not authorised to view this page.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return matching knowledge questions for admin", async () => {
@@ -234,7 +234,7 @@ describe("PUT /approve-classic/:questionId", () => {
       .send({ category: "Math", difficulty: 2 });
 
     expect(res.status).toBe(403);
-    expect(res.text).toBe("You do not have permission to approve questions.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return 400 if difficulty is invalid", async () => {
@@ -361,7 +361,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
       .send({ difficulty: 3 });
 
     expect(res.status).toBe(403);
-    expect(res.text).toBe("You do not have permission to approve questions.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return 400 for invalid difficulty", async () => {
@@ -483,9 +483,7 @@ describe("DELETE /reject-classic/:questionId", () => {
       .send({ reason: "Not a good question" });
 
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe(
-      "You do not have permission to reject questions."
-    );
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return 404 if question not found", async () => {
@@ -568,9 +566,7 @@ describe("DELETE /reject-knowledge/:questionId", () => {
       .send({ reason: "Not a good meme" });
 
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe(
-      "You do not have permission to reject questions."
-    );
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return 404 if question not found", async () => {

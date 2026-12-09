@@ -1,37 +1,49 @@
 import express from "express";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
-import authenticate from "./authMiddleware.js";
+import {
+  assertCanChangeRole,
+  assertCanModerate,
+  staff
+} from "./authMiddleware.js";
 import User from "../models/User.js";
+import { closeUserSockets } from "../utils/revoke.js";
 import sendEmail from "../utils/email.js";
-import { escapeRegex, schemas, validate } from "../utils/validate.js";
+import {
+  escapeRegex,
+  moderationSchemas,
+  schemas,
+  validate
+} from "../utils/validate.js";
 
 const router = express.Router();
 
-const searchGuards = [authenticate, validate({ query: schemas.textSearch })];
-
 // Get users from query
-router.get("/search-profiles", searchGuards, async (req, res) => {
-  const query = req.query.query?.toLowerCase() || "";
+router.get(
+  "/search-profiles",
+  validate({ query: schemas.textSearch }),
+  async (req, res) => {
+    const query = req.query.query?.toLowerCase() || "";
 
-  try {
-    if (!query) {
-      return res.json([]);
+    try {
+      if (!query) {
+        return res.json([]);
+      }
+
+      const matchingUsers = await User.find({
+        username: { $regex: escapeRegex(query), $options: "i" }
+      })
+        .select("username")
+        .lean()
+        .limit(10);
+
+      res.json(matchingUsers);
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ message: "Server error" });
     }
-
-    const matchingUsers = await User.find({
-      username: { $regex: escapeRegex(query), $options: "i" }
-    })
-      .select("username")
-      .lean()
-      .limit(10);
-
-    res.json(matchingUsers);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Server error" });
   }
-});
+);
 
 // Helper function to extract stats from leaderboard stats
 function extractStats(stats = {}) {
@@ -57,7 +69,7 @@ function extractStats(stats = {}) {
 }
 
 // Retrieve friend info of user
-router.get("/:username", authenticate, async (req, res) => {
+router.get("/:username", async (req, res) => {
   const { username } = req.params;
 
   try {
@@ -251,66 +263,83 @@ router.get("/:username", authenticate, async (req, res) => {
   }
 });
 
+// An account stored without a role is a user; a bare `role: "user"` filter would never match it.
+const roleIs = (role = "user") =>
+  role === "user" ? { $in: ["user", null] } : role;
+
+/** Sets the role and bumps the token version. Returns the reason it was refused, or null. */
+async function applyRole(target, newRole) {
+  // Conditional on the role the caller's checks read: a concurrent change makes this a no-op.
+  const changed = await User.findOneAndUpdate(
+    { _id: target._id, role: roleIs(target.role) },
+    { $set: { role: newRole }, $inc: { tokenVersion: 1 } }
+  );
+  if (!changed) return "Role changed meanwhile, retry";
+  closeUserSockets(target.username);
+
+  // Demote first, then look: two concurrent demotions cannot both pass a check made beforehand.
+  if (
+    target.role === "superadmin" &&
+    !(await User.exists({ role: "superadmin" }))
+  ) {
+    await User.updateOne(
+      { _id: target._id, role: newRole },
+      // Versions only go up: lowering one would make a cookie signed out by the demotion valid again.
+      { $set: { role: target.role }, $inc: { tokenVersion: 1 } }
+    );
+    return "The last superadmin cannot be demoted";
+  }
+  return null;
+}
+
+/** Flips a ban flag after the moderation check. Null: no such user, or already in that state. */
+async function setBan(actor, username, field, unban) {
+  const target = await User.findOne({ username }, "role").lean();
+  if (!target) return null;
+  assertCanModerate(actor, target);
+
+  // Conditional on the role just checked: a concurrent promotion makes this a no-op.
+  return User.findOneAndUpdate(
+    { _id: target._id, role: roleIs(target.role), [field]: unban },
+    { $set: { [field]: !unban } },
+    { new: "true" }
+  );
+}
+
 // Update user roles
-router.put("/updaterole/:username", authenticate, async (req, res) => {
-  const { username } = req.params;
-  const { role: targetRole } = req.body;
-  const validRoles = ["user", "admin", "superadmin"];
+router.put(
+  "/updaterole/:username",
+  staff,
+  validate({ body: moderationSchemas.updateRole }),
+  async (req, res) => {
+    const { username } = req.params;
+    const { role: targetRole } = req.body;
 
-  if (!validRoles.includes(targetRole)) {
-    return res.status(400).json({ message: "Invalid role" });
-  }
+    try {
+      const actor = req.user;
+      const target = await User.findOne({ username });
 
-  try {
-    const actor = req.user;
-    const target = await User.findOne({ username });
-
-    if (!target) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    if (actor.username === target.username) {
-      return res.status(400).json({ message: "Can't change your own role" });
-    }
-
-    const ar = actor.role;
-    const tr = target.role;
-
-    const roleRules = {
-      superadmin: {
-        user: ["admin"],
-        admin: ["superadmin", "user"],
-        superadmin: ["admin"]
-      },
-      admin: {
-        user: ["admin"],
-        admin: [],
-        superadmin: []
-      },
-      user: {
-        user: [],
-        admin: [],
-        superadmin: []
+      if (!target) {
+        return res.status(404).json({ message: "User not found" });
       }
-    };
 
-    const allowedTargets = roleRules[ar]?.[tr] || [];
-    if (!allowedTargets.includes(targetRole)) {
-      return res.status(403).json({ message: "Insufficient permissions" });
+      assertCanChangeRole(actor, target, targetRole);
+
+      const conflict = await applyRole(target, targetRole);
+      if (conflict) return res.status(409).json({ message: conflict });
+
+      res.json({ message: `User role changed to ${targetRole}` });
+    } catch (err) {
+      if (err.status)
+        return res.status(err.status).json({ message: err.message });
+      console.error(err);
+      res.status(500).json({ message: "Server error" });
     }
-
-    target.role = targetRole;
-    await target.save();
-
-    res.json({ message: `User role changed to ${targetRole}` });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Server error" });
   }
-});
+);
 
 // Get profile match history
-router.get("/matchhistory/:username", authenticate, async (req, res) => {
+router.get("/matchhistory/:username", async (req, res) => {
   try {
     const { username } = req.params;
 
@@ -333,7 +362,7 @@ router.get("/matchhistory/:username", authenticate, async (req, res) => {
   }
 });
 
-router.post("/report", authenticate, async (req, res) => {
+router.post("/report", async (req, res) => {
   try {
     const { reported, source, lobbyId, reasons } = req.body;
     const { username, email } = req.user;
@@ -474,16 +503,9 @@ router.post("/report", authenticate, async (req, res) => {
   }
 });
 
-router.get("/manage/:username", authenticate, async (req, res) => {
+router.get("/manage/:username", staff, async (req, res) => {
   try {
     const { username: manageUsername } = req.params;
-    const { username, role } = req.user;
-
-    if (role === "user") {
-      return res
-        .status(403)
-        .json({ message: "User is not authorised to use this feature." });
-    }
 
     const userDoc = await User.aggregate([
       { $match: { username: manageUsername } },
@@ -504,7 +526,6 @@ router.get("/manage/:username", authenticate, async (req, res) => {
       },
       {
         $project: {
-          _id: 0,
           username: 1,
           profilePicture: 1,
           role: 1,
@@ -517,45 +538,42 @@ router.get("/manage/:username", authenticate, async (req, res) => {
 
     if (userDoc.length === 0) {
       return res.status(400).json({ message: "User not found." });
-    } else if (userDoc[0].username === username) {
-      return res
-        .status(403)
-        .json({ message: "You cannot manage your own account's status" });
-    } else if (userDoc[0].role === "superadmin" && role !== "superadmin") {
-      return res.status(403).json({ message: "Unauthorised attempt." });
     }
 
-    return res.status(200).json(userDoc[0]);
+    const { _id, ...managed } = userDoc[0];
+    assertCanModerate(
+      req.user,
+      { _id, role: managed.role },
+      { allowPeer: req.user.role === "superadmin" }
+    );
+
+    return res.status(200).json(managed);
   } catch (err) {
+    if (err.status)
+      return res.status(err.status).json({ message: err.message });
     console.error("Error fetching user:", err);
     return res.status(500).json({ message: "Server error." });
   }
 });
 
-router.post("/ban", authenticate, async (req, res) => {
-  try {
-    const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
-    const { username, role } = req.user;
+router.post(
+  "/ban",
+  staff,
+  validate({ body: moderationSchemas.ban }),
+  async (req, res) => {
+    try {
+      const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
+      const { username } = req.user;
 
-    if (role === "user") {
-      return res
-        .status(403)
-        .json({ message: "User is not authorised to issue bans." });
-    }
+      const userDoc = await setBan(req.user, bannedUser, "gameBan", unban);
 
-    const userDoc = await User.findOneAndUpdate(
-      { username: bannedUser, gameBan: unban },
-      { $set: { gameBan: !unban } },
-      { new: "true" }
-    );
+      if (!userDoc) {
+        return res.status(400).json({
+          message: `User not found or user already ${unban && "un"}banned.`
+        });
+      }
 
-    if (!userDoc) {
-      return res.status(400).json({
-        message: `User not found or user already ${unban && "un"}banned.`
-      });
-    }
-
-    const htmlContentAdmin = `
+      const htmlContentAdmin = `
       <div style="font-family: Arial, sans-serif; padding: 16px;">
         <h2>${unban ? "Unb" : "B"}an Issue Confirmation</h2>
         <p><strong>${unban ? "Unb" : "B"}anned User:</strong> ${bannedUser}</p>
@@ -573,7 +591,7 @@ router.post("/ban", authenticate, async (req, res) => {
       </div>
     `;
 
-    const htmlContentUser = `<div style="font-family: Arial, sans-serif; padding: 16px;">
+      const htmlContentUser = `<div style="font-family: Arial, sans-serif; padding: 16px;">
         <h2>${unban ? "Unb" : "B"}an Notice</h2>
         <p><strong>Your account has been ${unban ? "Un" : ""}banned from The Rizz Quiz</strong></p>
         <p><strong>Username:</strong> ${bannedUser}</p>
@@ -597,62 +615,48 @@ router.post("/ban", authenticate, async (req, res) => {
         }
       </div>`;
 
-    await sendEmail(
-      "therizzquiz@gmail.com",
-      `${unban ? "Unb" : "B"}an Report: ${bannedUser}`,
-      "",
-      htmlContentAdmin
-    );
+      await sendEmail(
+        "therizzquiz@gmail.com",
+        `${unban ? "Unb" : "B"}an Report: ${bannedUser}`,
+        "",
+        htmlContentAdmin
+      );
 
-    await sendEmail(
-      userDoc.email,
-      `${unban ? "Unb" : "B"}an Notice: ${bannedUser}`,
-      "",
-      htmlContentUser
-    );
+      await sendEmail(
+        userDoc.email,
+        `${unban ? "Unb" : "B"}an Notice: ${bannedUser}`,
+        "",
+        htmlContentUser
+      );
 
-    return res.status(200).json({ message: "User banned successfully." });
-  } catch (err) {
-    console.error("Error handling ban:", err);
-    return res.status(500).json({ message: "Server error." });
+      return res.status(200).json({ message: "User banned successfully." });
+    } catch (err) {
+      if (err.status)
+        return res.status(err.status).json({ message: err.message });
+      console.error("Error handling ban:", err);
+      return res.status(500).json({ message: "Server error." });
+    }
   }
-});
+);
 
-router.post("/chatban", authenticate, async (req, res) => {
-  try {
-    const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
-    const { username, role } = req.user;
+router.post(
+  "/chatban",
+  staff,
+  validate({ body: moderationSchemas.ban }),
+  async (req, res) => {
+    try {
+      const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
+      const { username } = req.user;
 
-    if (role === "user") {
-      return res
-        .status(403)
-        .json({ message: "User is not authorised to issue chat bans." });
-    }
+      const userDoc = await setBan(req.user, bannedUser, "chatBan", unban);
 
-    const userDoc = await User.findOneAndUpdate(
-      { username: bannedUser, chatBan: unban },
-      { $set: { chatBan: !unban } },
-      { new: "true" }
-    );
-
-    if (!userDoc) {
-      return res.status(400).json({
-        message: `User not found or user already chat ${unban && "un"}banned.`
-      });
-    }
-
-    await Lobby.collection.findOneAndUpdate(
-      {
-        [`players.${bannedUser}`]: { $exists: true }
-      },
-      {
-        $set: {
-          [`players.${bannedUser}.chatBan`]: !unban
-        }
+      if (!userDoc) {
+        return res.status(400).json({
+          message: `User not found or user already chat ${unban && "un"}banned.`
+        });
       }
-    );
 
-    const htmlContentAdmin = `
+      const htmlContentAdmin = `
       <div style="font-family: Arial, sans-serif; padding: 16px;">
         <h2>Chat ${unban ? "Unb" : "B"}an Issue Confirmation</h2>
         <p><strong>${unban ? "Unb" : "B"}anned User:</strong> ${bannedUser}</p>
@@ -670,8 +674,8 @@ router.post("/chatban", authenticate, async (req, res) => {
       </div>
     `;
 
-    // TODO: retrieve chat logs (including from closed lobbies?)
-    const htmlContentUser = `<div style="font-family: Arial, sans-serif; padding: 16px;">
+      // TODO: retrieve chat logs (including from closed lobbies?)
+      const htmlContentUser = `<div style="font-family: Arial, sans-serif; padding: 16px;">
         <h2>Chat ${unban ? "Unb" : "B"}an Notice</h2>
         <p><strong>Your account has been chat ${unban ? "Un" : ""}banned on The Rizz Quiz</strong></p>
         <p><strong>Username:</strong> ${bannedUser}</p>
@@ -695,25 +699,30 @@ router.post("/chatban", authenticate, async (req, res) => {
         }
       </div>`;
 
-    await sendEmail(
-      "therizzquiz@gmail.com",
-      `Chat ${unban ? "Unb" : "B"}an Report: ${bannedUser}`,
-      "",
-      htmlContentAdmin
-    );
+      await sendEmail(
+        "therizzquiz@gmail.com",
+        `Chat ${unban ? "Unb" : "B"}an Report: ${bannedUser}`,
+        "",
+        htmlContentAdmin
+      );
 
-    await sendEmail(
-      userDoc.email,
-      `Chat ${unban ? "Unb" : "B"}an Notice: ${bannedUser}`,
-      "",
-      htmlContentUser
-    );
+      await sendEmail(
+        userDoc.email,
+        `Chat ${unban ? "Unb" : "B"}an Notice: ${bannedUser}`,
+        "",
+        htmlContentUser
+      );
 
-    return res.status(200).json({ message: "User chat banned successfully." });
-  } catch (err) {
-    console.error("Error handling ban:", err);
-    return res.status(500).json({ message: "Server error." });
+      return res
+        .status(200)
+        .json({ message: "User chat banned successfully." });
+    } catch (err) {
+      if (err.status)
+        return res.status(err.status).json({ message: err.message });
+      console.error("Error handling ban:", err);
+      return res.status(500).json({ message: "Server error." });
+    }
   }
-});
+);
 
 export default router;

@@ -3,7 +3,6 @@ import * as crypto from "node:crypto";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import { getSocketIO, getUserSocketMap } from "../socket.js";
-import authenticate from "./authMiddleware.js";
 import {
   generateUniqueQuestionIds,
   generateUniqueKnowledgeQuestionIds,
@@ -25,17 +24,11 @@ const freshPowerups = () => ({
 
 const notRejected = { approved: { $ne: false } };
 
-const createGuards = [
-  authenticate,
-  validate({ body: schemas.classicLobbyCreate })
-];
-const kickGuards = [authenticate, validate({ body: schemas.kick })];
-const approveGuards = [authenticate, validate({ body: schemas.approve })];
-const sessionPlayerGuards = [
-  authenticate,
-  validate({ body: schemas.sessionPlayer })
-];
-const powerupGuards = [authenticate, validate({ body: schemas.powerup })];
+const createGuards = [validate({ body: schemas.classicLobbyCreate })];
+const kickGuards = [validate({ body: schemas.kick })];
+const approveGuards = [validate({ body: schemas.approve })];
+const sessionPlayerGuards = [validate({ body: schemas.sessionPlayer })];
+const powerupGuards = [validate({ body: schemas.powerup })];
 
 // Create a new Solo lobby
 router.post("/create", createGuards, async (req, res) => {
@@ -198,7 +191,7 @@ router.post("/create", createGuards, async (req, res) => {
   }
 });
 
-router.get("/check", authenticate, async (req, res) => {
+router.get("/check", async (req, res) => {
   try {
     const username = req.user.username;
 
@@ -306,7 +299,7 @@ router.get("/check", authenticate, async (req, res) => {
 });
 
 // Connect a player to a Solo lobby (DIFFERENT FROM JOINING A LOBBY)
-router.post("/connect/:lobbyId", authenticate, async (req, res) => {
+router.post("/connect/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const username = req.user.username;
@@ -397,7 +390,7 @@ router.post("/disconnect/:lobbyId", sessionPlayerGuards, async (req, res) => {
   }
 });
 
-router.get("/public", authenticate, async (req, res) => {
+router.get("/public", async (req, res) => {
   try {
     const publicLobbies = await Lobby.find({
       status: "waiting",
@@ -412,7 +405,7 @@ router.get("/public", authenticate, async (req, res) => {
   }
 });
 
-router.post("/requestjoin/:lobbyId", authenticate, async (req, res) => {
+router.post("/requestjoin/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const username = req.user.username;
@@ -751,7 +744,7 @@ router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
   }
 });
 
-router.post("/chat/:lobbyId", authenticate, async (req, res) => {
+router.post("/chat/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { message } = req.body;
@@ -798,7 +791,7 @@ router.post("/chat/:lobbyId", authenticate, async (req, res) => {
   }
 });
 
-router.post("/ready/:lobbyId", authenticate, async (req, res) => {
+router.post("/ready/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { username } = req.user;
@@ -837,7 +830,7 @@ router.post("/ready/:lobbyId", authenticate, async (req, res) => {
   }
 });
 
-router.post("/updateSettings/:lobbyId", authenticate, async (req, res) => {
+router.post("/updateSettings/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { gameSettings } = req.body;
@@ -921,7 +914,7 @@ router.post("/updateSettings/:lobbyId", authenticate, async (req, res) => {
   }
 });
 
-router.get("/startlobby/:lobbyId", authenticate, async (req, res) => {
+router.get("/startlobby/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const loggedInUser = req.user.username;
@@ -1046,7 +1039,7 @@ router.get("/startlobby/:lobbyId", authenticate, async (req, res) => {
   }
 });
 
-router.post("/submit/:lobbyId", authenticate, async (req, res) => {
+router.post("/submit/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { user, option } = req.body;
@@ -1350,7 +1343,7 @@ router.post("/submit/:lobbyId", authenticate, async (req, res) => {
   }
 });
 
-router.get("/revealanswer/:lobbyId", authenticate, async (req, res) => {
+router.get("/revealanswer/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { username } = req.user;
@@ -1643,7 +1636,7 @@ function initLeaderboardStats() {
   };
 }
 
-router.post("/advancelobby/:lobbyId", authenticate, async (req, res) => {
+router.post("/advancelobby/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
 

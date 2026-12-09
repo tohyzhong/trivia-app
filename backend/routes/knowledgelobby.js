@@ -4,17 +4,13 @@ import * as crypto from "node:crypto";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
-import authenticate from "./authMiddleware.js";
 import { escapeRegex, schemas, validate } from "../utils/validate.js";
 
 // Use /api/knowledgelobby/*
 const router = express.Router();
 
-const createGuards = [
-  authenticate,
-  validate({ body: schemas.knowledgeLobbyCreate })
-];
-const searchGuards = [authenticate, validate({ query: schemas.textSearch })];
+const createGuards = [validate({ body: schemas.knowledgeLobbyCreate })];
+const searchGuards = [validate({ query: schemas.textSearch })];
 
 // Create a new lobby
 router.post("/create", createGuards, async (req, res) => {
@@ -162,7 +158,7 @@ router.post("/create", createGuards, async (req, res) => {
 });
 
 // Settings updates for knowledge mode
-router.post("/updateSettings/:lobbyId", authenticate, async (req, res) => {
+router.post("/updateSettings/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { gameSettings } = req.body;
@@ -236,7 +232,7 @@ router.post("/updateSettings/:lobbyId", authenticate, async (req, res) => {
 });
 
 // Searching possible answer inputs
-router.get("/search-inputs", authenticate, searchGuards, async (req, res) => {
+router.get("/search-inputs", searchGuards, async (req, res) => {
   try {
     const query = req.query.query?.toLowerCase() || "";
 

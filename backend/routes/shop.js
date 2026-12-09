@@ -1,6 +1,5 @@
 import express from "express";
 import Profile from "../models/Profile.js";
-import authenticate from "./authMiddleware.js";
 import Stripe from "stripe";
 import {
   POWERUP_FIELDS,
@@ -13,8 +12,8 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const router = express.Router();
 
-const checkoutGuards = [authenticate, validate({ body: schemas.checkout })];
-const powerupGuards = [authenticate, validate({ body: schemas.powerup })];
+const checkoutGuards = [validate({ body: schemas.checkout })];
+const powerupGuards = [validate({ body: schemas.powerup })];
 
 router.post("/create-checkout-session", checkoutGuards, async (req, res) => {
   const { amount } = req.body;

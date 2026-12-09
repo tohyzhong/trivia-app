@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mail, socketFake, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
-import { createUser } from "./helpers/users.js";
+import { createUser, fixtures } from "./helpers/users.js";
 
 const NEW_PASSWORD = "Fresh1password";
 
@@ -45,6 +45,18 @@ describe("a session that is revoked", () => {
 
     expect(res.status).toBe(200);
     expect(revoked(user.username)).toHaveLength(1);
+  });
+
+  it("closes the open sockets on a role change", async () => {
+    const target = await createUser({ role: "user" });
+
+    const res = await request
+      .put(`/api/profile/updaterole/${target.username}`)
+      .set("Cookie", fixtures.superadmin.cookie)
+      .send({ role: "admin" });
+
+    expect(res.status).toBe(200);
+    expect(revoked(target.username)).toHaveLength(1);
   });
 
   it("closes the open sockets on account deletion", async () => {
