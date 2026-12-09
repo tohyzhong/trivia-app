@@ -128,14 +128,48 @@ describe("LoginPage", () => {
       const state = store.getState().user;
       expect(state).toEqual(expect.objectContaining(mockUser));
 
-      // Check localStorage
+      // Check localStorage: everything but the email, which stays in memory
       const savedUser = localStorage.getItem("user");
       expect(savedUser).not.toBeNull();
-      expect(JSON.parse(savedUser)).toMatchObject(mockUser);
+      const { email, ...storedFields } = mockUser;
+      expect(JSON.parse(savedUser)).toMatchObject(storedFields);
+      expect(savedUser).not.toContain(email);
 
       // Check redirect
       expect(window.location.href).toBe("/");
     });
+
+    vi.restoreAllMocks();
+  });
+
+  it("shows the message of a schema refusal", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve({
+          ok: false,
+          json: () =>
+            Promise.resolve({ errors: [{ msg: "Username is required" }] })
+        })
+      )
+    );
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>
+      </Provider>
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Username/i), {
+      target: { value: "fakeUser" }
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Password/i), {
+      target: { value: "Password123" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Login/i }));
+
+    expect(await screen.findByText("Username is required")).toBeInTheDocument();
 
     vi.restoreAllMocks();
   });

@@ -100,13 +100,8 @@ const LobbyHandler: React.FC = () => {
         }
       );
     } catch (error) {
-      console.error(error);
-      navigate("/", {
-        state: {
-          errorMessage:
-            "There was an issue disconnecting you. A report has been sent to the admins"
-        }
-      });
+      // Only sent as the page unloads, which cancels the request: the chat line is best effort.
+      console.warn("Disconnect request failed:", error);
     }
   };
 

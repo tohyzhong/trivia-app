@@ -1,5 +1,5 @@
 import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
-import React, { useEffect, lazy, Suspense } from "react";
+import React, { useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import "./styles/App.css";
 
 import useAuth from "./hooks/useAuth";
@@ -11,6 +11,8 @@ import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "./redux/store";
 import { useLobbySocketRedirect } from "./hooks/useLobbySocketRedirect";
 import { setError } from "./redux/errorSlice";
+import { logout } from "./redux/userSlice";
+import socket from "./socket";
 
 const HomePage = lazy(() => import("./components/homepage/HomePage"));
 const GameRoutes = lazy(() => import("./components/game/GameRoutes"));
@@ -87,22 +89,52 @@ function App() {
     }
   }, [username, location.pathname, navigate]);
 
+  // The latest navigate, so the handlers below keep their identity as the location changes.
+  const navigateRef = useRef(navigate);
   useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
+
+  const endSession = useCallback(() => {
+    dispatch(logout());
+    navigateRef.current("/auth/login?error=login_required", { replace: true });
+  }, [dispatch]);
+
+  const signedIn = Boolean(username);
+
+  // Every 2 minutes, check that the session is still alive: a 401 means it ended (password change,
+  // ban or expiry), and the player is signed out here as well.
+  useEffect(() => {
+    if (!signedIn) return;
     const interval = setInterval(
       async () => {
         try {
-          await fetch(`${import.meta.env.VITE_API_URL}/api/auth/ping`, {
-            credentials: "include"
-          });
+          const res = await fetch(
+            `${import.meta.env.VITE_API_URL}/api/auth/ping`,
+            { credentials: "include" }
+          );
+          if (res.status === 401) endSession();
         } catch (err) {
           console.error("User details ping failed", err);
         }
       },
-      2 * 60 * 1000 // Check if user login cookie + redux email, verified, role match database records every 2 minutes and update if required
+      2 * 60 * 1000
     );
 
     return () => clearInterval(interval);
-  }, []);
+  }, [signedIn, endSession]);
+
+  // The socket refuses a session the server no longer accepts and then stops retrying.
+  useEffect(() => {
+    if (!signedIn) return;
+    const handleConnectError = (err: Error) => {
+      if (err.message === "Authentication error") endSession();
+    };
+    socket.on("connect_error", handleConnectError);
+    return () => {
+      socket.off("connect_error", handleConnectError);
+    };
+  }, [signedIn, endSession]);
 
   useLobbySocketRedirect();
 
