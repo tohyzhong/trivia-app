@@ -6,12 +6,15 @@ import Explanation from "./Explanation";
 import { playClickSound } from "../../../utils/soundManager";
 import defaultAvatar from "../../../assets/default-avatar.jpg";
 import { resetHintRevealed } from "../../../redux/lobbySlice";
+import type { OwnSelection } from "./QuizDisplay";
+import { submitAnswer } from "./submitAnswer";
 
+// The answer key and explanation are only sent once the round is revealed.
 interface ClassicQuestion {
   question: string;
   options: string[];
-  correctOption: number;
-  explanation: string;
+  correctOption?: number;
+  explanation?: string;
   difficulty: number;
   category: string;
 }
@@ -22,6 +25,7 @@ interface ClassicQuestionProps {
   totalQuestions: number;
   classicQuestion: ClassicQuestion;
   optionSelected: number;
+  onOwnSelection: (selection: OwnSelection) => void;
   submitted: boolean;
   answerRevealed: boolean;
   playerStates: object;
@@ -41,6 +45,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
   totalQuestions,
   classicQuestion,
   optionSelected,
+  onOwnSelection,
   submitted,
   answerRevealed,
   playerStates,
@@ -108,12 +113,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
   // Option submission
   const handleSubmit = async (option) => {
     playClickSound();
-    await fetch(`${import.meta.env.VITE_API_URL}/api/lobby/submit/${lobbyId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ user: loggedInUser, option })
-    });
+    await submitAnswer(lobbyId, currentQuestion, option, onOwnSelection);
   };
 
   // Update option styles (correct, wrong, selected)

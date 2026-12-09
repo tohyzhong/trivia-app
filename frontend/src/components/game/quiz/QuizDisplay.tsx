@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import GameChat from "../gamelobby/GameChat";
 import GameLoading from "../gamelobby/GameLoading";
 import Classic from "./Classic";
@@ -13,24 +13,26 @@ import { playClickSound } from "../../../utils/soundManager";
 import { IoClose, IoSettingsOutline } from "react-icons/io5";
 import SoundSettings from "../subcomponents/SoundSettings";
 import CurrencyBar from "../subcomponents/CurrencyBar";
+import { useSocket } from "../../../context/SocketContext";
 
 interface ChatMessage {
   sender: string;
   message: string;
 }
 
+// The answer key and explanation are only sent once the round is revealed.
 interface ClassicQuestion {
   question: string;
   options: string[];
-  correctOption: number;
-  explanation: string;
+  correctOption?: number;
+  explanation?: string;
   difficulty: number;
   category: string;
 }
 
 interface KnowledgeQuestion {
   question: string;
-  correctOption: string;
+  correctOption?: string;
   difficulty: number;
 }
 
@@ -46,6 +48,27 @@ export interface PlayerState {
   submitted?: boolean;
 }
 
+// The player's own pick for a round: the only pick the server sends before the reveal.
+export interface OwnSelection {
+  round: number;
+  option: number | string | null;
+  at: string | null;
+  seq: number | null;
+  locked: boolean;
+}
+
+// The server's commit order of the picks; a pick without one counts as the oldest.
+const pickOrder = (selection: OwnSelection) => selection.seq ?? -Infinity;
+
+// The confirmation of a pick can arrive by socket and by HTTP response in either order: within a
+// round the pick the server stored last wins, whichever arrived last.
+const newestPick = (current: OwnSelection | null, next: OwnSelection) =>
+  !current ||
+  next.round !== current.round ||
+  pickOrder(next) >= pickOrder(current)
+    ? next
+    : current;
+
 interface GameState {
   currentQuestion: number;
   questionIds: string[];
@@ -56,6 +79,7 @@ interface GameState {
   team?: React.ComponentProps<typeof Classic>["teamStates"];
   countdownStarted?: boolean;
   countdownStartTime?: Date;
+  ownSelection?: OwnSelection;
 }
 
 interface QuizDisplayProps {
@@ -90,11 +114,30 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const timesUpCalledRef = useRef(false);
 
-  // Option selection states
+  // Option selection states: the pick comes from the server's own-selection message, the
+  // submitted flag from the shared game state.
   const username = useSelector((state: RootState) => state.user.username);
   const playerState = username ? gameState.playerStates[username] : null;
-  const optionSelected = playerState?.selectedOption ?? 0;
   const submitted = playerState?.submitted ?? false;
+  const socket = useSocket();
+  const [ownSelection, setOwnSelection] = useState<OwnSelection | null>(
+    gameState.ownSelection ?? null
+  );
+  const applyOwnSelection = useCallback(
+    (next: OwnSelection) =>
+      setOwnSelection((current) => newestPick(current, next)),
+    []
+  );
+  useEffect(() => {
+    socket?.on("ownSelection", applyOwnSelection);
+    return () => {
+      socket?.off("ownSelection", applyOwnSelection);
+    };
+  }, [socket, applyOwnSelection]);
+  const ownOption =
+    ownSelection?.round === gameState.currentQuestion
+      ? ownSelection.option
+      : null;
   let answerRevealed = gameState.answerRevealed ?? false;
 
   // Question time states
@@ -236,7 +279,8 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
                   currentQuestion={gameState.currentQuestion}
                   totalQuestions={totalQuestions}
                   classicQuestion={gameState.question as ClassicQuestion}
-                  optionSelected={optionSelected}
+                  optionSelected={typeof ownOption === "number" ? ownOption : 0}
+                  onOwnSelection={applyOwnSelection}
                   submitted={submitted || answerRevealed}
                   answerRevealed={answerRevealed}
                   playerStates={gameState.playerStates}
@@ -254,6 +298,10 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
                   currentQuestion={gameState.currentQuestion}
                   totalQuestions={totalQuestions}
                   knowledgeQuestion={gameState.question as KnowledgeQuestion}
+                  optionSelected={
+                    typeof ownOption === "string" ? ownOption : ""
+                  }
+                  onOwnSelection={applyOwnSelection}
                   submitted={submitted || answerRevealed}
                   answerRevealed={answerRevealed}
                   playerStates={gameState.playerStates}
