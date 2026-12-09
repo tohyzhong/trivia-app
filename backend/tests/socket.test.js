@@ -24,4 +24,17 @@ describe("socket server", () => {
 
     expect(await joined).toBe("room-1");
   });
+
+  it("keeps serving after a client emits an unknown event without an acknowledgement", async () => {
+    server = await startSocketServer();
+    client = await connectClient(server.url, fixtures.basic.cookie);
+
+    client.emit("pingCheck");
+
+    const joined = waitFor(client, "lobbyJoined");
+    client.emit("joinLobby", "room-1");
+    expect(await joined).toBe("room-1");
+    const second = await connectClient(server.url, fixtures.admin.cookie);
+    second.close();
+  });
 });

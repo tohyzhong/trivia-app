@@ -2,6 +2,11 @@ import { Server } from "socket.io";
 import cookie from "cookie";
 import jwt from "jsonwebtoken";
 
+// A rejected promise must not stop live games; an uncaught exception still crashes so the host restarts the process.
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled rejection:", reason);
+});
+
 let io;
 const userSocketMap = new Map();
 
@@ -74,10 +79,6 @@ export function initSocket(server) {
     socket.on("leaveLobby", (lobbyId) => {
       socket.leave(lobbyId);
       console.log(`User ${socket.id} left lobby ${lobbyId}`);
-    });
-
-    socket.on("pingCheck", (func) => {
-      func();
     });
   });
 
