@@ -30,10 +30,10 @@
   },
   "routes/profile.js": {
     "complexity": {
-      "count": 4
+      "count": 2
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "routes/question.js": {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import Lobby from "../models/Lobby.js";
+import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
-import { createUser } from "./helpers/users.js";
+import { createUser, fixtures } from "./helpers/users.js";
 
 const ADMIN = "therizzquiz@gmail.com";
 const MARKUP =
@@ -98,5 +100,81 @@ describe("a mail failure after a database write", () => {
     });
 
     expect(res.body.mailSent).toBe(true);
+  });
+
+  it("answers 200 and keeps the report when the report mail fails", async () => {
+    const target = await createUser();
+    mail.rejectNext();
+
+    const res = await request
+      .post("/api/profile/report")
+      .set("Cookie", fixtures.basic.cookie)
+      .send({
+        reported: target.username,
+        source: "profile",
+        reasons: ["Spam"]
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.mailSent).toBe(false);
+    const profile = await Profile.findOne({ username: target.username });
+    expect(profile.reports[fixtures.basic.username]).toEqual(["Spam"]);
+  });
+
+  it.each(["ban", "chatban"])(
+    "answers 200 and keeps the %s when its mail fails",
+    async (route) => {
+      const target = await createUser();
+      mail.rejectNext();
+
+      const res = await request
+        .post(`/api/profile/${route}`)
+        .set("Cookie", fixtures.admin.cookie)
+        .send({ bannedUser: target.username, reason: "Spam", unban: false });
+
+      expect(res.status).toBe(200);
+      expect(res.body.mailSent).toBe(false);
+      const field = route === "ban" ? "gameBan" : "chatBan";
+      expect((await User.findById(target.id))[field]).toBe(true);
+    }
+  );
+});
+
+describe("account moderation mail content", () => {
+  it("escapes the reason in the ban notice and the ban record", async () => {
+    const target = await createUser();
+
+    await request
+      .post("/api/profile/ban")
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ bannedUser: target.username, reason: MARKUP, unban: false });
+
+    expect(mail.sent).toHaveLength(2);
+    for (const { html } of mail.sent) expectInert(html);
+  });
+
+  it("escapes the chat history in the report mail", async () => {
+    const target = await createUser();
+    await Lobby.create({
+      lobbyId: "chat-lobby",
+      host: target.username,
+      gameType: "versus-classic",
+      chatMessages: [
+        { sender: target.username, message: MARKUP, timestamp: new Date() }
+      ]
+    });
+
+    await request
+      .post("/api/profile/report")
+      .set("Cookie", fixtures.basic.cookie)
+      .send({
+        reported: target.username,
+        source: "lobby",
+        lobbyId: "chat-lobby",
+        reasons: ["Spam"]
+      });
+
+    expect(mail.sent).toHaveLength(2);
+    for (const { html } of mail.sent) expectInert(html);
   });
 });

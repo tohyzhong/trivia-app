@@ -2,9 +2,20 @@ import nodemailer from "nodemailer";
 import { describe, expect, it } from "vitest";
 import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
-import { createUser } from "./helpers/users.js";
+import { createUser, fixtures } from "./helpers/users.js";
 
 const ADMIN = "therizzquiz@gmail.com";
+
+const report = (cookie, body) =>
+  request
+    .post("/api/profile/report")
+    .set("Cookie", cookie)
+    .send({
+      reported: "someone",
+      source: "profile",
+      reasons: ["Spam"],
+      ...body
+    });
 
 describe("copies to an account's own address", () => {
   it("sends a contact copy only when the account is verified", async () => {
@@ -25,6 +36,66 @@ describe("copies to an account's own address", () => {
 
     expect(res.status).toBe(200);
     expect(mail.sent.map((message) => message.to)).toEqual([ADMIN]);
+  });
+
+  it("sends a report confirmation only when the reporter is verified", async () => {
+    await createUser({ username: "someone" });
+    const unverified = await createUser({
+      email: "typed@example.com",
+      verified: false
+    });
+
+    const res = await report(unverified.cookie, {});
+
+    expect(res.status).toBe(200);
+    expect(mail.sent.map((message) => message.to)).toEqual([ADMIN]);
+  });
+
+  it("sends the report confirmation to a verified reporter", async () => {
+    await createUser({ username: "someone" });
+
+    await report(fixtures.basic.cookie, {});
+
+    expect(mail.sent.map((message) => message.to).sort()).toEqual(
+      [ADMIN, fixtures.basic.email].sort()
+    );
+  });
+});
+
+describe("report body", () => {
+  it.each([
+    ["an unknown reason", { reasons: ["Not a reason"] }],
+    ["no reasons", { reasons: [] }],
+    ["a reason that is not text", { reasons: [{ $ne: 1 }] }],
+    ["a repeated reason list", { reasons: Array(5).fill("Spam") }],
+    ["an unknown source", { source: "elsewhere" }],
+    ["an oversized lobby id", { source: "lobby", lobbyId: "x".repeat(500) }],
+    ["an oversized username", { reported: "x".repeat(500) }],
+    ["an extra field", { to: "victim@example.com" }]
+  ])("answers 400 and sends nothing for %s", async (_label, body) => {
+    await createUser({ username: "someone" });
+
+    const res = await report(fixtures.basic.cookie, body);
+
+    expect(res.status).toBe(400);
+    expect(mail.sent).toHaveLength(0);
+  });
+
+  it("accepts every reason the report form offers", async () => {
+    await createUser({ username: "someone" });
+
+    const res = await report(fixtures.basic.cookie, {
+      source: "lobby",
+      lobbyId: null,
+      reasons: [
+        "Inappropriate Username",
+        "Cheating",
+        "Harassment or Abusive Communications",
+        "Spam"
+      ]
+    });
+
+    expect(res.status).toBe(200);
   });
 });
 
@@ -56,5 +127,18 @@ describe("header injection", () => {
     const headers = await headersOf(mail.sent[0]);
     expect(headers).not.toMatch(/^Bcc:/im);
     expect(headers).toContain("Subject:");
+  });
+
+  it("keeps a reported username on one header line", async () => {
+    await createUser({ username: `bad${"\r\n"}Bcc: v@victim` });
+
+    const res = await report(fixtures.basic.cookie, {
+      reported: `bad${"\r\n"}Bcc: v@victim`
+    });
+
+    expect(res.status).toBe(200);
+    expect(mail.sent.length).toBeGreaterThan(0);
+    for (const message of mail.sent)
+      expect(await headersOf(message)).not.toMatch(/^Bcc:/im);
   });
 });
