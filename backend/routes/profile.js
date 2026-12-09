@@ -1,5 +1,4 @@
 import express from "express";
-import jwt from "jsonwebtoken";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import authenticate from "./authMiddleware.js";
@@ -229,29 +228,6 @@ router.get("/:username", authenticate, async (req, res) => {
       profile.leaderboardStats?.classic?.overall?.overall ?? {};
     const knowledgeStats =
       profile.leaderboardStats?.knowledge?.overall?.overall ?? {};
-
-    if (profile.username === req.user.username) {
-      const newToken = jwt.sign(
-        {
-          id: profile._id,
-          username: profile.username,
-          email: profile.email,
-          role: profile.role,
-          verified: profile.verified,
-          chatBan: profile.chatBan,
-          gameBan: profile.gameBan
-        },
-        process.env.JWT_SECRET,
-        { expiresIn: "24h" }
-      );
-
-      res.cookie("token", newToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        expires: new Date(Date.now() + 24 * 60 * 60 * 1000)
-      });
-    }
 
     return res.status(200).json({
       _id: profile._id,

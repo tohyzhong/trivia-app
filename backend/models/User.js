@@ -16,7 +16,9 @@ const UserSchema = new mongoose.Schema({
     enum: ["user", "admin", "superadmin"],
     required: true,
     default: "user"
-  }
+  },
+  // Raised to sign the account out everywhere: session cookies carry the value they were issued with.
+  tokenVersion: { type: Number, default: 0 }
 });
 
 const User = mongoose.model("User", UserSchema);

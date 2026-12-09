@@ -1,9 +1,4 @@
 {
-  "routes/auth.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "routes/friend.js": {
     "max-lines-per-function": {
       "count": 1
@@ -57,16 +52,13 @@
       "count": 1
     },
     "max-depth": {
-      "count": 5
-    },
-    "max-lines-per-function": {
       "count": 2
     },
-    "no-case-declarations": {
-      "count": 3
-    },
-    "no-unused-vars": {
+    "max-lines-per-function": {
       "count": 1
+    },
+    "no-case-declarations": {
+      "count": 2
     }
   },
   "server.js": {

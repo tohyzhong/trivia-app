@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import User from "../models/User.js";
+import { mail, tokenFromMail } from "./helpers/fakes.js";
+import { request } from "./helpers/testApp.js";
+import { createLobby } from "./helpers/lobbyBuilder.js";
+import { createUser, fixtures, loginAs } from "./helpers/users.js";
+
+const whoAmI = (cookie) =>
+  request.get("/api/auth/verify-token").set("Cookie", cookie);
+
+const ban = (cookie, bannedUser) =>
+  request
+    .post("/api/profile/ban")
+    .set("Cookie", cookie)
+    .send({ bannedUser, reason: "test", unban: false });
+
+const isGameBanned = async (username) =>
+  (await User.findOne({ username })).gameBan;
+
+const mailedToken = (address) => tokenFromMail(mail.to(address).at(-1));
+
+async function loggedIn(options) {
+  const account = await createUser(options);
+  return { ...account, cookie: await loginAs(request, account) };
+}
+
+describe("role and email come from the database, not the cookie", () => {
+  it("reads the role from the database, so a demoted admin is refused at once", async () => {
+    const admin = await loggedIn({ role: "admin" });
+    const target = await createUser();
+    expect((await ban(admin.cookie, target.username)).status).toBe(200);
+    await User.updateOne({ _id: admin.id }, { role: "user" });
+    await User.updateOne({ username: target.username }, { gameBan: false });
+
+    const res = await ban(admin.cookie, target.username);
+
+    expect(res.status).toBe(403);
+    expect(await isGameBanned(target.username)).toBe(false);
+  });
+});
+
+describe("accounts stored before the session fields existed", () => {
+  it("accepts a legacy account that has no token version yet", async () => {
+    const legacy = await createUser();
+    await User.collection.updateOne(
+      { _id: legacy.user._id },
+      { $unset: { tokenVersion: "" } }
+    );
+    const cookie = await loginAs(request, legacy);
+
+    expect((await whoAmI(cookie)).status).toBe(200);
+  });
+
+  it("treats an account stored without a role as a plain user", async () => {
+    const legacy = await createUser();
+    const target = await createUser();
+    await User.collection.updateOne(
+      { _id: legacy.user._id },
+      { $unset: { role: "" } }
+    );
+    const cookie = await loginAs(request, legacy);
+
+    const res = await ban(cookie, target.username);
+
+    expect(res.status).toBe(403);
+    expect(await isGameBanned(target.username)).toBe(false);
+  });
+});
+
+describe("a signed link is not a session", () => {
+  it.each([
+    [
+      "password reset",
+      async (user) => {
+        await request
+          .post("/api/auth/forgotpassword")
+          .send({ email: user.email });
+        return mailedToken(user.email);
+      }
+    ],
+    [
+      "email verification",
+      async (user) => {
+        await User.updateOne({ _id: user.id }, { verified: false });
+        await request
+          .post("/api/auth/send-verification-email")
+          .send({ username: user.username });
+        return mailedToken(user.email);
+      }
+    ]
+  ])("refuses a %s token sent as the session cookie", async (_, mailLink) => {
+    const attacker = await createUser();
+    const token = await mailLink(attacker);
+
+    expect((await whoAmI(`token=${token}`)).status).toBe(401);
+    const res = await ban(`token=${token}`, fixtures.superadmin.username);
+    expect(res.status).toBe(401);
+    expect(await isGameBanned(fixtures.superadmin.username)).toBe(false);
+  });
+});
+
+describe("a chat ban follows the account, not the cookie", () => {
+  it("applies and lifts at once without the player signing in again", async () => {
+    const lobby = await createLobby({ members: 2 });
+    const [player] = lobby.players;
+    const chat = () =>
+      request
+        .post(`/api/lobby/chat/${lobby.lobbyId}`)
+        .set("Cookie", player.cookie)
+        .send({ message: "hello" });
+    expect((await chat()).status).toBe(200);
+
+    await User.updateOne({ username: player.username }, { chatBan: true });
+    const banned = await chat();
+    await User.updateOne({ username: player.username }, { chatBan: false });
+    const lifted = await chat();
+
+    expect(banned.status).toBe(403);
+    expect(banned.body.message).toBe("User is chat banned.");
+    expect(lifted.status).toBe(200);
+  });
+});

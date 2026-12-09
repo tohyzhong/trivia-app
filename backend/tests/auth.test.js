@@ -152,6 +152,23 @@ describe("Authentication: Login/Logout", () => {
     expect(res.status).toBe(401);
   });
 
+  it.each([
+    [
+      "an operator object as username",
+      { username: { $ne: "" }, password: "x" }
+    ],
+    ["a number as password", { username: "testuser", password: 12345678 }],
+    ["an object as password", { username: "testuser", password: { a: 1 } }],
+    ["an array as username", { username: ["testuser"], password: "x" }],
+    ["no password", { username: "testuser" }],
+    ["an unexpected extra field", { username: "testuser", password: "x", a: 1 }]
+  ])("refuses a login with %s and sets no cookie", async (_, body) => {
+    await createUser({ username: "testuser" });
+    const res = await request.post("/api/auth/login").send(body);
+    expect(res.status).toBe(400);
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+
   it("clears cookies on logout", async () => {
     const res = await request.post("/api/auth/logout");
     const cookies = res.headers["set-cookie"];

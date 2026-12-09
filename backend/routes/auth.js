@@ -5,6 +5,7 @@ import User from "../models/User.js";
 import UsedToken from "../models/UsedToken.js";
 import Profile from "../models/Profile.js";
 import authenticate from "./authMiddleware.js";
+import { clearSession, issueSession } from "../utils/session.js";
 import { schemas, validate } from "../utils/validate.js";
 import sendEmail from "../utils/email.js";
 import {
@@ -38,81 +39,9 @@ router.get("/verify-token", authenticate, (req, res) => {
   });
 });
 
-// Ping every 2 minutes to check if frontend user data matches DB data
-router.get("/ping", authenticate, async (req, res) => {
-  try {
-    const { id, username, role } = req.user;
-
-    const user = await User.findById(id);
-
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    const newToken = jwt.sign(
-      {
-        id,
-        username,
-        email: user.email,
-        verified: user.verified,
-        chatBan: user.chatBan,
-        gameBan: user.gameBan,
-        role: user.role
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: "24h" }
-    );
-
-    res.cookie("token", newToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      expires: new Date(Date.now() + 24 * 60 * 60 * 1000)
-    });
-
-    return res.status(200).json({ roleChanged: role !== user.role });
-  } catch (err) {
-    console.error("Error in /ping:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-});
-
-// Refresh token (frontend calls this if outdated data deteced)
-router.post("/refresh-token", authenticate, async (req, res) => {
-  const token = req.cookies.token;
-  if (!token) return res.status(401).json({ message: "Not authenticated" });
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    const newToken = jwt.sign(
-      {
-        id: user._id,
-        username: user.username,
-        email: user.email,
-        verified: user.verified,
-        chatBan: user.chatBan,
-        gameBan: user.gameBan,
-        role: user.role
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: "24h" }
-    );
-
-    res.cookie("token", newToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      expires: new Date(Date.now() + 24 * 60 * 60 * 1000)
-    });
-
-    res.json({ message: "Token refreshed" });
-  } catch (err) {
-    return res.status(401).json({ message: "Invalid or expired token", err });
-  }
+// The client still polls this; the role is read from the database on every request, so there is nothing left to resync.
+router.get("/ping", (req, res) => {
+  res.status(200).json({ roleChanged: false });
 });
 
 // Register
@@ -191,7 +120,7 @@ router.post(
 );
 
 // Login
-router.post("/login", async (req, res) => {
+router.post("/login", validate({ body: schemas.login }), async (req, res) => {
   const { username, password } = req.body;
   try {
     const user = await User.findOne({ username });
@@ -257,25 +186,7 @@ router.post("/login", async (req, res) => {
     //   ]
     // );
 
-    const token = jwt.sign(
-      {
-        id: user._id,
-        username: user.username,
-        email: user.email,
-        verified: user.verified,
-        chatBan: user.chatBan,
-        gameBan: user.gameBan,
-        role: user.role || "user"
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: "24h" }
-    );
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      expires: new Date(Date.now() + 24 * 60 * 60 * 1000) // 30 minutes (change in authMiddleware.js if modified)
-    });
+    issueSession(res, user);
 
     res.json({
       email: user.email,
@@ -291,11 +202,7 @@ router.post("/login", async (req, res) => {
 
 // Logout
 router.post("/logout", (req, res) => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
-  });
+  clearSession(res);
   res.status(200).json({ message: "Logged out successfully" });
 });
 
@@ -465,42 +372,7 @@ router.get("/verify", async (req, res) => {
       usedAt: new Date()
     });
 
-    const userToken = req.cookies.token;
-
-    if (!userToken) {
-      return res.status(200).json({ message: "User verified successfully!" });
-    }
-
-    try {
-      const decoded = jwt.verify(userToken, process.env.JWT_SECRET);
-
-      if (decoded.username === user.username) {
-        const newToken = jwt.sign(
-          {
-            id: user._id,
-            username: user.username,
-            email: user.email,
-            verified: true,
-            role: user.role,
-            chatBan: user.chatBan,
-            gameBan: user.gameBan
-          },
-          process.env.JWT_SECRET,
-          { expiresIn: "24h" }
-        );
-
-        res.cookie("token", newToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-          expires: new Date(Date.now() + 24 * 60 * 60 * 1000)
-        });
-      }
-
-      return res.status(200).json({ message: "User verified successfully!" });
-    } catch (err) {
-      return res.status(200).json({ message: "User verified successfully!" });
-    }
+    return res.status(200).json({ message: "User verified successfully!" });
   } catch (err) {
     res
       .status(500)

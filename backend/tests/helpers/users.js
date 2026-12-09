@@ -1,9 +1,9 @@
 import "./testEnv.js";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import Profile from "../../models/Profile.js";
 import User from "../../models/User.js";
+import { sessionCookieName, signSession } from "../../utils/session.js";
 
 export const DEFAULT_PASSWORD = "Password1";
 // Cost 4 is bcryptjs' minimum: login still verifies the hash, the suite just stays fast.
@@ -16,22 +16,9 @@ const emptyStats = () => ({
   knowledge: { solo: {}, coop: {}, versus: {}, overall: {} }
 });
 
-/** A session cookie for a user, signed like the login route does. */
-export function cookieFor({
-  _id,
-  username,
-  email,
-  verified = true,
-  chatBan = false,
-  gameBan = false,
-  role = "user"
-}) {
-  const token = jwt.sign(
-    { id: String(_id), username, email, verified, chatBan, gameBan, role },
-    process.env.JWT_SECRET,
-    { expiresIn: "24h" }
-  );
-  return `token=${token}`;
+/** A session cookie for a stored user: the token the login route would issue for them. */
+export function cookieFor({ _id, tokenVersion = 0 }) {
+  return `${sessionCookieName()}=${signSession({ _id, tokenVersion })}`;
 }
 
 /**
@@ -94,7 +81,7 @@ export const fixtures = Object.fromEntries(
         username,
         role,
         email,
-        cookie: cookieFor({ _id: id, username, email, role })
+        cookie: cookieFor({ _id: id })
       }
     ];
   })

@@ -1,6 +1,6 @@
 import { Server } from "socket.io";
 import cookie from "cookie";
-import jwt from "jsonwebtoken";
+import { resolveSession, sessionCookieName } from "./utils/session.js";
 
 // A rejected promise must not stop live games; an uncaught exception still crashes so the host restarts the process.
 process.on("unhandledRejection", (reason) => {
@@ -19,26 +19,26 @@ export function initSocket(server) {
     }
   });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const cookies = socket.handshake.headers.cookie;
     const parsed = cookie.parse(cookies || "");
 
-    const token = parsed["token"];
-    if (!token) return next(new Error("Authentication error"));
-
     try {
-      const user = jwt.verify(token, process.env.JWT_SECRET);
-      socket.user = user;
+      const session = await resolveSession(parsed[sessionCookieName()]);
+      if (!session) return next(new Error("Authentication error"));
+      socket.user = session.user;
       next();
     } catch (err) {
       console.error(err);
-      next(new Error("Invalid token"));
+      next(new Error("Authentication error"));
     }
   });
 
   io.on("connection", (socket) => {
     const username = socket.user?.username;
     if (username) {
+      // Events meant for one player (their own pick) go to this room, whichever lobby they are in.
+      socket.join(`user:${username}`);
       let socketIds = userSocketMap.get(username) || [];
 
       socketIds.push(socket.id);
