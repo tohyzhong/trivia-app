@@ -2,24 +2,23 @@ import express from "express";
 import Profile from "../models/Profile.js";
 import authenticate from "./authMiddleware.js";
 import Stripe from "stripe";
+import {
+  POWERUP_FIELDS,
+  TOP_UP_PRICES,
+  schemas,
+  validate
+} from "../utils/validate.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const router = express.Router();
 
-router.post("/create-checkout-session", authenticate, async (req, res) => {
+const checkoutGuards = [authenticate, validate({ body: schemas.checkout })];
+const powerupGuards = [authenticate, validate({ body: schemas.powerup })];
+
+router.post("/create-checkout-session", checkoutGuards, async (req, res) => {
   const { amount } = req.body;
   const username = req.user.username;
-
-  const topUpOptions = {
-    100: { price: 149 },
-    500: { price: 499 },
-    1000: { price: 799 }
-  };
-
-  if (!topUpOptions[amount]) {
-    return res.status(400).json({ message: "Invalid top-up amount." });
-  }
 
   const session = await stripe.checkout.sessions.create({
     payment_method_types: ["card"],
@@ -30,7 +29,7 @@ router.post("/create-checkout-session", authenticate, async (req, res) => {
           product_data: {
             name: `${amount} Coins Top-up`
           },
-          unit_amount: topUpOptions[amount].price
+          unit_amount: TOP_UP_PRICES.get(amount)
         },
         quantity: 1
       }
@@ -78,21 +77,12 @@ router.post(
   }
 );
 
-router.post("/buy-powerup", authenticate, async (req, res) => {
+router.post("/buy-powerup", powerupGuards, async (req, res) => {
   try {
     const username = req.user.username;
     const { powerupName } = req.body;
 
-    const powerupMap = {
-      "Hint Boost": "hintBoosts",
-      "Add Time": "addTimes",
-      "Double Points": "doublePoints"
-    };
-
-    const powerupField = powerupMap[powerupName];
-    if (!powerupField) {
-      return res.status(400).json({ message: "Invalid power-up." });
-    }
+    const powerupField = POWERUP_FIELDS.get(powerupName);
 
     const updatedProfile = await Profile.findOneAndUpdate(
       {

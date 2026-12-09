@@ -12,11 +12,34 @@ import {
   getKnowledgeQuestionById
 } from "../utils/generatequestions.js";
 import User from "../models/User.js";
+import { POWERUP_FIELDS, schemas, validate } from "../utils/validate.js";
 
 const router = express.Router();
 
+// A question counts unless a moderator rejected it; questions without the field predate moderation.
+// A player's power-ups before any is used.
+const freshPowerups = () => ({
+  "Hint Boost": [],
+  "Add Time": false,
+  "Double Points": false
+});
+
+const notRejected = { approved: { $ne: false } };
+
+const createGuards = [
+  authenticate,
+  validate({ body: schemas.classicLobbyCreate })
+];
+const kickGuards = [authenticate, validate({ body: schemas.kick })];
+const approveGuards = [authenticate, validate({ body: schemas.approve })];
+const sessionPlayerGuards = [
+  authenticate,
+  validate({ body: schemas.sessionPlayer })
+];
+const powerupGuards = [authenticate, validate({ body: schemas.powerup })];
+
 // Create a new Solo lobby
-router.post("/create", authenticate, async (req, res) => {
+router.post("/create", createGuards, async (req, res) => {
   try {
     const gameType = req.body.gameType;
     const username = req.user.username;
@@ -51,6 +74,7 @@ router.post("/create", authenticate, async (req, res) => {
         $lookup: {
           from: "classicquestions",
           pipeline: [
+            { $match: notRejected },
             { $group: { _id: "$category" } },
             { $project: { _id: 0, category: "$_id" } }
           ],
@@ -147,11 +171,7 @@ router.post("/create", authenticate, async (req, res) => {
             selectedOption: gameType.includes("classic") ? 0 : "",
             submitted: false,
             answerHistory: {},
-            powerups: {
-              "Hint Boost": [],
-              "Add Time": false,
-              "Double Points": false
-            }
+            powerups: freshPowerups()
           }
         },
         answerRevealed: false,
@@ -218,6 +238,7 @@ router.get("/check", authenticate, async (req, res) => {
                 $lookup: {
                   from: "classicquestions",
                   pipeline: [
+                    { $match: notRejected },
                     { $group: { _id: "$category" } },
                     { $project: { _id: 0, category: "$_id" } }
                   ],
@@ -364,45 +385,38 @@ router.post("/connect/:lobbyId", authenticate, async (req, res) => {
 });
 
 // Disconnect a player from a Solo lobby (DIFFERENT FROM LEAVING A LOBBY)
-router.post("/disconnect/:lobbyId", authenticate, async (req, res) => {
+router.post("/disconnect/:lobbyId", sessionPlayerGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
-    const { player } = req.body;
     const { username } = req.user;
 
-    if (player === username) {
-      const newChatMessage = {
-        sender: "System",
-        message: `${player} has disconnected.`,
-        timestamp: new Date()
-      };
+    const newChatMessage = {
+      sender: "System",
+      message: `${username} has disconnected.`,
+      timestamp: new Date()
+    };
 
-      const updatedLobby = await Lobby.collection.findOneAndUpdate(
-        { lobbyId, [`players.${username}`]: { $exists: true } },
-        {
-          $push: { chatMessages: newChatMessage },
-          $set: { lastActivity: new Date() }
-        },
-        { returnDocument: "after" }
-      );
+    const updatedLobby = await Lobby.collection.findOneAndUpdate(
+      { lobbyId, [`players.${username}`]: { $exists: true } },
+      {
+        $push: { chatMessages: newChatMessage },
+        $set: { lastActivity: new Date() }
+      },
+      { returnDocument: "after" }
+    );
 
-      if (!updatedLobby) {
-        return res.status(404).json({ message: "Lobby not found." });
-      }
-
-      const socketIO = getSocketIO();
-      socketIO
-        .to(lobbyId)
-        .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
-
-      return res
-        .status(200)
-        .json({ message: "Player disconnected successfully" });
-    } else {
-      return res
-        .status(401)
-        .json({ message: "User unauthorised to disconnect." });
+    if (!updatedLobby) {
+      return res.status(404).json({ message: "Lobby not found." });
     }
+
+    const socketIO = getSocketIO();
+    socketIO
+      .to(lobbyId)
+      .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
+
+    return res
+      .status(200)
+      .json({ message: "Player disconnected successfully" });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Error disconnecting from lobby" });
@@ -493,11 +507,17 @@ router.post("/requestjoin/:lobbyId", authenticate, async (req, res) => {
   }
 });
 
-router.post("/approve/:lobbyId", authenticate, async (req, res) => {
+router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
-    const { usernameToApprove, gameType } = req.body;
+    const { usernameToApprove } = req.body;
     const hostUsername = req.user.username;
+
+    if (!(await Lobby.exists({ lobbyId, host: hostUsername }))) {
+      return res
+        .status(403)
+        .json({ message: "Unauthorized or invalid request." });
+    }
 
     // Check if the user is already in another lobby
     const existingLobby = await Lobby.findOne({
@@ -535,14 +555,16 @@ router.post("/approve/:lobbyId", authenticate, async (req, res) => {
               score: 0,
               correctScore: 0,
               streakBonus: 0,
-              selectedOption: gameType.includes("classic") ? 0 : "",
+              selectedOption: {
+                $cond: [
+                  { $regexMatch: { input: "$gameType", regex: "classic" } },
+                  0,
+                  ""
+                ]
+              },
               submitted: false,
               answerHistory: {},
-              powerups: {
-                "Hint Boost": [],
-                "Add Time": false,
-                "Double Points": false
-              }
+              powerups: freshPowerups()
             },
             lastActivity: new Date(),
             chatMessages: {
@@ -587,7 +609,7 @@ router.post("/approve/:lobbyId", authenticate, async (req, res) => {
   }
 });
 
-router.post("/kick/:lobbyId", authenticate, async (req, res) => {
+router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { usernameToKick, isRejection } = req.body;
@@ -659,106 +681,99 @@ router.post("/kick/:lobbyId", authenticate, async (req, res) => {
   }
 });
 
-router.post("/leave/:lobbyId", authenticate, async (req, res) => {
+router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
-    const { player } = req.body;
     const { username } = req.user;
 
-    if (username === player) {
-      const newChatMessage = {
-        sender: "System",
-        message: `${player} has left.`,
-        timestamp: new Date()
-      };
+    const newChatMessage = {
+      sender: "System",
+      message: `${username} has left.`,
+      timestamp: new Date()
+    };
 
-      const lobby = await Lobby.collection.findOneAndUpdate(
-        { lobbyId, [`players.${username}`]: { $exists: true } },
-        [
-          {
-            $set: {
-              [`players.${username}`]: "$$REMOVE",
-              [`gameState.playerStates.${username}`]: "$$REMOVE",
-              chatMessages: {
-                $concatArrays: ["$chatMessages", [newChatMessage]]
-              },
-              // Randomly assign another host if the host is leaving
-              host: {
-                $cond: [
-                  { $eq: ["$host", username] },
-                  {
-                    $let: {
-                      vars: { remaining: { $objectToArray: "$players" } },
-                      in: {
-                        $cond: [
-                          { $gt: [{ $size: "$$remaining" }, 1] },
-                          {
-                            $arrayElemAt: [
-                              {
-                                $map: {
-                                  input: {
-                                    $filter: {
-                                      input: "$$remaining",
-                                      as: "item",
-                                      cond: { $ne: ["$$item.k", username] }
-                                    }
-                                  },
-                                  as: "item",
-                                  in: "$$item.k"
-                                }
-                              },
-                              {
-                                $floor: {
-                                  $multiply: [
-                                    { $rand: {} },
-                                    { $subtract: [{ $size: "$$remaining" }, 1] }
-                                  ]
-                                }
+    const lobby = await Lobby.collection.findOneAndUpdate(
+      { lobbyId, [`players.${username}`]: { $exists: true } },
+      [
+        {
+          $set: {
+            [`players.${username}`]: "$$REMOVE",
+            [`gameState.playerStates.${username}`]: "$$REMOVE",
+            chatMessages: {
+              $concatArrays: ["$chatMessages", [newChatMessage]]
+            },
+            // Randomly assign another host if the host is leaving
+            host: {
+              $cond: [
+                { $eq: ["$host", username] },
+                {
+                  $let: {
+                    vars: { remaining: { $objectToArray: "$players" } },
+                    in: {
+                      $cond: [
+                        { $gt: [{ $size: "$$remaining" }, 1] },
+                        {
+                          $arrayElemAt: [
+                            {
+                              $map: {
+                                input: {
+                                  $filter: {
+                                    input: "$$remaining",
+                                    as: "item",
+                                    cond: { $ne: ["$$item.k", username] }
+                                  }
+                                },
+                                as: "item",
+                                in: "$$item.k"
                               }
-                            ]
-                          },
-                          null
-                        ]
-                      }
+                            },
+                            {
+                              $floor: {
+                                $multiply: [
+                                  { $rand: {} },
+                                  { $subtract: [{ $size: "$$remaining" }, 1] }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        null
+                      ]
                     }
-                  },
-                  "$host"
-                ]
-              },
-              lastActivity: new Date()
-            }
+                  }
+                },
+                "$host"
+              ]
+            },
+            lastActivity: new Date()
           }
-        ],
-        { returnDocument: "after" }
-      );
+        }
+      ],
+      { returnDocument: "after" }
+    );
 
-      if (!lobby) {
-        return res
-          .status(404)
-          .json({ message: "Lobby not found or player not in lobby." });
-      }
-
-      const socketIO = getSocketIO();
-      socketIO
-        .to(lobbyId)
-        .emit("updateChat", { chatMessages: lobby.chatMessages });
-      socketIO.to(lobbyId).emit("updateUsers", {
-        players: lobby.players,
-        host: lobby.host
-      });
-      socketIO.to(lobbyId).emit("updateState", { gameState: lobby.gameState });
-
-      // Delete lobby if it's empty
-      if (!lobby.players || Object.keys(lobby.players).length === 0) {
-        await Lobby.deleteOne({ lobbyId });
-      }
-
-      return res.status(200).json({ message: "Successfully left lobby." });
-    } else {
+    if (!lobby) {
       return res
-        .status(401)
-        .json({ message: "User unauthorised to leave lobby." });
+        .status(404)
+        .json({ message: "Lobby not found or player not in lobby." });
     }
+
+    const socketIO = getSocketIO();
+    socketIO
+      .to(lobbyId)
+      .emit("updateChat", { chatMessages: lobby.chatMessages });
+    socketIO.to(lobbyId).emit("updateUsers", {
+      players: lobby.players,
+      host: lobby.host
+    });
+    socketIO.to(lobbyId).emit("updateState", { gameState: lobby.gameState });
+
+    // Delete lobby if it's empty
+    if (!lobby.players || Object.keys(lobby.players).length === 0) {
+      await Lobby.deleteOne({ lobbyId });
+    }
+
+    return res.status(200).json({ message: "Successfully left lobby." });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Error leaving lobby" });
@@ -1191,7 +1206,7 @@ router.post("/submit/:lobbyId", authenticate, async (req, res) => {
           .json({ message: "All players submitted. Answer revealed." });
       } else {
         // Co-op
-        const voteDetails = {};
+        const voteDetails = Object.create(null);
         const playerStates = updatedPlayerStates;
         const currentQuestion = lobby.gameState.currentQuestion;
         const correctOption = lobby.gameState.question.correctOption;
@@ -1498,7 +1513,7 @@ router.get("/revealanswer/:lobbyId", authenticate, async (req, res) => {
       return res.status(200).json({ message: "Answer revealed." });
     } else {
       // Co-op logic if not all players submit
-      const voteDetails = {};
+      const voteDetails = Object.create(null);
       const playerStates = { ...lobby.gameState.playerStates };
       const currentQuestion = lobby.gameState.currentQuestion;
       const correctOption = lobby.gameState.question.correctOption;
@@ -1686,7 +1701,7 @@ router.post("/advancelobby/:lobbyId", authenticate, async (req, res) => {
     const player = req.user.username;
     const socketIO = getSocketIO();
 
-    if (!playerStates[player]) {
+    if (!Object.hasOwn(playerStates, player)) {
       return res
         .status(400)
         .json({ message: "Player not found in game state" });
@@ -1766,11 +1781,7 @@ router.post("/advancelobby/:lobbyId", authenticate, async (req, res) => {
           submitted: false,
           answerHistory: {},
           ready: false,
-          powerups: {
-            "Hint Boost": [],
-            "Add Time": false,
-            "Double Points": false
-          }
+          powerups: freshPowerups()
         };
       }
 
@@ -2056,11 +2067,7 @@ router.post("/advancelobby/:lobbyId", authenticate, async (req, res) => {
           selectedOption: lobby.gameType.includes("knowledge") ? "" : 0,
           submitted: false,
           ready: false,
-          powerups: {
-            "Hint Boost": [],
-            "Add Time": false,
-            "Double Points": false
-          }
+          powerups: freshPowerups()
         };
       }
 
@@ -2104,13 +2111,7 @@ router.post("/advancelobby/:lobbyId", authenticate, async (req, res) => {
   }
 });
 
-const powerupMap = {
-  "Hint Boost": "hintBoosts",
-  "Add Time": "addTimes",
-  "Double Points": "doublePoints"
-};
-
-router.post("/use-powerup/:lobbyId", authenticate, async (req, res) => {
+router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
   const { lobbyId } = req.params;
   const { powerupName } = req.body;
   const username = req.user.username;
@@ -2121,8 +2122,7 @@ router.post("/use-powerup/:lobbyId", authenticate, async (req, res) => {
     return res.status(404).json({ message: "Lobby not found." });
   }
 
-  const player = lobby.gameState.playerStates[username];
-  if (!player) {
+  if (!Object.hasOwn(lobby.gameState.playerStates, username)) {
     return res.status(400).json({ message: "Player not in game." });
   }
 
@@ -2163,10 +2163,10 @@ router.post("/use-powerup/:lobbyId", authenticate, async (req, res) => {
   const profile = await Profile.findOneAndUpdate(
     {
       username,
-      [`powerups.${powerupMap[powerupName]}`]: { $gt: 0 }
+      [`powerups.${POWERUP_FIELDS.get(powerupName)}`]: { $gt: 0 }
     },
     {
-      $inc: { [`powerups.${powerupMap[powerupName]}`]: -1 }
+      $inc: { [`powerups.${POWERUP_FIELDS.get(powerupName)}`]: -1 }
     },
     { new: true }
   );

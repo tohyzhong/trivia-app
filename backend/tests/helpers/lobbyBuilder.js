@@ -68,11 +68,14 @@ async function addMember(lobbyId, host, member, gameType) {
 /**
  * Creates a lobby of `type` with `members` logged-in players through the real routes: the first
  * player hosts, the rest request to join and are approved, settings are saved and everyone is ready.
- * Returns the players ({ username, cookie }) and the game actions as calls on the real routes.
+ * `usernames` names the players in order, for tests that depend on the names; the default is
+ * generated names. Returns the players ({ username, cookie }) and the game actions as calls on the
+ * real routes.
  */
 export async function createLobby({
   type = "versus-classic",
   members = 2,
+  usernames,
   settings = {}
 } = {}) {
   const gameSettings = { ...DEFAULT_SETTINGS, ...settings };
@@ -80,14 +83,18 @@ export async function createLobby({
 
   const players = [];
   for (let i = 0; i < members; i++) {
-    const { username } = await createUser();
+    const { username } = await createUser(
+      usernames ? { username: usernames[i] } : undefined
+    );
     players.push({ username, cookie: await loginAs(request, { username }) });
   }
   const [host, ...guests] = players;
 
   const created = expectOk(
     await request
-      .post("/api/lobby/create")
+      .post(
+        `/api/${type.includes("knowledge") ? "knowledgelobby" : "lobby"}/create`
+      )
       .set("Cookie", host.cookie)
       .send({ gameType: type, player: host.username }),
     "create"
@@ -135,7 +142,10 @@ export async function createLobby({
         .send({ user: player.username, option }),
     reveal: (player) =>
       request.get(`/api/lobby/revealanswer/${lobbyId}`).set(as(player)),
-    advance: (player) =>
-      request.post(`/api/lobby/advancelobby/${lobbyId}`).set(as(player))
+    advance: (player, body = {}) =>
+      request
+        .post(`/api/lobby/advancelobby/${lobbyId}`)
+        .set(as(player))
+        .send(body)
   };
 }

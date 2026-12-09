@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import User from "../models/User.js";
+import { schemas } from "../utils/validate.js";
 import { mail } from "./helpers/fakes.js";
+import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
-import { fixtures } from "./helpers/users.js";
+import { createUser, fixtures } from "./helpers/users.js";
 
 const classicQuestion = (category, extra = {}) => ({
   question: `${category} question?`,
@@ -20,6 +22,81 @@ const post = (path, cookie, body) =>
 
 beforeEach(async () => {
   await ClassicQuestion.create(classicQuestion("General", { approved: true }));
+});
+
+describe("usernames that name an existing user", () => {
+  async function versusLobby() {
+    const lobby = await createLobby({ type: "versus-classic", members: 2 });
+    return { lobby, before: await lobby.document() };
+  }
+
+  it.each(["player6.profilePicture", "$a", "a\u0000b", "x".repeat(33)])(
+    "refuses to approve %j and leaves the lobby unchanged",
+    async (usernameToApprove) => {
+      const { lobby, before } = await versusLobby();
+
+      const res = await post(
+        `/api/lobby/approve/${lobby.lobbyId}`,
+        lobby.host.cookie,
+        { usernameToApprove }
+      );
+
+      expect(res.status).toBe(400);
+      expect(await lobby.document()).toEqual(before);
+    }
+  );
+
+  it("refuses to kick a dotted name and leaves the lobby unchanged", async () => {
+    const { lobby, before } = await versusLobby();
+
+    const res = await post(
+      `/api/lobby/kick/${lobby.lobbyId}`,
+      lobby.host.cookie,
+      { usernameToKick: `${lobby.players[1].username}.chatBan` }
+    );
+
+    expect(res.status).toBe(400);
+    expect(await lobby.document()).toEqual(before);
+  });
+
+  it("still kicks a member", async () => {
+    const { lobby } = await versusLobby();
+    const res = await post(
+      `/api/lobby/kick/${lobby.lobbyId}`,
+      lobby.host.cookie,
+      { usernameToKick: lobby.players[1].username, isRejection: false }
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it("tells a non-host the host error, not whether the user is in another lobby", async () => {
+    const { lobby } = await versusLobby();
+    const busy = await createLobby({ type: "solo-classic", members: 1 });
+    const outsider = await createUser();
+
+    const res = await post(
+      `/api/lobby/approve/${lobby.lobbyId}`,
+      outsider.cookie,
+      {
+        usernameToApprove: busy.players[0].username
+      }
+    );
+
+    expect(res.status).toBe(403);
+    expect(res.body.message).toBe("Unauthorized or invalid request.");
+  });
+
+  it("refuses a change-email username that is a field path", async () => {
+    const res = await post(
+      "/api/settings/change-email",
+      fixtures.basic.cookie,
+      {
+        username: "basic.role",
+        newEmail: "fine@example.com"
+      }
+    );
+    expect(res.status).toBe(400);
+  });
 });
 
 describe("reserved usernames", () => {
@@ -89,4 +166,34 @@ describe("email domain", () => {
       expect(mail.sent).toHaveLength(0);
     }
   );
+});
+
+describe("top-up amounts", () => {
+  it.each([100, 500, 1000])("accepts %i coins", (amount) => {
+    expect(schemas.checkout.safeParse({ amount }).success).toBe(true);
+  });
+
+  it.each([0, 250, "100", "constructor"])("rejects %j coins", (amount) => {
+    expect(schemas.checkout.safeParse({ amount }).success).toBe(false);
+  });
+});
+
+describe("profile search", () => {
+  const search = (query) =>
+    request
+      .get("/api/profile/search-profiles")
+      .set("Cookie", fixtures.basic.cookie)
+      .query({ query });
+
+  it("treats the text as plain text", async () => {
+    await createUser({ username: "playerxdot" });
+    expect((await search("(")).status).toBe(200);
+    expect((await search("(")).body).toEqual([]);
+    expect((await search("r.d")).body).toEqual([]);
+    expect((await search("rxd")).body).toHaveLength(1);
+  });
+
+  it("rejects an oversized query", async () => {
+    expect((await search("a".repeat(101))).status).toBe(400);
+  });
 });
