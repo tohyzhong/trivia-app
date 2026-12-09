@@ -1,32 +1,39 @@
 import express from "express";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import Profile from "../models/Profile.js";
 import Friend from "../models/Friend.js";
-import UsedToken from "../models/UsedToken.js";
+import {
+  LINK_USED,
+  passwordTail,
+  replaceEmail,
+  replacePassword,
+  signLink,
+  verifyLink
+} from "../utils/links.js";
+import { serverError } from "../utils/http.js";
 import sendEmail from "../utils/email.js";
 import authenticate from "./authMiddleware.js";
 import { closeUserSockets } from "../utils/revoke.js";
 import { clearSession } from "../utils/session.js";
-import {
-  passwordRules,
-  respondInvalid,
-  schemas,
-  validate
-} from "../utils/validate.js";
+import { schemas, validate } from "../utils/validate.js";
 
 const router = express.Router();
 
-// Helper function to generate a token
-const generateToken = (userId, action, newEmail = null) => {
-  const payload = { userId, action };
-  if (newEmail) {
-    payload.newEmail = newEmail;
-  }
+const verifyActionGuard = validate({ body: schemas.verifyAction });
 
-  return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1h" });
-};
+/**
+ * Deletes the user a delete-account link is bound to. Returns `{ status, body }` for the failure
+ * to send, or the deleted user.
+ */
+async function deleteUser(claims) {
+  const user = await User.findOneAndDelete({
+    _id: claims.sub,
+    email: claims.email
+  });
+  if (!user) return LINK_USED;
+  closeUserSockets(user.username);
+  return user;
+}
 
 // Change Profile Picture
 router.post("/update-profile-picture", authenticate, async (req, res) => {
@@ -48,7 +55,7 @@ router.post("/update-profile-picture", authenticate, async (req, res) => {
 
     res.json({ message: "Profile picture updated successfully", user });
   } catch (err) {
-    res.status(500).json({ error: "Server error", err });
+    serverError(res, err);
   }
 });
 
@@ -63,9 +70,13 @@ router.post("/change-password", authenticate, async (req, res) => {
     const user = await User.findOne({ username });
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    const token = generateToken(user._id, "change-password");
+    const token = signLink(
+      "change-password",
+      { sub: String(user._id), ph: passwordTail(user), email: user.email },
+      "1h"
+    );
 
-    const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=change-password&token=${token}`;
+    const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=change-password#token=${token}`;
     const emailContent = `
       <p>Hi ${username},</p>
       <p>Click <a href="${verificationLink}">here</a> to change your password.</p>
@@ -80,7 +91,7 @@ router.post("/change-password", authenticate, async (req, res) => {
 
     res.json({ message: "Verification email sent to change password" });
   } catch (err) {
-    res.status(500).json({ error: "Server error", err });
+    serverError(res, err);
   }
 });
 
@@ -99,10 +110,19 @@ router.post(
       const user = await User.findOne({ username });
       if (!user) return res.status(404).json({ error: "User not found" });
 
-      const token = generateToken(user._id, "change-email", newEmail);
+      const token = signLink(
+        "change-email",
+        {
+          sub: String(user._id),
+          email: user.email,
+          ph: passwordTail(user),
+          newEmail
+        },
+        "1h"
+      );
 
       // Send verification email to the new email
-      const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?token=${token}`;
+      const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=change-email#token=${token}`;
       const emailContentNew = `
         <p>Hi ${username},</p>
         <p>Click <a href="${verificationLink}">here</a> to verify your new email address.</p>
@@ -130,7 +150,7 @@ router.post(
         message: "Verification email sent to the new email for change"
       });
     } catch (err) {
-      res.status(500).json({ error: "Server error", err });
+      serverError(res, err);
     }
   }
 );
@@ -146,9 +166,13 @@ router.post("/delete-account", authenticate, async (req, res) => {
     const user = await User.findOne({ username });
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    const token = generateToken(user._id, "delete-account");
+    const token = signLink(
+      "delete-account",
+      { sub: String(user._id), email: user.email },
+      "1h"
+    );
 
-    const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=delete-account&token=${token}`;
+    const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=delete-account#token=${token}`;
     const emailContent = `
       <p>Hi ${username},</p>
       <p>Click <a href="${verificationLink}">here</a> to confirm account deletion.</p>
@@ -164,106 +188,60 @@ router.post("/delete-account", authenticate, async (req, res) => {
       message: "Verification email sent to confirm account deletion"
     });
   } catch (err) {
-    res.status(500).json({ error: "Server error", err });
+    serverError(res, err);
   }
 });
 
 // Action Verification (Handling the verification links)
-router.post("/verify-action", async (req, res) => {
-  const { token } = req.body;
+router.post("/verify-action", verifyActionGuard, async (req, res) => {
+  const { token, action, newPassword } = req.body;
+
+  let claims;
+  try {
+    claims = verifyLink(token, action);
+  } catch {
+    return res.status(400).json({ error: "Invalid or expired token" });
+  }
 
   try {
-    const alreadyUsed = await UsedToken.findOne({ token });
-    if (alreadyUsed)
-      return res
-        .status(400)
-        .json({ error: "This token has already been used." });
+    switch (action) {
+      case "change-password": {
+        const failure = await replacePassword(claims, newPassword);
+        if (failure) return res.status(failure.status).json(failure.body);
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const user = await User.findById(decoded.userId);
-    if (!user) return res.status(404).json({ error: "User not found" });
-
-    if (decoded.action === "change-password") {
-      const { newPassword } = req.body;
-      const checked = passwordRules.safeParse(newPassword);
-      if (!checked.success) return respondInvalid(res, checked.error);
-
-      for (const prevPassword of user.previousPasswords) {
-        const isMatch = await bcrypt.compare(newPassword, prevPassword);
-        if (isMatch)
-          return res.status(400).json({
-            errors: [
-              {
-                msg: "Your new password cannot be the same as your last 3 passwords."
-              }
-            ]
-          });
+        clearSession(res);
+        return res
+          .status(200)
+          .json({ message: "Password changed successfully" });
       }
+      case "change-email": {
+        const failure = await replaceEmail(claims);
+        if (failure) return res.status(failure.status).json(failure.body);
 
-      // Save used token to prevent reuse
-      await UsedToken.create({
-        token,
-        usedAt: new Date()
-      });
-
-      const hashedPassword = await bcrypt.hash(newPassword, 10);
-      user.password = hashedPassword;
-
-      user.previousPasswords.push(hashedPassword);
-      if (user.previousPasswords.length > 3) {
-        user.previousPasswords.shift();
+        return res.status(200).json({ message: "Email changed successfully" });
       }
+      case "delete-account": {
+        const user = await deleteUser(claims);
+        if (user.status) return res.status(user.status).json(user.body);
 
-      user.tokenVersion += 1;
-      await user.save();
-      closeUserSockets(user.username);
+        await Promise.all([
+          Profile.findOneAndDelete({ username: user.username }),
+          Friend.deleteMany({
+            $or: [{ from: user.username }, { to: user.username }]
+          })
+        ]);
 
-      clearSession(res);
-
-      res.status(200).json({ message: "Password changed successfully" });
-    } else {
-      // Save used token to prevent reuse
-      await UsedToken.create({
-        token,
-        usedAt: new Date()
-      });
-
-      switch (decoded.action) {
-        case "change-email":
-          const newEmail = decoded.newEmail;
-
-          const emailExists = await User.findOne({ email: newEmail });
-          if (emailExists) {
-            return res.status(400).json({ error: "Email is already in use" });
-          }
-
-          user.email = newEmail;
-          await user.save();
-
-          return res
-            .status(200)
-            .json({ message: "Email changed successfully" });
-        case "delete-account":
-          await Promise.all([
-            User.findByIdAndDelete(decoded.userId),
-            Profile.findOneAndDelete({ username: user.username }),
-            Friend.deleteMany({
-              $or: [{ from: user.username }, { to: user.username }]
-            })
-          ]);
-
-          closeUserSockets(user.username);
-          clearSession(res);
-
-          res.json({ message: "Account deleted successfully" });
-          break;
-        default:
-          return res.status(400).json({ error: "Invalid action" });
+        clearSession(res);
+        return res.json({ message: "Account deleted successfully" });
       }
+      default:
+        return res.status(400).json({ error: "Invalid action" });
     }
   } catch (err) {
-    res.status(400).json({ error: "Invalid or expired token", err });
+    // The unique index on email settles two accounts racing for one address.
+    if (err.code === 11000)
+      return res.status(400).json({ error: "Email is already in use" });
+    return serverError(res, err);
   }
 });
 

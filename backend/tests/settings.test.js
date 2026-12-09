@@ -72,6 +72,7 @@ describe("Settings", () => {
       const newPassword = "NewPassw0rd!!";
       const verifyRes = await request.post("/api/settings/verify-action").send({
         token,
+        action: "change-password",
         newPassword
       });
 
@@ -103,12 +104,14 @@ describe("Settings", () => {
       const token = await emailedChangePasswordToken();
       const firstRes = await request.post("/api/settings/verify-action").send({
         token,
+        action: "change-password",
         newPassword: "NewPassw0rd!!"
       });
       expect(firstRes.status).toBe(200);
 
       const reusedRes = await request.post("/api/settings/verify-action").send({
         token,
+        action: "change-password",
         newPassword: "AnotherNewPassword1!"
       });
 
@@ -121,6 +124,7 @@ describe("Settings", () => {
 
       const verifyRes = await request.post("/api/settings/verify-action").send({
         token,
+        action: "change-password",
         newPassword: user.password
       });
 
@@ -156,11 +160,52 @@ describe("Settings", () => {
 
       const res = await request
         .post("/api/settings/verify-action")
-        .send({ token, newPassword });
+        .send({ token, action: "change-password", newPassword });
 
       expect(res.status).toBe(400);
       expect(res.body.errors[0].msg).toBe(message);
     });
+  });
+
+  describe("Acting for another username", () => {
+    it.each([
+      ["update-profile-picture", { profilePictureUrl: "x.png" }],
+      ["change-password", {}],
+      ["change-email", { newEmail: "newemail@example.com" }],
+      ["delete-account", {}]
+    ])("%s answers 403 and sends no mail", async (route, extra) => {
+      const other = await createUser();
+
+      const res = await request
+        .post(`/api/settings/${route}`)
+        .set("Cookie", user.cookie)
+        .send({ username: other.username, ...extra });
+
+      expect(res.status).toBe(403);
+      expect(res.body.message).toBe("Request Unauthorised.");
+      expect(mail.sent).toHaveLength(0);
+    });
+  });
+
+  describe("Mail delivery failure", () => {
+    it.each([
+      ["change-password", {}],
+      ["change-email", { newEmail: "newemail@example.com" }],
+      ["delete-account", {}]
+    ])(
+      "%s answers a generic 500 without the thrown error",
+      async (route, extra) => {
+        mail.rejectNext();
+
+        const res = await request
+          .post(`/api/settings/${route}`)
+          .set("Cookie", user.cookie)
+          .send({ username: user.username, ...extra });
+
+        expect(res.status).toBe(500);
+        expect(res.body).toEqual({ error: "Server error" });
+      }
+    );
   });
 
   describe("Change Email", () => {
@@ -185,7 +230,7 @@ describe("Settings", () => {
       const verifyRes = await request
         .post("/api/settings/verify-action")
         .set("Cookie", user.cookie)
-        .send({ token });
+        .send({ token, action: "change-email" });
 
       expect(verifyRes.status).toBe(200);
       expect(verifyRes.body.message).toBe("Email changed successfully");
@@ -208,7 +253,7 @@ describe("Settings", () => {
       const verifyRes = await request
         .post("/api/settings/verify-action")
         .set("Cookie", user.cookie)
-        .send({ token });
+        .send({ token, action: "change-email" });
 
       expect(verifyRes.status).toBe(400);
       expect(verifyRes.body.error).toBe("Email is already in use");
@@ -233,7 +278,8 @@ describe("Settings", () => {
       const token = tokenFromMail(mail.to(user.email)[0]);
 
       const res2 = await request.post("/api/settings/verify-action").send({
-        token
+        token,
+        action: "delete-account"
       });
 
       expect(res2.status).toBe(200);

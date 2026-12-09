@@ -19,6 +19,10 @@ const isGameBanned = async (username) =>
 
 const mailedToken = (address) => tokenFromMail(mail.to(address).at(-1));
 
+// A browser keeps the last cookie a response sets and sends it next.
+const cookieAfter = (res, current) =>
+  res.headers["set-cookie"]?.at(-1).split(";")[0] ?? current;
+
 async function loggedIn(options) {
   const account = await createUser(options);
   return { ...account, cookie: await loginAs(request, account) };
@@ -56,6 +60,34 @@ describe("a session ends with the password or the account", () => {
 
     expect((await whoAmI(user.cookie)).status).toBe(401);
   });
+
+  it("does not let the cookie of a deleted account act on a re-registered username", async () => {
+    const original = await loggedIn({ username: "reused1" });
+    await request
+      .post("/api/settings/delete-account")
+      .set("Cookie", original.cookie)
+      .send({ username: original.username });
+    const deleted = await request
+      .post("/api/settings/verify-action")
+      .send({ token: mailedToken(original.email), action: "delete-account" });
+    expect(deleted.status).toBe(200);
+    const signup = await request.post("/api/auth/register").send({
+      email: "victim@example.test",
+      username: "reused1",
+      password: "Victimpass1"
+    });
+    expect(signup.status).toBe(201);
+    mail.reset();
+
+    const takeover = await request
+      .post("/api/settings/change-email")
+      .set("Cookie", original.cookie)
+      .send({ username: "reused1", newEmail: "attacker@example.test" });
+
+    expect(takeover.status).toBe(401);
+    expect(mail.sent).toHaveLength(0);
+    expect((await whoAmI(original.cookie)).status).toBe(401);
+  });
 });
 
 describe("role and email come from the database, not the cookie", () => {
@@ -70,6 +102,28 @@ describe("role and email come from the database, not the cookie", () => {
 
     expect(res.status).toBe(403);
     expect(await isGameBanned(target.username)).toBe(false);
+  });
+
+  it("keeps the role after the player changes their email", async () => {
+    const player = await loggedIn();
+    const target = await createUser();
+    const newEmail = "changed@example.test";
+    await request
+      .post("/api/settings/change-email")
+      .set("Cookie", player.cookie)
+      .send({ username: player.username, newEmail });
+    const verify = await request
+      .post("/api/settings/verify-action")
+      .set("Cookie", player.cookie)
+      .send({ token: mailedToken(newEmail), action: "change-email" });
+    expect(verify.status).toBe(200);
+    const cookie = cookieAfter(verify, player.cookie);
+
+    const res = await ban(cookie, target.username);
+
+    expect(res.status).toBe(403);
+    expect(await isGameBanned(target.username)).toBe(false);
+    expect((await whoAmI(cookie)).body.email).toBe(newEmail);
   });
 });
 

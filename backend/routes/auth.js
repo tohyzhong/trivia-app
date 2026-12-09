@@ -1,11 +1,17 @@
 import express from "express";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import User from "../models/User.js";
-import UsedToken from "../models/UsedToken.js";
 import Profile from "../models/Profile.js";
 import authenticate from "./authMiddleware.js";
-import { closeUserSockets } from "../utils/revoke.js";
+import {
+  LINK_USED,
+  passwordTail,
+  replacePassword,
+  signLink,
+  userOfPasswordLink,
+  verifyLink
+} from "../utils/links.js";
+import { serverError } from "../utils/http.js";
 import { clearSession, issueSession } from "../utils/session.js";
 import { schemas, validate } from "../utils/validate.js";
 import sendEmail from "../utils/email.js";
@@ -115,7 +121,7 @@ router.post(
         });
       }
 
-      res.status(500).json({ error: err.message });
+      serverError(res, err);
     }
   }
 );
@@ -197,7 +203,7 @@ router.post("/login", validate({ body: schemas.login }), async (req, res) => {
       gameBan: user.gameBan
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -217,15 +223,12 @@ router.post("/forgotpassword", forgotGuards, async (req, res) => {
         .status(404)
         .json({ error: "No user found with that email address." });
     } else {
-      const token = jwt.sign(
-        {
-          email: email,
-          purpose: "passwordReset"
-        },
-        process.env.JWT_SECRET,
-        { expiresIn: "10m" }
+      const token = signLink(
+        "reset",
+        { sub: String(user._id), ph: passwordTail(user), email: user.email },
+        "10m"
       );
-      const link = `${process.env.FRONTEND_URL}/auth/forgotpassword?token=${token}`;
+      const link = `${process.env.FRONTEND_URL}/auth/forgotpassword#token=${token}`;
 
       const emailContent = `
         <p>Hello ${user.username},</p>
@@ -241,34 +244,26 @@ router.post("/forgotpassword", forgotGuards, async (req, res) => {
         .json({ message: "Password reset link sent to your email." });
     }
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    return serverError(res, err);
   }
 });
 
 // Verify Password Reset Token
-router.post("/verifyreset", async (req, res) => {
-  const { token } = req.body;
-
-  // Check if token has been used before
-  const usedToken = await UsedToken.findOne({ token });
-  if (usedToken) {
-    return res
-      .status(400)
-      .json({ message: "This token has already been used." });
-  }
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const { email, purpose } = decoded;
-    if (purpose !== "passwordReset") {
-      return res.status(400).json({ error: "Invalid token purpose" });
-    } else {
-      return res.status(200).json({ email });
+router.post(
+  "/verifyreset",
+  validate({ body: schemas.linkToken }),
+  async (req, res) => {
+    try {
+      const user = await userOfPasswordLink(
+        verifyLink(req.body.token, "reset")
+      );
+      if (!user) return res.status(LINK_USED.status).json(LINK_USED.body);
+      return res.status(200).json({ email: user.email });
+    } catch {
+      return res.status(400).json({ error: "Invalid or expired token" });
     }
-  } catch (err) {
-    return res.status(400).json({ error: "Invalid or expired token", err });
   }
-});
+);
 
 // Reset password
 router.post(
@@ -277,54 +272,20 @@ router.post(
   async (req, res) => {
     const { token, password } = req.body;
 
+    let claims;
     try {
-      const alreadyUsed = await UsedToken.findOne({ token });
-      if (alreadyUsed)
-        return res
-          .status(400)
-          .json({ error: "This token has already been used." });
+      claims = verifyLink(token, "reset");
+    } catch {
+      return res.status(400).json({ error: "Invalid or expired token." });
+    }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const { email, purpose } = decoded;
-      if (purpose !== "passwordReset")
-        return res.status(400).json({ error: "Invalid token purpose." });
-
-      const user = await User.findOne({ email });
-      if (!user) return res.status(404).json({ error: "User not found." });
-
-      // Check if password has been used before
-      for (const prevPassword of user.previousPasswords) {
-        const isMatch = await bcrypt.compare(password, prevPassword);
-        if (isMatch)
-          return res.status(400).json({
-            errors: [
-              {
-                msg: "Your new password cannot be the same as your last 3 passwords."
-              }
-            ]
-          });
-      }
-
-      // Save used token to prevent reuse
-      await UsedToken.create({
-        token,
-        usedAt: new Date()
-      });
-
-      const hashedPassword = await bcrypt.hash(password, 10);
-      user.password = hashedPassword;
-      user.previousPasswords.push(hashedPassword);
-      if (user.previousPasswords.length > 3) {
-        user.previousPasswords.shift();
-      }
-
-      user.tokenVersion += 1;
-      await user.save();
-      closeUserSockets(user.username);
+    try {
+      const failure = await replacePassword(claims, password);
+      if (failure) return res.status(failure.status).json(failure.body);
       clearSession(res);
       return res.status(200).json({ message: "Password reset successfully." });
     } catch (err) {
-      return res.status(400).json({ error: "Invalid or expired token.", err });
+      return serverError(res, err);
     }
   }
 );
@@ -337,52 +298,35 @@ router.post("/send-verification-email", verifyMailGuards, async (req, res) => {
     await emailVerificationToken(username, req, res);
     res.status(200).json({ message: "Verification email sent successfully" });
   } catch (err) {
-    console.error("Error sending verification email:", err);
-    res.status(500).json({
-      message: "Error sending verification email",
-      error: err.message
-    });
+    serverError(res, err, "Error sending verification email");
   }
 });
 
 // Email Verification API
-router.get("/verify", async (req, res) => {
-  const { token } = req.query;
-
-  // Check if token has been used before
-  const usedToken = await UsedToken.findOne({ token });
-  if (usedToken) {
-    return res
-      .status(400)
-      .json({ message: "This token has already been used." });
-  }
-
-  try {
-    const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
-
-    const { userId } = decodedToken;
-    const user = await User.findById(userId);
-
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
+router.post(
+  "/verify",
+  validate({ body: schemas.linkToken }),
+  async (req, res) => {
+    let claims;
+    try {
+      claims = verifyLink(req.body.token, "verify");
+    } catch {
+      return res.status(400).json({ error: "Invalid or expired token" });
     }
 
-    user.verified = true;
-    await user.save();
+    try {
+      const verified = await User.findOneAndUpdate(
+        { _id: claims.sub, email: claims.email, verified: false },
+        { $set: { verified: true } }
+      );
+      if (!verified) return res.status(LINK_USED.status).json(LINK_USED.body);
 
-    // Save used token to prevent reuse
-    await UsedToken.create({
-      token,
-      usedAt: new Date()
-    });
-
-    return res.status(200).json({ message: "User verified successfully!" });
-  } catch (err) {
-    res
-      .status(500)
-      .json({ message: "Error verifying token", error: err.message });
+      return res.status(200).json({ message: "User verified successfully!" });
+    } catch (err) {
+      serverError(res, err, "Error verifying token");
+    }
   }
-});
+);
 
 // Helper function to send email verification token
 const emailVerificationToken = async (username, _req, _res) => {
@@ -396,11 +340,13 @@ const emailVerificationToken = async (username, _req, _res) => {
     throw new Error("User is already verified");
   }
 
-  const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
-    expiresIn: "1h"
-  });
+  const token = signLink(
+    "verify",
+    { sub: String(user._id), email: user.email },
+    "1h"
+  );
 
-  const verificationUrl = `${process.env.FRONTEND_URL}/settings/verify-action?action=verify&token=${token}`;
+  const verificationUrl = `${process.env.FRONTEND_URL}/settings/verify-action?action=verify#token=${token}`;
   const emailContent = `
     <p>Hello ${user.username},</p>
     <p>To verify your email address, click the link below:</p>

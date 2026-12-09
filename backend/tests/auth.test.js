@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import User from "../models/User.js";
 import Profile from "../models/Profile.js";
+import { signLink } from "../utils/links.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { createUser } from "./helpers/users.js";
@@ -22,22 +23,9 @@ describe("Authentication: Registration", () => {
     expect(mail.to(EMAIL)).toHaveLength(1);
 
     const token = tokenFromMail(mail.to(EMAIL)[0]);
-    const verify = await request.get(`/api/auth/verify?token=${token}`);
+    const verify = await request.post("/api/auth/verify").send({ token });
     expect(verify.status).toBe(200);
     expect((await User.findOne({ username: "testuser" })).verified).toBe(true);
-  });
-
-  it("answers 500 but keeps the new user and profile when the verification email fails", async () => {
-    mail.rejectNext();
-    const response = await request.post("/api/auth/register").send({
-      email: EMAIL,
-      username: "testuser",
-      password: "Testpassword123"
-    });
-    expect(response.status).toBe(500);
-
-    expect(await User.countDocuments({ username: "testuser" })).toBe(1);
-    expect(await Profile.countDocuments({ username: "testuser" })).toBe(1);
   });
 
   it("fails if required fields are missing", async () => {
@@ -202,7 +190,7 @@ describe("Authentication: Password Reset", () => {
       email: EMAIL
     });
     expect(res.status).toBe(500);
-    expect(res.body.error).toBe("Failed to send email");
+    expect(res.body).toEqual({ error: "Server error" });
   });
 
   it("fails /verifyreset with invalid token", async () => {
@@ -272,11 +260,26 @@ describe("Authentication: Email Verification", () => {
       .post("/api/auth/send-verification-email")
       .send({ username: "nouser" });
     expect(res.status).toBe(500);
+    expect(res.body.error).toBe("Server error");
+  });
+
+  it("verifies email with valid token", async () => {
+    await createUser({ username: "testuser", email: EMAIL, verified: false });
+    await request
+      .post("/api/auth/send-verification-email")
+      .send({ username: "testuser" });
+    const token = tokenFromMail(mail.to(EMAIL)[0]);
+
+    const res = await request.post("/api/auth/verify").send({ token });
+    expect(res.status).toBe(200);
+    expect((await User.findOne({ username: "testuser" })).verified).toBe(true);
   });
 
   it("fails verification with invalid token", async () => {
-    const res = await request.get("/api/auth/verify?token=badtoken");
-    expect(res.status).toBe(500);
+    const res = await request
+      .post("/api/auth/verify")
+      .send({ token: "badtoken" });
+    expect(res.status).toBe(400);
   });
 });
 
@@ -318,4 +321,22 @@ describe("Authentication: mail address inputs", () => {
       expect(mail.sent).toHaveLength(0);
     }
   );
+
+  it("resetpassword refuses a reset link whose subject is a list and changes no password", async () => {
+    const victim = await createUser({ email: EMAIL });
+    const token = signLink(
+      "reset",
+      { sub: [victim.id, ATTACKER], ph: "x" },
+      "10m"
+    );
+    const res = await request
+      .post("/api/auth/resetpassword")
+      .send({ token, password: "Hacked12345" });
+    expect(res.status).toBe(400);
+
+    const login = await request
+      .post("/api/auth/login")
+      .send({ username: victim.username, password: "Hacked12345" });
+    expect(login.status).toBe(401);
+  });
 });

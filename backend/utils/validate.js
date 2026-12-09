@@ -141,6 +141,16 @@ export const schemas = {
   forgotPassword: z.strictObject({ email: z.string().min(1).max(254) }),
   sendVerification: z.strictObject({ username: z.string().min(1).max(32) }),
   resetPassword: z.strictObject({ token, password: passwordRules }),
+  linkToken: z.strictObject({ token }),
+  verifyAction: z.discriminatedUnion("action", [
+    z.strictObject({
+      action: z.literal("change-password"),
+      token,
+      newPassword: passwordRules
+    }),
+    z.strictObject({ action: z.literal("change-email"), token }),
+    z.strictObject({ action: z.literal("delete-account"), token })
+  ]),
   changeEmail: z.strictObject({
     username: existingUsername,
     newEmail: email("Invalid email format.")

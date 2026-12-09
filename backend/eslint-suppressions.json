@@ -48,17 +48,8 @@
     }
   },
   "routes/settings.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-case-declarations": {
-      "count": 2
     }
   },
   "server.js": {
