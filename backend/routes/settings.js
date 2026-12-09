@@ -20,9 +20,16 @@ const router = express.Router();
 
 const verifyActionGuard = validate({ body: schemas.verifyAction });
 
+const LAST_SUPERADMIN = {
+  status: 409,
+  body: { message: "The last superadmin cannot be deleted" }
+};
+
 /**
- * Deletes the user a delete-account link is bound to. Returns `{ status, body }` for the failure
- * to send, or the deleted user.
+ * Deletes the user a delete-account link is bound to. Deletes first, then looks: two concurrent
+ * deletions of the last superadmins cannot both pass a check made beforehand, and the one that
+ * finds none left puts its account back. Returns `{ status, body }` for the failure to send, or
+ * the deleted user.
  */
 async function deleteUser(claims) {
   const user = await User.findOneAndDelete({
@@ -30,6 +37,13 @@ async function deleteUser(claims) {
     email: claims.email
   });
   if (!user) return LINK_USED;
+  if (
+    user.role === "superadmin" &&
+    !(await User.exists({ role: "superadmin" }))
+  ) {
+    await User.create(user.toObject());
+    return LAST_SUPERADMIN;
+  }
   closeUserSockets(user.username);
   return user;
 }
