@@ -14,6 +14,9 @@ import { setError } from "./redux/errorSlice";
 import { logout } from "./redux/userSlice";
 import socket from "./socket";
 
+// Wait before connecting again after the server could not check the session.
+const SESSION_CHECK_RETRY = 5000;
+
 const HomePage = lazy(() => import("./components/homepage/HomePage"));
 const GameRoutes = lazy(() => import("./components/game/GameRoutes"));
 const LeaderboardRoutes = lazy(
@@ -124,14 +127,21 @@ function App() {
     return () => clearInterval(interval);
   }, [signedIn, endSession]);
 
-  // The socket refuses a session the server no longer accepts and then stops retrying.
+  // The socket refuses a session the server no longer accepts and then stops retrying. A session
+  // check that failed on the server says nothing about the session, so it is tried again.
   useEffect(() => {
     if (!signedIn) return;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const handleConnectError = (err: Error) => {
       if (err.message === "Authentication error") endSession();
+      if (err.message === "Session check failed") {
+        clearTimeout(retry);
+        retry = setTimeout(() => socket.connect(), SESSION_CHECK_RETRY);
+      }
     };
     socket.on("connect_error", handleConnectError);
     return () => {
+      clearTimeout(retry);
       socket.off("connect_error", handleConnectError);
     };
   }, [signedIn, endSession]);

@@ -9,7 +9,7 @@ import store from "../src/redux/store";
 import { logout, setUser } from "../src/redux/userSlice";
 
 const { socket } = vi.hoisted(() => ({
-  socket: { on: vi.fn(), off: vi.fn() }
+  socket: { on: vi.fn(), off: vi.fn(), connect: vi.fn() }
 }));
 
 vi.mock("../src/socket", () => ({ default: socket }));
@@ -75,6 +75,7 @@ const SIGN_IN_PAGE = "/auth/login?error=login_required";
 beforeEach(() => {
   socket.on.mockClear();
   socket.off.mockClear();
+  socket.connect.mockClear();
   store.dispatch(logout());
 });
 
@@ -122,6 +123,20 @@ describe("a session that ended", () => {
       expect(screen.getByTestId("location")).toHaveTextContent(SIGN_IN_PAGE)
     );
     expect(store.getState().user.username).toBeFalsy();
+  });
+
+  it("keeps the player signed in and connects again when the server could not check the session", async () => {
+    signIn();
+    await renderOnAboutPage();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    act(() => connectErrorHandler()(new Error("Session check failed")));
+    expect(socket.connect).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+    expect(store.getState().user.username).toBe("player1");
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/about$/);
   });
 
   it("ignores other socket connection errors", async () => {

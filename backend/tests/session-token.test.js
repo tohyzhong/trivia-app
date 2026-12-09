@@ -356,4 +356,15 @@ describe("the socket handshake", () => {
   it("rejects a connection without a cookie", async () => {
     expect(await handshakeError("")).toBe("Authentication error");
   });
+
+  it("answers a failed account lookup with a retryable error, not a rejected session", async () => {
+    const lookup = vi.spyOn(User, "findById").mockImplementationOnce(() => {
+      throw new Error("database unavailable");
+    });
+
+    expect(await handshakeError(fixtures.basic.cookie)).toBe(
+      "Session check failed"
+    );
+    lookup.mockRestore();
+  });
 });

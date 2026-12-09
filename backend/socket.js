@@ -29,8 +29,9 @@ export function initSocket(server) {
       socket.user = session.user;
       next();
     } catch (err) {
+      // The session may be fine: the client retries instead of signing the player out.
       console.error(err);
-      next(new Error("Authentication error"));
+      next(new Error("Session check failed"));
     }
   });
 
