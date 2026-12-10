@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { screen, waitFor, fireEvent, act } from "@testing-library/react";
 import { setError } from "../../src/redux/errorSlice";
 import {
   callsTo,
   failure,
   json,
+  mockKnowledgeQuestions,
   openQueue,
   queueOf,
   renderWithProviders,
@@ -19,6 +20,15 @@ vi.mock("../../src/redux/errorSlice", async () => {
     setError: vi.fn((payload) => ({ type: "error/setError", payload }))
   };
 });
+
+const typeSearch = (value) =>
+  fireEvent.change(screen.getByPlaceholderText(/Search by Questions/), {
+    target: { value }
+  });
+const listed = () =>
+  [...document.querySelectorAll(".search-result-item")].map(
+    (item) => item.textContent
+  );
 
 describe("the admin question dashboard tells the truth", () => {
   beforeEach(signInAdmin);
@@ -76,6 +86,10 @@ describe("the admin question dashboard tells the truth", () => {
     await waitFor(() =>
       expect(screen.queryByText(/Edit/)).not.toBeInTheDocument()
     );
+    expect(setError).toHaveBeenCalledWith({
+      errorMessage: "Question rejected successfully.",
+      success: true
+    });
   });
 
   it("words the delete confirmation as Delete, not Reject", async () => {
@@ -119,6 +133,7 @@ describe("the admin question dashboard tells the truth", () => {
         success: false
       })
     );
+    expect(listed()).toEqual([]);
   });
 
   describe("when the waiting queue cannot be loaded", () => {
@@ -153,4 +168,152 @@ describe("the admin question dashboard tells the truth", () => {
       ).not.toBeInTheDocument();
     });
   });
+});
+
+describe("deleting a waiting question", () => {
+  beforeEach(signInAdmin);
+
+  it("sends a deletion with the typed reason and closes the detail panel", async () => {
+    await openQueue([{ ...pending, approved: false }], json({}));
+    fireEvent.click(screen.getByText("What is 2 + 2?"));
+    fireEvent.click(await screen.findByText(/Delete/));
+    fireEvent.change(
+      await screen.findByPlaceholderText(/Optional: Add a brief explanation/),
+      { target: { value: "asked twice" } }
+    );
+
+    fireEvent.click(screen.getByTestId("delete-button"));
+
+    await waitFor(() =>
+      expect(screen.queryByText(/Edit/)).not.toBeInTheDocument()
+    );
+    const [[url, request]] = callsTo("/delete-");
+    expect(url).toBe("http://api.test/api/questions/delete-classic/2");
+    expect(request).toMatchObject({
+      method: "DELETE",
+      body: JSON.stringify({ reason: "asked twice" })
+    });
+  });
+
+  it.each([
+    ["classic", "What is 2 + 2?"],
+    ["knowledge", "image.jpg"]
+  ])(
+    "takes a deleted waiting %s question out of the queue",
+    async (type, shown) => {
+      const waiting = { ...mockKnowledgeQuestions[0], approved: false };
+      await openQueue(
+        [{ ...pending, approved: false }],
+        ...(type === "knowledge" ? [queueOf([waiting])] : []),
+        json({})
+      );
+      if (type === "knowledge")
+        fireEvent.click(screen.getAllByText("Knowledge")[1]);
+      fireEvent.click(await screen.findByText(shown));
+      fireEvent.click(await screen.findByText(/Delete/));
+
+      fireEvent.click(await screen.findByTestId("delete-button"));
+
+      await waitFor(() =>
+        expect(screen.queryByText(shown)).not.toBeInTheDocument()
+      );
+      expect(setError).toHaveBeenCalledWith({
+        errorMessage: "Deleted successfully!",
+        success: true
+      });
+    }
+  );
+});
+
+describe("the list of found questions", () => {
+  beforeEach(signInAdmin);
+
+  const stored = (id, question) => ({
+    ...pending,
+    _id: id,
+    question,
+    approved: true
+  });
+  const two = [stored("8", "First found"), stored("9", "Second found")];
+
+  // The waiting queue, then a search that finds `two`, with the first one opened.
+  const openFirstFound = async (...replies) => {
+    await openQueue([pending], json(two), ...replies);
+    typeSearch("found");
+    fireEvent.click(await screen.findByText("First found"));
+  };
+
+  it("starts with an empty search box and nothing listed", async () => {
+    await openQueue([pending]);
+
+    expect(screen.getByPlaceholderText(/Search by Questions/)).toHaveValue("");
+    expect(listed()).toEqual([]);
+  });
+
+  it("asks the server nothing for a search of only spaces", async () => {
+    await openQueue([pending]);
+
+    typeSearch("   ");
+
+    expect(callsTo("/search-")).toHaveLength(0);
+  });
+
+  it("shows a saved edit on that question and leaves the other alone", async () => {
+    await openFirstFound(json({}));
+    fireEvent.click(await screen.findByText(/Edit/));
+    fireEvent.change(
+      document.querySelector(".question-details-request textarea"),
+      { target: { value: "First, corrected" } }
+    );
+
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() =>
+      expect(listed()).toEqual(["First, corrected", "Second found"])
+    );
+  });
+
+  it("drops a deleted question, keeps the other and says it was deleted", async () => {
+    await openFirstFound(json({}));
+    fireEvent.click(await screen.findByText(/Delete/));
+
+    fireEvent.click(await screen.findByTestId("delete-button"));
+
+    await waitFor(() => expect(listed()).toEqual(["Second found"]));
+    expect(setError).toHaveBeenCalledWith({
+      errorMessage: "Deleted successfully!",
+      success: true
+    });
+  });
+
+  // Typing in the search box closes the detail panel; the delete confirmation stays open.
+  it.each(["classic", "knowledge"])(
+    "deletes the %s question it asked about after the panel has closed",
+    async (type) => {
+      // Knowledge search results are listed by their answer.
+      const found =
+        type === "classic"
+          ? two
+          : two.map((q) => ({ ...q, type, correctOption: q.question }));
+      await openQueue([pending], json(found), json(found), json({}));
+      if (type === "knowledge")
+        fireEvent.click(screen.getAllByText("Knowledge")[0]);
+      typeSearch("found");
+      fireEvent.click(await screen.findByText("First found"));
+      fireEvent.click(await screen.findByText(/Delete/));
+      await act(async () => typeSearch("founds"));
+      expect(screen.queryByText(/Edit/)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId("delete-button"));
+
+      expect(callsTo("/delete-").map(([url]) => url)).toEqual([
+        `http://api.test/api/questions/delete-${type}/8`
+      ]);
+      await waitFor(() => expect(listed()).toEqual(["Second found"]));
+      expect(setError).toHaveBeenCalledWith({
+        errorMessage: "Deleted successfully!",
+        success: true
+      });
+    }
+  );
 });

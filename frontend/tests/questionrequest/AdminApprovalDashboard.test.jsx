@@ -7,6 +7,8 @@ import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
 import {
   renderWithProviders,
   mockClassicQuestions,
+  openQueue,
+  queueOf,
   signInAdmin
 } from "./adminDashboardHarness";
 
@@ -194,5 +196,37 @@ describe("AdminApprovalDashboard classic questions", () => {
         })
       );
     });
+  });
+});
+
+describe("switching the question type while a popup is open", () => {
+  it.each([
+    [
+      "manual category",
+      "Enter Manual Category",
+      () => {
+        fireEvent.change(document.querySelector("select.category-select"), {
+          target: { value: "Other" }
+        });
+        fireEvent.click(screen.getByText("Approve"));
+      }
+    ],
+    [
+      "rejection reason",
+      "Reason for Rejection",
+      () => fireEvent.click(screen.getByText("Reject"))
+    ]
+  ])("closes the %s popup and sends nothing", async (_, title, open) => {
+    await openQueue(mockClassicQuestions, queueOf([], []));
+    open();
+    expect(screen.getByText(title)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByText("Knowledge")[1]);
+    await act(async () => {});
+
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+    expect(
+      global.fetch.mock.calls.filter(([, init]) => init.method !== "GET")
+    ).toHaveLength(0);
   });
 });

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent, act } from "@testing-library/react";
+import store from "../../src/redux/store";
+import { clearError } from "../../src/redux/errorSlice";
 import {
   failure,
   json,
@@ -29,6 +31,21 @@ describe("the admin dashboard keeps only the latest answer", () => {
   beforeEach(signInAdmin);
 
   describe("search", () => {
+    it("drops the answer of a search started under the other question type", async () => {
+      const slow = deferred();
+      await openQueue([pending], slow.promise);
+      search("two");
+
+      // The first "Knowledge" button is the search's own, the second the waiting queue's.
+      fireEvent.click(screen.getAllByText("Knowledge")[0]);
+      await slow.settle(json([found("9", "A classic answer")]));
+
+      expect(document.querySelectorAll(".search-result-item")).toHaveLength(0);
+      expect(screen.getByPlaceholderText(/Search by Questions/)).toHaveValue(
+        ""
+      );
+    });
+
     it("shows the results of the latest query when an older answer arrives last", async () => {
       const first = deferred();
       const second = deferred();
@@ -41,6 +58,21 @@ describe("the admin dashboard keeps only the latest answer", () => {
 
       expect(screen.getByText("Result for ab")).toBeInTheDocument();
       expect(screen.queryByText("Result for a")).not.toBeInTheDocument();
+    });
+
+    it("keeps the newer results, and no error, when an older search fails late", async () => {
+      const first = deferred();
+      const second = deferred();
+      await openQueue([pending], first.promise, second.promise);
+      store.dispatch(clearError());
+
+      search("a");
+      search("ab");
+      await second.settle(json([found("8", "Result for ab")]));
+      await first.settle(failure("Search is unavailable."));
+
+      expect(screen.getByText("Result for ab")).toBeInTheDocument();
+      expect(store.getState().error.errorMessage).toBeNull();
     });
 
     it("keeps the searching message until the latest query answers", async () => {
