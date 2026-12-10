@@ -2,7 +2,6 @@ import express from "express";
 import Friend from "../models/Friend.js";
 import Profile from "../models/Profile.js";
 import {
-  assertCanChangeRole,
   assertCanModerate,
   requireVerifiedPlayer,
   staff
@@ -10,18 +9,10 @@ import {
 import User from "../models/User.js";
 import { reportedChat } from "../game/membership.js";
 import { isStaff } from "../utils/roles.js";
-import { applyRole, setBan } from "../utils/moderation.js";
-import { requireFreshCode, withCode } from "../utils/mfa.js";
 import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
-import {
-  banForAdmin,
-  banNotice,
-  reportConfirmation,
-  reportForAdmin
-} from "../utils/mailTemplates.js";
+import { reportConfirmation, reportForAdmin } from "../utils/mailTemplates.js";
 import {
   escapeRegex,
-  moderationSchemas,
   REPORT_REASONS,
   reportSchema,
   schemas,
@@ -242,39 +233,6 @@ router.get("/:username", async (req, res) => {
   }
 });
 
-// Update user roles
-router.put(
-  "/updaterole/:username",
-  staff,
-  validate({ body: withCode(moderationSchemas.updateRole) }),
-  requireFreshCode,
-  async (req, res) => {
-    const { username } = req.params;
-    const { role: targetRole } = req.body;
-
-    try {
-      const actor = req.user;
-      const target = await User.findOne({ username });
-
-      if (!target) {
-        return res.status(404).json({ message: "User not found" });
-      }
-
-      assertCanChangeRole(actor, target, targetRole);
-
-      const conflict = await applyRole(req, target, targetRole);
-      if (conflict) return res.status(409).json({ message: conflict });
-
-      res.json({ message: `User role changed to ${targetRole}` });
-    } catch (err) {
-      if (err.status)
-        return res.status(err.status).json({ message: err.message });
-      console.error(err);
-      res.status(500).json({ message: "Server error" });
-    }
-  }
-);
-
 // Get profile match history
 router.get("/matchhistory/:username", async (req, res) => {
   try {
@@ -406,88 +364,5 @@ router.get("/manage/:username", staff, async (req, res) => {
     return res.status(500).json({ message: "Server error." });
   }
 });
-
-router.post(
-  "/ban",
-  staff,
-  validate({ body: withCode(moderationSchemas.ban) }),
-  requireFreshCode,
-  async (req, res) => {
-    try {
-      const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
-      const { username } = req.user;
-
-      const userDoc = await setBan(req, bannedUser, "gameBan", unban, reason);
-
-      if (!userDoc) {
-        return res.status(400).json({
-          message: `User not found or user already ${unban && "un"}banned.`
-        });
-      }
-      const details = {
-        kind: "game",
-        unban,
-        bannedUser,
-        bannedBy: username,
-        reason
-      };
-      const mailSent = await mailer.sendAll([
-        { to: ADMIN_ADDRESS, ...banForAdmin(details) },
-        { to: userDoc.email, ...banNotice(details) }
-      ]);
-
-      return res
-        .status(200)
-        .json({ message: "User banned successfully.", mailSent });
-    } catch (err) {
-      if (err.status)
-        return res.status(err.status).json({ message: err.message });
-      console.error("Error handling ban:", err);
-      return res.status(500).json({ message: "Server error." });
-    }
-  }
-);
-
-router.post(
-  "/chatban",
-  staff,
-  validate({ body: withCode(moderationSchemas.ban) }),
-  requireFreshCode,
-  async (req, res) => {
-    try {
-      const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
-      const { username } = req.user;
-
-      const userDoc = await setBan(req, bannedUser, "chatBan", unban, reason);
-
-      if (!userDoc) {
-        return res.status(400).json({
-          message: `User not found or user already chat ${unban && "un"}banned.`
-        });
-      }
-
-      const details = {
-        kind: "chat",
-        unban,
-        bannedUser,
-        bannedBy: username,
-        reason
-      };
-      const mailSent = await mailer.sendAll([
-        { to: ADMIN_ADDRESS, ...banForAdmin(details) },
-        { to: userDoc.email, ...banNotice(details) }
-      ]);
-
-      return res
-        .status(200)
-        .json({ message: "User chat banned successfully.", mailSent });
-    } catch (err) {
-      if (err.status)
-        return res.status(err.status).json({ message: err.message });
-      console.error("Error handling ban:", err);
-      return res.status(500).json({ message: "Server error." });
-    }
-  }
-);
 
 export default router;

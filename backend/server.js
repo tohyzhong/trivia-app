@@ -8,6 +8,7 @@ import helmet from "helmet";
 import authRoutes from "./routes/auth.js";
 import mfaRoutes from "./routes/mfa.js";
 import profileRoutes from "./routes/profile.js";
+import "./routes/moderation.js";
 import settingsRoutes from "./routes/settings.js";
 import friendRoutes from "./routes/friend.js";
 import lobbyRoutes, {
