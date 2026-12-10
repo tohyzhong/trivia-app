@@ -4,7 +4,10 @@ import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
 
-import authRoutes from "./routes/auth.js";
+import authRoutes from "./routes/auth/router.js";
+import "./routes/auth/session.js";
+import "./routes/auth/recovery.js";
+import "./routes/auth/verification.js";
 import mfaRoutes from "./routes/mfa.js";
 import profileRoutes from "./routes/profile.js";
 import "./routes/moderation.js";

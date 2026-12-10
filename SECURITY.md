@@ -90,14 +90,14 @@ A staff member who lost both the app and the recovery codes is reset by someone 
 
 Password reset, email verification, change-email, change-password and delete-account links are signed tokens, each valid for one purpose only: a route accepts only the purpose it names (the token's audience). The token travels in the URL fragment (`#token=`), so it stays out of server logs and a link scanner that only fetches the page cannot use it; the page posts it when the user presses the confirm button.
 
-| Purpose           | Lifetime   | Bound to                                                                    | Code                         |
-| ----------------- | ---------- | --------------------------------------------------------------------------- | ---------------------------- |
-| `reset`           | 10 minutes | the password hash suffix (last 12 characters) and the current email         | `backend/utils/links.js`     |
-| `verify`          | 1 hour     | the current email, and the account being unverified                         | `backend/routes/auth.js`     |
-| `change-email`    | 1 hour     | the current email and the password hash suffix                              | `backend/routes/settings.js` |
-| `change-password` | 1 hour     | the password hash suffix (last 12 characters) and the current email         | `backend/routes/settings.js` |
-| `delete-account`  | 1 hour     | the account and its current email (it ends the account, so it works once)   | `backend/routes/settings.js` |
-| `mfa-enrol`       | 30 minutes | the password hash suffix, the current email, and no confirmed second factor | `backend/utils/mfa.js`       |
+| Purpose           | Lifetime   | Bound to                                                                    | Code                                  |
+| ----------------- | ---------- | --------------------------------------------------------------------------- | ------------------------------------- |
+| `reset`           | 10 minutes | the password hash suffix (last 12 characters) and the current email         | `backend/utils/links.js`              |
+| `verify`          | 1 hour     | the current email, and the account being unverified                         | `backend/routes/auth/verification.js` |
+| `change-email`    | 1 hour     | the current email and the password hash suffix                              | `backend/routes/settings.js`          |
+| `change-password` | 1 hour     | the password hash suffix (last 12 characters) and the current email         | `backend/routes/settings.js`          |
+| `delete-account`  | 1 hour     | the account and its current email (it ends the account, so it works once)   | `backend/routes/settings.js`          |
+| `mfa-enrol`       | 30 minutes | the password hash suffix, the current email, and no confirmed second factor | `backend/utils/mfa.js`                |
 
 A link has no stored state. The write it makes is conditional on the state it was bound to (`findOneAndUpdate` on the stored password hash or email), so a used or outdated link fails by itself and two parallel uses succeed once. Every link except `verify` dies when the account's email changes, so a link only works for the mailbox it was sent to, and a change-email link also dies when the password changes, so a stolen session cannot outlive a reset.
 
