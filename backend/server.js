@@ -1,7 +1,6 @@
 import express from "express";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
-import dotenv from "dotenv";
 import cors from "cors";
 import helmet from "helmet";
 
@@ -37,7 +36,6 @@ import { ALLOWED_ORIGINS, requireAllowedOrigin } from "./utils/origin.js";
 import { securityEvents } from "./utils/logger.js";
 
 import morgan from "morgan";
-dotenv.config();
 
 const app = express();
 // The reverse proxies in front of the server each append the address they saw; the client address is
@@ -116,8 +114,7 @@ export const connectMongo = async () => {
     console.info("MongoDB connected");
     await buildIdentityIndexes();
   } catch (err) {
-    console.error("MongoDB connection error:", err);
-    process.exit(1);
+    throw new Error("MongoDB connection error", { cause: err });
   }
 };
 

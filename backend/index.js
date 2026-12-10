@@ -10,23 +10,24 @@ import { startClock } from "./game/clock.js";
 const server = http.createServer(app);
 initSocket(server);
 
-connectMongo().then(async () => {
-  // Matches stored before phases existed end and waiting lobbies get a phase, before any request
-  // reaches them.
-  await migrateLegacyLobbies().catch((error) =>
-    console.error("Migrating legacy lobbies failed", error)
-  );
+// Top-level await, so a start that fails ends the process with code 1 whatever handles are open.
+await connectMongo();
 
-  // The first start after the answer names were introduced has none, and would suggest nothing.
-  await backfillAnswerNames().catch((error) =>
-    console.error("Backfilling answer names failed", error)
-  );
+// Matches stored before phases existed end and waiting lobbies get a phase, before any request
+// reaches them.
+await migrateLegacyLobbies().catch((error) =>
+  console.error("Migrating legacy lobbies failed", error)
+);
 
-  server.listen(process.env.PORT, () => {
-    console.info(`Server is running on port ${process.env.PORT}`);
-  });
+// The first start after the answer names were introduced has none, and would suggest nothing.
+await backfillAnswerNames().catch((error) =>
+  console.error("Backfilling answer names failed", error)
+);
 
-  runSchedulers();
-  // Closes and opens the rounds that fell due while the process was down, and sets the timers.
-  startClock();
+server.listen(process.env.PORT, () => {
+  console.info(`Server is running on port ${process.env.PORT}`);
 });
+
+runSchedulers();
+// Closes and opens the rounds that fell due while the process was down, and sets the timers.
+startClock();
