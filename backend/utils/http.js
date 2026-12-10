@@ -1,6 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 
+/**
+ * Whether a write failed on a unique index (a second lobby for one host, a repeated session id).
+ * @param {{ code?: number } | undefined} error
+ */
+export const isDuplicateKey = (error) => error?.code === 11000;
+
 /** Answers 429 with the seconds to wait in `Retry-After`. */
 export function tooManyRequests(res, retryAfter) {
   res.set("Retry-After", String(retryAfter));

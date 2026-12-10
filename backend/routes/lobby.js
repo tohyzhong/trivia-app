@@ -16,12 +16,12 @@ import { joinLobbyRoom, memberOf } from "../game/membership.js";
 import {
   MAX_PLAYERS,
   PHASE,
-  isDuplicateKey,
   newPlayerState,
   openedRound,
   transitionLobby,
   writeLobby
 } from "../game/transition.js";
+import { isDuplicateKey } from "../utils/http.js";
 import { requireVerified } from "./authMiddleware.js";
 import { listPublicLobbies } from "../game/publicLobbies.js";
 import { NOT_SOLO, formatOf, modeOf } from "../game/rules.js";
