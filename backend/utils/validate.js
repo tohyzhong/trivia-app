@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BLOCKED_MESSAGE, hasProfanity, isAllowed } from "./textSafety.js";
 
 const CLASSIC_GAME_TYPES = ["solo-classic", "coop-classic", "versus-classic"];
 const KNOWLEDGE_GAME_TYPES = [
@@ -114,7 +115,11 @@ const nameError = "Lobby name must be between 5 and 30 characters (inclusive).";
 
 // The settings both lobby kinds have, with the texts the settings form shows.
 const commonSettings = {
-  name: z.string(nameError).min(5, nameError).max(30, nameError),
+  name: z
+    .string(nameError)
+    .min(5, nameError)
+    .max(30, nameError)
+    .refine(isAllowed, BLOCKED_MESSAGE),
   numQuestions: intBetween(
     3,
     50,
@@ -175,10 +180,15 @@ export const schemas = {
   // checks the kind against the lobby. `user` is what older clients still send.
   submit: z.strictObject({
     round: z.int("Invalid round.").min(1, "Invalid round.").optional(),
-    option: z.union(
-      [z.int().min(1).max(4), z.string().trim().min(1).max(100)],
-      "Invalid answer."
-    ),
+    option: z
+      .union(
+        [z.int().min(1).max(4), z.string().trim().min(1).max(100)],
+        "Invalid answer."
+      )
+      .refine(
+        (option) => typeof option !== "string" || isAllowed(option),
+        BLOCKED_MESSAGE
+      ),
     user: ignoredLegacy
   }),
   // The round the client advances from; without it the lobby advances from the round it is in.
@@ -196,7 +206,8 @@ export const schemas = {
       .string("Message must be text.")
       .trim()
       .min(1, "Message cannot be empty.")
-      .max(300, "Message must be at most 300 characters long."),
+      .max(300, "Message must be at most 300 characters long.")
+      .refine(isAllowed, BLOCKED_MESSAGE),
     player: ignoredLegacy
   }),
   powerup: z.strictObject({
@@ -257,6 +268,11 @@ export const schemas = {
       .refine(
         (value) => !RESERVED_USERNAMES.has(value.toLowerCase()),
         "Username is reserved."
+      )
+      // A username is shown to every player and cannot be masked, so any profanity is refused.
+      .refine(
+        (value) => !hasProfanity(value),
+        "Username contains profanities."
       ),
     password: passwordRules
   }),

@@ -15,17 +15,6 @@ import {
 import { serverError } from "../utils/http.js";
 import { clearSession, issueSession } from "../utils/session.js";
 import { schemas, validate } from "../utils/validate.js";
-import {
-  RegExpMatcher,
-  englishDataset,
-  englishRecommendedTransformers
-} from "obscenity";
-
-const matcher = new RegExpMatcher({
-  ...englishDataset.build(),
-  ...englishRecommendedTransformers
-});
-
 const router = express.Router();
 
 // Authentication
@@ -51,12 +40,6 @@ router.post(
   validate({ body: schemas.register }),
   async (req, res) => {
     const { email, username, password } = req.body;
-    if (matcher.hasMatch(username)) {
-      return res
-        .status(400)
-        .json({ errors: [{ msg: "Username contains profanities." }] });
-    }
-
     try {
       const hashedPassword = await bcrypt.hash(password, 10);
       await User.create({
