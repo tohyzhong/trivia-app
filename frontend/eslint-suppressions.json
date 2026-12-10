@@ -50,9 +50,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "src/components/game/gamelobby/GameLobby.tsx": {
