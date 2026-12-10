@@ -1,5 +1,6 @@
 import Lobby from "../models/Lobby.js";
 import { getSocketIO } from "../socket.js";
+import { emitChat, emitJoinRequests, emitUsers } from "./roomEmits.js";
 import { boundedChatPipeline, systemLine } from "./chat.js";
 import { emitState } from "./clock.js";
 import { tryFinishEarly } from "./earlyFinish.js";
@@ -80,13 +81,8 @@ export async function leaveLobby(lobbyId, username) {
   const socketIO = getSocketIO();
   socketIO.in(`user:${username}`).socketsLeave(lobbyId);
   if (lobby !== "deleted") {
-    socketIO
-      .to(lobbyId)
-      .emit("updateChat", { chatMessages: lobby.chatMessages });
-    socketIO.to(lobbyId).emit("updateUsers", {
-      players: lobby.players,
-      host: lobby.host
-    });
+    emitChat(lobbyId, lobby);
+    emitUsers(lobbyId, lobby);
     emitState(lobbyId, lobby);
     // The player who left may have been the only one the others were waiting for.
     await tryFinishEarly(lobby);
@@ -119,8 +115,6 @@ export async function leaveAllLobbies(username) {
       { $unset: { [request]: "" } },
       { returnDocument: "after" }
     );
-    getSocketIO()
-      .to(lobbyId)
-      .emit("updateJoinRequests", lobby?.joinRequests ?? {});
+    emitJoinRequests(lobbyId, lobby?.joinRequests ?? {});
   }
 }
