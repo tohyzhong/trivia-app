@@ -1,14 +1,20 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import "../../styles/adminapprovaldashboard.css";
-import { AgGridReact } from "ag-grid-react";
-import { ColDef } from "ag-grid-community";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import NoAccess from "../noaccess/NoAccess";
 import { motion } from "framer-motion";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { setError } from "../../redux/errorSlice";
-import { useQuestionQueue } from "../../hooks/useQuestionQueue";
+import { useQuestionQueue } from "./admin/useQuestionQueue";
+import { useQuestionSearch } from "./admin/useQuestionSearch";
+import { useGridInputs } from "./admin/useGridInputs";
+import { makeApproval } from "./admin/makeApproval";
+import SearchPanel from "./admin/SearchPanel";
+import ModeButtons from "./admin/ModeButtons";
+import QuestionGrid from "./admin/QuestionGrid";
+import ManualCategoryPopup from "./admin/ManualCategoryPopup";
+import ReasonPopup from "./admin/ReasonPopup";
 import { api, ApiError } from "../../utils/api";
 
 import type { ClassicQuestion, KnowledgeQuestion } from "./questionTypes";
@@ -24,57 +30,36 @@ const AdminApprovalDashboard: React.FC = () => {
 
   const availableModes = ["Classic", "Knowledge"];
   const [currentMode, setCurrentMode] = useState<string>("Classic");
-  const [searchMode, setSearchMode] = useState<string>("Classic");
-
+  const queue = useQuestionQueue<ClassicQuestion, KnowledgeQuestion>(
+    currentMode
+  );
   const {
     classicQuestions,
-    setClassicQuestions,
     knowledgeQuestions,
+    setClassicQuestions,
     setKnowledgeQuestions,
     removeQuestion,
-    categories,
-    isLoading,
-    loadError,
-    retry,
-    waitingTotal
-  } = useQuestionQueue<ClassicQuestion, KnowledgeQuestion>(currentMode);
-  const [manualCategories, setManualCategories] = useState<{
-    [key: string]: string;
-  }>({});
-  const [showManualPopup, setShowManualPopup] = useState(false);
-  const [editedDifficulties, setEditedDifficulties] = useState<{
-    [key: string]: number;
-  }>({});
-  const [pendingApprovalId, setPendingApprovalId] = useState<string | null>(
-    null
-  );
-  const [showRejectPopup, setShowRejectPopup] = useState(false);
-  const [showDeletePopup, setShowDeletePopup] = useState(false);
-  const [rejectReason, setRejectReason] = useState("");
-  const [deleteReason, setDeleteReason] = useState("");
+    categories
+  } = queue;
+  const toast = (errorMessage: string, success = false) =>
+    dispatch(setError({ errorMessage, success }));
+  const search = useQuestionSearch(toast);
+  const searchMode = search.mode;
+  const inputs = useGridInputs();
+  const {
+    selectedCategories,
+    manualCategories,
+    setSelectedCategories,
+    setManualCategories
+  } = inputs;
   const [pendingRejectId, setPendingRejectId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [approvingIds, setApprovingIds] = useState<{ [key: string]: boolean }>(
-    {}
-  );
   const [updatingIds, setUpdatingIds] = useState<{ [key: string]: boolean }>(
-    {}
-  );
-  const [rejectingIds, setRejectingIds] = useState<{ [key: string]: boolean }>(
     {}
   );
   const [deletingIds, setDeletingIds] = useState<{ [key: string]: boolean }>(
     {}
   );
-  const [selectedCategories, setSelectedCategories] = useState<{
-    [key: string]: string;
-  }>({});
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
-  const latestSearch = useRef(0);
-  const [searchResults, setSearchResults] = useState<
-    ClassicQuestion[] | KnowledgeQuestion[]
-  >([]);
   const [selectedQuestion, setSelectedQuestion] = useState<
     ClassicQuestion | KnowledgeQuestion | null
   >(null);
@@ -102,41 +87,6 @@ const AdminApprovalDashboard: React.FC = () => {
     img.onerror = () => setIsValidImage(false);
     img.src = editedQuestionData.question;
   }, [editedQuestionData.question]);
-
-  // Searchbar for admin to search through preexisting questions and options
-  const handleSearch = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSelectedQuestion(null);
-    const query = e.target.value;
-    setSearchQuery(query);
-    // Only the answer to the latest keystroke may change what the screen shows.
-    const turn = ++latestSearch.current;
-
-    if (query.trim() === "") {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
-
-    setIsSearching(true);
-    try {
-      const results = await api<ClassicQuestion[] | KnowledgeQuestion[]>(
-        `/api/questions/search-${searchMode.toLowerCase()}?searchQuery=${encodeURIComponent(query)}`,
-        { fallback: "Failed to search questions." }
-      );
-      if (turn === latestSearch.current) setSearchResults(results);
-    } catch (error) {
-      if (turn !== latestSearch.current) return;
-      setSearchResults([]);
-      dispatch(
-        setError({
-          errorMessage: failureOf(error, "Failed to search questions."),
-          success: false
-        })
-      );
-    } finally {
-      if (turn === latestSearch.current) setIsSearching(false);
-    }
-  };
 
   const handleSaveEdit = async (questionId: string) => {
     const mode = selectedQuestion?.type === "classic" ? "classic" : "knowledge";
@@ -273,17 +223,11 @@ const AdminApprovalDashboard: React.FC = () => {
         selectedQuestion.approved
       ) {
         // Modify in Search
-        setSearchResults((prev) =>
-          prev.map((q) =>
-            q._id === questionId
-              ? {
-                  ...selectedQuestion,
-                  ...editedQuestionData,
-                  ...(mode === "classic" ? { category } : {})
-                }
-              : q
-          )
-        );
+        search.replace({
+          ...selectedQuestion,
+          ...editedQuestionData,
+          ...(mode === "classic" ? { category } : {})
+        } as ClassicQuestion);
       } else {
         // Modify in Unapproved Questions
         if (selectedQuestion.type === "classic") {
@@ -346,12 +290,9 @@ const AdminApprovalDashboard: React.FC = () => {
 
   const handleDelete = (questionId: string) => {
     setPendingDeleteId(questionId);
-    setDeleteReason("");
-    setShowDeletePopup(true);
   };
 
   const sendDeletion = async (questionId: string, deleteReason: string) => {
-    setRejectingIds((prev) => ({ ...prev, [questionId]: true }));
     setDeletingIds((prev) => ({ ...prev, [questionId]: true }));
     const mode = selectedQuestion?.type === "classic" ? "classic" : "knowledge";
 
@@ -366,11 +307,7 @@ const AdminApprovalDashboard: React.FC = () => {
         selectedQuestion.approved === undefined ||
         selectedQuestion.approved
       ) {
-        setSearchResults(
-          (prev) =>
-            prev.filter((q) => q._id !== questionId) as
-              KnowledgeQuestion[] | ClassicQuestion[]
-        );
+        search.remove(questionId);
       } else {
         removeQuestion(
           questionId,
@@ -393,11 +330,6 @@ const AdminApprovalDashboard: React.FC = () => {
       );
     } finally {
       setDeletingIds((prev) => {
-        const updated = { ...prev };
-        delete updated[questionId];
-        return updated;
-      });
-      setRejectingIds((prev) => {
         const updated = { ...prev };
         delete updated[questionId];
         return updated;
@@ -867,129 +799,24 @@ const AdminApprovalDashboard: React.FC = () => {
   };
 
   const handleCategoryChange = (questionId: string, selectedValue: string) => {
-    setSelectedCategories((prev) => ({
+    inputs.setSelectedCategories((prev) => ({
       ...prev,
       [questionId]: selectedValue
     }));
   };
 
-  const handleApprove = async (questionId: string) => {
-    if (currentMode === "Classic") {
-      // What the dropdown shows: the moderator's pick, else the question's own listed category.
-      const selectedCat =
-        selectedCategories[questionId] ??
-        categoryOption(
-          classicQuestions.find((q) => q._id === questionId)?.category
-        );
+  const { sendApproval, handleApprove } = makeApproval({
+    currentMode,
+    queue,
+    inputs,
+    closeDetailOf,
+    toast
+  });
 
-      if (selectedCat === "Other") {
-        setPendingApprovalId(questionId);
-        setShowManualPopup(true);
-        return;
-      }
+  const sendRejection = async (questionId: string, reason: string) =>
+    queue.runOn(questionId, () => rejectQuestion(questionId, reason));
 
-      if (!selectedCat?.trim()) {
-        dispatch(
-          setError({
-            errorMessage: "Please select a category.",
-            success: false
-          })
-        );
-        return;
-      }
-
-      await sendApproval(questionId, selectedCat);
-    } else if (currentMode === "Knowledge") {
-      await sendApproval(questionId, null);
-    }
-  };
-
-  const sendApproval = async (questionId: string, categoryToUse: string) => {
-    const difficultyToUse =
-      editedDifficulties[questionId] ??
-      (currentMode === "Classic"
-        ? classicQuestions.find((q) => q._id === questionId)?.difficulty
-        : knowledgeQuestions.find((q) => q._id === questionId)?.difficulty);
-
-    if (
-      difficultyToUse === undefined ||
-      difficultyToUse === null ||
-      isNaN(difficultyToUse) ||
-      difficultyToUse < 1 ||
-      difficultyToUse > 5
-    ) {
-      dispatch(
-        setError({
-          errorMessage: "Please enter a valid difficulty between 1 and 5.",
-          success: false
-        })
-      );
-      return;
-    }
-
-    setApprovingIds((prev) => ({ ...prev, [questionId]: true }));
-
-    try {
-      await api(
-        `/api/questions/approve-${currentMode.toLowerCase()}/${questionId}`,
-        {
-          method: "PUT",
-          body: { category: categoryToUse, difficulty: difficultyToUse },
-          fallback: "Failed to approve question. Please try again."
-        }
-      );
-
-      removeQuestion(questionId);
-      closeDetailOf(questionId);
-      if (currentMode === "Classic") {
-        setManualCategories((prev) => {
-          const updated = { ...prev };
-          delete updated[questionId];
-          return updated;
-        });
-        setSelectedCategories((prev) => {
-          const updated = { ...prev };
-          delete updated[questionId];
-          return updated;
-        });
-      }
-
-      setShowManualPopup(false);
-      setPendingApprovalId(null);
-      dispatch(
-        setError({
-          errorMessage: "Question approved successfully!",
-          success: true
-        })
-      );
-    } catch (error) {
-      dispatch(
-        setError({
-          errorMessage: failureOf(
-            error,
-            "Failed to approve question. Please try again."
-          ),
-          success: false
-        })
-      );
-    } finally {
-      setApprovingIds((prev) => {
-        const updated = { ...prev };
-        delete updated[questionId];
-        return updated;
-      });
-    }
-  };
-
-  const handleReject = (questionId: string) => {
-    setPendingRejectId(questionId);
-    setRejectReason("");
-    setShowRejectPopup(true);
-  };
-
-  const sendRejection = async (questionId: string, reason: string) => {
-    setRejectingIds((prev) => ({ ...prev, [questionId]: true }));
-
+  const rejectQuestion = async (questionId: string, reason: string) => {
     try {
       await api(
         `/api/questions/reject-${currentMode.toLowerCase()}/${questionId}`,
@@ -1018,192 +845,8 @@ const AdminApprovalDashboard: React.FC = () => {
           success: false
         })
       );
-    } finally {
-      setRejectingIds((prev) => {
-        const updated = { ...prev };
-        delete updated[questionId];
-        return updated;
-      });
     }
   };
-
-  const columnDefs: ColDef<ClassicQuestion | KnowledgeQuestion>[] = [
-    {
-      headerName: "Question",
-      field: "question",
-      flex: 3,
-      cellStyle: {
-        cursor: "pointer",
-        textDecoration: "underline",
-        wordBreak: "break-word",
-        textAlign: "center"
-      },
-      autoHeight: true,
-      wrapText: true,
-      filter: true
-    },
-    currentMode === "Classic"
-      ? {
-          headerName: "Category",
-          field: "category",
-          sortable: false,
-          maxWidth: 180,
-          flex: 2,
-          cellStyle: {
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            alignItems: "center",
-            gap: "8px"
-          },
-          cellRenderer: (params) => {
-            const id = params.data._id;
-            return (
-              <div>
-                <select
-                  className="category-select"
-                  value={
-                    selectedCategories[id] ??
-                    categoryOption(params.data.category)
-                  }
-                  onChange={(e) => handleCategoryChange(id, e.target.value)}
-                >
-                  <option value="">Select Category</option>
-                  {categories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-            );
-          }
-        }
-      : {
-          headerName: "Answer",
-          field: "correctOption",
-          sortable: false,
-          filter: true,
-          maxWidth: 180,
-          flex: 2,
-          cellStyle: {
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            alignItems: "center",
-            gap: "8px"
-          }
-        },
-    currentMode === "Knowledge"
-      ? {
-          headerName: "Contributor",
-          field: "createdBy",
-          sortable: false,
-          filter: true,
-          maxWidth: 200,
-          flex: 1.5,
-          cellStyle: {
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            fontStyle: "italic"
-          }
-        }
-      : { sortable: false, filter: false, maxWidth: 0, flex: 0 },
-    {
-      headerName: "Difficulty",
-      field: "difficulty",
-      editable: true,
-      maxWidth: 100,
-      flex: 1,
-      cellStyle: {
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        alignItems: "center"
-      },
-      cellRenderer: (params) => {
-        const id = params.data._id;
-        const value = editedDifficulties[id] ?? params.data.difficulty;
-
-        return (
-          <input
-            type="number"
-            min={1}
-            max={5}
-            value={value}
-            onChange={(e) => {
-              const num = parseInt(e.target.value);
-              setEditedDifficulties((prev) => ({
-                ...prev,
-                [id]: isNaN(num) ? value : num
-              }));
-            }}
-            onClick={(e) => e.stopPropagation()}
-            className="category-select"
-            style={{
-              textAlign: "center",
-              width: "100%",
-              borderColor:
-                value < 1 || value > 5 || isNaN(value) ? "red" : "#ccc"
-            }}
-          />
-        );
-      }
-    },
-    {
-      headerName: "Actions",
-      maxWidth: 250,
-      sortable: false,
-      flex: 1,
-      cellStyle: {
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        alignItems: "center"
-      },
-      cellRenderer: (params) => (
-        <div style={{ display: "flex", gap: "8px" }}>
-          <button
-            className="approve-button loading-button"
-            onClick={() => handleApprove(params.data._id)}
-            disabled={!!approvingIds[params.data._id]}
-          >
-            {approvingIds[params.data._id] ? (
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                className="loading-icon-wrapper"
-              >
-                <AiOutlineLoading3Quarters className="loading-icon" />
-              </motion.div>
-            ) : (
-              "Approve"
-            )}
-          </button>
-
-          <button
-            className="reject-button loading-button"
-            onClick={() => handleReject(params.data._id)}
-            disabled={!!rejectingIds[params.data._id]}
-          >
-            {rejectingIds[params.data._id] ? (
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                className="loading-icon-wrapper"
-              >
-                <AiOutlineLoading3Quarters className="loading-icon" />
-              </motion.div>
-            ) : (
-              "Reject"
-            )}
-          </button>
-        </div>
-      )
-    }
-  ];
 
   return role.includes("admin") ? (
     <motion.div
@@ -1214,233 +857,85 @@ const AdminApprovalDashboard: React.FC = () => {
     >
       <div className="admin-approval-dashboard">
         <h2 className="admin-header">Admin Question Approval Dashboard</h2>
-        <div className="buttons-container">
-          {availableModes.map((mode) => (
-            <button
-              key={mode}
-              className={`mode-select-buttons ${mode === searchMode ? "selected" : ""}`}
-              onClick={() => {
-                setSearchMode(mode);
-                setSearchQuery("");
-                setSearchResults([]);
-                latestSearch.current++;
-                setIsSearching(false);
-              }}
-            >
-              {mode}
-            </button>
-          ))}
-        </div>
-        <br />
-
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={handleSearch}
-          placeholder="Search by Questions/Options or Search by User Contributor"
-          className="search-input"
+        <SearchPanel
+          modes={availableModes}
+          mode={search.mode}
+          onMode={search.selectMode}
+          query={search.query}
+          onQuery={(text) => {
+            setSelectedQuestion(null);
+            search.search(text);
+          }}
+          isSearching={search.isSearching}
+          results={search.results}
+          onOpen={handleQuestionClick}
         />
-
-        <div className="search-results">
-          {isSearching && <h1 style={{ color: "black" }}>Searching...</h1>}
-          <ul className="search-results-list">
-            {searchResults.map((result) => (
-              <li
-                key={result._id}
-                onClick={() => handleQuestionClick(result)}
-                className="search-result-item"
-              >
-                {searchMode === "Classic"
-                  ? result.question
-                  : result.correctOption}
-              </li>
-            ))}
-          </ul>
-        </div>
 
         {selectedQuestion && generateQuestionDisplay()}
 
         <div className="unapproved-questions">
-          {showManualPopup && pendingApprovalId && (
-            <div className="manual-category-popup-overlay">
-              <div className="manual-category-popup">
-                <h3>Enter Manual Category</h3>
-                <input
-                  type="text"
-                  value={manualCategories[pendingApprovalId] || ""}
-                  onChange={(e) =>
-                    setManualCategories((prev) => ({
-                      ...prev,
-                      [pendingApprovalId]: e.target.value
-                    }))
-                  }
-                  placeholder="Type category name..."
-                />
-                <div className="popup-actions">
-                  <button
-                    onClick={() => {
-                      const value = manualCategories[pendingApprovalId]?.trim();
-                      if (!value) {
-                        dispatch(
-                          setError({
-                            errorMessage: "Please enter a category.",
-                            success: false
-                          })
-                        );
-                        return;
-                      }
-                      setShowManualPopup(false);
-                      setPendingApprovalId(null);
-                      sendApproval(pendingApprovalId, value);
-                    }}
-                    className="approve-button"
-                    data-testid="approve-button"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowManualPopup(false);
-                      setPendingApprovalId(null);
-                    }}
-                    className="reject-button"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </div>
+          {inputs.pendingApprovalId && (
+            <ManualCategoryPopup
+              value={manualCategories[inputs.pendingApprovalId] ?? ""}
+              onChange={(text) =>
+                setManualCategories((prev) => ({
+                  ...prev,
+                  [inputs.pendingApprovalId]: text
+                }))
+              }
+              busy={queue.busyIds.has(inputs.pendingApprovalId)}
+              onApprove={() => {
+                const id = inputs.pendingApprovalId;
+                const value = manualCategories[id]?.trim();
+                if (!value) return toast("Please enter a category.");
+                inputs.setPendingApprovalId(null);
+                sendApproval(id, value);
+              }}
+              onCancel={() => inputs.setPendingApprovalId(null)}
+            />
           )}
-          {showRejectPopup && pendingRejectId && (
-            <div className="manual-category-popup-overlay">
-              <div className="manual-category-popup">
-                <h3>Reason for Rejection</h3>
-                <textarea
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder="Optional: Add a brief explanation"
-                  style={{
-                    width: "100%",
-                    minHeight: "100px",
-                    padding: "10px",
-                    fontSize: "14px"
-                  }}
-                />
-                <div className="popup-actions">
-                  <button
-                    onClick={() => {
-                      sendRejection(pendingRejectId, rejectReason);
-                      setShowRejectPopup(false);
-                      setPendingRejectId(null);
-                    }}
-                    className="reject-button"
-                    data-testid="reject-button"
-                  >
-                    Reject
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowRejectPopup(false);
-                      setPendingRejectId(null);
-                    }}
-                    className="approve-button"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </div>
+          {pendingRejectId && (
+            <ReasonPopup
+              key={`reject-${pendingRejectId}`}
+              title="Reason for Rejection"
+              confirmLabel="Reject"
+              confirmTestId="reject-button"
+              busy={queue.busyIds.has(pendingRejectId)}
+              onConfirm={(reason) => {
+                sendRejection(pendingRejectId, reason);
+                setPendingRejectId(null);
+              }}
+              onCancel={() => setPendingRejectId(null)}
+            />
           )}
-
-          {showDeletePopup && pendingDeleteId && (
-            <div className="manual-category-popup-overlay">
-              <div className="manual-category-popup">
-                <h3>Reason for Deletion</h3>
-                <textarea
-                  value={deleteReason}
-                  onChange={(e) => setDeleteReason(e.target.value)}
-                  placeholder="Optional: Add a brief explanation"
-                  style={{
-                    width: "100%",
-                    minHeight: "100px",
-                    padding: "10px",
-                    fontSize: "14px"
-                  }}
-                />
-                <div className="popup-actions">
-                  <button
-                    onClick={() => {
-                      sendDeletion(pendingDeleteId, deleteReason);
-                      setShowDeletePopup(false);
-                      setPendingDeleteId(null);
-                    }}
-                    className="reject-button"
-                    data-testid="delete-button"
-                  >
-                    Delete
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowDeletePopup(false);
-                      setPendingDeleteId(null);
-                    }}
-                    className="approve-button"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </div>
+          {pendingDeleteId && (
+            <ReasonPopup
+              key={`delete-${pendingDeleteId}`}
+              title="Reason for Deletion"
+              confirmLabel="Delete"
+              confirmTestId="delete-button"
+              busy={!!deletingIds[pendingDeleteId]}
+              onConfirm={(reason) => {
+                sendDeletion(pendingDeleteId, reason);
+                setPendingDeleteId(null);
+              }}
+              onCancel={() => setPendingDeleteId(null)}
+            />
           )}
           <h3>Unapproved Community Questions</h3>
-          <div className="buttons-container">
-            {availableModes.map((mode) => (
-              <button
-                key={mode}
-                className={`mode-select-buttons ${mode === currentMode ? "selected" : ""}`}
-                onClick={() => setCurrentMode(mode)}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
-          {isLoading ? (
-            <p>Loading...</p>
-          ) : loadError ? (
-            <div role="alert">
-              <p style={{ color: "black", textShadow: "none" }}>{loadError}</p>
-              <button className="approve-button" onClick={retry}>
-                Retry
-              </button>
-            </div>
-          ) : (currentMode === "Classic"
-              ? classicQuestions.length
-              : knowledgeQuestions.length) === 0 ? (
-            <p style={{ color: "black", textShadow: "none" }}>
-              You have no unapproved questions.
-            </p>
-          ) : (
-            <div className="ag-theme-alpine unapproved-questions-grid">
-              <p>{waitingTotal} waiting for review</p>
-              <AgGridReact
-                rowData={
-                  currentMode === "Classic"
-                    ? classicQuestions
-                    : knowledgeQuestions
-                }
-                columnDefs={columnDefs}
-                pagination={true}
-                paginationPageSize={10}
-                paginationPageSizeSelector={[10, 20, 50]}
-                domLayout="autoHeight"
-                onCellClicked={(params) => {
-                  if (params.colDef.field === "question") {
-                    handleQuestionClick(params.data);
-                  }
-                }}
-              />
-            </div>
-          )}
+          <ModeButtons
+            modes={availableModes}
+            current={currentMode}
+            onSelect={setCurrentMode}
+          />
+          <QuestionGrid
+            mode={currentMode}
+            queue={queue}
+            inputs={inputs}
+            onApprove={handleApprove}
+            onReject={setPendingRejectId}
+            onOpen={handleQuestionClick}
+          />
         </div>
       </div>
     </motion.div>
