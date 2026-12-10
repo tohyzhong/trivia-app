@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams
+} from "react-router-dom";
+import { isLobbyId } from "../../utils/lobbyId";
 import GameMainpage from "./GameMainpage";
 import LobbyHandler from "./LobbyHandler";
 import JoinLobbyHandler from "./JoinLobbyHandler";
@@ -21,6 +29,13 @@ interface UserLobby {
   status: string;
   chatBan: boolean;
 }
+
+// The id in a link is typed by whoever made the link, and the lobby screens put it into API paths:
+// one that is not in the server's format (`..%2F..%2Fauth%2Flogout`) never reaches them.
+const ServerLobbyId: React.FC<{ show: React.ReactNode }> = ({ show }) => {
+  const { lobbyId } = useParams();
+  return isLobbyId(lobbyId) ? <>{show}</> : <Navigate to="/play" replace />;
+};
 
 const GameRoutes: React.FC = () => {
   const user = useSelector((state: RootState) => state.user);
@@ -89,12 +104,24 @@ const GameRoutes: React.FC = () => {
   return (
     <>
       <Routes>
-        {lobby.lobbyId && <Route path="/:lobbyId" element={<LobbyHandler />} />}
-        <Route path="/join/:lobbyId" element={<JoinLobbyHandler />} />
+        {lobby.lobbyId && (
+          <Route
+            path="/:lobbyId"
+            element={<ServerLobbyId show={<LobbyHandler />} />}
+          />
+        )}
+        <Route
+          path="/join/:lobbyId"
+          element={<ServerLobbyId show={<JoinLobbyHandler />} />}
+        />
         <Route path="/lobbies" element={<LobbyBrowser />} />
         <Route
           path="/:lobbyId"
-          element={checking ? <GameLoading /> : <LobbyNotFound />}
+          element={
+            <ServerLobbyId
+              show={checking ? <GameLoading /> : <LobbyNotFound />}
+            />
+          }
         />
         <Route path="/*" element={<GameMainpage />} />
       </Routes>

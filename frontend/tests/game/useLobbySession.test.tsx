@@ -43,6 +43,14 @@ describe("lobby session", () => {
     expect(result.current.gameState.currentQuestion).toBe(2);
   });
 
+  it("names the lobby as one path segment when it connects", async () => {
+    await openSession(socket, "a/../b?c");
+
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain(
+      "/api/lobby/connect/a%2F..%2Fb%3Fc"
+    );
+  });
+
   it("ignores a frame whose counter is not newer than the one applied", async () => {
     socket.answerResync(snapshot(state(5, 2)));
     const { result } = await openSession(socket);

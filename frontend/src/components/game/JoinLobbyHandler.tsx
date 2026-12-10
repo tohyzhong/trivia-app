@@ -34,7 +34,7 @@ const JoinLobbyHandler: React.FC = () => {
     const requestJoin = async () => {
       try {
         const data = await api<{ message?: string }>(
-          `/api/lobby/requestjoin/${lobbyId}`,
+          `/api/lobby/requestjoin/${encodeURIComponent(lobbyId)}`,
           {
             method: "POST",
             fallback: "There was an error. Please try again later."
