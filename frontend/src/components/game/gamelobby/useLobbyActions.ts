@@ -1,0 +1,92 @@
+import { useDispatch } from "react-redux";
+import { playClickSound } from "../../../utils/soundManager";
+import { setError } from "../../../redux/errorSlice";
+import { api, failureOf } from "../../../utils/api";
+import { useBusy } from "../../../hooks/useBusy";
+import { useLeaveLobby } from "../../../hooks/useLeaveLobby";
+
+/** Every button of the players panel. */
+export const useLobbyActions = (
+  lobbyId: string,
+  gameType: string,
+  handleLeave: () => void
+) => {
+  const dispatch = useDispatch();
+  // One request at a time across every lobby button: a double click must not send twice.
+  const { busy, run } = useBusy();
+  const leave = useLeaveLobby(lobbyId, handleLeave);
+
+  const failWith = (error: unknown, fallback: string) =>
+    dispatch(
+      setError({
+        errorMessage: failureOf(error, fallback),
+        success: false
+      })
+    );
+
+  const ready = () => {
+    playClickSound();
+    return run(async () => {
+      try {
+        await api(`/api/lobby/ready/${lobbyId}`, { method: "POST" });
+      } catch {
+        dispatch(
+          setError({
+            errorMessage: "Unable to change ready status",
+            success: false
+          })
+        );
+      }
+    });
+  };
+
+  const start = () => {
+    playClickSound();
+    return run(async () => {
+      try {
+        await api(`/api/lobby/startlobby/${lobbyId}`, { method: "POST" });
+      } catch (error) {
+        failWith(error, "Unable to start lobby.");
+      }
+    });
+  };
+
+  const approve = (username: string) =>
+    run(async () => {
+      try {
+        await api(`/api/lobby/approve/${lobbyId}`, {
+          method: "POST",
+          body: { usernameToApprove: username, gameType }
+        });
+        dispatch(setError({ errorMessage: "User approved.", success: true }));
+      } catch (error) {
+        failWith(error, "Error approving user.");
+      }
+    });
+
+  // Rejecting a join request and kicking a player share one route.
+  const removePlayer = (username: string, isRejection: boolean) => {
+    if (!isRejection && !window.confirm(`Kick ${username} from the lobby?`)) {
+      return;
+    }
+    return run(async () => {
+      try {
+        await api(`/api/lobby/kick/${lobbyId}`, {
+          method: "POST",
+          body: { usernameToKick: username, isRejection }
+        });
+      } catch (error) {
+        failWith(error, "Error removing user.");
+      }
+    });
+  };
+
+  return {
+    busy,
+    ready,
+    start,
+    leave: () => run(leave),
+    approve,
+    removePlayer
+  };
+};

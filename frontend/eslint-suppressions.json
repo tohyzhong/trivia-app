@@ -42,14 +42,6 @@
       "count": 3
     }
   },
-  "src/components/game/gamelobby/GameUsers.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/game/quiz/Classic.tsx": {
     "complexity": {
       "count": 1
