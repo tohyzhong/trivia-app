@@ -1,7 +1,6 @@
 import Lobby from "../../models/Lobby.js";
 import { getSocketIO } from "../../socket.js";
-import ClassicQuestion from "../../models/ClassicQuestion.js";
-import { PLAYABLE } from "../../game/questionBank.js";
+import { listedCategories } from "../../utils/categories.js";
 import { schemas, validate } from "../../utils/validate.js";
 import { emitState, tryTick } from "../../game/clock.js";
 import { joinLobbyRoom } from "../../game/membership.js";
@@ -18,7 +17,7 @@ import { formatOf } from "../../game/rules.js";
 import { GAME_TYPE_OF } from "./shared.js";
 
 const approvedCategories = async () => [
-  ...(await ClassicQuestion.distinct("category", PLAYABLE)),
+  ...(await listedCategories()),
   "Community"
 ];
 
