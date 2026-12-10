@@ -8,10 +8,9 @@ import {
   staff
 } from "./authMiddleware.js";
 import User from "../models/User.js";
-import { closeUserSockets } from "../utils/revoke.js";
 import { reportedChat } from "../game/membership.js";
-import { applyRole, setBan } from "../utils/moderation.js";
 import { isStaff } from "../utils/roles.js";
+import { applyRole, setBan } from "../utils/moderation.js";
 import { requireFreshCode, withCode } from "../utils/mfa.js";
 import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
 import {
@@ -263,7 +262,7 @@ router.put(
 
       assertCanChangeRole(actor, target, targetRole);
 
-      const conflict = await applyRole(target, targetRole);
+      const conflict = await applyRole(req, target, targetRole);
       if (conflict) return res.status(409).json({ message: conflict });
 
       res.json({ message: `User role changed to ${targetRole}` });
@@ -418,14 +417,13 @@ router.post(
       const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
       const { username } = req.user;
 
-      const userDoc = await setBan(req.user, bannedUser, "gameBan", unban);
+      const userDoc = await setBan(req, bannedUser, "gameBan", unban, reason);
 
       if (!userDoc) {
         return res.status(400).json({
           message: `User not found or user already ${unban && "un"}banned.`
         });
       }
-      if (!unban) closeUserSockets(bannedUser);
       const details = {
         kind: "game",
         unban,
@@ -460,7 +458,7 @@ router.post(
       const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
       const { username } = req.user;
 
-      const userDoc = await setBan(req.user, bannedUser, "chatBan", unban);
+      const userDoc = await setBan(req, bannedUser, "chatBan", unban, reason);
 
       if (!userDoc) {
         return res.status(400).json({

@@ -93,3 +93,34 @@ export async function leaveLobby(lobbyId, username) {
   }
   return true;
 }
+
+/**
+ * Removes a deleted account from every lobby it is in or has asked to join, so a new account of
+ * the same name inherits neither host rights nor a match in progress. The name also leaves the
+ * roster of a running match first, so no settlement is paid to it.
+ */
+export async function leaveAllLobbies(username) {
+  const request = `joinRequests.${username}`;
+  await Lobby.collection.updateMany(
+    { "gameState.roster": username },
+    { $pull: { "gameState.roster": username } }
+  );
+  const lobbies = await Lobby.collection
+    .find(memberOf(username), { projection: { lobbyId: 1 } })
+    .toArray();
+  for (const { lobbyId } of lobbies) await leaveLobby(lobbyId, username);
+
+  const asked = await Lobby.collection
+    .find({ [request]: { $exists: true } }, { projection: { lobbyId: 1 } })
+    .toArray();
+  for (const { lobbyId } of asked) {
+    const lobby = await Lobby.collection.findOneAndUpdate(
+      { lobbyId },
+      { $unset: { [request]: "" } },
+      { returnDocument: "after" }
+    );
+    getSocketIO()
+      .to(lobbyId)
+      .emit("updateJoinRequests", lobby?.joinRequests ?? {});
+  }
+}
