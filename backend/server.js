@@ -3,6 +3,7 @@ import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import cors from "cors";
+import helmet from "helmet";
 
 import authRoutes from "./routes/auth.js";
 import profileRoutes from "./routes/profile.js";
@@ -32,9 +33,28 @@ const app = express();
 // The reverse proxies in front of the server each append the address they saw; the client address is
 // the one the last trusted proxy appended.
 app.set("trust proxy", trustProxyHops());
+app.disable("x-powered-by");
+// Private JSON is never revalidated or shared, so no ETag is sent either.
+app.disable("etag");
 app.use(requestId);
-// CORS comes first so that a 429 or a 413 reaches the page too, and a preflight is answered before
-// it can be counted.
+// The API serves JSON only, so its replies may load nothing and may not be framed. The SPA's own policy is its meta tag.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] }
+    },
+    crossOriginResourcePolicy: { policy: "same-site" },
+    referrerPolicy: { policy: "no-referrer" }
+  })
+);
+app.use("/api", function noStore(req, res, next) {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+// CORS comes first so that a 429 or a 413 reaches the page too, and an allowed origin's preflight is
+// answered before it can be counted. A refused origin's preflight falls through and counts like any
+// other request.
 app.use(
   cors({
     origin: function (origin, callback) {

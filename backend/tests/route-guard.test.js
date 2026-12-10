@@ -68,6 +68,8 @@ describe("deny by default", () => {
     const names = app.router.stack.map((layer) => layer.name);
     expect(names.slice(0, names.indexOf("authenticate"))).toEqual([
       "requestId",
+      "helmetMiddleware",
+      "noStore",
       "corsMiddleware",
       "rawParser",
       "rateLimit",
