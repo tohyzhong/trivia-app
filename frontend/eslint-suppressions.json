@@ -29,14 +29,6 @@
       "count": 1
     }
   },
-  "src/components/game/gamelobby/GameChat.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/game/gamelobby/GameLobby.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -54,11 +46,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/game/gamelobby/ReportUser.tsx": {
     "max-lines-per-function": {
       "count": 1
     }
