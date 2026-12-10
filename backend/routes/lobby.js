@@ -307,45 +307,6 @@ router.post("/connect/:lobbyId", async (req, res) => {
   }
 });
 
-// Disconnect a player from a Solo lobby (DIFFERENT FROM LEAVING A LOBBY)
-router.post("/disconnect/:lobbyId", sessionPlayerGuards, async (req, res) => {
-  try {
-    const { lobbyId } = req.params;
-    const { username } = req.user;
-
-    const newChatMessage = {
-      sender: "System",
-      message: `${username} has disconnected.`,
-      timestamp: new Date()
-    };
-
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
-      { lobbyId, [`players.${username}`]: { $exists: true } },
-      {
-        $push: { chatMessages: boundedChatPush(newChatMessage) },
-        $set: { lastActivity: new Date() }
-      },
-      { returnDocument: "after" }
-    );
-
-    if (!updatedLobby) {
-      return res.status(404).json({ message: "Lobby not found." });
-    }
-
-    const socketIO = getSocketIO();
-    socketIO
-      .to(lobbyId)
-      .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
-
-    return res
-      .status(200)
-      .json({ message: "Player disconnected successfully" });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Error disconnecting from lobby" });
-  }
-});
-
 router.get("/public", publicListGuards, async (req, res) => {
   try {
     res.status(200).json({ lobbies: await listPublicLobbies(req.query) });

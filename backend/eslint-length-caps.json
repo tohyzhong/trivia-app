@@ -1,5 +1,5 @@
 {
-  "routes/lobby.js": 2092,
+  "routes/lobby.js": 1166,
   "routes/profile.js": 536,
   "tests/lobby.test.js": 2608,
   "tests/profile.test.js": 706,

@@ -19,7 +19,9 @@ import {
   givePlayersCurrency,
   playToTheLastAdvance
 } from "./helpers/finishedMatch.js";
+import { connectClient, startSocketServer } from "./helpers/socketClient.js";
 import { request } from "./helpers/testApp.js";
+import { fixtures } from "./helpers/users.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -207,5 +209,23 @@ describe("the end of a match", () => {
     expect((await lobby.document()).status).toBe("waiting");
     const profile = await Profile.findOne({ username: player.username });
     expect(profile.matchHistory).toHaveLength(1);
+  });
+});
+
+describe("the time acknowledgement", () => {
+  it("answers a client with the server's time", async () => {
+    const server = await startSocketServer();
+    const client = await connectClient(server.url, fixtures.basic.cookie);
+    try {
+      const before = Date.now();
+
+      const { serverNow } = await client.emitWithAck("time");
+
+      expect(Date.parse(serverNow)).toBeGreaterThanOrEqual(before - 1000);
+      expect(Date.parse(serverNow)).toBeLessThanOrEqual(Date.now() + 1000);
+    } finally {
+      client.close();
+      await server.close();
+    }
   });
 });
