@@ -131,7 +131,8 @@ const byField = (field) => (req) => {
   const value = req.body?.[field];
   return typeof value === "string" ? value.trim().toLowerCase() : null;
 };
-const isWebhook = (req) => /^\/shop\/webhook\/?$/.test(req.path);
+/** Whether a request under `/api` is the payment provider's webhook, with or without a trailing slash. */
+export const isWebhook = (req) => /^\/shop\/webhook\/?$/.test(req.path);
 
 export const limits = {
   // Every /api request, per client address. The payment provider's webhook is never counted: a 429

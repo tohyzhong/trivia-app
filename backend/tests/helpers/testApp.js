@@ -11,11 +11,16 @@ export const CURRENT_CLIENT = String(MIN_CLIENT_PROTOCOL);
 
 const agent = supertest(app);
 
-/** Every request carries the current build id, like the one a browser sends. */
+/** The page the API serves, as a browser names it in `Origin`. */
+export const PAGE_ORIGIN = process.env.FRONTEND_URL;
+
+/** Every request carries the current build id and the page's origin, like a browser's. */
 export const request = Object.fromEntries(
   ["get", "post", "put", "patch", "delete", "options", "head"].map((method) => [
     method,
     (...args) =>
-      agent[method](...args).set(CLIENT_VERSION_HEADER, CURRENT_CLIENT)
+      agent[method](...args)
+        .set(CLIENT_VERSION_HEADER, CURRENT_CLIENT)
+        .set("Origin", PAGE_ORIGIN)
   ])
 );

@@ -7,7 +7,9 @@ async function signInViaAPI(page, credentials) {
   await page.waitForLoadState("networkidle");
   const res = await page.request.post("http://localhost:8080/api/auth/login", {
     headers: {
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      // Playwright's request context sends no Origin, which the API refuses on a write.
+      Origin: "http://localhost:5173"
     },
     data: credentials
   });

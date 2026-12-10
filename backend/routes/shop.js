@@ -100,7 +100,7 @@ router.post("/webhook", async (req, res) => {
     );
   } catch (err) {
     console.error("Webhook Error:", err.message);
-    return res.status(400).send(`Webhook Error: ${err.message}`);
+    return res.status(400).send("Invalid webhook signature.");
   }
 
   const session = event.data.object;

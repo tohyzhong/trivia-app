@@ -24,7 +24,7 @@ import {
 } from "./utils/http.js";
 import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
 import { requireCurrentClient } from "./utils/clientVersion.js";
-import { ALLOWED_ORIGINS } from "./utils/origin.js";
+import { ALLOWED_ORIGINS, requireAllowedOrigin } from "./utils/origin.js";
 
 import morgan from "morgan";
 dotenv.config();
@@ -59,11 +59,8 @@ app.use(
   cors({
     origin: function (origin, callback) {
       if (!origin) return callback(null, true);
-      if (ALLOWED_ORIGINS.has(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
+      // A refusal is no error: the answer carries no CORS headers, so the browser withholds it.
+      callback(null, ALLOWED_ORIGINS.has(origin));
     },
     credentials: true,
     exposedHeaders: ["Retry-After", "X-Request-Id"],
@@ -71,6 +68,8 @@ app.use(
     maxAge: 600
   })
 );
+// Right after CORS, before any parser or counter, so a foreign write costs the server nothing.
+app.use("/api", requireAllowedOrigin);
 // Stripe signs the raw body, so the webhook is read as bytes before express.json() runs.
 app.use("/api/shop/webhook", express.raw({ type: "application/json" }));
 app.use("/api", limits.anyRequest);

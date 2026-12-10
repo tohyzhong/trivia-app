@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import User from "../models/User.js";
 import { mailer } from "../utils/mail.js";
 import { clientKey, hit, trackedKeys } from "../utils/limits.js";
 import { trustProxyHops } from "../utils/http.js";
@@ -20,6 +21,7 @@ const forgot = (email, ip = "10.0.0.1") =>
     .send({ email });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   delete process.env.RATE_LIMIT_FACTOR;
 });
 
@@ -210,17 +212,22 @@ describe("body and error handling", () => {
     expect(res.status).toBe(400);
   });
 
-  it("hides the error behind a rejected origin and still names the request", async () => {
+  it("hides an unexpected error and still names the request", async () => {
+    vi.spyOn(User, "findById").mockImplementation(() => {
+      throw new Error("lookup failed at /srv/app/session.js");
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
     const res = await request
       .get("/api/auth/ping")
-      .set("Origin", "https://evil.example");
+      .set("Cookie", fixtures.basic.cookie);
 
     expect(res.status).toBe(500);
     expect(res.body).toEqual({
       message: "Server error",
       requestId: res.headers["x-request-id"]
     });
-    expect(JSON.stringify(res.body)).not.toMatch(/CORS|at .*\.js/);
+    expect(JSON.stringify(res.body)).not.toMatch(/lookup|\.js/);
   });
 
   it("gives every response its own request id", async () => {
