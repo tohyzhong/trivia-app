@@ -6,6 +6,7 @@ import {
   getKnowledgeQuestionById,
   getQuestionById
 } from "../utils/generatequestions.js";
+import { tallyWrongAnswers } from "./answerTally.js";
 import { publicGameState } from "./publicState.js";
 import { roundStats } from "./roundStats.js";
 import { answersOf, formatOf } from "./rules.js";
@@ -96,6 +97,8 @@ export async function closeRound(
     gameState.answers ?? {}
   );
   recordPlay(lobby, options, now);
+  if (formatOf(lobby.gameType) === "knowledge")
+    tallyWrongAnswers(options, gameState.question, now);
   arm(closed);
   return closed;
 }
