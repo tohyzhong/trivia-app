@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import React from "react";
+import { KNOWLEDGE_CATEGORIES } from "../boards";
 
 interface Props {
   gameFormat: string;
@@ -20,26 +20,14 @@ const LeaderboardDropdown: React.FC<Props> = ({
   setCategory,
   categories
 }) => {
-  const navigate = useNavigate();
-  const knowledgeCategories = ["Overall", "Community"];
-
-  useEffect(() => {
-    if (
-      gameFormat === "knowledge" &&
-      category !== "Overall" &&
-      category !== "Community"
-    ) {
-      setCategory("Overall");
-      navigate(`/leaderboard/${gameFormat}/${mode}/Overall`);
-    }
-    navigate(`/leaderboard/${gameFormat}/${mode}/${category}`);
-  }, [gameFormat, mode, category]);
-
   return (
     <div className="leaderboard-dropdown-container">
       <div className="dropdown-group">
-        <label className="dropdown-label">Game Type</label>
+        <label className="dropdown-label" htmlFor="leaderboard-format">
+          Game Type
+        </label>
         <select
+          id="leaderboard-format"
           className="leaderboard-dropdown"
           value={gameFormat}
           onChange={(e) => setGameFormat(e.target.value)}
@@ -50,8 +38,11 @@ const LeaderboardDropdown: React.FC<Props> = ({
       </div>
 
       <div className="dropdown-group">
-        <label className="dropdown-label">Mode</label>
+        <label className="dropdown-label" htmlFor="leaderboard-mode">
+          Mode
+        </label>
         <select
+          id="leaderboard-mode"
           className="leaderboard-dropdown"
           value={mode}
           onChange={(e) => setMode(e.target.value)}
@@ -64,8 +55,11 @@ const LeaderboardDropdown: React.FC<Props> = ({
       </div>
 
       <div className="dropdown-group">
-        <label className="dropdown-label">Category</label>
+        <label className="dropdown-label" htmlFor="leaderboard-category">
+          Category
+        </label>
         <select
+          id="leaderboard-category"
           className="leaderboard-dropdown"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
@@ -76,7 +70,7 @@ const LeaderboardDropdown: React.FC<Props> = ({
                   {cat}
                 </option>
               ))
-            : knowledgeCategories.map((cat) => (
+            : KNOWLEDGE_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>

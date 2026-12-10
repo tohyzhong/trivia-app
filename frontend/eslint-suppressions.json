@@ -1,22 +1,4 @@
 {
-  "src/components/leaderboard/Leaderboard.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/leaderboard/subcomponents/LeaderboardPodium.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/leaderboard/subcomponents/LeaderboardTable.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/profilepage/FriendsList.tsx": {
     "max-lines-per-function": {
       "count": 1
