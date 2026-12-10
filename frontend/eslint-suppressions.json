@@ -73,9 +73,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
-    },
-    "no-constant-binary-expression": {
       "count": 1
     }
   },

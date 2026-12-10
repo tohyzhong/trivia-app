@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
+import { lockIn } from "./utils/round";
 
 test.describe("Coop Knowledge", { tag: "@core" }, () => {
   test("renders score display, answer history bar, and score summary dots", async ({
@@ -57,10 +58,12 @@ test.describe("Coop Knowledge", { tag: "@core" }, () => {
       .locator('input[placeholder="Meme Name"]')
       .fill("Wrong Answer")
       .then(() => hostPage.locator("button.confirm-button").click());
+    await lockIn(hostPage);
     await guestPage
       .locator('input[placeholder="Meme Name"]')
       .fill("Correct Answer")
       .then(() => guestPage.locator("button.confirm-button").click());
+    await lockIn(guestPage);
 
     // Check that correct answer revealed
     await expect(
