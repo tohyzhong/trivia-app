@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 65",
     "lint:prune": "eslint . --prune-suppressions && prettier --write eslint-suppressions.json",
     "preview": "vite preview",
     "test": "vitest",

@@ -4,3 +4,5 @@ dispatch.yaml
 **/coverage/
 **/codecov
 **/convert-coverage.mjs
+test-results/
+playwright-report/

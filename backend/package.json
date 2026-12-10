@@ -8,7 +8,7 @@
     "test:ui": "vitest --ui",
     "dev": "nodemon index.js",
     "typecheck": "tsc -p jsconfig.json --noEmit",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 3",
     "lint:prune": "eslint . --prune-suppressions && prettier --write eslint-suppressions.json",
     "lint:fix": "eslint . --fix",
     "test:coverage": "vitest run --coverage"
