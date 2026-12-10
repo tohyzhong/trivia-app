@@ -157,20 +157,17 @@ them locally with the same commands.
 pushes to `main`, and locally with `npm run e2e:core`.
 
 **Lint.** ESLint runs with `--max-warnings` set to today's count, so a new warning fails the
-build. Known violations of the size, complexity and depth rules are recorded in
-`eslint-suppressions.json` of each package; new code gets no such allowance, and inline
-`eslint-disable` comments are switched off. A file whose `max-lines` is suppressed has its length
-capped in `eslint-length-caps.json` (imported by `eslint.config.mjs`); lower or remove the entry when the file shrinks. When a lint run reports suppressions that no longer occur (you fixed
-a violation), shrink the file with `npm run lint:prune` in that package and commit the result.
+build. The size, complexity, depth and parameter limits hold for every file, with no per-file
+exemption, and inline `eslint-disable` comments are switched off.
 
 **Coverage.** The thresholds in each `vitest.config.ts` sit at the measured value. Raise them when
 coverage rises; lowering one is refused by the ratchet check. CI enforces them on pull requests into
 `main` and on `main`; a pull request into another branch reports coverage without them.
 
-**Ratchets.** `scripts/ratchet-check.mjs` compares `eslint-suppressions.json` (both packages), the
-coverage thresholds, `eslint-length-caps.json`, `tests/ui-baseline.json` and `tests/phone-known.json` with the base branch
-and fails when any of them grew: a higher suppression count or length cap, a lower threshold, a new baseline
-or known-failure entry, or a higher spacing count. Shrinking is always allowed.
+**Ratchets.** `scripts/ratchet-check.mjs` compares the coverage thresholds,
+`tests/ui-baseline.json` and `tests/phone-known.json` with the base branch and fails on a lower
+threshold, a new baseline or known-failure entry, or a higher spacing count. Shrinking is always
+allowed.
 
 **Install.** The root `.npmrc` sets `legacy-peer-deps` (as `frontend/.npmrc` does), so a plain
 `npm ci` works in the root and in `frontend`.

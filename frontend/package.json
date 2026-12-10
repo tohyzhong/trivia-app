@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint . --max-warnings 62",
-    "lint:prune": "eslint . --prune-suppressions && prettier --write eslint-suppressions.json",
     "preview": "vite preview",
     "test": "vitest",
     "test:ui": "vitest --ui",
