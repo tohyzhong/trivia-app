@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useSocket } from "../context/SocketContext";
+import { useSocket } from "../context/useSocket";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { setError } from "../redux/errorSlice";

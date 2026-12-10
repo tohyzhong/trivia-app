@@ -63,6 +63,8 @@ const lobbySlice = createSlice({
     clearLobby: (state) => {
       state.lobbyId = null;
       state.categories = null;
+      state.status = "";
+      state.hintRevealed = [];
     }
   }
 });
