@@ -50,6 +50,22 @@ export const requireVerified = (req, res, next) =>
     ? next()
     : res.status(403).json({ message: "Verify your email address first." });
 
+/**
+ * A game-banned account keeps sign-in, its profile and the pages that reach support, and loses the
+ * shop, contributions, reports and friend requests. `req.user` is read from the database on each
+ * request, so a ban applies at once.
+ */
+export const requireNotGameBanned = (req, res, next) =>
+  req.user?.gameBan === true
+    ? res.status(403).json({
+        message:
+          "Your account is banned from the game. Contact support if you think this is a mistake."
+      })
+    : next();
+
+/** The shop, contributions and reports need a verified account that is not game-banned. */
+export const requireVerifiedPlayer = [requireNotGameBanned, requireVerified];
+
 const denied = (message) => Object.assign(new Error(message), { status: 403 });
 const REFUSED = "Unauthorised attempt.";
 

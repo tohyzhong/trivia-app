@@ -5,7 +5,7 @@ import Profile from "../models/Profile.js";
 import {
   assertCanChangeRole,
   assertCanModerate,
-  requireVerified,
+  requireVerifiedPlayer,
   STAFF_ROLES,
   staff
 } from "./authMiddleware.js";
@@ -29,7 +29,7 @@ import {
 
 const router = express.Router();
 
-const reportGuards = [requireVerified, validate({ body: reportSchema })];
+const reportGuards = [requireVerifiedPlayer, validate({ body: reportSchema })];
 
 // Get users from query
 router.get(

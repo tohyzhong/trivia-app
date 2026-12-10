@@ -8,7 +8,7 @@ import {
   schemas,
   validate
 } from "../utils/validate.js";
-import { requireVerified } from "./authMiddleware.js";
+import { requireVerifiedPlayer } from "./authMiddleware.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -52,8 +52,14 @@ async function creditCoins(filter, sessionId, coins) {
 
 const router = express.Router();
 
-const checkoutGuards = [requireVerified, validate({ body: schemas.checkout })];
-const powerupGuards = [requireVerified, validate({ body: schemas.powerup })];
+const checkoutGuards = [
+  requireVerifiedPlayer,
+  validate({ body: schemas.checkout })
+];
+const powerupGuards = [
+  requireVerifiedPlayer,
+  validate({ body: schemas.powerup })
+];
 
 router.post("/create-checkout-session", checkoutGuards, async (req, res) => {
   const { amount } = req.body;

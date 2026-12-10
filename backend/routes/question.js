@@ -11,7 +11,7 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { adjustAnswerName } from "../models/AnswerName.js";
 import { MODELS, isPlayable, removeQuestion } from "../game/questionBank.js";
 import User from "../models/User.js";
-import { requireVerified, staff } from "./authMiddleware.js";
+import { requireVerifiedPlayer, staff } from "./authMiddleware.js";
 import {
   queuePage,
   respondInvalid,
@@ -227,7 +227,7 @@ router.put("/update-:type/:questionId", idGuards, async (req, res) => {
 
 router.post(
   "/request",
-  requireVerified,
+  requireVerifiedPlayer,
   validate({ body: questionSchemas.requestClassic }),
   async (req, res) => {
     const {
@@ -258,7 +258,7 @@ router.post(
 
 router.post(
   "/requestknowledge",
-  requireVerified,
+  requireVerifiedPlayer,
   validate({ body: questionSchemas.requestKnowledge }),
   async (req, res) => {
     const { question, answer, difficulty } = req.body;
