@@ -8,7 +8,7 @@ dotenv.config();
 export const ADMIN_ADDRESS = "therizzquiz@gmail.com";
 
 // A single mailbox: no list separators, no display-name or group syntax, nothing nodemailer would split into more recipients.
-const SINGLE_ADDRESS = /^[^\s,;<>"():\\[\]]+@[^\s,;<>"():\\[\]]+$/;
+const SINGLE_ADDRESS = /^[^\s,;<>"():\\[\]@]+@[^\s,;<>"():\\[\]@]+$/;
 
 // Mails per address per hour; the admin inbox takes the game's own reports, so it gets a wider cap.
 const MAILS_PER_RECIPIENT = 3;
