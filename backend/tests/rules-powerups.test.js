@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { scoreRound, scoreTeamRound, shuffle } from "../game/rules.js";
+import { scoreRound, scoreTeamRound } from "../game/rules.js";
+import { shuffle } from "../game/shuffle.js";
 
 describe("time beyond the base limit", () => {
   const limit = new Date("2030-01-01T00:00:00Z");

@@ -3,7 +3,8 @@ import Profile from "../models/Profile.js";
 import { POWERUP_FIELDS } from "../utils/validate.js";
 import { arm } from "./clock.js";
 import { isCoop } from "./roundScores.js";
-import { formatOf, shuffle } from "./rules.js";
+import { formatOf } from "./rules.js";
+import { shuffle } from "./shuffle.js";
 import { GRACE_MS, PHASE, writeLobby } from "./transition.js";
 
 /** Add Time gives this much more time to answer. */
