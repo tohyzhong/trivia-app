@@ -1,12 +1,22 @@
 import express from "express";
 import Friend from "../models/Friend.js";
+import Profile from "../models/Profile.js";
+import { schemas, validate } from "../utils/validate.js";
 
 const router = express.Router();
 
+const listGuards = [validate({ body: schemas.friendsList })];
+const targetGuards = [validate({ body: schemas.friendTarget })];
+
 // Retrieve friends info
-router.post("/:username/all", async (req, res) => {
+router.post("/:username/all", listGuards, async (req, res) => {
   const { username } = req.params;
-  const { mutual, incoming } = req.body; // mutual: boolean, incoming: boolean
+  const { mutual, incoming } = req.body;
+
+  // Mutual friends are public; who has asked to befriend a player is for that player alone.
+  if (incoming && req.user.username !== username)
+    return res.status(403).json({ message: "Request Unauthorised." });
+
   try {
     const results = await Friend.aggregate([
       {
@@ -98,12 +108,12 @@ router.post("/:username/all", async (req, res) => {
 });
 
 // Add friend
-router.put("/:username/add", async (req, res) => {
+router.put("/:username/add", targetGuards, async (req, res) => {
   const { username } = req.params;
   const { friendUsername } = req.body;
 
   if (req.user.username !== username)
-    return res.status(401).json({ message: "Request Unauthorised." });
+    return res.status(403).json({ message: "Request Unauthorised." });
 
   if (username === friendUsername) {
     return res
@@ -112,6 +122,9 @@ router.put("/:username/add", async (req, res) => {
   }
 
   try {
+    if (!(await Profile.exists({ username: friendUsername }))) {
+      return res.status(404).json({ message: "User not found." });
+    }
     await Friend.collection.insertOne({ from: username, to: friendUsername });
 
     const mutual = await Friend.exists({ from: friendUsername, to: username });
@@ -133,12 +146,12 @@ router.put("/:username/add", async (req, res) => {
 });
 
 // Remove friend
-router.put("/:username/remove", async (req, res) => {
+router.put("/:username/remove", targetGuards, async (req, res) => {
   const { username } = req.params;
   const { friendUsername } = req.body;
 
   if (req.user.username !== username)
-    return res.status(401).json({ message: "Request Unauthorised." });
+    return res.status(403).json({ message: "Request Unauthorised." });
 
   try {
     const result = await Friend.deleteMany({

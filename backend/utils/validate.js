@@ -68,7 +68,7 @@ export function validate({ body, params, query }) {
 }
 
 // A field older clients still send that the server now takes from the session or the lobby.
-const retired = z.unknown().optional();
+export const ignoredLegacy = z.unknown().optional();
 
 // A username that arrives in a body and becomes part of a MongoDB field path. Legacy accounts may
 // predate the signup charset, so only the characters that break a path are refused.
@@ -136,15 +136,15 @@ const classicCategories = z
 export const schemas = {
   classicLobbyCreate: z.strictObject({
     gameType: z.enum(CLASSIC_GAME_TYPES, "Invalid game type."),
-    player: retired
+    player: ignoredLegacy
   }),
   knowledgeLobbyCreate: z.strictObject({
     gameType: z.enum(KNOWLEDGE_GAME_TYPES, "Invalid game type."),
-    player: retired
+    player: ignoredLegacy
   }),
   approve: z.strictObject({
     usernameToApprove: existingUsername,
-    gameType: retired
+    gameType: ignoredLegacy
   }),
   kick: z.strictObject({
     usernameToKick: existingUsername,
@@ -170,16 +170,16 @@ export const schemas = {
       [z.int().min(1).max(4), z.string().trim().min(1).max(100)],
       "Invalid answer."
     ),
-    user: retired
+    user: ignoredLegacy
   }),
-  sessionPlayer: z.strictObject({ player: retired }),
+  sessionPlayer: z.strictObject({ player: ignoredLegacy }),
   chat: z.strictObject({
     message: z
       .string("Message must be text.")
       .trim()
       .min(1, "Message cannot be empty.")
       .max(300, "Message must be at most 300 characters long."),
-    player: retired
+    player: ignoredLegacy
   }),
   powerup: z.strictObject({
     powerupName: z.enum(POWERUP_NAMES, "Invalid power-up.")
@@ -203,6 +203,10 @@ export const schemas = {
       .enum(["correct", "total", "wonMatches", "totalMatches", "score"])
       .optional()
   }),
+  // A username is at most 32 characters, so a longer prefix can match nothing.
+  profileSearch: z.strictObject({ query: z.string().max(32).optional() }),
+  friendsList: z.strictObject({ mutual: z.boolean(), incoming: z.boolean() }),
+  friendTarget: z.strictObject({ friendUsername: existingUsername }),
   register: z.strictObject({
     email: email("Please provide a valid email address."),
     username: z
@@ -283,3 +287,32 @@ export const moderationSchemas = {
     role: z.enum(["user", "admin", "superadmin"], "Invalid role")
   })
 };
+
+// Hosts a profile picture may be loaded from: every viewer's browser fetches the address.
+const PICTURE_HOSTS = new Set([
+  "i.imgur.com",
+  "avatars.githubusercontent.com",
+  "lh3.googleusercontent.com",
+  "upload.wikimedia.org",
+  "cdn.discordapp.com",
+  "media.discordapp.net",
+  "images.unsplash.com"
+]);
+
+// An https address without a login in it.
+export function isHttpsUrl(value) {
+  try {
+    const { protocol, username, password } = new URL(value);
+    return protocol === "https:" && !username && !password;
+  } catch {
+    return false;
+  }
+}
+
+const isAllowedPicture = (value) =>
+  isHttpsUrl(value) && PICTURE_HOSTS.has(new URL(value).hostname);
+
+export const pictureUrl = z
+  .string("Invalid profile picture.")
+  .max(300, "Profile picture address is too long.")
+  .refine(isAllowedPicture, "Profile picture must be an https image address.");
