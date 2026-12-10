@@ -61,6 +61,9 @@ const lobbySchema = new mongoose.Schema(
   }
 );
 
+// Finds the lobby a player is in by the player's name, which is a key of `players`.
+lobbySchema.index({ "players.$**": 1 });
+
 const Lobby = mongoose.model("Lobby", lobbySchema);
 
 export default Lobby;
