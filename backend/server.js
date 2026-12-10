@@ -14,6 +14,14 @@ import questionRoutes from "./routes/question.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
 import authenticate from "./routes/authMiddleware.js";
+import {
+  defaultBody,
+  errorHandler,
+  mailRefusalScope,
+  requestId,
+  trustProxyHops
+} from "./utils/http.js";
+import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
 
 import morgan from "morgan";
 dotenv.config();
@@ -24,10 +32,12 @@ const allowedOrigins = [
 ];
 
 const app = express();
-// Stripe signs the raw body, so the webhook is read as bytes before express.json() runs.
-app.use("/api/shop/webhook", express.raw({ type: "application/json" }));
-app.use(express.json());
-app.use(cookieParser());
+// The reverse proxies in front of the server each append the address they saw; the client address is
+// the one the last trusted proxy appended.
+app.set("trust proxy", trustProxyHops());
+app.use(requestId);
+// CORS comes first so that a 429 or a 413 reaches the page too, and a preflight is answered before
+// it can be counted.
 app.use(
   cors({
     origin: function (origin, callback) {
@@ -38,9 +48,19 @@ app.use(
         callback(new Error("Not allowed by CORS"));
       }
     },
-    credentials: true
+    credentials: true,
+    exposedHeaders: ["Retry-After", "X-Request-Id"],
+    // Browsers cache an answered preflight this long (seconds); most cap it at 600 or 7200.
+    maxAge: 600
   })
 );
+// Stripe signs the raw body, so the webhook is read as bytes before express.json() runs.
+app.use("/api/shop/webhook", express.raw({ type: "application/json" }));
+app.use("/api", limits.anyRequest);
+app.use(express.json({ limit: "20kb" }));
+app.use(defaultBody);
+app.use(cookieParser());
+app.use(mailRefusalScope);
 
 let isConnected = false;
 
@@ -105,6 +125,8 @@ const PUBLIC_ENDPOINTS = new Set([
   "POST /shop/webhook"
 ]);
 
+app.use("/api", endpointLimits);
+
 // Routers that accept other token types (guest sessions, MFA pre-auth) mount here, before the guard.
 const publicRouter = express.Router();
 publicRouter.use((req, res, next) =>
@@ -118,7 +140,10 @@ for (const [path, router] of Object.entries(apiRouters))
 app.use("/api", publicRouter);
 
 app.use("/api", authenticate);
+app.use("/api", accountLimits);
 for (const [path, router] of Object.entries(apiRouters))
   app.use(`/api${path}`, router);
+
+app.use(errorHandler);
 
 export default app;

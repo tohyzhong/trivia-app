@@ -2,6 +2,7 @@ import "./helpers/testEnv.js";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { afterAll, beforeAll, beforeEach, vi } from "vitest";
+import { resetLimits } from "../utils/limits.js";
 import { mailer } from "../utils/mail.js";
 import { mail, socketFake } from "./helpers/fakes.js";
 import { resetDb } from "./helpers/users.js";
@@ -24,8 +25,9 @@ beforeAll(async () => {
   );
 });
 
-// Every test starts from the fixture users only and empty fakes.
+// Every test starts from the fixture users only, empty fakes and fresh rate-limit counters.
 beforeEach(async () => {
+  resetLimits();
   mail.reset();
   socketFake.reset();
   await resetDb();

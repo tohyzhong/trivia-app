@@ -57,6 +57,7 @@ STRIPE_SECRET_KEY = <Stripe Sandbox/Business Secret Key>
 STRIPE_WEBHOOK_SECRET = <Stripe Sandbox/Business Webhook Secret>
 NODE_ENV = "development"
 PORT = 8080
+TRUST_PROXY_HOPS = <Optional: number of reverse proxies in front of the server, default 1; 0 when none. Set it to the real count: too low lets clients spoof their IP past the rate limits, too high makes every player share one limit>
 ```
 
 ---
