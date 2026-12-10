@@ -13,6 +13,7 @@ import friendRoutes from "./routes/friend.js";
 import lobbyRoutes from "./routes/lobby.js";
 import knowledgeLobbyRoutes from "./routes/knowledgelobby.js";
 import "./routes/lobby/lifecycle.js";
+import "./routes/lobby/room.js";
 import questionRoutes from "./routes/question.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
