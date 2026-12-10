@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import type { Socket } from "socket.io-client";
 
 import "../../../styles/gamelobby.css";
 import GameSettings from "./GameSettings";
@@ -7,8 +8,6 @@ import GameChat from "./GameChat";
 import { useNavigate } from "react-router-dom";
 
 import { useInitSound } from "../../../hooks/useInitSound";
-import PauseOverlay from "../PauseOverlay";
-import { useBGMResumeOverlay } from "../../../hooks/useBGMResumeOverlay";
 import SoundSettings from "../subcomponents/SoundSettings";
 import { playClickSound } from "../../../utils/soundManager";
 import { IoClose, IoSettingsOutline } from "react-icons/io5";
@@ -37,14 +36,13 @@ interface GameLobbyProps {
   lobbyChat: ChatMessage[];
   profilePictures: { [username: string]: string };
   gameType: string;
-  socket: any;
+  socket: Socket;
   handleLeave: () => void;
   host: string;
 }
 
 const GameLobby: React.FC<GameLobbyProps> = (props) => {
   useInitSound("Lobby");
-  const { bgmBlocked, handleResume } = useBGMResumeOverlay("Lobby");
 
   // Handle component loading
   const [loading, setLoading] = useState<boolean>(true);
@@ -104,7 +102,6 @@ const GameLobby: React.FC<GameLobbyProps> = (props) => {
     >
       <CurrencyBar />
       <div className="game-lobby-full">
-        {bgmBlocked && <PauseOverlay onResume={handleResume} />}
         <div className="game-lobby-container">
           <GameSettings
             lobbyId={lobbyId}

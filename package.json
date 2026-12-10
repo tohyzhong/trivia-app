@@ -1,41 +1,33 @@
 {
+  "name": "trivia-app",
   "scripts": {
+    "prepare": "husky",
     "setup": "npm i --legacy-peer-deps && cd frontend && npm i --legacy-peer-deps && cd ../backend && npm i",
     "dev": "concurrently \"npm run dev --prefix frontend\" \"npm run dev --prefix backend\"",
-    "test": "npm run test --prefix frontend && npm run test --prefix backend",
+    "test": "npm run test --prefix frontend -- run && npm run test --prefix backend -- run",
+    "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "test:ui": "npm run test:ui --prefix frontend && npm run test:ui --prefix backend",
     "test:pw": "npx playwright test",
     "test:pw:headed": "npx playwright test --headed",
     "test:pw:ui": "npx playwright test --ui",
+    "e2e:core": "bash scripts/e2e-local.sh --core",
+    "e2e:full": "bash scripts/e2e-local.sh --full",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
     "deploy-frontend": "cd frontend && npm run build && cd .. && gcloud app deploy frontend/app.frontendstandard.yaml --version 20250628t033311",
     "deploy-backend": "gcloud run deploy backend-run --source backend",
-    "lint": "cd frontend && npm run lint"
+    "lint": "npm run lint --prefix frontend && npm run lint --prefix backend"
   },
   "devDependencies": {
-    "@eslint/css": "^0.10.0",
-    "@eslint/js": "^9.30.1",
-    "@eslint/json": "^0.13.0",
-    "@eslint/markdown": "^7.0.0",
+    "@axe-core/playwright": "^4.11.0",
     "@playwright/test": "^1.54.1",
-    "@typescript-eslint/eslint-plugin": "^8.36.0",
-    "@typescript-eslint/parser": "^8.36.0",
     "concurrently": "^9.1.2",
-    "eslint": "^8.57.1",
-    "eslint-plugin-css": "^0.11.0",
-    "eslint-plugin-json": "^4.0.1",
-    "eslint-plugin-markdown": "^5.1.0",
-    "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-unused-imports": "^4.1.4",
-    "globals": "^16.3.0",
     "husky": "^9.1.7",
     "playwright": "^1.54.1",
-    "typescript-eslint": "^8.36.0"
+    "prettier": "3.10.2"
   },
   "dependencies": {
     "dotenv": "^17.2.0",
-    "prettier": "^3.5.3",
-    "prettier-eslint": "^16.4.2",
-    "react-router-dom": "^7.6.0",
-    "typescript": "^4.9.5"
+    "react-router-dom": "^7.6.0"
   }
 }

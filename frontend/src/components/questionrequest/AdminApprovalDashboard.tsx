@@ -454,8 +454,7 @@ const AdminApprovalDashboard: React.FC = () => {
         setSearchResults(
           (prev) =>
             prev.filter((q) => q._id !== questionId) as
-              | KnowledgeQuestion[]
-              | ClassicQuestion[]
+              KnowledgeQuestion[] | ClassicQuestion[]
         );
       } else {
         {
@@ -508,7 +507,10 @@ const AdminApprovalDashboard: React.FC = () => {
       const q = selectedQuestion;
       const formData = isEditing ? editedQuestionData : q;
 
-      const handleFieldChange = (field: string, value: any) => {
+      const handleFieldChange = (
+        field: string,
+        value: string | number | string[]
+      ) => {
         setEditedQuestionData((prev) => ({ ...prev, [field]: value }));
       };
 

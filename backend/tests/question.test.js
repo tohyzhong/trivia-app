@@ -1,32 +1,16 @@
-import { beforeAll, describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
-import Profile from "../models/Profile.js";
-import User from "../models/User.js";
 import mongoose from "mongoose";
+import { mail } from "./helpers/fakes.js";
+import { request } from "./helpers/testApp.js";
+import { createUser, fixtures } from "./helpers/users.js";
 
-let request;
-let userCookie;
-let adminCookie;
-let superadminCookie;
+// Contributor whose questions are approved or rejected; moderation mail goes to this address.
+const CONTRIBUTOR_EMAIL = "test@xyz.com";
 
-beforeAll(async () => {
-  request = global.request;
-  userCookie = global.userCookie;
-  adminCookie = global.adminCookie;
-  superadminCookie = global.superadminCookie;
-
-  await ClassicQuestion.deleteMany({});
-  await KnowledgeQuestion.deleteMany({});
-  await User.deleteMany({});
-  await Profile.deleteMany({});
-
-  await User.insertOne({
-    username: "basic_user",
-    password: "sample",
-    email: "test@xyz.com",
-    role: "user"
-  });
+beforeEach(async () => {
+  await createUser({ username: "basic_user", email: CONTRIBUTOR_EMAIL });
 
   await ClassicQuestion.insertMany([
     {
@@ -73,105 +57,72 @@ describe("GET /fetch-classic", () => {
   it("should deny access to normal users", async () => {
     const res = await request
       .get("/api/questions/fetch-classic")
-      .set("Cookie", userCookie);
+      .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
     expect(res.body.message).toBe("You are not authorised to view this page.");
   });
 
-  it("should return classic questions and categories for admin", async () => {
-    const res = await request
-      .get("/api/questions/fetch-classic")
-      .set("Cookie", adminCookie);
-    expect(res.status).toBe(200);
-    expect(Array.isArray(res.body.questions)).toBe(true);
-    expect(Array.isArray(res.body.categories)).toBe(true);
-    expect(res.body.categories.length).toBe(2);
-    expect(res.body.questions.length).toBe(1);
-    expect(res.body.questions[0]).toMatchObject({
-      question: "What is the capital of France?",
-      options: ["Paris", "London", "Berlin", "Madrid"],
-      correctOption: 1,
-      explanation: "Paris is the capital of France.",
-      category: "Community",
-      difficulty: 1,
-      approved: false,
-      createdBy: "admin_user"
-    });
-    expect(res.body.categories.sort()).toEqual(["Community", "Math"].sort());
-  });
-
-  it("should return classic questions and categories for superadmin", async () => {
-    const res = await request
-      .get("/api/questions/fetch-classic")
-      .set("Cookie", superadminCookie);
-    expect(res.status).toBe(200);
-    expect(Array.isArray(res.body.questions)).toBe(true);
-    expect(Array.isArray(res.body.categories)).toBe(true);
-    expect(res.body.categories.length).toBe(2);
-    expect(res.body.questions.length).toBe(1);
-    expect(res.body.questions[0]).toMatchObject({
-      question: "What is the capital of France?",
-      options: ["Paris", "London", "Berlin", "Madrid"],
-      correctOption: 1,
-      explanation: "Paris is the capital of France.",
-      category: "Community",
-      difficulty: 1,
-      approved: false,
-      createdBy: "admin_user"
-    });
-    expect(res.body.categories.sort()).toEqual(["Community", "Math"].sort());
-  });
+  it.each(["admin", "superadmin"])(
+    "should return classic questions and categories for %s",
+    async (role) => {
+      const res = await request
+        .get("/api/questions/fetch-classic")
+        .set("Cookie", fixtures[role].cookie);
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body.questions)).toBe(true);
+      expect(Array.isArray(res.body.categories)).toBe(true);
+      expect(res.body.categories.length).toBe(2);
+      expect(res.body.questions.length).toBe(1);
+      expect(res.body.questions[0]).toMatchObject({
+        question: "What is the capital of France?",
+        options: ["Paris", "London", "Berlin", "Madrid"],
+        correctOption: 1,
+        explanation: "Paris is the capital of France.",
+        category: "Community",
+        difficulty: 1,
+        approved: false,
+        createdBy: "admin_user"
+      });
+      expect(res.body.categories.sort()).toEqual(["Community", "Math"].sort());
+    }
+  );
 });
 
 describe("GET /fetch-knowledge", () => {
   it("should deny access to normal users", async () => {
     const res = await request
       .get("/api/questions/fetch-knowledge")
-      .set("Cookie", userCookie);
+      .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
     expect(res.body.message).toBe("You are not authorised to view this page.");
   });
 
-  it("should return unapproved knowledge questions for admin", async () => {
-    const res = await request
-      .get("/api/questions/fetch-knowledge")
-      .set("Cookie", adminCookie);
-    expect(res.status).toBe(200);
-    expect(Array.isArray(res.body.questions)).toBe(true);
-    expect(res.body.questions.length).toBe(1);
-    expect(res.body.questions[0]).toMatchObject({
-      question: "blue.jpg",
-      correctOption: "Blue Chinese Man",
-      difficulty: 2,
-      approved: false,
-      createdBy: "admin_user",
-      type: "knowledge"
-    });
-  });
-
-  it("should return unapproved knowledge questions for superadmin", async () => {
-    const res = await request
-      .get("/api/questions/fetch-knowledge")
-      .set("Cookie", superadminCookie);
-    expect(res.status).toBe(200);
-    expect(Array.isArray(res.body.questions)).toBe(true);
-    expect(res.body.questions.length).toBe(1);
-    expect(res.body.questions[0]).toMatchObject({
-      question: "blue.jpg",
-      correctOption: "Blue Chinese Man",
-      difficulty: 2,
-      approved: false,
-      createdBy: "admin_user",
-      type: "knowledge"
-    });
-  });
+  it.each(["admin", "superadmin"])(
+    "should return unapproved knowledge questions for %s",
+    async (role) => {
+      const res = await request
+        .get("/api/questions/fetch-knowledge")
+        .set("Cookie", fixtures[role].cookie);
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body.questions)).toBe(true);
+      expect(res.body.questions.length).toBe(1);
+      expect(res.body.questions[0]).toMatchObject({
+        question: "blue.jpg",
+        correctOption: "Blue Chinese Man",
+        difficulty: 2,
+        approved: false,
+        createdBy: "admin_user",
+        type: "knowledge"
+      });
+    }
+  );
 });
 
 describe("GET /search-classic", () => {
   it("should deny access to normal users", async () => {
     const res = await request
       .get("/api/questions/search-classic?searchQuery=2")
-      .set("Cookie", userCookie);
+      .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
     expect(res.body.message).toBe("You are not authorised to view this page.");
   });
@@ -179,7 +130,7 @@ describe("GET /search-classic", () => {
   it("should return matching classic questions for admin", async () => {
     const res = await request
       .get("/api/questions/search-classic?searchQuery=2")
-      .set("Cookie", adminCookie);
+      .set("Cookie", fixtures.admin.cookie);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.length).toBe(1);
@@ -199,7 +150,7 @@ describe("GET /search-classic", () => {
   it("should return matching classic questions for superadmin", async () => {
     const res = await request
       .get("/api/questions/search-classic?searchQuery=admin")
-      .set("Cookie", superadminCookie);
+      .set("Cookie", fixtures.superadmin.cookie);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.length).toBe(1);
@@ -221,7 +172,7 @@ describe("GET /search-knowledge", () => {
   it("should deny access to normal users", async () => {
     const res = await request
       .get("/api/questions/search-knowledge?searchQuery=mike")
-      .set("Cookie", userCookie);
+      .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
     expect(res.body.message).toBe("You are not authorised to view this page.");
   });
@@ -229,7 +180,7 @@ describe("GET /search-knowledge", () => {
   it("should return matching knowledge questions for admin", async () => {
     const res = await request
       .get("/api/questions/search-knowledge?searchQuery=mike")
-      .set("Cookie", adminCookie);
+      .set("Cookie", fixtures.admin.cookie);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.length).toBe(1);
@@ -245,7 +196,7 @@ describe("GET /search-knowledge", () => {
   it("should return matching knowledge questions for superadmin", async () => {
     const res = await request
       .get("/api/questions/search-knowledge?searchQuery=admin")
-      .set("Cookie", superadminCookie);
+      .set("Cookie", fixtures.superadmin.cookie);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.length).toBe(1);
@@ -262,7 +213,7 @@ describe("GET /search-knowledge", () => {
 describe("PUT /approve-classic/:questionId", () => {
   let classicQuestionId;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     const created = await ClassicQuestion.create({
       question: "What is 1 + 1?",
       options: ["1", "2", "3", "4"],
@@ -279,7 +230,7 @@ describe("PUT /approve-classic/:questionId", () => {
   it("should deny access to normal users", async () => {
     const res = await request
       .put(`/api/questions/approve-classic/${classicQuestionId}`)
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({ category: "Math", difficulty: 2 });
 
     expect(res.status).toBe(403);
@@ -289,7 +240,7 @@ describe("PUT /approve-classic/:questionId", () => {
   it("should return 400 if difficulty is invalid", async () => {
     const res = await request
       .put(`/api/questions/approve-classic/${classicQuestionId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ category: "Math", difficulty: 6 });
 
     expect(res.status).toBe(400);
@@ -299,7 +250,7 @@ describe("PUT /approve-classic/:questionId", () => {
 
     const res2 = await request
       .put(`/api/questions/approve-classic/${classicQuestionId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ category: "Math", difficulty: 0 });
 
     expect(res2.status).toBe(400);
@@ -312,7 +263,7 @@ describe("PUT /approve-classic/:questionId", () => {
     const fakeId = new mongoose.Types.ObjectId().toString();
     const res = await request
       .put(`/api/questions/approve-classic/${fakeId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ category: "Math", difficulty: 3 });
 
     expect(res.status).toBe(404);
@@ -320,10 +271,9 @@ describe("PUT /approve-classic/:questionId", () => {
   });
 
   it("should approve the question and update fields correctly (admin) and email", async () => {
-    delete global.approveText;
     const res = await request
       .put(`/api/questions/approve-classic/${classicQuestionId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ category: "Math", difficulty: 4 });
 
     expect(res.status).toBe(200);
@@ -342,15 +292,13 @@ describe("PUT /approve-classic/:questionId", () => {
       createdBy: "basic_user"
     });
 
-    expect(global.approveText).toContain("What is 1 + 1?");
-    expect(global.approveText).toContain("Math");
-    expect(global.approveText).toContain("4");
-
-    delete global.approveText;
+    const [approval] = mail.to(CONTRIBUTOR_EMAIL);
+    expect(approval.html).toContain("What is 1 + 1?");
+    expect(approval.html).toContain("<strong>Category:</strong> Math");
+    expect(approval.html).toContain("<strong>Difficulty:</strong> 4");
   });
 
   it("should allow superadmin to approve another question and email", async () => {
-    delete global.approveText;
     const another = await ClassicQuestion.create({
       question: "What is the capital of Japan?",
       options: ["Seoul", "Beijing", "Tokyo", "Bangkok"],
@@ -364,7 +312,7 @@ describe("PUT /approve-classic/:questionId", () => {
 
     const res = await request
       .put(`/api/questions/approve-classic/${another._id}`)
-      .set("Cookie", superadminCookie)
+      .set("Cookie", fixtures.superadmin.cookie)
       .send({ category: "Geography", difficulty: 2 });
 
     expect(res.status).toBe(200);
@@ -384,18 +332,17 @@ describe("PUT /approve-classic/:questionId", () => {
       createdBy: "basic_user"
     });
 
-    expect(global.approveText).toContain("What is the capital of Japan?");
-    expect(global.approveText).toContain("Geography");
-    expect(global.approveText).toContain("2");
-
-    delete global.approveText;
+    const [approval] = mail.to(CONTRIBUTOR_EMAIL);
+    expect(approval.html).toContain("What is the capital of Japan?");
+    expect(approval.html).toContain("<strong>Category:</strong> Geography");
+    expect(approval.html).toContain("<strong>Difficulty:</strong> 2");
   });
 });
 
 describe("PUT /approve-knowledge/:questionId", () => {
   let knowledgeQuestionId;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     const created = await KnowledgeQuestion.create({
       question: "meme.jpg",
       correctOption: "Success Kid",
@@ -410,7 +357,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
   it("should deny access to normal users", async () => {
     const res = await request
       .put(`/api/questions/approve-knowledge/${knowledgeQuestionId}`)
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({ difficulty: 3 });
 
     expect(res.status).toBe(403);
@@ -420,7 +367,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
   it("should return 400 for invalid difficulty", async () => {
     const res = await request
       .put(`/api/questions/approve-knowledge/${knowledgeQuestionId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ difficulty: 6 });
 
     expect(res.status).toBe(400);
@@ -430,7 +377,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
 
     const res2 = await request
       .put(`/api/questions/approve-knowledge/${knowledgeQuestionId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ difficulty: 0 });
 
     expect(res2.status).toBe(400);
@@ -443,7 +390,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
     const fakeId = new mongoose.Types.ObjectId().toString();
     const res = await request
       .put(`/api/questions/approve-knowledge/${fakeId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ difficulty: 2 });
 
     expect(res.status).toBe(404);
@@ -451,10 +398,9 @@ describe("PUT /approve-knowledge/:questionId", () => {
   });
 
   it("should approve the knowledge question correctly (admin) and email", async () => {
-    delete global.approveText;
     const res = await request
       .put(`/api/questions/approve-knowledge/${knowledgeQuestionId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ difficulty: 2 });
 
     expect(res.status).toBe(200);
@@ -472,9 +418,10 @@ describe("PUT /approve-knowledge/:questionId", () => {
       createdBy: "basic_user"
     });
 
-    expect(global.approveText).toContain("Success Kid");
-    expect(global.approveText).toContain("meme.jpg");
-    expect(global.approveText).toContain("2");
+    const [approval] = mail.to(CONTRIBUTOR_EMAIL);
+    expect(approval.html).toContain("Success Kid");
+    expect(approval.html).toContain("meme.jpg");
+    expect(approval.html).toContain("<strong>Difficulty:</strong> 2");
   });
 
   it("should allow superadmin to approve another knowledge question and email", async () => {
@@ -486,11 +433,9 @@ describe("PUT /approve-knowledge/:questionId", () => {
       createdBy: "basic_user"
     });
 
-    delete global.approveText;
-
     const res = await request
       .put(`/api/questions/approve-knowledge/${another._id}`)
-      .set("Cookie", superadminCookie)
+      .set("Cookie", fixtures.superadmin.cookie)
       .send({ difficulty: 4 });
 
     expect(res.status).toBe(200);
@@ -507,18 +452,17 @@ describe("PUT /approve-knowledge/:questionId", () => {
       createdBy: "basic_user"
     });
 
-    expect(global.approveText).toContain("Doge");
-    expect(global.approveText).toContain("doge.jpg");
-    expect(global.approveText).toContain("4");
-
-    delete global.approveText;
+    const [approval] = mail.to(CONTRIBUTOR_EMAIL);
+    expect(approval.html).toContain("Doge");
+    expect(approval.html).toContain("doge.jpg");
+    expect(approval.html).toContain("<strong>Difficulty:</strong> 4");
   });
 });
 
 describe("DELETE /reject-classic/:questionId", () => {
   let classicQuestionId;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     const created = await ClassicQuestion.create({
       question: "What is 3+3?",
       options: ["3", "4", "5", "6"],
@@ -535,7 +479,7 @@ describe("DELETE /reject-classic/:questionId", () => {
   it("should deny access to normal users", async () => {
     const res = await request
       .delete(`/api/questions/reject-classic/${classicQuestionId}`)
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({ reason: "Not a good question" });
 
     expect(res.status).toBe(403);
@@ -548,7 +492,7 @@ describe("DELETE /reject-classic/:questionId", () => {
     const fakeId = new mongoose.Types.ObjectId().toString();
     const res = await request
       .delete(`/api/questions/reject-classic/${fakeId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ reason: "Invalid content" });
 
     expect(res.status).toBe(404);
@@ -556,11 +500,9 @@ describe("DELETE /reject-classic/:questionId", () => {
   });
 
   it("should reject and delete the question, sending email with reason (admin)", async () => {
-    delete global.questionText;
-
     const res = await request
       .delete(`/api/questions/reject-classic/${classicQuestionId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ reason: "Too easy" });
 
     expect(res.status).toBe(200);
@@ -569,10 +511,9 @@ describe("DELETE /reject-classic/:questionId", () => {
     const deleted = await ClassicQuestion.findById(classicQuestionId);
     expect(deleted).toBeNull();
 
-    expect(global.questionText).toContain("Too easy");
-    expect(global.questionText).toContain("What is 3+3?");
-
-    delete global.questionText;
+    const [rejection] = mail.to(CONTRIBUTOR_EMAIL);
+    expect(rejection.html).toContain("Too easy");
+    expect(rejection.html).toContain("What is 3+3?");
   });
 
   it("should reject and delete the question without reason in email (superadmin)", async () => {
@@ -588,11 +529,9 @@ describe("DELETE /reject-classic/:questionId", () => {
     });
     const questionId = created._id.toString();
 
-    delete global.questionText;
-
     const res = await request
       .delete(`/api/questions/reject-classic/${questionId}`)
-      .set("Cookie", superadminCookie)
+      .set("Cookie", fixtures.superadmin.cookie)
       .send({ reason: "" });
 
     expect(res.status).toBe(200);
@@ -601,17 +540,16 @@ describe("DELETE /reject-classic/:questionId", () => {
     const deleted = await ClassicQuestion.findById(questionId);
     expect(deleted).toBeNull();
 
-    expect(global.questionText).toBeDefined();
-    expect(global.questionText).toContain("What is 5+5?");
-
-    delete global.questionText;
+    const [rejection] = mail.to(CONTRIBUTOR_EMAIL);
+    expect(rejection.html).toContain("What is 5+5?");
+    expect(rejection.html).not.toContain("Reason:");
   });
 });
 
 describe("DELETE /reject-knowledge/:questionId", () => {
   let knowledgeQuestionId;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     const created = await KnowledgeQuestion.create({
       question: "meme1.jpg",
       correctOption: "Sigma",
@@ -626,7 +564,7 @@ describe("DELETE /reject-knowledge/:questionId", () => {
   it("should deny access to normal users", async () => {
     const res = await request
       .delete(`/api/questions/reject-knowledge/${knowledgeQuestionId}`)
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({ reason: "Not a good meme" });
 
     expect(res.status).toBe(403);
@@ -639,7 +577,7 @@ describe("DELETE /reject-knowledge/:questionId", () => {
     const fakeId = new mongoose.Types.ObjectId().toString();
     const res = await request
       .delete(`/api/questions/reject-knowledge/${fakeId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ reason: "Invalid meme" });
 
     expect(res.status).toBe(404);
@@ -647,11 +585,9 @@ describe("DELETE /reject-knowledge/:questionId", () => {
   });
 
   it("should reject and delete the question, sending email with reason (admin)", async () => {
-    delete global.questionText;
-
     const res = await request
       .delete(`/api/questions/reject-knowledge/${knowledgeQuestionId}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ reason: "Inappropriate meme" });
 
     expect(res.status).toBe(200);
@@ -660,10 +596,9 @@ describe("DELETE /reject-knowledge/:questionId", () => {
     const deleted = await KnowledgeQuestion.findById(knowledgeQuestionId);
     expect(deleted).toBeNull();
 
-    expect(global.questionText).toContain("Inappropriate meme");
-    expect(global.questionText).toContain("Sigma");
-
-    delete global.questionText;
+    const [rejection] = mail.to(CONTRIBUTOR_EMAIL);
+    expect(rejection.html).toContain("Inappropriate meme");
+    expect(rejection.html).toContain("Sigma");
   });
 
   it("should reject and delete the question without reason in email (superadmin)", async () => {
@@ -677,11 +612,9 @@ describe("DELETE /reject-knowledge/:questionId", () => {
     });
     const questionId = created._id.toString();
 
-    delete global.questionText;
-
     const res = await request
       .delete(`/api/questions/reject-knowledge/${questionId}`)
-      .set("Cookie", superadminCookie)
+      .set("Cookie", fixtures.superadmin.cookie)
       .send({ reason: "" });
 
     expect(res.status).toBe(200);
@@ -690,8 +623,9 @@ describe("DELETE /reject-knowledge/:questionId", () => {
     const deleted = await KnowledgeQuestion.findById(questionId);
     expect(deleted).toBeNull();
 
-    expect(global.questionText).toContain("Chad");
-    delete global.questionText;
+    const [rejection] = mail.to(CONTRIBUTOR_EMAIL);
+    expect(rejection.html).toContain("Chad");
+    expect(rejection.html).not.toContain("Reason:");
   });
 });
 
@@ -704,7 +638,7 @@ describe("POST /request", () => {
   it("should return 400 for invalid input", async () => {
     const res = await request
       .post("/api/questions/request")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({
         question: "Incomplete",
         options: ["A", "B"],
@@ -734,7 +668,7 @@ describe("POST /request", () => {
 
     const res = await request
       .post("/api/questions/request")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send(payload);
 
     expect(res.status).toBe(201);
@@ -764,7 +698,7 @@ describe("POST /requestknowledge", () => {
   it("should return 400 for invalid input", async () => {
     const res = await request
       .post("/api/questions/requestknowledge")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({
         question: "meme123.jpg",
         answer: "Meme123"
@@ -784,7 +718,7 @@ describe("POST /requestknowledge", () => {
 
     const res = await request
       .post("/api/questions/requestknowledge")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send(payload);
 
     expect(res.status).toBe(201);

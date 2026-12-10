@@ -17,8 +17,6 @@ import VersusKnowledgeLogo from "../../assets/versus_knowledge.png";
 import BrowseLogo from "../../assets/browse.png";
 
 import { useInitSound } from "../../hooks/useInitSound";
-import PauseOverlay from "./PauseOverlay";
-import { useBGMResumeOverlay } from "../../hooks/useBGMResumeOverlay";
 import { playClickSound } from "../../utils/soundManager";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -33,7 +31,6 @@ interface SubModes {
 
 export const GameMainpage: React.FC = () => {
   useInitSound("Lobby");
-  const { bgmBlocked, handleResume } = useBGMResumeOverlay("Lobby");
 
   const modes = [
     {
@@ -145,7 +142,6 @@ export const GameMainpage: React.FC = () => {
       <div
         className={`game-mainpage ${isSoundPopupOpen ? "dimmed-background" : ""}`}
       >
-        {bgmBlocked && <PauseOverlay onResume={handleResume} />}
         {isPopupOpen && (
           <ModeSelect
             mode={popupMode}

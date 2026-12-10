@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowJs": true,
+    "checkJs": false,
+    "types": ["node"],
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "routes",
+    "utils",
+    "models",
+    "game",
+    "socket.js",
+    "server.js",
+    "index.js"
+  ],
+  "exclude": ["tests", "__mocks__", "node_modules"]
+}

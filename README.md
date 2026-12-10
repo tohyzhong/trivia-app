@@ -1,60 +1,68 @@
-# trivia-app  
+# trivia-app
+
 **Team ID:** `7444`  
-**Team Name:** *Sigma Squad*  
-- Si Wen Xuan, Terry  
-- Toh Yi Zhong  
+**Team Name:** _Sigma Squad_
+
+- Si Wen Xuan, Terry
+- Toh Yi Zhong
 
 ---
 
 # Development
 
-## 1. Clone the repository  
+## 1. Clone the repository
+
 ```bash
 git clone https://github.com/tohyzhong/trivia-app.git
-```  
-
----
-
-## 2. Install required dependencies  
-```bash
-npm run setup
-```  
-
----
-
-## 3. Set up `.env` files in the root folder, frontend, and backend subfolders  
-
-### Root  
-```env
-USER1 = <Username 1>  
-PASSWORD1 = <Password for User1>  
-USER2 = <Username 2>  
-PASSWORD2 = <Password for User2>  
-USER3 = <Username 3>  
-PASSWORD3 = <Password for User3>  
 ```
 
-### Frontend  
+---
+
+## 2. Install required dependencies
+
+```bash
+npm run setup
+```
+
+---
+
+## 3. Set up `.env` files in the root folder, frontend, and backend subfolders
+
+### Root
+
+```env
+USER1 = <Username 1>
+PASSWORD1 = <Password for User1>
+USER2 = <Username 2>
+PASSWORD2 = <Password for User2>
+USER3 = <Username 3>
+PASSWORD3 = <Password for User3>
+```
+
+### Frontend
+
 ```env
 VITE_API_URL = <Backend API URL> # (Testing: "http://localhost:8080")
 ```
 
-### Backend  
+### Backend
+
 ```env
-CONNECTION_STRING = <MongoDB Connection String>  
-JWT_SECRET = <Any randomised string>  
-FRONTEND_URL = <Link to development frontend URL> # (Testing: "http://localhost:5173")  
-EMAIL_USER = <Email>  
-EMAIL_PASS = <App password (16 characters)>  
-STRIPE_SECRET_KEY = <Stripe Sandbox/Business Secret Key>  
-STRIPE_WEBHOOK_SECRET = <Stripe Sandbox/Business Webhook Secret>  
-NODE_ENV = "development"  
-PORT = 8080  
+CONNECTION_STRING = <MongoDB Connection String>
+JWT_SECRET = <Any randomised string>
+FRONTEND_URL = <Link to development frontend URL> # (Testing: "http://localhost:5173")
+EMAIL_USER = <Email>
+EMAIL_PASS = <App password (16 characters)>
+STRIPE_SECRET_KEY = <Stripe Sandbox/Business Secret Key>
+STRIPE_WEBHOOK_SECRET = <Stripe Sandbox/Business Webhook Secret>
+NODE_ENV = "development"
+PORT = 8080
 ```
 
 ---
 
-## 4. Run the development server  
+## 4. Run the development server
+
 ```bash
 npm run dev
 ```
@@ -63,36 +71,80 @@ npm run dev
 
 # Testing
 
-## 1. Install Playwright (required for E2E Game Testing)  
+## 1. Install Playwright (required for E2E Game Testing)
+
 ```bash
 npx playwright install
-```  
+```
 
 ---
 
-## 2. Run unit tests for frontend and backend  
+## 2. Run unit tests for frontend and backend
+
 ```bash
 npm run test
-```  
+```
 
-**Alternatively**, to open the Vitest UI:  
+**Alternatively**, to open the Vitest UI:
+
 ```bash
 npm run test:ui
 ```
 
 ---
 
-## 3. Run E2E Game Testing for both frontend and backend  
+## 3. Run the end-to-end tests
+
 ```bash
-npm run test:pw
+export E2E_PASSWORD=<any password; every seeded account gets it>
+npm run e2e:core   # only the tests tagged @core
+npm run e2e:full   # every spec
 ```
 
-**Alternatively**, to open the Playwright UI:  
-```bash
-npm run test:pw:ui
-```
+`scripts/e2e-local.sh` builds the frontend, starts the backend on a freshly seeded disposable
+database and runs Playwright in the `desktop-1080` and `phone-390` projects. It needs MongoDB
+reachable at `E2E_MONGO_URL` (default `mongodb://127.0.0.1:27018/`). Narrow a run with
+`--grep <pattern>` or `--project <name>`, for example
+`bash scripts/e2e-local.sh --core --project desktop-1080`. The header of the script lists every option.
 
-To run tests in headed mode:  
-```bash
-npm run test:pw:headed
-```
+Each test fails on console errors, failed requests and serious axe violations that
+`tests/ui-baseline.json` does not list, and when a screen has more spacing findings of one rule
+than the count recorded there. The spacing audit is measured with Windows fonts; on another
+platform set `UI_AUDIT_SPACING=off`, and the axe, console and request checks still run.
+`UI_BASELINE_MODE=update` after a full run drops the entries that no longer occur and lowers the
+spacing counts that fell.
+
+---
+
+## 4. Quality gates
+
+CI (`.github/workflows/ci.yml`) runs these on every pull request and on pushes to `main` (the
+ratchet check on pull requests only); run
+them locally with the same commands.
+
+| Gate                  | Command                                                             |
+| --------------------- | ------------------------------------------------------------------- |
+| Formatting            | `npm run format:check` (root; `npm run format` fixes it)            |
+| Script tests          | `npm run test:scripts` (root)                                       |
+| Types                 | `npm run typecheck` in `frontend` and `backend`                     |
+| Lint                  | `npm run lint` (root runs both packages)                            |
+| Unit tests + coverage | `npm run test:coverage` in `frontend` and `backend`                 |
+| Ratchets              | `node scripts/ratchet-check.mjs main` (needs `origin/main` fetched) |
+
+**Lint.** ESLint runs with `--max-warnings` set to today's count, so a new warning fails the
+build. Known violations of the size, complexity and depth rules are recorded in
+`eslint-suppressions.json` of each package; new code gets no such allowance, and inline
+`eslint-disable` comments are switched off. A file whose `max-lines` is suppressed has its length
+capped in `eslint-length-caps.json` (imported by `eslint.config.mjs`); lower or remove the entry when the file shrinks. When a lint run reports suppressions that no longer occur (you fixed
+a violation), shrink the file with `npm run lint:prune` in that package and commit the result.
+
+**Coverage.** The thresholds in each `vitest.config.ts` sit at the measured value. Raise them when
+coverage rises; lowering one is refused by the ratchet check.
+
+**Ratchets.** `scripts/ratchet-check.mjs` compares `eslint-suppressions.json` (both packages), the
+coverage thresholds, `eslint-length-caps.json`, `tests/ui-baseline.json` and `tests/phone-known.json` with the base branch
+and fails when any of them grew: a higher suppression count or length cap, a lower threshold, a new baseline
+or known-failure entry, or a higher spacing count. Shrinking is always allowed.
+
+**Install.** The root `.npmrc` sets `legacy-peer-deps` (as `frontend/.npmrc` does), so a plain
+`npm ci` works in the root and in `frontend`.

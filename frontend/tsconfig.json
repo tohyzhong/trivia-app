@@ -2,10 +2,14 @@
   "compilerOptions": {
     "target": "esnext",
     "module": "esnext",
-    "moduleResolution": "node",
-    "jsx": "react",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
     "esModuleInterop": true,
-    "lib": ["dom", "es2017"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": false,
+    "types": ["vite/client", "vitest/globals", "node"],
+    "noEmit": true,
+    "skipLibCheck": true
   },
   "include": ["src/**/*", "**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules", "dist", "tests"]

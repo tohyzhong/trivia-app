@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ColDef } from "ag-grid-community";
+import { ColDef, ICellRendererParams } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import defaultAvatar from "../../assets/default-avatar.jpg";
@@ -157,7 +157,7 @@ const FriendsList: React.FC = () => {
     declineFriend(friendUsername);
   };
 
-  const columnDefs: ColDef[] = [
+  const columnDefs: ColDef<Friend>[] = [
     {
       headerName: "Avatar",
       field: "profilePicture",
@@ -165,7 +165,7 @@ const FriendsList: React.FC = () => {
       autoHeight: true,
       sortable: false,
       resizable: false,
-      cellRenderer: (params: any) => {
+      cellRenderer: (params: ICellRendererParams<Friend>) => {
         const profilePic = params.value || defaultAvatar;
         return (
           <Link
@@ -196,7 +196,7 @@ const FriendsList: React.FC = () => {
       resizable: false,
       filter: true,
       flex: 3,
-      cellRenderer: (params: any) => {
+      cellRenderer: (params: ICellRendererParams<Friend>) => {
         return (
           <Link
             to={`/profile/${params.data.username}`}
@@ -216,7 +216,7 @@ const FriendsList: React.FC = () => {
             flex: renderIncoming ? 3 : 1.5,
             sortable: false,
             resizable: false,
-            cellRenderer: (params: any) => {
+            cellRenderer: (params: ICellRendererParams<Friend>) => {
               return (
                 <div className="actions-button-container">
                   <button

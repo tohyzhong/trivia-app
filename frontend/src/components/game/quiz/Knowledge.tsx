@@ -252,13 +252,15 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
               {answerRevealed && (
                 <div
                   className="speech-bubble"
-                  style={{
-                    "--bg-color":
-                      state.selectedOption === knowledgeQuestion.correctOption
-                        ? "#088b3fff"
-                        : "#ff4d4dff",
-                    color: "white"
-                  }}
+                  style={
+                    {
+                      "--bg-color":
+                        state.selectedOption === knowledgeQuestion.correctOption
+                          ? "#088b3fff"
+                          : "#ff4d4dff",
+                      color: "white"
+                    } as React.CSSProperties
+                  }
                 >
                   {state.selectedOption === ""
                     ? "(no answer)"

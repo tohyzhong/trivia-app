@@ -8,6 +8,9 @@ import { setUser } from "../../src/redux/userSlice.tsx";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Provider } from "react-redux";
 
+// Dates render in the local time zone; pin it so the expected strings hold on any machine.
+process.env.TZ = "UTC";
+
 global.fetch = vi.fn();
 
 vi.mock("@/store/slices/errorSlice", () => ({
@@ -185,8 +188,8 @@ describe("MatchHistory Component", () => {
 
   it("renders answer history dots with correct colors", async () => {
     renderWithRoute("/testuser/matchhistory");
-    await screen.findByText(/Sun, 20 Jul 2025, 12:36 AM/i);
-    const details = screen.getByText(/Sun, 20 Jul 2025, 12:36 AM/i);
+    await screen.findByText(/Sat, 19 Jul 2025, 4:36 PM/i);
+    const details = screen.getByText(/Sat, 19 Jul 2025, 4:36 PM/i);
     fireEvent.click(details);
 
     const dots = screen.getAllByTitle(/Q\d/);
@@ -206,8 +209,8 @@ describe("MatchHistory Component", () => {
 
   it("renders team answer history if coop mode", async () => {
     renderWithRoute("/testuser/matchhistory");
-    await screen.findByText(/Mon, 21 Jul 2025, 2:42 AM/i);
-    const details = screen.getByText(/Mon, 21 Jul 2025, 2:42 AM/i);
+    await screen.findByText(/Sun, 20 Jul 2025, 6:42 PM/i);
+    const details = screen.getByText(/Sun, 20 Jul 2025, 6:42 PM/i);
     fireEvent.click(details);
 
     await screen.findByText("Team Answer History:");
@@ -229,8 +232,8 @@ describe("MatchHistory Component", () => {
 
   it("renders player scores with user highlighted", async () => {
     renderWithRoute("/blerargh/matchhistory");
-    await screen.findByText(/Sat, 19 Jul 2025, 10:02 PM/i);
-    const details = screen.getByText(/Sat, 19 Jul 2025, 10:02 PM/i);
+    await screen.findByText(/Sat, 19 Jul 2025, 2:02 PM/i);
+    const details = screen.getByText(/Sat, 19 Jul 2025, 2:02 PM/i);
     fireEvent.click(details);
 
     await screen.findByText("Answer History:");

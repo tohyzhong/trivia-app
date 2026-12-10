@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ColDef, SortDirection } from "ag-grid-community";
+import {
+  ColDef,
+  GridApi,
+  ICellRendererParams,
+  SortChangedEvent,
+  SortDirection
+} from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import defaultAvatar from "../../../assets/default-avatar.jpg";
 import "../../../styles/leaderboard.css";
@@ -34,8 +40,8 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
   const [rowData, setRowData] = useState<RowData[]>([]);
   const [sortField, setSortField] = useState<string>("correctAnswer");
   const loggedInUser = useSelector((state: RootState) => state.user.username);
-  const gridRef = useRef<any>(null);
-  const [gridApi, setGridApi] = useState<any>(null);
+  const gridRef = useRef<AgGridReact<RowData>>(null);
+  const [gridApi, setGridApi] = useState<GridApi<RowData> | null>(null);
   const dispatch = useDispatch();
 
   useEffect(() => {
@@ -87,7 +93,7 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
 
         setRawData(withRate);
         updateRanks(withRate);
-      } catch (err: any) {
+      } catch (err) {
         dispatch(setError({ errorMessage: err.message, success: false }));
       } finally {
         setLoading(false);
@@ -109,9 +115,9 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
     setSortField(field);
   };
 
-  const onSortChanged = (event: any) => {
+  const onSortChanged = (event: SortChangedEvent<RowData>) => {
     const api = event.api;
-    const sortModel = api.getColumnState().find((col: any) => col.sort);
+    const sortModel = api.getColumnState().find((col) => col.sort);
     if (!sortModel) return updateRanks(rowData);
 
     const colId = sortModel.colId;
@@ -119,7 +125,7 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
     updateRanks(rawData, colId);
   };
 
-  const columnDefs: ColDef[] = [
+  const columnDefs: ColDef<RowData>[] = [
     {
       headerName: "Rank",
       field: "rank",
@@ -127,7 +133,7 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
       autoHeight: true,
       sortable: false,
       resizable: false,
-      cellRenderer: (params: any) => {
+      cellRenderer: (params: ICellRendererParams<RowData>) => {
         return (
           <strong>
             <span>
@@ -151,7 +157,7 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
       autoHeight: true,
       sortable: false,
       resizable: false,
-      cellRenderer: (params: any) => {
+      cellRenderer: (params: ICellRendererParams<RowData>) => {
         const profilePic = params.value || defaultAvatar;
         return (
           <Link
@@ -184,7 +190,7 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
       resizable: false,
       filter: true,
       flex: 1.5,
-      cellRenderer: (params: any) => {
+      cellRenderer: (params: ICellRendererParams<RowData>) => {
         return (
           <Link
             to={`/profile/${params.data.username}`}
@@ -232,7 +238,7 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
           ? "N.A."
           : params.value.toFixed(2) + "%"
     },
-    ...((category === "Overall" || category === "Community") &&
+    ...(((category === "Overall" || category === "Community") &&
     (mode === "Overall" || mode === "Versus")
       ? [
           {
@@ -291,7 +297,7 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
                   : params.value.toLocaleString("en-US")
             }
           ]
-        : [])
+        : []) as ColDef<RowData>[])
   ];
 
   return (

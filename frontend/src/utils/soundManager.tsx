@@ -26,19 +26,22 @@ export const setVolumeLevels = ({
   }
 };
 
-let isBGMPlaybackBlocked = false;
-let onPlaybackBlockedCallback: (() => void) | null = null;
+const GESTURE_EVENTS = ["pointerup", "keydown"] as const;
 
-export const setOnPlaybackBlocked = (callback: () => void) => {
-  onPlaybackBlockedCallback = callback;
+const disarmGestureRetry = () => {
+  GESTURE_EVENTS.forEach((e) => document.removeEventListener(e, retryBGM));
 };
 
-export const clearOnPlaybackBlocked = () => {
-  onPlaybackBlockedCallback = null;
-};
-
-export const notifyUserInteraction = () => {
+const retryBGM = () => {
+  disarmGestureRetry();
   playBGM(mode);
+};
+
+// Browsers block autoplay until a user gesture: retry once on the first one
+// (pointerup, not pointerdown: a touch only counts as a gesture when it ends).
+// addEventListener ignores a listener that is already registered, so arming twice is safe.
+const armGestureRetry = () => {
+  GESTURE_EVENTS.forEach((e) => document.addEventListener(e, retryBGM));
 };
 
 export const playBGM = (modeSelected) => {
@@ -49,25 +52,22 @@ export const playBGM = (modeSelected) => {
     bgm.volume = bgmVolume;
   }
 
+  if (bgmVolume === 0) {
+    return;
+  }
+
   if (bgm.paused) {
-    bgm
-      .play()
-      .then(() => {
-        isBGMPlaybackBlocked = false;
-      })
-      .catch((err) => {
-        isBGMPlaybackBlocked = true;
-        console.warn("BGM playback blocked:", err);
-        if (onPlaybackBlockedCallback) {
-          onPlaybackBlockedCallback();
-        }
-      });
+    bgm.play().catch((err) => {
+      console.warn("BGM playback blocked:", err);
+      if (err?.name === "NotAllowedError") {
+        armGestureRetry();
+      }
+    });
   }
 };
 
-export const wasBGMBlocked = () => isBGMPlaybackBlocked;
-
 export const stopBGM = () => {
+  disarmGestureRetry();
   if (bgm) {
     bgm.pause();
   }

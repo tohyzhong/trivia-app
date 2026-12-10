@@ -1,9 +1,9 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
 import dotenv from "dotenv";
 dotenv.config();
 
-test.describe("Coop Classic", () => {
+test.describe("Coop Classic", { tag: "@core" }, () => {
   test("renders score display, answer history, and double points powerup", async ({
     browser
   }) => {

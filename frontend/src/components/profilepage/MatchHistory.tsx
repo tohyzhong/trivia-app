@@ -15,7 +15,7 @@ interface MatchDetails {
   playerScoreSummary: { [key: string]: { [key: string]: number } }; // keys are usernames, each value has a key 'correct' with value the number of correct answers
   color: string; // solo / rank (1st 2nd 3rd 4th...)
   teamScore: number;
-  teamAnswerHistory: { [key: number]: any[] };
+  teamAnswerHistory: { [key: number]: string[] };
 }
 
 const MatchHistory: React.FC = () => {
