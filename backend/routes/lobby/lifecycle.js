@@ -183,6 +183,33 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
   }
 });
 
+// A player takes back their own pending request. The name comes from the session only, so nobody
+// can withdraw another player's.
+router.post("/withdraw/:lobbyId", async (req, res) => {
+  try {
+    const { lobbyId } = req.params;
+    const request = `joinRequests.${req.user.username}`;
+    // Not writeLobby: a request is no part of the match, so removing it must not move the write
+    // counter that a round close is conditional on.
+    const lobby = await Lobby.collection.findOneAndUpdate(
+      { lobbyId, [request]: { $exists: true } },
+      { $unset: { [request]: "" } },
+      { returnDocument: "after" }
+    );
+
+    // With nothing pending there is nothing to do, unless there is no such lobby either.
+    if (lobby) emitJoinRequests(lobbyId, lobby.joinRequests);
+    else if (!(await Lobby.exists({ lobbyId }))) {
+      return res.status(404).json({ message: "Lobby not found." });
+    }
+
+    return res.status(200).json({ message: "Join request withdrawn." });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ message: "Error withdrawing join request." });
+  }
+});
+
 // Says why the guarded approval wrote nothing: the match started, the lobby is full, or the host is not the host.
 async function refuseApproval(res, lobbyId, hostUsername) {
   const current = await hostedLobby(lobbyId, hostUsername);
