@@ -124,9 +124,6 @@
   "src/components/game/subcomponents/ModeSelect.tsx": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "react-hooks/rules-of-hooks": {
-      "count": 6
     }
   },
   "src/components/game/subcomponents/Shop.tsx": {
