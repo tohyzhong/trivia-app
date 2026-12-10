@@ -1,9 +1,4 @@
 {
-  "routes/friend.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "routes/profile.js": {
     "complexity": {
       "count": 1
