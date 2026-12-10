@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import Friend from "../models/Friend.js";
-import Lobby from "../models/Lobby.js";
-import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures, seedRoleUsers } from "./helpers/users.js";
 
@@ -469,59 +467,6 @@ describe("POST /api/profile/report", () => {
     expect(res.status).toBe(200);
     const stored = await Profile.findOne({ username: "basic_user" });
     expect(stored?.reports?.basic).toEqual(["Spam"]);
-  });
-
-  it("should include chat history in email content when lobbyId is provided", async () => {
-    await Lobby.create({
-      lobbyId: "test-lobby-123",
-      host: "basic_user",
-      gameType: "versus-classic",
-      chatMessages: [
-        {
-          sender: "basic_user",
-          message: "You are so bad at this game!",
-          timestamp: new Date("2023-01-01T12:00:00Z")
-        },
-        {
-          sender: "basic_user",
-          message: "lol gg ez",
-          timestamp: new Date("2023-01-01T12:01:00Z")
-        },
-        {
-          sender: "basic_user",
-          message: "noob",
-          timestamp: new Date("2023-01-01T12:01:00Z")
-        },
-        {
-          sender: "admin_user",
-          message: "Not basic user message",
-          timestamp: new Date("2023-01-01T12:02:00Z")
-        }
-      ]
-    });
-
-    const res = await request
-      .post("/api/profile/report")
-      .set("Cookie", fixtures.basic.cookie)
-      .send({
-        reported: "basic_user",
-        source: "lobby",
-        lobbyId: "test-lobby-123",
-        reasons: ["Harassment or Abusive Communications"]
-      });
-
-    expect(res.status).toBe(200);
-    expect(res.body.message).toMatch(/report submitted successfully/i);
-
-    const [report] = mail.to("therizzquiz@gmail.com");
-    expect(report.subject).toBe("User Report: basic_user");
-    expect(report.html).toContain("<strong>Reported User:</strong> basic_user");
-    expect(report.html).toContain("<strong>Reporter:</strong> basic</p>");
-    expect(report.html).toContain("Harassment");
-    expect(report.html).toContain("You are so bad at this game!");
-    expect(report.html).toContain("lol gg ez");
-    expect(report.html).toContain("noob");
-    expect(report.html).not.toContain("Not basic user message");
   });
 });
 

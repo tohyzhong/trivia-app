@@ -1,6 +1,5 @@
 import express from "express";
 import Friend from "../models/Friend.js";
-import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import {
   assertCanChangeRole,
@@ -11,6 +10,7 @@ import {
 } from "./authMiddleware.js";
 import User from "../models/User.js";
 import { closeUserSockets } from "../utils/revoke.js";
+import { reportedChat } from "../game/membership.js";
 import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
 import {
   banForAdmin,
@@ -367,13 +367,11 @@ router.post("/report", reportGuards, async (req, res) => {
         : res.status(404).json({ message: "User not found." });
     }
 
-    // The reported user's lobby messages (null when the report has no lobby to read)
-    let chat = null;
-    if (source !== "profile" && lobbyId) {
-      const lobby = await Lobby.findOne({ lobbyId });
-      if (lobby?.chatMessages)
-        chat = lobby.chatMessages.filter((m) => m.sender === reported);
-    }
+    // The reported user's lobby messages, from a lobby the reporter plays in; for the admins alone.
+    const chat =
+      source !== "profile" && lobbyId
+        ? await reportedChat(reported, lobbyId, username)
+        : null;
 
     const reports = Object.values(updatedUser.reports);
     const reportCount = REPORT_REASONS.map(
@@ -386,7 +384,7 @@ router.post("/report", reportGuards, async (req, res) => {
         to: ADMIN_ADDRESS,
         ...reportForAdmin({ ...details, counts: reportCount })
       },
-      { to: email, ...reportConfirmation(details) }
+      { to: email, ...reportConfirmation({ ...details, chat: null }) }
     ]);
 
     return res

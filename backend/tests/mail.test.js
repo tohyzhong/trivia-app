@@ -261,6 +261,8 @@ describe("account moderation mail content", () => {
       lobbyId: "chat-lobby",
       host: target.username,
       gameType: "versus-classic",
+      // The chat is read only from a lobby the reporter plays in.
+      players: { [fixtures.basic.username]: { ready: true } },
       chatMessages: [
         { sender: target.username, message: MARKUP, timestamp: new Date() }
       ]
@@ -276,8 +278,10 @@ describe("account moderation mail content", () => {
         reasons: ["Spam"]
       });
 
+    // The chat is in the admins' mail only; the reporter's confirmation carries none.
     expect(mail.sent).toHaveLength(2);
-    for (const { html } of mail.sent) expectInert(html);
+    expectInert(mail.to(ADMIN)[0].html);
+    expect(mail.to(fixtures.basic.email)[0].html).not.toContain("<script>");
   });
 });
 
