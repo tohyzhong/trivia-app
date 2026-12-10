@@ -2,7 +2,13 @@ import { describe, it, beforeEach, afterEach, expect, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useParams
+} from "react-router-dom";
 import NavigationBar from "../src/components/navigationbar/NavigationBar.tsx";
 import store from "../src/redux/store";
 import { setUser, logout } from "../src/redux/userSlice";
@@ -206,5 +212,134 @@ describe("NavigationBar profile search by Enter", () => {
 
     expect(screen.getByText("Profile of qaplayer3")).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The bar next to a probe that shows where the router is.
+function renderBar(path = "/", bar = <NavigationBar />) {
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[path]}>
+        {bar}
+        <Routes>
+          <Route path="/profile/:name" element={<ProfilePage />} />
+          <Route path="*" element={<CurrentPlace />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>
+  );
+}
+const CurrentPlace = () => {
+  const { pathname } = useLocation();
+  return <p>At {pathname}</p>;
+};
+
+describe("NavigationBar navigation", () => {
+  beforeEach(() => {
+    store.dispatch(logout());
+  });
+
+  it.each([
+    ["Login", "/auth/login"],
+    ["Sign Up", "/auth/signup"]
+  ])("opens %s from its button", (label, path) => {
+    renderBar("/");
+
+    fireEvent.click(screen.getByRole("button", { name: label }));
+
+    expect(screen.getByText(`At ${path}`)).toBeInTheDocument();
+  });
+
+  it("marks only the link of the page the player is on as current", () => {
+    renderBar("/about");
+
+    expect(screen.getByRole("link", { name: "About" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute(
+      "aria-current"
+    );
+  });
+
+  it("does not show the sign-in buttons while the session is still being checked", () => {
+    renderBar("/", <NavigationBar authPending />);
+
+    expect(screen.getByText("Home")).toBeInTheDocument();
+    expect(screen.queryByText("Login")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sign Up")).not.toBeInTheDocument();
+  });
+});
+
+describe("NavigationBar profile search without a page reload", () => {
+  useSearchHarness();
+  const realLocation = window.location;
+  let reload;
+
+  beforeEach(() => {
+    reload = vi.fn();
+    delete window.location;
+    window.location = { reload };
+  });
+
+  afterEach(() => {
+    window.location = realLocation;
+  });
+
+  it("opens the profile by Enter in the router, and the page is not reloaded", () => {
+    renderBar("/");
+
+    typeInto("qaplayer2");
+    fireEvent.submit(
+      screen.getByPlaceholderText("Search for a profile").closest("form")
+    );
+
+    expect(screen.getByText("Profile of qaplayer2")).toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it.each(["a/b", "100%", "x?y"])(
+    "opens the profile of a name that holds a URL character (%s) from Enter and from a suggestion",
+    async (name) => {
+      global.fetch.mockResolvedValue(profiles(name));
+      renderBar("/");
+
+      typeInto(name);
+      fireEvent.submit(
+        screen.getByPlaceholderText("Search for a profile").closest("form")
+      );
+      expect(screen.getByText(`Profile of ${name}`)).toBeInTheDocument();
+
+      typeInto(name);
+      await pause();
+      fireEvent.click(screen.getByText(name, { selector: "li" }));
+      expect(screen.getByText(`Profile of ${name}`)).toBeInTheDocument();
+    }
+  );
+});
+
+describe("NavigationBar profile search, where it leads", () => {
+  useSearchHarness();
+
+  it("stays on the page when Enter is pressed on a blank box", () => {
+    renderBar("/about");
+
+    typeInto("   ");
+    fireEvent.submit(
+      screen.getByPlaceholderText("Search for a profile").closest("form")
+    );
+
+    expect(screen.getByText("At /about")).toBeInTheDocument();
+  });
+
+  it("opens the profile of a clicked suggestion", async () => {
+    global.fetch.mockResolvedValue(profiles("qaplayer1"));
+    renderBar("/about");
+
+    typeInto("qa");
+    await pause();
+    fireEvent.click(screen.getByText("qaplayer1", { selector: "li" }));
+
+    expect(screen.getByText("Profile of qaplayer1")).toBeInTheDocument();
   });
 });

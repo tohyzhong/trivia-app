@@ -40,7 +40,7 @@ function App() {
       {error && (
         <ErrorPopup key={timestampKey} message={error} success={isSuccess} />
       )}
-      <NavigationBar />
+      <NavigationBar authPending={!isAuthChecked} />
       {isAuthChecked ? (
         <AppRoutes />
       ) : (
