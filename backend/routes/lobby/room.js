@@ -14,6 +14,8 @@ import {
   systemLine
 } from "../../game/chat.js";
 import router, { knowledgeRouter } from "./router.js";
+import { formatOf } from "../../game/rules.js";
+import { GAME_TYPE_OF } from "./shared.js";
 
 const approvedCategories = async () => [
   ...(await ClassicQuestion.distinct("category", PLAYABLE)),
@@ -186,20 +188,28 @@ async function knownCategories(req, res, next) {
 }
 
 // Says why the guarded settings write stored nothing.
-async function refuseSettings(res, { lobbyId, host }) {
-  const current = await Lobby.findOne({ lobbyId, host }, { _id: 1 }).lean();
+async function refuseSettings(res, { lobbyId, host, format }) {
+  const current = await Lobby.findOne(
+    { lobbyId, host },
+    { gameType: 1 }
+  ).lean();
   if (!current) {
     return res
       .status(404)
       .json({ message: "Lobby not found or access denied." });
+  }
+  if (formatOf(current.gameType) !== format) {
+    return res
+      .status(400)
+      .json({ message: "These settings do not fit this lobby." });
   }
   return res.status(409).json({
     message: "Settings cannot be changed after the game has started."
   });
 }
 
-/** Saves already validated settings for the host of a waiting lobby. */
-const saveSettings = async (req, res) => {
+/** Saves already validated settings of one format for the host of a waiting lobby. */
+const saveSettings = (format) => async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { gameSettings } = req.body;
@@ -222,6 +232,7 @@ const saveSettings = async (req, res) => {
         lobbyId,
         [`players.${username}`]: { $exists: true },
         host: username,
+        gameType: GAME_TYPE_OF[format],
         "gameState.phase": PHASE.LOBBY
       },
       {
@@ -233,7 +244,7 @@ const saveSettings = async (req, res) => {
     );
 
     if (!updatedLobby) {
-      return await refuseSettings(res, { lobbyId, host: username });
+      return await refuseSettings(res, { lobbyId, host: username, format });
     }
 
     emitChat(lobbyId, updatedLobby);
@@ -254,9 +265,13 @@ const settingsGuards = [
   validate({ body: schemas.classicSettings }),
   knownCategories
 ];
-router.post("/updateSettings/:lobbyId", settingsGuards, saveSettings);
+router.post(
+  "/updateSettings/:lobbyId",
+  settingsGuards,
+  saveSettings("classic")
+);
 knowledgeRouter.post(
   "/updateSettings/:lobbyId",
   [validate({ body: schemas.knowledgeSettings })],
-  saveSettings
+  saveSettings("knowledge")
 );
