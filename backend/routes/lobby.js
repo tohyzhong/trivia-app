@@ -16,6 +16,7 @@ import { ownSelection, publicGameState } from "../game/publicState.js";
 import { settleMatch } from "../game/settlement.js";
 import { advanceRefusal } from "../game/advanceGuard.js";
 import { ANSWER_GRACE_SECONDS, answerScore } from "../game/scoring.js";
+import { requireVerified } from "./authMiddleware.js";
 
 const router = express.Router();
 
@@ -41,7 +42,10 @@ const approvedCategories = async () => [
   "Community"
 ];
 
-const createGuards = [validate({ body: schemas.classicLobbyCreate })];
+const createGuards = [
+  requireVerified,
+  validate({ body: schemas.classicLobbyCreate })
+];
 const kickGuards = [validate({ body: schemas.kick })];
 const approveGuards = [validate({ body: schemas.approve })];
 const sessionPlayerGuards = [validate({ body: schemas.sessionPlayer })];

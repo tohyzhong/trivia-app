@@ -9,7 +9,7 @@ import {
 import mongoose from "mongoose";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
-import { staff } from "./authMiddleware.js";
+import { requireVerified, staff } from "./authMiddleware.js";
 import { escapeRegex, schemas, validate } from "../utils/validate.js";
 
 const router = express.Router();
@@ -450,7 +450,7 @@ router.put("/update-:type/:questionId", staff, async (req, res) => {
   }
 });
 
-router.post("/request", async (req, res) => {
+router.post("/request", requireVerified, async (req, res) => {
   const {
     question,
     options,
@@ -504,7 +504,7 @@ router.post("/request", async (req, res) => {
   }
 });
 
-router.post("/requestknowledge", async (req, res) => {
+router.post("/requestknowledge", requireVerified, async (req, res) => {
   const { question, answer, difficulty } = req.body;
   const createdBy = req.user.username;
 

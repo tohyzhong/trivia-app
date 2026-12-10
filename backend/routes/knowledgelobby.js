@@ -5,11 +5,15 @@ import Profile from "../models/Profile.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { saveSettings } from "./lobby.js";
 import { escapeRegex, schemas, validate } from "../utils/validate.js";
+import { requireVerified } from "./authMiddleware.js";
 
 // Use /api/knowledgelobby/*
 const router = express.Router();
 
-const createGuards = [validate({ body: schemas.knowledgeLobbyCreate })];
+const createGuards = [
+  requireVerified,
+  validate({ body: schemas.knowledgeLobbyCreate })
+];
 const searchGuards = [validate({ query: schemas.textSearch })];
 
 // Create a new lobby
