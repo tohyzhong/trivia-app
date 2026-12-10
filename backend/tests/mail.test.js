@@ -233,6 +233,7 @@ describe("moderation mail content", () => {
         question: MARKUP,
         correctOption: 1,
         options: ["a", "b", "c", "d"],
+        explanation: MARKUP,
         difficulty: 1,
         category: "Community"
       });
@@ -322,14 +323,16 @@ describe("question submissions", () => {
       .post("/api/questions/requestknowledge")
       .set("Cookie", fixtures.basic.cookie)
       .send({
-        question: "meme.jpg",
+        question: "https://img.example.test/meme.jpg",
         answer: "Sigma",
         difficulty: 2,
         createdBy: "someone_else"
       });
 
     expect(res.status).toBe(201);
-    const stored = await KnowledgeQuestion.findOne({ question: "meme.jpg" });
+    const stored = await KnowledgeQuestion.findOne({
+      question: "https://img.example.test/meme.jpg"
+    });
     expect(stored.createdBy).toBe(fixtures.basic.username);
   });
 });

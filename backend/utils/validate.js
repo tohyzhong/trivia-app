@@ -32,6 +32,9 @@ const RESERVED_USERNAMES = new Set(
 export const escapeRegex = (text) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** A text MongoDB can search for and store: it refuses a null character inside a pattern. */
+export const noNul = (text) => !text.includes("\0");
+
 // A category becomes a field name in a counter path, so one that would split the path or read as
 // an operator cannot be stored as a statistic.
 /** @param {unknown} name */
@@ -98,8 +101,14 @@ const email = (message) =>
 
 const token = z.string().min(1).max(2048);
 
-const intBetween = (min, max, message) =>
+export const intBetween = (min, max, message) =>
   z.int(message).min(min, message).max(max, message);
+
+// `?page` of a list, 1-based.
+const pageNumber = z
+  .string()
+  .regex(/^[1-9]\d{0,5}$/, "Invalid page.")
+  .optional();
 
 const nameError = "Lobby name must be between 5 and 30 characters (inclusive).";
 
@@ -187,7 +196,13 @@ export const schemas = {
   checkout: z.strictObject({
     amount: z.literal([...TOP_UP_PRICES.keys()], "Invalid top-up amount.")
   }),
-  adminSearch: z.strictObject({ searchQuery: z.string().max(100) }),
+  adminSearch: z.strictObject({
+    searchQuery: z
+      .string()
+      .max(100)
+      .refine(noNul, "Text cannot contain null characters."),
+    page: pageNumber
+  }),
   textSearch: z.strictObject({ query: z.string().max(100).optional() }),
   // The route checks the category against the question bank; here it only has to be a safe field name.
   leaderboardStats: z.strictObject({

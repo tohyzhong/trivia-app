@@ -10,7 +10,10 @@ import mongoose from "mongoose";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { requireVerified, staff } from "./authMiddleware.js";
-import { escapeRegex, schemas, validate } from "../utils/validate.js";
+import { schemas, validate } from "../utils/validate.js";
+import { questionSchemas } from "../utils/questionSchemas.js";
+import { saveSubmission, searchPageOf } from "../utils/questionQueue.js";
+import { MODELS } from "../game/questionBank.js";
 
 const router = express.Router();
 
@@ -72,67 +75,21 @@ router.get("/fetch-knowledge", staff, async (req, res) => {
   }
 });
 
-router.get("/search-classic", searchGuards, async (req, res) => {
-  const { searchQuery } = req.query;
+const SEARCH_FIELDS = {
+  classic: ["question", "options", "createdBy"],
+  knowledge: ["correctOption", "createdBy"]
+};
 
-  try {
-    const regex = new RegExp(escapeRegex(searchQuery), "i");
-
-    const questions = await ClassicQuestion.find({
-      $and: [
-        {
-          $or: [
-            { question: { $regex: regex } },
-            { options: { $elemMatch: { $regex: regex } } },
-            { createdBy: { $regex: regex } }
-          ]
-        },
-        {
-          $or: [
-            { approved: true },
-            { approved: { $exists: false } },
-            { approved: null }
-          ]
-        }
-      ]
-    }).limit(10);
-    res.json(questions.map((q) => ({ ...q._doc, type: "classic" })));
-  } catch (error) {
-    console.error("Error searching questions:", error);
-    res.status(500).send("An error occurred while searching for questions.");
-  }
-});
-
-router.get("/search-knowledge", searchGuards, async (req, res) => {
-  const { searchQuery } = req.query;
-
-  try {
-    const regex = new RegExp(escapeRegex(searchQuery), "i");
-
-    const questions = await KnowledgeQuestion.find({
-      $and: [
-        {
-          $or: [
-            { correctOption: { $regex: regex } },
-            { createdBy: { $regex: regex } }
-          ]
-        },
-        {
-          $or: [
-            { approved: true },
-            { approved: { $exists: false } },
-            { approved: null }
-          ]
-        }
-      ]
-    }).limit(10);
-
-    res.json(questions.map((q) => ({ ...q._doc, type: "knowledge" })));
-  } catch (error) {
-    console.error("Error searching questions:", error);
-    res.status(500).send("An error occurred while searching for questions.");
-  }
-});
+for (const type of Object.keys(MODELS)) {
+  router.get(`/search-${type}`, searchGuards, async (req, res) => {
+    const found = await searchPageOf(
+      MODELS[type],
+      SEARCH_FIELDS[type],
+      req.query
+    );
+    res.json(found.map((q) => ({ ...q, type })));
+  });
+}
 
 router.put("/approve-classic/:questionId", staff, async (req, res) => {
   const { questionId } = req.params;
@@ -450,91 +407,54 @@ router.put("/update-:type/:questionId", staff, async (req, res) => {
   }
 });
 
-router.post("/request", requireVerified, async (req, res) => {
-  const {
-    question,
-    options,
-    correctOption,
-    explanation,
-    category,
-    difficulty,
-    approved
-  } = req.body;
-  // The contributor is the signed-in user; a name in the body is ignored.
-  const createdBy = req.user.username;
-
-  if (
-    !question ||
-    !Array.isArray(options) ||
-    options.length !== 4 ||
-    options.some((opt) => typeof opt !== "string" || opt.trim() === "") ||
-    !Number.isInteger(correctOption) ||
-    correctOption < 1 ||
-    correctOption > 4 ||
-    !explanation ||
-    !category ||
-    typeof difficulty !== "number" ||
-    difficulty < 1 ||
-    difficulty > 5 ||
-    typeof approved !== "boolean"
-  ) {
-    return res.status(400).json({ message: "Invalid input data" });
-  }
-
-  try {
-    const newQuestion = new ClassicQuestion({
-      question: `[Contributed by ${createdBy}] ${question.trim()}`,
-      options: options.map((opt) => opt.trim()),
+router.post(
+  "/request",
+  requireVerified,
+  validate({ body: questionSchemas.requestClassic }),
+  async (req, res) => {
+    const {
+      question,
+      options,
       correctOption,
-      explanation: explanation.trim(),
-      category: category.trim(),
+      explanation,
+      category,
+      difficulty
+    } = req.body;
+    // The contributor is the signed-in user; a name in the body is ignored.
+    const createdBy = req.user.username;
+    const newQuestion = new ClassicQuestion({
+      question: `[Contributed by ${createdBy}] ${question}`,
+      options,
+      correctOption,
+      explanation,
+      category,
       difficulty,
       approved: false,
       createdBy
     });
 
-    await newQuestion.save();
-
-    res.status(201).json({ message: "Question submitted successfully." });
-  } catch (err) {
-    console.error("Error saving question:", err);
-    res
-      .status(500)
-      .json({ message: "Server error while submitting question." });
+    if (await saveSubmission(res, newQuestion, question))
+      res.status(201).json({ message: "Question submitted successfully." });
   }
-});
+);
 
-router.post("/requestknowledge", requireVerified, async (req, res) => {
-  const { question, answer, difficulty } = req.body;
-  const createdBy = req.user.username;
-
-  if (
-    !question ||
-    typeof difficulty !== "number" ||
-    difficulty < 1 ||
-    difficulty > 5
-  ) {
-    return res.status(400).json({ message: "Invalid input data" });
-  }
-
-  try {
+router.post(
+  "/requestknowledge",
+  requireVerified,
+  validate({ body: questionSchemas.requestKnowledge }),
+  async (req, res) => {
+    const { question, answer, difficulty } = req.body;
     const newQuestion = new KnowledgeQuestion({
       question,
       correctOption: answer,
       difficulty,
       approved: false,
-      createdBy
+      createdBy: req.user.username
     });
 
-    await newQuestion.save();
-
-    res.status(201).json({ message: "Question submitted successfully." });
-  } catch (err) {
-    console.error("Error saving question:", err);
-    res
-      .status(500)
-      .json({ message: "Server error while submitting question." });
+    if (await saveSubmission(res, newQuestion, question))
+      res.status(201).json({ message: "Question submitted successfully." });
   }
-});
+);
 
 export default router;
