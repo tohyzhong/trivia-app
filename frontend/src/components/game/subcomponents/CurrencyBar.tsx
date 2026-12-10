@@ -13,6 +13,27 @@ import { setError } from "../../../redux/errorSlice";
 import { api } from "../../../utils/api";
 import { useBusy } from "../../../hooks/useBusy";
 
+const POWERUPS = [
+  {
+    name: "Hint Boost",
+    className: "powerup-hint",
+    Icon: HiOutlineLightBulb,
+    count: "hintBoosts"
+  },
+  {
+    name: "Add Time",
+    className: "powerup-freeze",
+    Icon: MdOutlineTimer,
+    count: "addTimes"
+  },
+  {
+    name: "Double Points",
+    className: "powerup-double",
+    Icon: TbMultiplier2X,
+    count: "doublePoints"
+  }
+] as const;
+
 const CurrencyBar: React.FC = () => {
   const currency = useSelector((state: RootState) => state.lobby.currency);
   const powerups = useSelector((state: RootState) => state.lobby.powerups);
@@ -24,9 +45,10 @@ const CurrencyBar: React.FC = () => {
   const { run } = useBusy();
 
   const handleUsePowerup = async (
-    powerupName: "Hint Boost" | "Add Time" | "Double Points"
+    powerupName: (typeof POWERUPS)[number]["name"]
   ) => {
-    const isCorrectPage = /^\/play\/[^/]+$/.test(location.pathname);
+    const isCorrectPage =
+      location.pathname.replace(/\/$/, "") === `/play/${lobbyId}`;
     const isGameActive = status === "in-progress";
 
     if (!isCorrectPage || !isGameActive) {
@@ -75,37 +97,19 @@ const CurrencyBar: React.FC = () => {
         </button>
       </div>
 
-      <div className="bar-container powerup-hint" title="Hint Boost">
+      {POWERUPS.map(({ name, className, Icon, count }) => (
         <div
-          className="icon-value"
-          onClick={() => handleUsePowerup("Hint Boost")}
+          key={name}
+          className={`bar-container ${className}`}
+          title={name}
+          onClick={() => handleUsePowerup(name)}
         >
-          <HiOutlineLightBulb style={{ fontSize: "20px" }} />
-          <span>{powerups.hintBoosts}</span>
+          <div className="icon-value">
+            <Icon style={{ fontSize: "20px" }} />
+            <span>{powerups[count]}</span>
+          </div>
         </div>
-      </div>
-
-      <div
-        className="bar-container powerup-freeze"
-        title="Add Time"
-        onClick={() => handleUsePowerup("Add Time")}
-      >
-        <div className="icon-value">
-          <MdOutlineTimer style={{ fontSize: "20px" }} />
-          <span>{powerups.addTimes}</span>
-        </div>
-      </div>
-
-      <div
-        className="bar-container powerup-double"
-        title="Double Points"
-        onClick={() => handleUsePowerup("Double Points")}
-      >
-        <div className="icon-value">
-          <TbMultiplier2X style={{ fontSize: "20px" }} />
-          <span>{powerups.doublePoints}</span>
-        </div>
-      </div>
+      ))}
 
       {showShop && <Shop onClose={() => setShowShop(false)} />}
     </div>

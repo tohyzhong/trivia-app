@@ -102,17 +102,7 @@
       "count": 1
     }
   },
-  "src/components/game/subcomponents/CurrencyBar.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/game/subcomponents/ModeSelect.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/game/subcomponents/Shop.tsx": {
     "max-lines-per-function": {
       "count": 1
     }
