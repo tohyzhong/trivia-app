@@ -5,53 +5,14 @@ import type { Socket } from "socket.io-client";
 import { RootState } from "../redux/store";
 import { clearLobby, setCurrency, setStatusRedux } from "../redux/lobbySlice";
 import { setError } from "../redux/errorSlice";
-import { useSocket } from "../context/SocketContext";
+import { useSocket } from "../context/useSocket";
 import { useConnection, useResync } from "./useLobbyConnection";
 import type {
-  OwnSelection,
-  PlayerState
-} from "../components/game/quiz/QuizDisplay";
-
-export interface GameSetting {
-  numQuestions: number;
-  timePerQuestion: number;
-  difficulty: number;
-  categories: string[];
-  name: string;
-  publicVisible: boolean;
-}
-
-export interface ChatMessage {
-  sender: string;
-  message: string;
-}
-
-interface ClassicQuestion {
-  question: string;
-  options: string[];
-  correctOption: number;
-  explanation: string;
-  difficulty: number;
-  category: string;
-}
-
-interface KnowledgeQuestion {
-  question: string;
-  correctOption: string;
-  difficulty: number;
-}
-
-export interface GameState {
-  // Only grows: a frame whose counter is not newer than the applied one is old news.
-  v?: number;
-  currentQuestion: number;
-  questionIds: string[];
-  question: ClassicQuestion | KnowledgeQuestion;
-  playerStates: Record<string, PlayerState>;
-  answerRevealed: boolean;
-  lastUpdate: Date;
-  ownSelection?: OwnSelection;
-}
+  ChatMessage,
+  GameSetting,
+  GameState,
+  OwnSelection
+} from "../types/lobby";
 
 type Players = Record<string, Record<string, boolean | string>>;
 // Arrives as an ISO string; the quiz screen wraps it in `new Date(...)`.

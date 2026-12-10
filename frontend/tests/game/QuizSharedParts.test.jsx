@@ -257,3 +257,55 @@ describe("Confirm button of a knowledge answer", () => {
     expect(button).not.toHaveClass("disabled");
   });
 });
+
+describe("leaving from the quiz screen", () => {
+  const leaveWith = async (reply) => {
+    store.dispatch({ type: "error/clearError" });
+    const handleLeave = vi.fn();
+    await renderQuiz(openRound(), "solo-classic", handleLeave);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, init) => {
+        harness.requests.push({ url, body: JSON.parse(init.body) });
+        return reply;
+      })
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    await passTime(0);
+    return handleLeave;
+  };
+
+  it("tells the server which player leaves which lobby, then leaves", async () => {
+    const handleLeave = await leaveWith({ ok: true, json: async () => ({}) });
+
+    expect(harness.requests).toContainEqual({
+      url: expect.stringMatching(/\/api\/lobby\/leave\/lobby-1$/),
+      body: { player: "tester" }
+    });
+    expect(handleLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves when the server says the player is already out", async () => {
+    const handleLeave = await leaveWith({
+      ok: false,
+      status: 404,
+      json: async () => ({ message: "Lobby not found or player not in lobby." })
+    });
+
+    expect(handleLeave).toHaveBeenCalledTimes(1);
+    expect(store.getState().error.errorMessage).toBeNull();
+  });
+
+  it("stays and shows an error when the server fails", async () => {
+    const handleLeave = await leaveWith({
+      ok: false,
+      status: 500,
+      json: async () => ({ message: "Server error" })
+    });
+
+    expect(handleLeave).not.toHaveBeenCalled();
+    expect(store.getState().error.errorMessage).toBe("Error leaving lobby.");
+    expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument();
+  });
+});

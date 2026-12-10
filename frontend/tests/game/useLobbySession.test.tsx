@@ -14,7 +14,7 @@ import {
 } from "./lobbySessionHarness";
 
 // Each rendered tab gets its own socket through this context.
-vi.mock("../../src/context/SocketContext", async () => {
+vi.mock("../../src/context/useSocket", async () => {
   const { createContext, useContext } = await import("react");
   const TestSocket = createContext(null);
   return { TestSocket, useSocket: () => useContext(TestSocket) };
