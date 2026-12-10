@@ -29,7 +29,7 @@ const issueBan =
 
       if (!userDoc) {
         return res.status(400).json({
-          message: `User not found or user already ${label}${unban && "un"}banned.`
+          message: `User not found or user already ${label}${unban ? "un" : ""}banned.`
         });
       }
 
