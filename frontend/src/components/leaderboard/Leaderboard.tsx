@@ -2,8 +2,6 @@ import React, { useEffect, useState } from "react";
 import LeaderboardTable from "./subcomponents/LeaderboardTable";
 import "../../styles/leaderboard.css";
 import { useInitSound } from "../../hooks/useInitSound";
-import useBGMResumeOverlay from "../../hooks/useBGMResumeOverlay";
-import PauseOverlay from "../game/PauseOverlay";
 import { IoClose, IoSettingsOutline } from "react-icons/io5";
 import SoundSettings from "../game/subcomponents/SoundSettings";
 import { playClickSound } from "../../utils/soundManager";
@@ -13,7 +11,6 @@ import { motion } from "framer-motion";
 
 const Leaderboard: React.FC = () => {
   useInitSound("Lobby");
-  const { bgmBlocked, handleResume } = useBGMResumeOverlay("Lobby");
   const [isSoundPopupOpen, setIsSoundPopupOpen] = useState<boolean>(false);
 
   const { gameFormat, mode, category } = useParams();
@@ -77,7 +74,6 @@ const Leaderboard: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="leaderboard-container-full">
-        {bgmBlocked && <PauseOverlay onResume={handleResume} />}
         <h1 className="leaderboard-header">{getHeaderTitle()}</h1>
 
         <LeaderboardDropdown

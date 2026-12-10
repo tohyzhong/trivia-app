@@ -7,12 +7,10 @@ import {
 } from "ag-grid-community";
 import { useNavigate } from "react-router-dom";
 import "../../styles/LobbyBrowser.css";
-import PauseOverlay from "./PauseOverlay";
 import { IoClose, IoSettingsOutline } from "react-icons/io5";
 import { playClickSound } from "../../utils/soundManager";
 import SoundSettings from "./subcomponents/SoundSettings";
 import { useInitSound } from "../../hooks/useInitSound";
-import useBGMResumeOverlay from "../../hooks/useBGMResumeOverlay";
 import { useDispatch } from "react-redux";
 import { setError } from "../../redux/errorSlice";
 import { motion } from "framer-motion";
@@ -34,7 +32,6 @@ interface LobbyRow {
 
 const LobbyBrowser: React.FC = () => {
   useInitSound("Lobby");
-  const { bgmBlocked, handleResume } = useBGMResumeOverlay("Lobby");
   const [isSoundPopupOpen, setIsSoundPopupOpen] = useState<boolean>(false);
 
   const [rowData, setRowData] = useState<LobbyRow[]>([]);
@@ -150,7 +147,6 @@ const LobbyBrowser: React.FC = () => {
       <CurrencyBar />
       <div className="lobby-browser-container">
         <>
-          {bgmBlocked && <PauseOverlay onResume={handleResume} />}
           <IoSettingsOutline
             onClick={() => {
               playClickSound();

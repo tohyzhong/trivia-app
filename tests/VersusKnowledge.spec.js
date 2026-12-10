@@ -1,7 +1,7 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
 
-test.describe("Versus Knowledge", () => {
+test.describe("Versus Knowledge", { tag: "@core" }, () => {
   test("Score rendering, answer reveal, hint and double score powerup, score summary", async ({
     browser
   }) => {

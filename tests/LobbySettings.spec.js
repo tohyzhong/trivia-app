@@ -1,9 +1,9 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
 import dotenv from "dotenv";
 dotenv.config();
 
-test.describe("Lobby Settings Rendering", () => {
+test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
   test("Solo: no lobby visibility", async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: 1920, height: 1080 },

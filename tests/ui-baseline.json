@@ -1,0 +1,269 @@
+{
+  "desktop-1080": {
+    "/": [
+      "axe:color-contrast",
+      "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "console:TypeError: Failed to fetch",
+      "http:401 GET /api/auth/verify-token"
+    ],
+    "/about": ["axe:color-contrast"],
+    "/auth/forgotpassword": [
+      "axe:color-contrast",
+      "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http:401 GET /api/auth/verify-token"
+    ],
+    "/auth/login": [
+      "axe:color-contrast",
+      "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http:401 GET /api/auth/verify-token"
+    ],
+    "/auth/signup": [
+      "axe:color-contrast",
+      "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http:401 GET /api/auth/verify-token"
+    ],
+    "/contact": ["axe:color-contrast"],
+    "/leaderboard/classic/Overall/Overall": [
+      "axe:aria-required-children",
+      "axe:color-contrast",
+      "axe:select-name"
+    ],
+    "/play": [
+      "axe:button-name",
+      "axe:color-contrast",
+      "axe:link-name",
+      "console:TypeError: Failed to fetch"
+    ],
+    "/play/:id": [
+      "axe:button-name",
+      "axe:color-contrast",
+      "axe:label",
+      "axe:list",
+      "console:Error: At least 50% must be ready to start.",
+      "console:Error: Only host can start the game.",
+      "console:Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "console:Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console:TypeError: Failed to fetch",
+      "http:400 POST /api/lobby/use-powerup/:id",
+      "http:403 GET /api/lobby/startlobby/:id"
+    ],
+    "/play/lobbies": ["axe:button-name", "axe:color-contrast"],
+    "/profile/qaplayer1": ["axe:color-contrast"],
+    "/profile/qaplayer1/friends": ["axe:color-contrast"],
+    "/profile/qaplayer1/manage": ["axe:color-contrast"],
+    "/profile/qaplayer1/matchhistory": ["axe:color-contrast", "axe:list"],
+    "/profile/qaplayer4/matchhistory": ["axe:color-contrast"],
+    "/question-request": ["axe:color-contrast"],
+    "/question-request/admin-dashboard": [
+      "axe:aria-required-children",
+      "axe:color-contrast",
+      "axe:label",
+      "axe:select-name"
+    ],
+    "/question-request/classic": ["axe:color-contrast", "axe:label"],
+    "/question-request/knowledge": ["axe:color-contrast"],
+    "/settings": ["axe:color-contrast"],
+    "about:blank": [
+      "pageerror:Cannot set properties of undefined (setting 'writeText')"
+    ]
+  },
+  "phone-390": {
+    "/": [
+      "axe:color-contrast",
+      "console:Auth check failed: TypeError: Failed to fetch",
+      "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http:401 GET /api/auth/verify-token"
+    ],
+    "/about": ["axe:color-contrast"],
+    "/auth/forgotpassword": [
+      "axe:color-contrast",
+      "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http:401 GET /api/auth/verify-token"
+    ],
+    "/auth/login": [
+      "axe:color-contrast",
+      "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http:401 GET /api/auth/verify-token"
+    ],
+    "/auth/signup": [
+      "axe:color-contrast",
+      "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http:401 GET /api/auth/verify-token"
+    ],
+    "/contact": ["axe:color-contrast"],
+    "/leaderboard/classic/Overall/Overall": [
+      "axe:aria-required-children",
+      "axe:color-contrast",
+      "axe:select-name"
+    ],
+    "/play": [
+      "axe:button-name",
+      "axe:color-contrast",
+      "axe:link-name",
+      "axe:scrollable-region-focusable"
+    ],
+    "/play/:id": ["console:TypeError: Failed to fetch"],
+    "/play/lobbies": ["axe:button-name", "axe:color-contrast"],
+    "/profile/qaplayer1": ["axe:color-contrast"],
+    "/profile/qaplayer1/friends": ["axe:color-contrast"],
+    "/profile/qaplayer1/manage": ["axe:color-contrast"],
+    "/profile/qaplayer1/matchhistory": ["axe:color-contrast", "axe:list"],
+    "/profile/qaplayer4/matchhistory": ["axe:color-contrast"],
+    "/question-request": ["axe:color-contrast"],
+    "/question-request/admin-dashboard": [
+      "axe:aria-required-children",
+      "axe:color-contrast",
+      "axe:label",
+      "axe:select-name"
+    ],
+    "/question-request/classic": ["axe:color-contrast", "axe:label"],
+    "/question-request/knowledge": ["axe:color-contrast"],
+    "/settings": ["axe:color-contrast"]
+  },
+  "spacing": {
+    "desktop-1080:admin-dashboard": {
+      "card-padding": 46,
+      "column-start": 2,
+      "near-edge": 1,
+      "off-scale": 212,
+      "text-gap": 1
+    },
+    "desktop-1080:home": { "card-padding": 7, "off-scale": 51, "text-gap": 1 },
+    "desktop-1080:leaderboard": {
+      "card-padding": 77,
+      "column-start": 10,
+      "near-edge": 1,
+      "off-scale": 476,
+      "text-gap": 1
+    },
+    "desktop-1080:lobby-browser": {
+      "card-padding": 7,
+      "column-start": 4,
+      "off-scale": 51,
+      "text-gap": 1
+    },
+    "desktop-1080:match-history": {
+      "card-padding": 3,
+      "column-start": 1,
+      "off-scale": 39,
+      "text-gap": 1
+    },
+    "desktop-1080:mode-select": {
+      "card-padding": 18,
+      "column-start": 7,
+      "off-scale": 177,
+      "text-gap": 1
+    },
+    "desktop-1080:play": {
+      "card-padding": 12,
+      "column-start": 7,
+      "off-scale": 109,
+      "text-gap": 1
+    },
+    "desktop-1080:profile": {
+      "card-padding": 3,
+      "column-start": 3,
+      "near-edge": 1,
+      "off-scale": 74,
+      "text-gap": 1
+    },
+    "desktop-1080:question-submission": {
+      "card-padding": 2,
+      "column-start": 1,
+      "off-scale": 42,
+      "text-gap": 1
+    },
+    "desktop-1080:quiz": {
+      "card-padding": 13,
+      "column-start": 9,
+      "off-scale": 110,
+      "text-gap": 1
+    },
+    "desktop-1080:settings": {
+      "card-padding": 4,
+      "column-start": 2,
+      "off-scale": 79,
+      "text-gap": 1
+    },
+    "desktop-1080:shop": {
+      "card-padding": 15,
+      "column-start": 7,
+      "off-scale": 149,
+      "text-gap": 1
+    },
+    "desktop-1080:waiting-lobby": {
+      "card-padding": 13,
+      "column-start": 8,
+      "off-scale": 167,
+      "text-gap": 1
+    },
+    "phone-390:admin-dashboard": {
+      "card-padding": 46,
+      "column-start": 4,
+      "near-edge": 1,
+      "off-scale": 212,
+      "text-gap": 2
+    },
+    "phone-390:home": {
+      "card-padding": 7,
+      "column-start": 2,
+      "off-scale": 51,
+      "text-gap": 1
+    },
+    "phone-390:leaderboard": {
+      "card-padding": 77,
+      "column-start": 12,
+      "near-edge": 1,
+      "off-scale": 474,
+      "text-gap": 10
+    },
+    "phone-390:lobby-browser": {
+      "card-padding": 7,
+      "column-start": 6,
+      "off-scale": 51,
+      "text-gap": 1
+    },
+    "phone-390:match-history": {
+      "card-padding": 3,
+      "column-start": 2,
+      "off-scale": 39,
+      "text-gap": 1
+    },
+    "phone-390:mode-select": {
+      "card-padding": 18,
+      "column-start": 6,
+      "off-scale": 177,
+      "text-gap": 1
+    },
+    "phone-390:play": {
+      "card-padding": 12,
+      "column-start": 6,
+      "off-scale": 109,
+      "text-gap": 1
+    },
+    "phone-390:profile": {
+      "card-padding": 3,
+      "column-start": 4,
+      "off-scale": 74,
+      "text-gap": 3
+    },
+    "phone-390:question-submission": {
+      "card-padding": 3,
+      "column-start": 2,
+      "off-scale": 48,
+      "text-gap": 1
+    },
+    "phone-390:settings": {
+      "card-padding": 4,
+      "column-start": 3,
+      "off-scale": 79,
+      "text-gap": 1
+    },
+    "phone-390:shop": {
+      "card-padding": 15,
+      "column-start": 6,
+      "off-scale": 149,
+      "text-gap": 1
+    }
+  }
+}

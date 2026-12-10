@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audit fixture that follows the scale</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/24px Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 320px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 16px;
+        font-size: 24px;
+        line-height: 32px;
+      }
+      .row {
+        display: flex;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+      ul {
+        margin: 0 0 16px;
+        padding: 0;
+        list-style: none;
+      }
+      .card {
+        margin-bottom: 16px;
+        padding: 24px;
+        border: 1px solid #ccc;
+      }
+      .card p {
+        margin: 0;
+      }
+      .after {
+        margin: 16px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main data-testid="page">
+      <h1>Results</h1>
+      <div class="row" data-testid="answer-row">
+        <span>Alice</span><span>Paris</span>
+      </div>
+      <ul data-testid="scores">
+        <li>First</li>
+        <li>Second</li>
+        <li>Third</li>
+      </ul>
+      <section class="card" data-testid="note"><p>Note</p></section>
+      <p class="after">Footer</p>
+    </main>
+  </body>
+</html>

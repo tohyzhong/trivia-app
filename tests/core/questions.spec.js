@@ -1,0 +1,53 @@
+import { test, expect } from "../fixtures";
+import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
+
+test.describe("Question submission", () => {
+  test(
+    "a player's classic question is approved by the admin",
+    { tag: "@core" },
+    async ({ browser }, testInfo) => {
+      const question = `Core journey question ${testInfo.project.name}`;
+
+      const player = await (await browser.newContext()).newPage();
+      await loginViaAPI(player, 1);
+      await player.goto("/question-request/classic");
+      await player.getByLabel("Question:").fill(question);
+      // the four options carry no label
+      const options = player.locator(".option-input-wrapper input");
+      const texts = [
+        "Correct Answer",
+        "Wrong Answer 1",
+        "Wrong Answer 2",
+        "Wrong Answer 3"
+      ];
+      for (const [index, text] of texts.entries()) {
+        await options.nth(index).fill(text);
+      }
+      await player.getByLabel("Correct Option (1-4):").fill("1");
+      await player
+        .getByLabel("Explanation:")
+        .fill("Submitted by a core journey");
+      await player.getByRole("button", { name: "Submit Question" }).click();
+      await expect(player.getByText("Question submitted!")).toBeVisible();
+
+      const admin = await (await browser.newContext()).newPage();
+      await loginAdminViaAPI(admin);
+      // the signed-in state is stored once the app has verified the token
+      await expect(admin.getByRole("button", { name: "Logout" })).toBeVisible();
+      await admin.goto("/question-request/admin-dashboard");
+      // the grid pages ten rows at a time and lists the newest request last
+      await admin.getByRole("button", { name: "Last Page" }).click();
+      const row = admin.getByRole("row", { name: new RegExp(question) });
+      await expect(row).toBeVisible();
+      // joins the "Testing" pool that other specs draw from; its options and difficulty
+      // match that pool's questions, so those specs can still answer it
+      await row.getByRole("combobox").first().selectOption("Testing");
+      await row.getByRole("button", { name: "Approve" }).click();
+
+      await expect(
+        admin.getByText("Question approved successfully!")
+      ).toBeVisible();
+      await expect(row).toHaveCount(0);
+    }
+  );
+});
