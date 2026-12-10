@@ -1,11 +1,17 @@
 import React from "react";
-import { screen, render, fireEvent } from "@testing-library/react";
+import {
+  act,
+  screen,
+  render,
+  fireEvent,
+  waitFor
+} from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { expect, vi } from "vitest";
 import MatchHistory from "../../src/components/profilepage/MatchHistory.tsx";
 import store from "../../src/redux/store.tsx";
 import { setUser } from "../../src/redux/userSlice.tsx";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { Provider } from "react-redux";
 
 // Dates render in the local time zone; pin it so the expected strings hold on any machine.
@@ -241,5 +247,135 @@ describe("MatchHistory Component", () => {
     expect(screen.getByText("blerargh")).toHaveClass("player-name");
     expect(screen.getByText("1294 Score")).toBeInTheDocument();
     expect(screen.getByText("10 Correct")).toBeInTheDocument();
+  });
+});
+
+describe("MatchHistory with unusual data", () => {
+  beforeEach(() => {
+    fetch.mockReset();
+    store.dispatch(setUser({ username: "testuser", role: "user" }));
+  });
+
+  it("shows an entry from an older game that lacks most fields, and the rest of the list", async () => {
+    const legacy = {
+      totalPlayed: 5,
+      correctNumber: 3,
+      date: "2025-07-21T10:00:00.000Z"
+    };
+    fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ matchHistory: [legacy, mockMatchData[0]] })
+    });
+
+    renderWithRoute("/testuser/matchhistory");
+
+    expect(
+      await screen.findByText(/Sat, 19 Jul 2025, 4:36 PM/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Mon, 21 Jul 2025, 10:00 AM/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Mon, 21 Jul 2025, 10:00 AM/i));
+    expect(await screen.findByText("Answer History:")).toBeInTheDocument();
+  });
+
+  it("shows an entry whose date is missing instead of failing", async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        matchHistory: [{ type: "solo-classic", state: "solo" }]
+      })
+    });
+
+    renderWithRoute("/testuser/matchhistory");
+
+    expect(await screen.findByText("Unknown date")).toBeInTheDocument();
+  });
+
+  it("tells the player when the history cannot be loaded", async () => {
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({ message: "Server error" })
+    });
+
+    renderWithRoute("/testuser/matchhistory");
+
+    await waitFor(() =>
+      expect(store.getState().error.errorMessage).toBe("Server error")
+    );
+    expect(store.getState().error.success).toBe(false);
+  });
+});
+
+describe("MatchHistory with unreadable data", () => {
+  beforeEach(() => {
+    fetch.mockReset();
+    store.dispatch(setUser({ username: "testuser", role: "user" }));
+  });
+
+  it("shows an entry whose fields are null, and opens its details", async () => {
+    const nulled = Object.fromEntries(
+      Object.keys(mockMatchData[0]).map((key) => [key, null])
+    );
+    fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ matchHistory: [nulled] })
+    });
+
+    renderWithRoute("/testuser/matchhistory");
+
+    fireEvent.click(await screen.findByText("Unknown date"));
+    expect(await screen.findByText("Answer History:")).toBeInTheDocument();
+  });
+
+  it("shows an empty list and says so when the history is not a list", async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ matchHistory: "oops" })
+    });
+
+    renderWithRoute("/testuser/matchhistory");
+
+    await waitFor(() =>
+      expect(store.getState().error.errorMessage).toBe(
+        "The match history could not be read."
+      )
+    );
+    expect(screen.queryByText("Date Finished:")).not.toBeInTheDocument();
+  });
+
+  it("keeps the newer player's history when the older reply arrives last", async () => {
+    const settle = {};
+    fetch.mockImplementation(
+      (url) =>
+        new Promise((resolve) => {
+          const name = url.split("/").pop();
+          settle[name] = () =>
+            resolve({
+              ok: true,
+              json: async () => ({
+                matchHistory: [{ ...mockMatchData[0], type: `${name}-mode` }]
+              })
+            });
+        })
+    );
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={["/alice/matchhistory"]}>
+          <Routes>
+            <Route path="/:username/matchhistory" element={<MatchHistory />} />
+          </Routes>
+          <Link to="/bob/matchhistory">bob</Link>
+        </MemoryRouter>
+      </Provider>
+    );
+    await waitFor(() => expect(settle.alice).toBeDefined());
+    fireEvent.click(screen.getByText("bob"));
+    await waitFor(() => expect(settle.bob).toBeDefined());
+
+    await act(async () => settle.bob());
+    await act(async () => settle.alice());
+
+    expect(screen.getByText(/bob-mode/)).toBeInTheDocument();
+    expect(screen.queryByText(/alice-mode/)).not.toBeInTheDocument();
   });
 });
