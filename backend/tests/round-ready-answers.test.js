@@ -109,7 +109,7 @@ describe("a ready request when the database fails", () => {
     const res = await lobby.advance(a);
 
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({ message: "Error starting lobby." });
+    expect(res.body).toEqual({ message: "Error marking ready." });
     vi.restoreAllMocks();
     expect((await stateOf(lobby)).playerStates[a.username].ready).not.toBe(
       true
