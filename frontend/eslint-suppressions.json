@@ -29,22 +29,6 @@
       "count": 1
     }
   },
-  "src/components/game/quiz/Classic.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/game/quiz/Knowledge.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/game/quiz/QuizDisplay.tsx": {
     "complexity": {
       "count": 1
