@@ -8,6 +8,8 @@
     "test:pw": "npx playwright test",
     "test:pw:headed": "npx playwright test --headed",
     "test:pw:ui": "npx playwright test --ui",
+    "e2e:core": "bash scripts/e2e-local.sh --core",
+    "e2e:full": "bash scripts/e2e-local.sh --full",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "deploy-frontend": "cd frontend && npm run build && cd .. && gcloud app deploy frontend/app.frontendstandard.yaml --version 20250628t033311",
@@ -15,6 +17,7 @@
     "lint": "cd frontend && npm run lint"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
     "@playwright/test": "^1.54.1",
     "concurrently": "^9.1.2",
     "husky": "^9.1.7",

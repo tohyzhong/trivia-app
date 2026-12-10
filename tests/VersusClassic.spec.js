@@ -1,9 +1,9 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
 import dotenv from "dotenv";
 dotenv.config();
 
-test.describe("Versus Classic Game Flow", () => {
+test.describe("Versus Classic Game Flow", { tag: "@core" }, () => {
   test("Full game flow with powerups, scores, score summary, answer history, and advancing lobby", async ({
     browser
   }) => {
