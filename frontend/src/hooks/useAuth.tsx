@@ -31,8 +31,11 @@ const useAuth = () => {
               role: data.role
             })
           );
-        } else if (res.status === 401) {
-          dispatch(logout());
+        } else {
+          if (res.status === 401) dispatch(logout());
+          // The API's answers are not cached, so the browser keeps a request open until its body
+          // has been read to the end.
+          await res.text();
         }
       } catch (err) {
         // Only the server ending the session signs the player out. A request that did not get an
