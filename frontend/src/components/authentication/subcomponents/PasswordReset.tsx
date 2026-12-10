@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import "../../../styles/forgotpassword.css";
+import PasswordChecklist from "./PasswordChecklist";
 import ReturnButton from "./ReturnButton";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
@@ -21,6 +22,8 @@ const PasswordReset: React.FC = () => {
   // Post-verification
   const [errorMessages, setErrorMessages] = React.useState<string[]>([]);
   const [verified, setVerified] = React.useState(false);
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
   const token = useLinkToken();
   const location = useLocation();
   // An old link carried the token in the query string; the request form below is the normal page.
@@ -106,10 +109,6 @@ const PasswordReset: React.FC = () => {
   const handlePasswordReset = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const form = e.target as HTMLFormElement;
-    const newPassword = (form.elements[0] as HTMLInputElement).value;
-    const confirmPassword = (form.elements[1] as HTMLInputElement).value;
-
     if (newPassword !== confirmPassword) {
       setErrorMessages(["Passwords do not match"]);
       return;
@@ -146,10 +145,19 @@ const PasswordReset: React.FC = () => {
             <p className="verify-request-successful">
               Request verified successfully!
             </p>
-            <input type="password" placeholder="New Password" required />
+            <input
+              type="password"
+              placeholder="New Password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+            />
+            <PasswordChecklist password={newPassword} />
             <input
               type="password"
               placeholder="Confirm New Password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
               required
             />
             {errorMessages.length > 0 && (
