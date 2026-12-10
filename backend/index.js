@@ -3,7 +3,6 @@ import app, { connectMongo } from "./server.js";
 import http from "http";
 import { initSocket } from "./socket.js";
 import runSchedulers from "./utils/tasks.js";
-import generateQuestions from "./utils/questionbank.js";
 import { migrateLegacyLobbies } from "./game/transition.js";
 import { backfillAnswerNames } from "./game/answerNames.js";
 import { startClock } from "./game/clock.js";
@@ -30,8 +29,4 @@ connectMongo().then(async () => {
   runSchedulers();
   // Closes and opens the rounds that fell due while the process was down, and sets the timers.
   startClock();
-
-  if (process.env.NODE_ENV === "development") {
-    generateQuestions();
-  }
 });

@@ -70,6 +70,8 @@ The Stripe webhook endpoint (`/api/shop/webhook`) must be subscribed to `checkou
 npm run dev
 ```
 
+A new development database starts without questions: `npm run seed` (from `backend/`) loads the question bank, replacing any stored questions.
+
 ---
 
 # Testing

@@ -15,6 +15,7 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { buildAnswerNames } from "../game/answerNames.js";
 import { encryptSecret } from "../utils/mfaCrypto.js";
 import { E2E_STAFF_MFA_SECRET } from "./e2eStaffSecret.js";
+import { isMain } from "./isMain.js";
 
 const LOCAL_HOSTS = ["127.0.0.1", "localhost"];
 const QUESTION_DIR = path.join(
@@ -166,13 +167,7 @@ async function seed(env) {
   }
 }
 
-// real paths on both sides: a symlink or a drive-letter case change must not turn the seed into a no-op
-const isMain = (entry) =>
-  entry !== undefined &&
-  fs.realpathSync.native(entry) ===
-    fs.realpathSync.native(fileURLToPath(import.meta.url));
-
-if (isMain(process.argv[1])) {
+if (isMain(import.meta.url)) {
   seed(process.env).catch((err) => {
     console.error(err.message);
     process.exitCode = 1;
