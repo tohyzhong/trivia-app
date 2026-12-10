@@ -49,7 +49,7 @@ VITE_API_URL = <Backend API URL> # (Testing: "http://localhost:8080")
 
 ```env
 CONNECTION_STRING = <MongoDB Connection String>
-JWT_SECRET = <Any randomised string>
+JWT_SECRET = <Random string of at least 32 bytes; a shorter one stops the server in development and test, and only logs a warning in production>
 FRONTEND_URL = <Link to development frontend URL> # (Testing: "http://localhost:5173")
 EMAIL_USER = <Email>
 EMAIL_PASS = <App password (16 characters)>
