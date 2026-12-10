@@ -17,14 +17,6 @@
       "count": 2
     }
   },
-  "src/components/profilepage/Profile.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/questionrequest/AdminApprovalDashboard.tsx": {
     "complexity": {
       "count": 4
@@ -64,11 +56,6 @@
   "tests/profile/ManageUsers.test.jsx": {
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "tests/profile/Profile.test.jsx": {
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "tests/questionrequest/AdminApprovalDashboard.test.jsx": {

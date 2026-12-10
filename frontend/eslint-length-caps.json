@@ -3,7 +3,6 @@
   "src/components/questionrequest/AdminApprovalDashboard.tsx": 1452,
   "src/components/settingspage/Settings.tsx": 422,
   "tests/profile/ManageUsers.test.jsx": 654,
-  "tests/profile/Profile.test.jsx": 464,
   "tests/questionrequest/AdminApprovalDashboard.test.jsx": 627,
   "tests/settings/Settings.test.jsx": 691
 }
