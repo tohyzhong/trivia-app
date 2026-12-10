@@ -40,26 +40,35 @@ export function tokenFromMail(message) {
 function createSocketFake() {
   const emitted = [];
   const disconnected = [];
-  const userSocketMap = new Map();
+  // Room changes the routes ask for: { op: "socketsJoin" | "socketsLeave", room, target }.
+  const roomOps = [];
   const io = {
     to: (room) => ({
       emit: (event, payload) => emitted.push({ room, event, payload })
     }),
     emit: (event, payload) => emitted.push({ room: null, event, payload }),
     in: (room) => ({
-      disconnectSockets: (close) => disconnected.push({ room, close })
+      disconnectSockets: (close) => disconnected.push({ room, close }),
+      socketsJoin: (target) =>
+        roomOps.push({ op: "socketsJoin", room, target }),
+      socketsLeave: (target) =>
+        roomOps.push({ op: "socketsLeave", room, target })
     })
   };
 
   return {
     io,
+    // A real Socket.IO server a test points the routes at; null sends them to the recording fake.
+    userSocketMap: new Map(),
+    live: null,
     emitted,
     disconnected,
-    userSocketMap,
+    roomOps,
     reset() {
+      this.live = null;
       emitted.length = 0;
       disconnected.length = 0;
-      userSocketMap.clear();
+      roomOps.length = 0;
     }
   };
 }

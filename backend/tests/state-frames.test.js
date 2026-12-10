@@ -124,6 +124,80 @@ describe("frames and responses before the round is revealed", () => {
   });
 });
 
+describe("a player's own pick", () => {
+  it("goes only to the player's own room, in the response too", async () => {
+    const lobby = await createLobby({ type: "versus-knowledge", members: 2 });
+    const [a, b] = lobby.players;
+    await lobby.start();
+
+    const res = await submit(lobby, a, { round: 1, option: "Zebra Meme" });
+
+    const own = socketFake.emitted.filter(
+      (frame) => frame.event === "ownSelection"
+    );
+    expect(own).toEqual([
+      {
+        room: `user:${a.username}`,
+        event: "ownSelection",
+        payload: {
+          round: 1,
+          option: "Zebra Meme",
+          at: expect.any(Date),
+          locked: false,
+          seq: expect.any(Number)
+        }
+      }
+    ]);
+    expect(wire(res.body.ownSelection)).toEqual(wire(own[0].payload));
+    const broadcasts = stateFrames().map((frame) => frame.payload);
+    expect(JSON.stringify(broadcasts)).not.toContain("Zebra Meme");
+    expect(JSON.stringify((await connect(lobby, b)).body)).not.toContain(
+      "Zebra Meme"
+    );
+  });
+
+  it("comes back with the caller's own state, and is empty for a player who has not answered", async () => {
+    const lobby = await createLobby({ type: "versus-classic", members: 2 });
+    const [a, b] = lobby.players;
+    await lobby.start();
+    await submit(lobby, a, { round: 1, option: 3 });
+
+    const own = (await connect(lobby, a)).body.lobbyDetails.gameState;
+    const other = (await connect(lobby, b)).body.lobbyDetails.gameState;
+
+    expect(own.ownSelection).toEqual({
+      round: 1,
+      option: 3,
+      at: expect.any(String),
+      locked: false,
+      seq: expect.any(Number)
+    });
+    expect(other.ownSelection).toEqual({
+      round: 1,
+      option: null,
+      at: null,
+      locked: false,
+      seq: expect.any(Number)
+    });
+  });
+
+  it("counts each stored answer, so the later commit has the larger seq", async () => {
+    const lobby = await createLobby({ type: "versus-classic", members: 2 });
+    const [a] = lobby.players;
+    await lobby.start();
+
+    const first = await submit(lobby, a, { round: 1, option: 1 });
+    const second = await submit(lobby, a, { round: 1, option: 2 });
+    const repeat = await submit(lobby, a, { round: 1, option: 2 });
+
+    expect(second.body.ownSelection.seq).toBeGreaterThan(
+      first.body.ownSelection.seq
+    );
+    expect(repeat.body.message).toBe("Answer already recorded.");
+    expect(repeat.body.ownSelection.seq).toBe(second.body.ownSelection.seq);
+  });
+});
+
 describe("frames and responses after the round is revealed", () => {
   it("carry the answer key, the explanation and each player's pick and points", async () => {
     const lobby = await createLobby({ type: "versus-classic", members: 2 });
@@ -135,6 +209,7 @@ describe("frames and responses after the round is revealed", () => {
 
     await submit(lobby, a, { round: 1, option: wrong });
     await submit(lobby, b, { round: 1, option: correctOption });
+    await lobby.lockAll();
 
     const { gameState } = wire(stateFrames().at(-1).payload);
     expect(gameState.answerRevealed).toBe(true);
@@ -173,6 +248,7 @@ describe("frames and responses after the round is revealed", () => {
     await lobby.start();
     await submit(lobby, a, { round: 1, option: "Zebra Meme" });
     await submit(lobby, b, { round: 1, option: "Meme 1" });
+    await lobby.lockAll();
 
     const { gameState } = (await connect(lobby, a)).body.lobbyDetails;
 
@@ -189,6 +265,7 @@ describe("frames and responses after the round is revealed", () => {
     const [player] = lobby.players;
     await lobby.start();
     await submit(lobby, player, { round: 1, option: 1 });
+    await lobby.lockAll();
     socketFake.reset();
 
     await lobby.advance(player);

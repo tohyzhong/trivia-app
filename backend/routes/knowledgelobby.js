@@ -5,6 +5,9 @@ import Profile from "../models/Profile.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { z } from "zod";
 import { suggestAnswerNames } from "../game/answerSearch.js";
+import { PHASE, isDuplicateKey, newPlayerState } from "../game/transition.js";
+import { joinLobbyRoom } from "../game/membership.js";
+import { getSocketIO } from "../socket.js";
 import { saveSettings } from "./lobby.js";
 import { clientKey, limiter } from "../utils/limits.js";
 import { escapeRegex, schemas, validate } from "../utils/validate.js";
@@ -106,7 +109,7 @@ router.post("/create", createGuards, async (req, res) => {
     if (playerDoc.lobbyExists)
       return res.status(400).json({ message: "Lobby ID already exists." });
     if (playerDoc.playerExists)
-      return res.status(400).json({ message: "Player already in a lobby." });
+      return res.status(409).json({ message: "Player already in a lobby." });
     if (playerDoc.gameBan) {
       return res.status(400).json({ message: "Player is banned." });
     }
@@ -131,23 +134,12 @@ router.post("/create", createGuards, async (req, res) => {
         name: `${username}'s Lobby`
       },
       gameState: {
+        phase: PHASE.LOBBY,
+        round: 0,
+        v: 0,
         currentQuestion: 0,
         question: null,
-        playerStates: {
-          [username]: {
-            score: 0,
-            correctScore: 0,
-            streakBonus: 0,
-            selectedOption: "",
-            submitted: false,
-            answerHistory: {},
-            powerups: {
-              "Hint Boost": [],
-              "Add Time": false,
-              "Double Points": false
-            }
-          }
-        },
+        playerStates: { [username]: newPlayerState() },
         answerRevealed: false,
         lastUpdate: new Date()
       },
@@ -162,6 +154,7 @@ router.post("/create", createGuards, async (req, res) => {
     };
 
     await Lobby.collection.insertOne(lobby);
+    await joinLobbyRoom(getSocketIO(), username, lobbyId);
     return res.status(201).json({
       lobbyId,
       message: "Lobby created successfully",
@@ -170,6 +163,10 @@ router.post("/create", createGuards, async (req, res) => {
       status: lobby.status ?? ""
     });
   } catch (error) {
+    // A second create by the same host passes the checks above together with the first.
+    if (isDuplicateKey(error)) {
+      return res.status(409).json({ message: "Player already in a lobby." });
+    }
     console.error(error);
     res.status(500).json({ message: "Error creating lobby" });
   }

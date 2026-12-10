@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createLobby } from "./helpers/lobbyBuilder.js";
 import {
   connectClient,
   startSocketServer,
@@ -7,37 +7,33 @@ import {
 } from "./helpers/socketClient.js";
 import { fixtures } from "./helpers/users.js";
 
-describe("socket server", () => {
-  let server;
-  let client;
+let server;
+const clients = [];
 
+const connect = async (cookie, origin) => {
+  const client = await connectClient(server.url, cookie, origin);
+  clients.push(client);
+  return client;
+};
+
+describe("socket server", () => {
   afterEach(async () => {
-    client?.close();
+    vi.restoreAllMocks();
+    clients.splice(0).forEach((client) => client.close());
     await server?.close();
   });
 
-  it("authenticates a client by its session cookie and confirms joining a lobby room", async () => {
-    server = await startSocketServer();
-    client = await connectClient(server.url, fixtures.basic.cookie);
+  describe("rooms", () => {
+    it("delivers a lobby event to a player who is put in the room after connecting", async () => {
+      const { lobbyId } = await createLobby({ members: 2 });
+      server = await startSocketServer();
+      const late = await connect(fixtures.basic.cookie);
+      const gets = waitFor(late, "ping");
 
-    const lobbyId = randomUUID();
-    const joined = waitFor(client, "lobbyJoined");
-    client.emit("joinLobby", lobbyId);
+      server.io.in(`user:${fixtures.basic.username}`).socketsJoin(lobbyId);
+      server.io.to(lobbyId).emit("ping", 1);
 
-    expect(await joined).toBe(lobbyId);
-  });
-
-  it("keeps serving after a client emits an unknown event without an acknowledgement", async () => {
-    server = await startSocketServer();
-    client = await connectClient(server.url, fixtures.basic.cookie);
-
-    client.emit("pingCheck");
-
-    const lobbyId = randomUUID();
-    const joined = waitFor(client, "lobbyJoined");
-    client.emit("joinLobby", lobbyId);
-    expect(await joined).toBe(lobbyId);
-    const second = await connectClient(server.url, fixtures.admin.cookie);
-    second.close();
+      expect(await gets).toBe(1);
+    });
   });
 });
