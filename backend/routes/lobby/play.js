@@ -1,176 +1,26 @@
-import Lobby from "../models/Lobby.js";
-import { getSocketIO } from "../socket.js";
-import { draw } from "../game/questionBank.js";
-import { schemas, validate } from "../utils/validate.js";
-import { answerCutoff, usePowerup } from "../game/powerups.js";
-import { ownSelection } from "../game/publicState.js";
-import { arm, emitState, tryTick } from "../game/clock.js";
-import {
-  PHASE,
-  openedRound,
-  transitionLobby,
-  writeLobby
-} from "../game/transition.js";
-import { formatOf, modeOf } from "../game/rules.js";
-import { addRoundRoutes } from "./round.js";
-import { boundedChatPush, systemLine } from "../game/chat.js";
-import router from "./lobby/router.js";
+import { z } from "zod";
+import Lobby from "../../models/Lobby.js";
+import { getSocketIO } from "../../socket.js";
+import { schemas, validate } from "../../utils/validate.js";
+import { answerCutoff, usePowerup } from "../../game/powerups.js";
+import { ownSelection } from "../../game/publicState.js";
+import { emitState, tryTick } from "../../game/clock.js";
+import { PHASE, writeLobby } from "../../game/transition.js";
+import { formatOf } from "../../game/rules.js";
+import { addRoundRoutes } from "../round.js";
+import { startLobby } from "./start.js";
+import router, { knowledgeRouter } from "./router.js";
+import { GAME_TYPE_OF } from "./shared.js";
+import { suggestAnswerNames } from "../../game/answerSearch.js";
+import { clientKey, limiter } from "../../utils/limits.js";
+import { emitChat } from "../../game/roomEmits.js";
+import { boundedChatPush, systemLine } from "../../game/chat.js";
 
 addRoundRoutes(router);
 
 const powerupGuards = [validate({ body: schemas.powerup })];
 
-router.post("/startlobby/:lobbyId", async (req, res) => {
-  try {
-    const { lobbyId } = req.params;
-    const loggedInUser = req.user.username;
-
-    const [lobbyResult] = await Lobby.collection
-      .aggregate([
-        { $match: { lobbyId, [`players.${loggedInUser}`]: { $exists: true } } },
-        {
-          $lookup: {
-            from: "users",
-            let: { playerUsernames: { $objectToArray: "$players" } },
-            pipeline: [
-              {
-                $match: {
-                  $expr: {
-                    $and: [
-                      {
-                        $in: [
-                          "$username",
-                          {
-                            $map: {
-                              input: "$$playerUsernames",
-                              as: "p",
-                              in: "$$p.k"
-                            }
-                          }
-                        ]
-                      },
-                      { $eq: ["$gameBan", true] }
-                    ]
-                  }
-                }
-              },
-              { $project: { username: 1 } }
-            ],
-            as: "bannedPlayers"
-          }
-        }
-      ])
-      .toArray();
-
-    if (!lobbyResult) {
-      return res.status(404).json({ message: "Lobby not found" });
-    }
-
-    const lobby = lobbyResult;
-    const banned = lobby.bannedPlayers;
-
-    if (lobby.gameState.phase !== PHASE.LOBBY) {
-      return res.status(409).json({ message: "Lobby has already started." });
-    }
-
-    if (lobby.host !== loggedInUser) {
-      return res.status(403).json({ message: "Only host can start the game." });
-    }
-
-    if (banned.length > 0) {
-      return res.status(403).json({
-        message: "One or more players are banned from playing.",
-        bannedPlayers: banned.map((u) => u.username)
-      });
-    }
-
-    const players = Object.keys(lobby.players);
-    const readyCount = players.filter((u) => lobby.players[u].ready).length;
-
-    if (readyCount / players.length < 0.5)
-      return res
-        .status(403)
-        .json({ message: "At least 50% must be ready to start." });
-
-    if (modeOf(lobby.gameType) !== "solo" && players.length <= 1)
-      return res.status(403).json({
-        message: "You can't start a multiplayer game with only 1 player."
-      });
-
-    // Configure game state
-    const { questionIds, questionCategories, question } = await draw({
-      type: formatOf(lobby.gameType),
-      count: lobby.gameSettings.numQuestions,
-      difficulty: lobby.gameSettings.difficulty,
-      categories: lobby.gameSettings.categories,
-      community: lobby.gameSettings.community
-    });
-
-    if (questionIds.length < lobby.gameSettings.numQuestions)
-      return res.status(500).json({
-        message: `Error starting lobby. There ${questionIds.length === 0 ? "are no questions available." : questionIds.length === 1 ? "is only 1 question available." : "are only " + questionIds.length + " questions available."} `
-      });
-
-    const now = new Date();
-    const fields = {
-      questionIds,
-      question,
-      questionCategories,
-      answers: {},
-      locked: {},
-      // Settlement pays this roster and keys the payout by the start, whoever is in the lobby at the end.
-      startedAt: now,
-      roster: players
-    };
-
-    // The questions were drawn for these settings and this roster of a waiting lobby; anything else
-    // changed it since. The players are compared by count and membership, because a stored
-    // document only equals another with its fields in the same order.
-    const started = await transitionLobby(
-      lobbyId,
-      {
-        phase: PHASE.LOBBY,
-        round: 0,
-        gameSettings: lobby.gameSettings,
-        $expr: {
-          $eq: [{ $size: { $objectToArray: "$players" } }, players.length]
-        },
-        ...Object.fromEntries(
-          players.map((u) => [`players.${u}`, { $exists: true }])
-        )
-      },
-      { phase: PHASE.OPEN, round: 1 },
-      {
-        $set: {
-          ...Object.fromEntries(
-            Object.entries(fields).map(([key, value]) => [
-              `gameState.${key}`,
-              value
-            ])
-          ),
-          ...openedRound(now, lobby.gameSettings.timePerQuestion),
-          lastActivity: now
-        }
-      }
-    );
-
-    if (!started) {
-      return res.status(409).json({
-        message: "The lobby changed while it was starting. Try again."
-      });
-    }
-    arm(started);
-
-    // Notify players in the lobby
-    getSocketIO().to(lobbyId).emit("updateStatus", { status: "in-progress" });
-    emitState(lobbyId, started);
-
-    return res.status(200).json({ message: "Lobby started." });
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: "Error starting lobby." });
-  }
-});
+router.post("/startlobby/:lobbyId", startLobby);
 
 /**
  * Stores a player's answer for the open round in one conditional update and returns the updated
@@ -181,8 +31,8 @@ function recordAnswer({ lobbyId, username, round, option }, at) {
   const filter = {
     lobbyId,
     "gameState.phase": PHASE.OPEN,
-    // The format is the part of "<mode>-<format>" after the dash.
-    gameType: typeof option === "number" ? /-classic$/ : /-knowledge$/,
+    gameType:
+      GAME_TYPE_OF[typeof option === "number" ? "classic" : "knowledge"],
     [`players.${username}`]: { $exists: true },
     [`gameState.answers.${username}.option`]: { $ne: option },
     // An answer after the player's own cutoff (the deadline, the grace and that player's Add Time) is late.
@@ -281,7 +131,7 @@ router.post("/submit/:lobbyId", submitGuards, async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({ message: "Error starting lobby." });
+    return res.status(500).json({ message: "Error submitting answer." });
   }
 });
 
@@ -303,9 +153,7 @@ async function announcePowerup(lobbyId, username, powerupName) {
   if (powerupName === "Add Time") {
     emitState(lobbyId, updatedLobby);
   }
-  getSocketIO()
-    .to(lobbyId)
-    .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
+  emitChat(lobbyId, updatedLobby);
 }
 
 router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
@@ -352,4 +200,23 @@ router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
   }
 });
 
-export default router;
+// A player can type quickly, but never faster than the client's own pause between searches.
+const searchGuards = [
+  limiter({
+    name: "answer-search",
+    limit: 120,
+    windowMs: 60_000,
+    key: (req) => req.user?.username ?? clientKey(req.ip)
+  }),
+  validate({ query: z.strictObject({ q: z.string().max(100) }) })
+];
+
+// Names a player may type as an answer. It takes no lobby, so it cannot say which name is right.
+knowledgeRouter.get("/search", searchGuards, async (req, res) => {
+  try {
+    return res.status(200).json(await suggestAnswerNames(req.query.q));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error fetching searches" });
+  }
+});

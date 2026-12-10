@@ -4,14 +4,6 @@
       "count": 1
     }
   },
-  "routes/lobby.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "routes/profile.js": {
     "complexity": {
       "count": 1

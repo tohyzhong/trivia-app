@@ -10,10 +10,12 @@ import mfaRoutes from "./routes/mfa.js";
 import profileRoutes from "./routes/profile.js";
 import settingsRoutes from "./routes/settings.js";
 import friendRoutes from "./routes/friend.js";
-import lobbyRoutes from "./routes/lobby.js";
-import knowledgeLobbyRoutes from "./routes/knowledgelobby.js";
+import lobbyRoutes, {
+  knowledgeRouter as knowledgeLobbyRoutes
+} from "./routes/lobby/router.js";
 import "./routes/lobby/lifecycle.js";
 import "./routes/lobby/room.js";
+import "./routes/lobby/play.js";
 import questionRoutes from "./routes/question.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
