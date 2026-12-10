@@ -1,12 +1,4 @@
 {
-  "routes/profile.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "routes/settings.js": {
     "complexity": {
       "count": 1
