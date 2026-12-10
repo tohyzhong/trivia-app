@@ -26,10 +26,6 @@ const isGameBanned = async (username) =>
 
 const mailedToken = (address) => tokenFromMail(mail.to(address).at(-1));
 
-// A browser keeps the last cookie a response sets and sends it next.
-const cookieAfter = (res, current) =>
-  res.headers["set-cookie"]?.at(-1).split(";")[0] ?? current;
-
 async function loggedIn(options) {
   const account = await createUser(options);
   return { ...account, cookie: await loginAs(request, account) };
@@ -41,7 +37,7 @@ describe("a session ends with the password or the account", () => {
     await request
       .post("/api/settings/change-password")
       .set("Cookie", user.cookie)
-      .send({ username: user.username });
+      .send({ username: user.username, currentPassword: DEFAULT_PASSWORD });
     const change = await request.post("/api/settings/verify-action").send({
       token: mailedToken(user.email),
       action: "change-password",
@@ -73,7 +69,10 @@ describe("a session ends with the password or the account", () => {
     await request
       .post("/api/settings/delete-account")
       .set("Cookie", original.cookie)
-      .send({ username: original.username });
+      .send({
+        username: original.username,
+        currentPassword: DEFAULT_PASSWORD
+      });
     const deleted = await request
       .post("/api/settings/verify-action")
       .send({ token: mailedToken(original.email), action: "delete-account" });
@@ -130,20 +129,25 @@ describe("role and email come from the database, not the cookie", () => {
     expect(await isGameBanned(target.username)).toBe(false);
   });
 
-  it("keeps the role after the player changes their email", async () => {
+  it("keeps the role after the player changes their email and signs in again", async () => {
     const player = await loggedIn();
     const target = await createUser();
     const newEmail = "changed@example.test";
     await request
       .post("/api/settings/change-email")
       .set("Cookie", player.cookie)
-      .send({ username: player.username, newEmail });
+      .send({
+        username: player.username,
+        newEmail,
+        currentPassword: DEFAULT_PASSWORD
+      });
     const verify = await request
       .post("/api/settings/verify-action")
       .set("Cookie", player.cookie)
       .send({ token: mailedToken(newEmail), action: "change-email" });
     expect(verify.status).toBe(200);
-    const cookie = cookieAfter(verify, player.cookie);
+    expect((await whoAmI(player.cookie)).status).toBe(401);
+    const cookie = await loginAs(request, player);
 
     const res = await ban(cookie, target.username);
 

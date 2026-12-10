@@ -3,6 +3,7 @@ import AuditLog from "../models/AuditLog.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import Lobby from "../models/Lobby.js";
 import User from "../models/User.js";
+import { signLink } from "../utils/links.js";
 import { request } from "./helpers/testApp.js";
 import { staffRequest } from "./helpers/moderation.js";
 import { createUser, fixtures } from "./helpers/users.js";
@@ -65,6 +66,29 @@ describe("a role change", () => {
     expect(res.status).toBe(409);
     const stored = await User.findById(peer.id);
     expect([stored.role, stored.tokenVersion ?? 0]).toEqual(["superadmin", 0]);
+    expect(await AuditLog.countDocuments()).toBe(0);
+  });
+});
+
+describe("an account deletion", () => {
+  it("is refused before anything is written when it would leave no superadmin", async () => {
+    const owner = await createUser({ role: "superadmin" });
+    // The first check passes (another superadmin); that one is gone by the time of the second.
+    vi.spyOn(User, "exists")
+      .mockResolvedValueOnce({ _id: "another" })
+      .mockResolvedValueOnce(null);
+
+    const res = await request.post("/api/settings/verify-action").send({
+      action: "delete-account",
+      token: signLink(
+        "delete-account",
+        { sub: owner.id, email: owner.email },
+        "1h"
+      )
+    });
+
+    expect(res.status).toBe(409);
+    expect(await User.findById(owner.id)).not.toBeNull();
     expect(await AuditLog.countDocuments()).toBe(0);
   });
 });

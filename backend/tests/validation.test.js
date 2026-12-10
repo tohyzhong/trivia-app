@@ -7,7 +7,7 @@ import { escapeRegex, validate, schemas } from "../utils/validate.js";
 import { mail } from "./helpers/fakes.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
-import { createUser, fixtures } from "./helpers/users.js";
+import { DEFAULT_PASSWORD, createUser, fixtures } from "./helpers/users.js";
 
 const classicQuestion = (category = "General", n = 1) => ({
   question: `Question ${n}?`,
@@ -235,7 +235,8 @@ describe("settings and contact forms", () => {
       fixtures.basic.cookie,
       {
         username: fixtures.basic.username,
-        newEmail: "nope"
+        newEmail: "nope",
+        currentPassword: DEFAULT_PASSWORD
       }
     );
     expect(res.status).toBe(400);
