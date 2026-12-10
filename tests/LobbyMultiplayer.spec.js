@@ -1,8 +1,9 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
 import dotenv from "dotenv";
 dotenv.config();
-test.describe("Multiplayer Lobby Functionality Checks", () => {
+const core = { tag: "@core" };
+test.describe("Multiplayer Lobby Functionality Checks", core, () => {
   test("Multiplayer lobby create + join (link) + reject\
       + set name + join (browse) + approve\
       + buttons (host only) + settings disabled\

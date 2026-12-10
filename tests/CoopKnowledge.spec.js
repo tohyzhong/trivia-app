@@ -1,7 +1,7 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
 
-test.describe("Coop Knowledge", () => {
+test.describe("Coop Knowledge", { tag: "@core" }, () => {
   test("renders score display, answer history bar, and score summary dots", async ({
     browser
   }) => {
