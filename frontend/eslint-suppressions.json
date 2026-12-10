@@ -111,9 +111,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "src/components/game/subcomponents/CurrencyBar.tsx": {

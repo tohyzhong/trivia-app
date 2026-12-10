@@ -122,7 +122,7 @@ const LobbyHandler: React.FC = () => {
 
     socket.on("updateState", (data) => {
       if (data.gameState) setGameState(data.gameState);
-      if (data.serverTimeNow) setTimeNow(data.serverTimeNow);
+      if (data.serverNow) setTimeNow(data.serverNow);
     });
 
     socket.on("updateStatus", (data) => {
@@ -210,7 +210,7 @@ const LobbyHandler: React.FC = () => {
         setGameType(lobbyDetails.gameType);
         setGameSettings(lobbyDetails.gameSettings);
         setGameState(lobbyDetails.gameState);
-        setTimeNow(data.serverTimeNow);
+        setTimeNow(data.serverNow);
         setGameChat(lobbyDetails.chatMessages);
 
         setLoading(false);
@@ -262,7 +262,7 @@ const LobbyHandler: React.FC = () => {
       lobbyChat={gameChat}
       gameType={gameType}
       gameState={gameState}
-      serverTimeNow={timeNow}
+      serverNow={timeNow}
       timeLimit={gameSettings.timePerQuestion}
       totalQuestions={gameSettings.numQuestions}
       profilePictures={profilePictures}

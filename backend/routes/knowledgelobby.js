@@ -2,7 +2,6 @@ import express from "express";
 import * as crypto from "node:crypto";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
-import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { z } from "zod";
 import { suggestAnswerNames } from "../game/answerSearch.js";
 import { PHASE, isDuplicateKey, newPlayerState } from "../game/transition.js";
@@ -10,7 +9,7 @@ import { joinLobbyRoom } from "../game/membership.js";
 import { getSocketIO } from "../socket.js";
 import { saveSettings } from "./lobby.js";
 import { clientKey, limiter } from "../utils/limits.js";
-import { escapeRegex, schemas, validate } from "../utils/validate.js";
+import { schemas, validate } from "../utils/validate.js";
 import { requireVerified } from "./authMiddleware.js";
 
 // Use /api/knowledgelobby/*
@@ -21,7 +20,7 @@ const createGuards = [
   validate({ body: schemas.knowledgeLobbyCreate })
 ];
 // A player can type quickly, but never faster than the client's own pause between searches.
-const suggestGuards = [
+const searchGuards = [
   limiter({
     name: "answer-search",
     limit: 120,
@@ -30,8 +29,6 @@ const suggestGuards = [
   }),
   validate({ query: z.strictObject({ q: z.string().max(100) }) })
 ];
-
-const searchGuards = [validate({ query: schemas.textSearch })];
 
 // Create a new lobby
 router.post("/create", createGuards, async (req, res) => {
@@ -179,34 +176,8 @@ router.post(
   saveSettings
 );
 
-// Searching possible answer inputs
-router.get("/search-inputs", searchGuards, async (req, res) => {
-  try {
-    const query = req.query.query?.toLowerCase() || "";
-
-    if (query === "") {
-      return res.status(200).json([]);
-    }
-
-    const matchingAnswers = await KnowledgeQuestion.find(
-      {
-        correctOption: { $regex: escapeRegex(query), $options: "i" }
-      },
-      { _id: 0, correctOption: 1 }
-    )
-      .select("correctOption")
-      .lean()
-      .limit(5);
-
-    return res.status(200).json(matchingAnswers);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Error fetching searches" });
-  }
-});
-
 // Names a player may type as an answer. It takes no lobby, so it cannot say which name is right.
-router.get("/search", suggestGuards, async (req, res) => {
+router.get("/search", searchGuards, async (req, res) => {
   try {
     return res.status(200).json(await suggestAnswerNames(req.query.q));
   } catch (error) {
