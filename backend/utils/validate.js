@@ -181,6 +181,15 @@ export const schemas = {
     ),
     user: ignoredLegacy
   }),
+  // The round the client advances from; without it the lobby advances from the round it is in.
+  advance: z.strictObject({
+    round: z.int("Invalid round.").min(1, "Invalid round.").optional()
+  }),
+  // Locking in (or unlocking) the answer of one round.
+  lock: z.strictObject({
+    round: z.int("Invalid round.").min(1, "Invalid round."),
+    locked: z.boolean("Invalid lock flag.")
+  }),
   sessionPlayer: z.strictObject({ player: ignoredLegacy }),
   chat: z.strictObject({
     message: z
