@@ -276,15 +276,18 @@ router.post(
         })
       });
       if (!inquirySent)
-        return res
-          .status(500)
-          .json({ message: "Failed to send message. Please try again later." });
+        return serverError(
+          res,
+          new Error("inquiry mail not sent"),
+          "Failed to send message. Please try again later."
+        );
 
       // Only a verified user's own address gets a copy: the body names no recipient, and the
       // address of an unverified account is whatever its owner typed.
       const mailSent = account?.verified
         ? await mailer.sendMail({
             to: account.email,
+            optional: true,
             ...contactReceipt({ name, subject, text: message })
           })
         : true;
