@@ -126,6 +126,30 @@ describe("the server clock", () => {
 
     expect(await stateOf(lobby)).toMatchObject({ phase: "OPEN", round: 2 });
   });
+
+  it("moves the close of a round 5 s later for Add Time, and the timer follows", async () => {
+    const { lobby, openedAt } = await fakedRound({ members: 2 });
+    const [player] = lobby.players;
+    await Profile.updateOne(
+      { username: player.username },
+      { $set: { "powerups.addTimes": 1 } }
+    );
+
+    const res = await request
+      .post(`/api/lobby/use-powerup/${lobby.lobbyId}`)
+      .set("Cookie", player.cookie)
+      .send({ powerupName: "Add Time" });
+
+    expect(res.status).toBe(200);
+    expect((await stateOf(lobby)).closeAt).toEqual(
+      after(openedAt, LIMIT_SECONDS * 1000 + 500 + 5000)
+    );
+    await vi.advanceTimersByTimeAsync(LIMIT_SECONDS * 1000 + 1000);
+    await settle();
+    expect((await stateOf(lobby)).phase).toBe("OPEN");
+    await vi.advanceTimersByTimeAsync(4500);
+    await until(async () => (await stateOf(lobby)).phase === "CLOSED");
+  });
 });
 
 describe("the end of a match", () => {

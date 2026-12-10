@@ -85,6 +85,19 @@ describe("locking in", () => {
     expect((await stateOf(lobby)).phase).toBe("CLOSED");
   });
 
+  it("does not wait for a player who has left", async () => {
+    const lobby = await createLobby({ members: 3 });
+    await lobby.start();
+    const [a, b, c] = lobby.players;
+    await lobby.answerAndLock(a);
+    await lobby.answerAndLock(b);
+    expect((await stateOf(lobby)).phase).toBe("OPEN");
+
+    expect((await lobby.leave(c)).status).toBe(200);
+
+    expect((await stateOf(lobby)).phase).toBe("CLOSED");
+  });
+
   it("closes when the only player not yet locked in is the one who leaves, and not before", async () => {
     const lobby = await createLobby({ members: 3 });
     await lobby.start();

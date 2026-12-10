@@ -92,6 +92,33 @@ describe("a request that loses an early move", () => {
   });
 });
 
+describe("a leave that cannot move the round on", () => {
+  it("still answers 200, and logs the failure", async () => {
+    const lobby = await createLobby({ members: 3 });
+    await lobby.start();
+    const [a, b, c] = lobby.players;
+    await lobby.answerAndLock(a);
+    await lobby.answerAndLock(b);
+    const real = Lobby.findOneAndUpdate.bind(Lobby);
+    vi.spyOn(Lobby, "findOneAndUpdate").mockImplementation((...args) =>
+      args[1].$set?.["gameState.phase"] === "CLOSED"
+        ? { lean: () => Promise.reject(new Error("database down")) }
+        : real(...args)
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await lobby.leave(c);
+
+    expect(res.status).toBe(200);
+    expect(logged).toHaveBeenCalled();
+    expect(
+      await Lobby.collection.findOne({ lobbyId: lobby.lobbyId })
+    ).toMatchObject({
+      players: expect.not.objectContaining({ [c.username]: expect.anything() })
+    });
+  });
+});
+
 describe("the intermission", () => {
   const closedRound = async (options) => {
     const lobby = await createLobby(options);
@@ -107,6 +134,18 @@ describe("the intermission", () => {
     expect((await lobby.advance(a)).status).toBe(200);
     expect(await stateOf(lobby)).toMatchObject({ phase: "CLOSED", round: 1 });
     expect((await lobby.advance(b)).status).toBe(200);
+
+    expect(await stateOf(lobby)).toMatchObject({ phase: "OPEN", round: 2 });
+  });
+
+  it("counts only players still in the lobby", async () => {
+    const lobby = await closedRound({ members: 3 });
+    const [a, b, c] = lobby.players;
+    await lobby.advance(a);
+    await lobby.advance(b);
+    expect((await stateOf(lobby)).round).toBe(1);
+
+    await lobby.leave(c);
 
     expect(await stateOf(lobby)).toMatchObject({ phase: "OPEN", round: 2 });
   });

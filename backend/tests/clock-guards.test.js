@@ -125,6 +125,20 @@ describe("a clock that cannot close a round", () => {
     return lobby;
   }
 
+  it("still lets a player connect", async () => {
+    const lobby = await unscorableDueRound();
+
+    const res = await request
+      .post(`/api/lobby/connect/${lobby.lobbyId}`)
+      .set("Cookie", lobby.players[0].cookie);
+
+    expect(res.status).toBe(200);
+    expect(console.error).toHaveBeenCalledWith(
+      "Round tick failed",
+      expect.any(TypeError)
+    );
+  });
+
   it("still answers a late answer with 409", async () => {
     const lobby = await unscorableDueRound();
 
