@@ -29,11 +29,6 @@
       "count": 1
     }
   },
-  "src/components/game/JoinLobbyHandler.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/game/gamelobby/GameChat.tsx": {
     "complexity": {
       "count": 1
