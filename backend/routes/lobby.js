@@ -29,6 +29,7 @@ import { addRoundRoutes } from "./round.js";
 import {
   boundedChatPipeline,
   boundedChatPush,
+  connectAnnounceDue,
   systemLine
 } from "../game/chat.js";
 
@@ -251,21 +252,11 @@ router.post("/connect/:lobbyId", async (req, res) => {
     // A player who comes back finds a round that is due already closed.
     await tryTick(lobbyId);
 
-    const newChatMessage = {
-      sender: "System",
-      message: `${username} has connected.`,
-      timestamp: new Date()
-    };
-
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
-      {
-        lobbyId,
-        [`players.${username}`]: { $exists: true }
-      },
-      {
-        $push: { chatMessages: boundedChatPush(newChatMessage) },
-        $set: { lastActivity: new Date() }
-      },
+    const now = new Date();
+    const inLobby = { lobbyId, [`players.${username}`]: { $exists: true } };
+    let updatedLobby = await Lobby.collection.findOneAndUpdate(
+      inLobby,
+      { $set: { lastActivity: now } },
       { returnDocument: "after" }
     );
 
@@ -275,12 +266,31 @@ router.post("/connect/:lobbyId", async (req, res) => {
       });
     }
 
+    // At most one "connected" line a minute per player, and none for a chat-banned one. The time
+    // lives in the lobby document, so a second API instance cannot add a line the first just wrote.
+    const announced = req.user.chatBan
+      ? null
+      : await Lobby.collection.findOneAndUpdate(
+          { ...inLobby, ...connectAnnounceDue(username, now) },
+          {
+            $push: {
+              chatMessages: boundedChatPush(
+                systemLine(`${username} has connected.`, now)
+              )
+            },
+            $set: { [`connectAnnounced.${username}`]: now }
+          },
+          { returnDocument: "after" }
+        );
+    if (announced) updatedLobby = announced;
+
     const socketIO = getSocketIO();
     // A tab opened after the player's other tabs joined the room is in it too; a banned player's are not.
     if (!req.user.gameBan) await joinLobbyRoom(socketIO, username, lobbyId);
-    socketIO.to(lobbyId).emit("updateChat", {
-      chatMessages: updatedLobby.chatMessages
-    });
+    if (announced)
+      socketIO
+        .to(lobbyId)
+        .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
     socketIO.to(lobbyId).emit("updateUsers", {
       players: updatedLobby.players,
       host: updatedLobby.host
@@ -291,6 +301,8 @@ router.post("/connect/:lobbyId", async (req, res) => {
       message: "Player connected successfully",
       lobbyDetails: {
         ...updatedLobby,
+        // Throttle bookkeeping: undefined is left out of the JSON.
+        connectAnnounced: undefined,
         // The caller's own pick rides with the state it belongs to; nobody else's pick is sent.
         gameState: {
           ...publicGameState(updatedLobby),
@@ -511,6 +523,7 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
         $unset: {
           [`players.${usernameToKick}`]: "",
           [`joinRequests.${usernameToKick}`]: "",
+          [`connectAnnounced.${usernameToKick}`]: "",
           [`gameState.playerStates.${usernameToKick}`]: ""
         },
         $push: { chatMessages: boundedChatPush(chatMsg) },
@@ -570,6 +583,7 @@ async function removePlayer(lobbyId, username) {
     {
       $set: {
         [`players.${username}`]: "$$REMOVE",
+        [`connectAnnounced.${username}`]: "$$REMOVE",
         [stateKey]: {
           $cond: [
             { $eq: ["$gameState.phase", PHASE.LOBBY] },

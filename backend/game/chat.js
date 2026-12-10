@@ -1,4 +1,5 @@
 export const MAX_CHAT_MESSAGES = 100;
+const CONNECT_ANNOUNCE_INTERVAL_MS = 60 * 1000;
 
 // Every chatMessages write keeps only the newest MAX_CHAT_MESSAGES entries.
 export const boundedChatPush = (message) => ({
@@ -22,3 +23,17 @@ export const systemLine = (message, timestamp = new Date()) => ({
   message,
   timestamp
 });
+
+// Matches a lobby whose "connected" line for `username` is due: none yet, or the last one is
+// older than the interval. The time is kept in the lobby document, so every API instance agrees.
+export const connectAnnounceDue = (username, now) => {
+  const key = `connectAnnounced.${username}`;
+  return {
+    $or: [
+      { [key]: { $exists: false } },
+      {
+        [key]: { $lte: new Date(now.getTime() - CONNECT_ANNOUNCE_INTERVAL_MS) }
+      }
+    ]
+  };
+};
