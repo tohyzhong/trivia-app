@@ -1,9 +1,4 @@
 {
-  "src/components/profilepage/FriendsList.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/profilepage/ManageUser.tsx": {
     "complexity": {
       "count": 1
@@ -44,11 +39,6 @@
     }
   },
   "src/components/settingspage/SettingsActions.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "tests/profile/FriendsList.test.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
