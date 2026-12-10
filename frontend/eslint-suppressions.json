@@ -17,11 +17,6 @@
       "count": 1
     }
   },
-  "src/components/settingspage/SettingsActions.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "tests/questionrequest/AdminApprovalDashboard.test.jsx": {
     "max-lines-per-function": {
       "count": 2
