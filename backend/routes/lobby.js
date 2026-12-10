@@ -1132,7 +1132,7 @@ router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
     }
 
     if (!Object.hasOwn(lobby.players, username)) {
-      return res.status(400).json({ message: "Player not in game." });
+      return res.status(404).json({ message: "Player not in game." });
     }
 
     if (lobby.gameState.phase !== PHASE.OPEN) {
