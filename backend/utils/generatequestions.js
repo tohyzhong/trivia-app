@@ -34,7 +34,8 @@ export const generateUniqueQuestionIds = async (
 ) => {
   const allQuestions = await ClassicQuestion.find({
     category: { $in: categories },
-    difficulty: { $lte: difficulty }
+    difficulty: { $lte: difficulty },
+    retired: { $ne: true }
   });
 
   const shuffledQuestions = allQuestions.sort(() => Math.random() - 0.5);
@@ -59,7 +60,8 @@ export const generateUniqueKnowledgeQuestionIds = async (
 ) => {
   const allQuestions = await KnowledgeQuestion.find({
     difficulty: { $lte: difficulty },
-    approved: !communityMode
+    approved: !communityMode,
+    retired: { $ne: true }
   });
 
   if (allQuestions.length === 0) return { questionIds: [], question: null };

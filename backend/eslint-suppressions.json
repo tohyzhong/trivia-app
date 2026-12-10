@@ -28,14 +28,6 @@
       "count": 1
     }
   },
-  "routes/question.js": {
-    "complexity": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "routes/settings.js": {
     "complexity": {
       "count": 1
