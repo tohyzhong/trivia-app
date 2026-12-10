@@ -29,11 +29,6 @@
       "count": 1
     }
   },
-  "src/components/game/gamelobby/GameLobby.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/game/quiz/Classic.tsx": {
     "complexity": {
       "count": 1

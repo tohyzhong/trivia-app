@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import type { Socket } from "socket.io-client";
 import { RootState } from "../redux/store";
 import { clearLobby, setCurrency, setStatusRedux } from "../redux/lobbySlice";
+import { setError } from "../redux/errorSlice";
 import { useSocket } from "../context/SocketContext";
 import { useConnection, useResync } from "./useLobbyConnection";
 import type {
@@ -256,7 +257,8 @@ function useLobbyDetails(
 
     const leave = (message: string) => {
       dispatch(clearLobby());
-      navigate("/", { state: { errorMessage: message } });
+      dispatch(setError({ errorMessage: message, success: false }));
+      navigate("/");
     };
     (async () => {
       try {
