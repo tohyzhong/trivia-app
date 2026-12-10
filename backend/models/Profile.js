@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { CASE_INSENSITIVE } from "./collation.js";
 // mongoose.plugin(logExecutionTime, {
 //   loggerLevel: 'info'
 // });
@@ -22,6 +23,11 @@ const profileSchema = new mongoose.Schema(
     }
   },
   { timestamps: true }
+);
+
+profileSchema.index(
+  { username: 1 },
+  { unique: true, collation: CASE_INSENSITIVE, name: "username_ci" }
 );
 
 // A leaderboard filters and sorts on one stat path; the categories are not known up front.

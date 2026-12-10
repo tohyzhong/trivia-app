@@ -46,6 +46,12 @@ export function requestId(req, res, next) {
   next();
 }
 
+/** The request log line (a morgan format): the request id and the path, never the query string, which can carry a token. */
+export function requestLogLine(tokens, req, res) {
+  const path = req.originalUrl.split("?")[0];
+  return `${req.id} ${req.method} ${path} ${res.statusCode} ${tokens["response-time"](req, res)} ms`;
+}
+
 /** A call with no body reaches its route as an empty one, so a handler's destructuring cannot throw. */
 export function defaultBody(req, res, next) {
   req.body ??= {};
