@@ -3,7 +3,10 @@ import * as crypto from "node:crypto";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { z } from "zod";
+import { suggestAnswerNames } from "../game/answerSearch.js";
 import { saveSettings } from "./lobby.js";
+import { clientKey, limiter } from "../utils/limits.js";
 import { escapeRegex, schemas, validate } from "../utils/validate.js";
 import { requireVerified } from "./authMiddleware.js";
 
@@ -14,6 +17,17 @@ const createGuards = [
   requireVerified,
   validate({ body: schemas.knowledgeLobbyCreate })
 ];
+// A player can type quickly, but never faster than the client's own pause between searches.
+const suggestGuards = [
+  limiter({
+    name: "answer-search",
+    limit: 120,
+    windowMs: 60_000,
+    key: (req) => req.user?.username ?? clientKey(req.ip)
+  }),
+  validate({ query: z.strictObject({ q: z.string().max(100) }) })
+];
+
 const searchGuards = [validate({ query: schemas.textSearch })];
 
 // Create a new lobby
@@ -188,6 +202,16 @@ router.get("/search-inputs", searchGuards, async (req, res) => {
       .limit(5);
 
     return res.status(200).json(matchingAnswers);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error fetching searches" });
+  }
+});
+
+// Names a player may type as an answer. It takes no lobby, so it cannot say which name is right.
+router.get("/search", suggestGuards, async (req, res) => {
+  try {
+    return res.status(200).json(await suggestAnswerNames(req.query.q));
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Error fetching searches" });
