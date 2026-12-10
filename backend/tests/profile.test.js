@@ -3,10 +3,15 @@ import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import Friend from "../models/Friend.js";
 import { request } from "./helpers/testApp.js";
+import { staffRequest } from "./helpers/moderation.js";
 import { createUser, fixtures, seedRoleUsers } from "./helpers/users.js";
 
 let user;
 let cookie;
+
+// A role change from the session `as`, carrying a fresh second-factor code.
+const setRole = (username, role, as = cookie) =>
+  staffRequest("put", `/api/profile/updaterole/${username}`, as, { role });
 
 beforeEach(async () => {
   // Main test user, a superadmin
@@ -114,132 +119,98 @@ describe("PUT /api/profile/updaterole/:username", () => {
   });
 
   it("should return 404 if user not found", async () => {
-    const res = await request
-      .put("/api/profile/updaterole/nonexistent")
-      .set("Cookie", cookie)
-      .send({ role: "admin" });
+    const res = await setRole("nonexistent", "admin");
 
     expect(res.status).toBe(404);
     expect(res.body.message).toMatch(/User not found/);
   });
 
   it("should forbid changing your own role", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/${user.username}`)
-      .set("Cookie", cookie)
-      .send({ role: "admin" });
+    const res = await setRole(user.username, "admin");
 
     expect(res.status).toBe(403);
     expect(res.body.message).toMatch(/your own account/);
   });
 
   it("should forbid superadmin from promoting user to superadmin", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/basic_user`)
-      .set("Cookie", cookie)
-      .send({ role: "superadmin" });
+    const res = await setRole("basic_user", "superadmin");
 
     expect(res.status).toBe(403);
     expect(res.body.message).toMatch(/Unauthorised attempt/i);
   });
 
   it("should allow superadmin to promote user to admin", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/basic_user`)
-      .set("Cookie", cookie)
-      .send({ role: "admin" });
+    const res = await setRole("basic_user", "admin");
 
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/changed to admin/i);
   });
 
   it("should allow superadmin to demote admin to user", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/admin_user`)
-      .set("Cookie", cookie)
-      .send({ role: "user" });
+    const res = await setRole("admin_user", "user");
 
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/changed to user/i);
   });
 
   it("should forbid superadmin from demoting superadmin to user", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/superadmin_user`)
-      .set("Cookie", cookie)
-      .send({ role: "user" });
+    const res = await setRole("superadmin_user", "user");
 
     expect(res.status).toBe(403);
     expect(res.body.message).toMatch(/Unauthorised attempt/i);
   });
 
   it("should allow superadmin to demote superadmin to admin", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/superadmin_user`)
-      .set("Cookie", cookie)
-      .send({ role: "admin" });
+    const res = await setRole("superadmin_user", "admin");
 
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/changed to admin/i);
   });
 
   it("should forbid admin from promoting user to superadmin", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/basic_user`)
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ role: "superadmin" });
+    const res = await setRole(
+      "basic_user",
+      "superadmin",
+      fixtures.admin.cookie
+    );
 
     expect(res.status).toBe(403);
     expect(res.body.message).toMatch(/Unauthorised attempt/);
   });
 
   it("should allow admin to promote user to admin", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/basic_user`)
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ role: "admin" });
+    const res = await setRole("basic_user", "admin", fixtures.admin.cookie);
 
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/changed to admin/i);
   });
 
   it("should forbid admin from changing admin role", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/admin_user`)
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ role: "superadmin" });
+    const res = await setRole(
+      "admin_user",
+      "superadmin",
+      fixtures.admin.cookie
+    );
 
     expect(res.status).toBe(403);
 
-    const res2 = await request
-      .put(`/api/profile/updaterole/admin_user`)
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ role: "user" });
+    const res2 = await setRole("admin_user", "user", fixtures.admin.cookie);
 
     expect(res2.status).toBe(403);
   });
 
   it("should forbid admin from changing superadmin role", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/${user.username}`)
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ role: "admin" });
+    const res = await setRole(user.username, "admin", fixtures.admin.cookie);
 
     expect(res.status).toBe(403);
 
-    const res2 = await request
-      .put(`/api/profile/updaterole/${user.username}`)
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ role: "user" });
+    const res2 = await setRole(user.username, "user", fixtures.admin.cookie);
 
     expect(res2.status).toBe(403);
   });
 
   it("should forbid user from changing anyone’s role", async () => {
-    const res = await request
-      .put(`/api/profile/updaterole/basic_user`)
-      .set("Cookie", fixtures.basic.cookie)
-      .send({ role: "admin" });
+    const res = await setRole("basic_user", "admin", fixtures.basic.cookie);
 
     expect(res.status).toBe(403);
   });
@@ -549,24 +520,28 @@ describe("POST /api/profile/ban", () => {
   });
 
   it("should forbid a normal user from banning", async () => {
-    const res = await request
-      .post("/api/profile/ban")
-      .set("Cookie", fixtures.basic.cookie)
-      .send({ bannedUser: "basic_user", reason: "Cheating" });
+    const res = await staffRequest(
+      "post",
+      "/api/profile/ban",
+      fixtures.basic.cookie,
+      { bannedUser: "basic_user", reason: "Cheating" }
+    );
 
     expect(res.status).toBe(403);
     expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should ban a user as admin", async () => {
-    const res = await request
-      .post("/api/profile/ban")
-      .set("Cookie", fixtures.admin.cookie)
-      .send({
+    const res = await staffRequest(
+      "post",
+      "/api/profile/ban",
+      fixtures.admin.cookie,
+      {
         bannedUser: "basic_user",
         reason: "Toxic behaviour",
         unban: false
-      });
+      }
+    );
 
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("User banned successfully.");
@@ -574,24 +549,28 @@ describe("POST /api/profile/ban", () => {
 
   it("should unban a user as superadmin", async () => {
     await User.updateOne({ username: "basic_user" }, { gameBan: true });
-    const res = await request
-      .post("/api/profile/ban")
-      .set("Cookie", fixtures.superadmin.cookie)
-      .send({
+    const res = await staffRequest(
+      "post",
+      "/api/profile/ban",
+      fixtures.superadmin.cookie,
+      {
         bannedUser: "basic_user",
         reason: "Apology accepted",
         unban: true
-      });
+      }
+    );
 
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("User banned successfully.");
   });
 
   it("should return 400 if user already banned/unbanned", async () => {
-    const res = await request
-      .post("/api/profile/ban")
-      .set("Cookie", fixtures.superadmin.cookie)
-      .send({ bannedUser: "basic_user", reason: "Testing", unban: true });
+    const res = await staffRequest(
+      "post",
+      "/api/profile/ban",
+      fixtures.superadmin.cookie,
+      { bannedUser: "basic_user", reason: "Testing", unban: true }
+    );
 
     expect(res.status).toBe(400);
     expect(res.body.message).toContain("User not found or user already");
@@ -605,20 +584,24 @@ describe("POST /api/profile/chatban", () => {
   });
 
   it("should forbid a normal user from chat banning", async () => {
-    const res = await request
-      .post("/api/profile/chatban")
-      .set("Cookie", fixtures.basic.cookie)
-      .send({ bannedUser: "basic_user", reason: "Spamming" });
+    const res = await staffRequest(
+      "post",
+      "/api/profile/chatban",
+      fixtures.basic.cookie,
+      { bannedUser: "basic_user", reason: "Spamming" }
+    );
 
     expect(res.status).toBe(403);
     expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should chatban a user as admin", async () => {
-    const res = await request
-      .post("/api/profile/chatban")
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ bannedUser: "basic_user", reason: "Toxic chat", unban: false });
+    const res = await staffRequest(
+      "post",
+      "/api/profile/chatban",
+      fixtures.admin.cookie,
+      { bannedUser: "basic_user", reason: "Toxic chat", unban: false }
+    );
 
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("User chat banned successfully.");
@@ -626,24 +609,28 @@ describe("POST /api/profile/chatban", () => {
 
   it("should un-chatban a user as superadmin", async () => {
     await User.updateOne({ username: "basic_user" }, { chatBan: true });
-    const res = await request
-      .post("/api/profile/chatban")
-      .set("Cookie", fixtures.superadmin.cookie)
-      .send({
+    const res = await staffRequest(
+      "post",
+      "/api/profile/chatban",
+      fixtures.superadmin.cookie,
+      {
         bannedUser: "basic_user",
         reason: "Pardon granted",
         unban: true
-      });
+      }
+    );
 
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("User chat banned successfully.");
   });
 
   it("should return 400 if user already chat banned/unbanned", async () => {
-    const res = await request
-      .post("/api/profile/chatban")
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ bannedUser: "basic_user", reason: "Testing", unban: true });
+    const res = await staffRequest(
+      "post",
+      "/api/profile/chatban",
+      fixtures.admin.cookie,
+      { bannedUser: "basic_user", reason: "Testing", unban: true }
+    );
 
     expect(res.status).toBe(400);
     expect(res.body.message).toContain("User not found or user already chat");

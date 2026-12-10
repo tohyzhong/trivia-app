@@ -5,13 +5,14 @@ import {
   assertCanChangeRole,
   assertCanModerate,
   requireVerifiedPlayer,
-  STAFF_ROLES,
   staff
 } from "./authMiddleware.js";
 import User from "../models/User.js";
 import { closeUserSockets } from "../utils/revoke.js";
 import { reportedChat } from "../game/membership.js";
 import { applyRole, setBan } from "../utils/moderation.js";
+import { isStaff } from "../utils/roles.js";
+import { requireFreshCode, withCode } from "../utils/mfa.js";
 import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
 import {
   banForAdmin,
@@ -196,8 +197,7 @@ router.get("/:username", async (req, res) => {
       profile.leaderboardStats?.knowledge?.overall?.overall ?? {};
 
     const viewer = req.user.username;
-    const seesPrivate =
-      viewer === username || STAFF_ROLES.includes(req.user.role);
+    const seesPrivate = viewer === username || isStaff(req.user.role);
 
     // A banned player's profile is for the player and staff only.
     if (profile.gameBan && !seesPrivate)
@@ -247,7 +247,8 @@ router.get("/:username", async (req, res) => {
 router.put(
   "/updaterole/:username",
   staff,
-  validate({ body: moderationSchemas.updateRole }),
+  validate({ body: withCode(moderationSchemas.updateRole) }),
+  requireFreshCode,
   async (req, res) => {
     const { username } = req.params;
     const { role: targetRole } = req.body;
@@ -410,7 +411,8 @@ router.get("/manage/:username", staff, async (req, res) => {
 router.post(
   "/ban",
   staff,
-  validate({ body: moderationSchemas.ban }),
+  validate({ body: withCode(moderationSchemas.ban) }),
+  requireFreshCode,
   async (req, res) => {
     try {
       const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
@@ -451,7 +453,8 @@ router.post(
 router.post(
   "/chatban",
   staff,
-  validate({ body: moderationSchemas.ban }),
+  validate({ body: withCode(moderationSchemas.ban) }),
+  requireFreshCode,
   async (req, res) => {
     try {
       const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user

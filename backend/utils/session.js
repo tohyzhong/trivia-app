@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { signingKeys } from "../config.js";
 import User from "../models/User.js";
+import { isStaff } from "./roles.js";
 
 export const ISSUER = "rizzquiz";
 const AUDIENCE = "rizzquiz-session";
@@ -170,12 +171,19 @@ export async function resolveSession(token) {
     claims.sub,
     "username email role verified chatBan gameBan tokenVersion"
   ).lean();
-  if (!user || (user.tokenVersion ?? 0) !== claims.tv) return null;
+  if (!standsBehind(user, claims)) return null;
   return { user: { ...user, role: user.role ?? "user" }, claims };
 }
 
 const hasSecondFactor = (claims) =>
   Array.isArray(claims.amr) && claims.amr.includes("mfa");
+
+// Whether the stored account still backs the claims: it exists, has not signed out everywhere, and,
+// for staff, the session went through the second factor (one from before it existed did not).
+const standsBehind = (user, claims) =>
+  Boolean(user) &&
+  (user.tokenVersion ?? 0) === claims.tv &&
+  (!isStaff(user.role) || hasSecondFactor(claims));
 
 /** Re-issues the cookie once less than 12 h remain; `authAt` and the second factor carry over. */
 export function renewSession(res, { user, claims }) {

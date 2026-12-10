@@ -232,7 +232,7 @@
   },
   "tests/profile/ManageUsers.test.jsx": {
     "max-lines-per-function": {
-      "count": 3
+      "count": 2
     }
   },
   "tests/profile/Profile.test.jsx": {

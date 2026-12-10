@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import User from "../models/User.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
+import { staffRequest } from "./helpers/moderation.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import {
   DEFAULT_PASSWORD,
@@ -14,10 +15,11 @@ const whoAmI = (cookie) =>
   request.get("/api/auth/verify-token").set("Cookie", cookie);
 
 const ban = (cookie, bannedUser) =>
-  request
-    .post("/api/profile/ban")
-    .set("Cookie", cookie)
-    .send({ bannedUser, reason: "test", unban: false });
+  staffRequest("post", "/api/profile/ban", cookie, {
+    bannedUser,
+    reason: "test",
+    unban: false
+  });
 
 const isGameBanned = async (username) =>
   (await User.findOne({ username })).gameBan;
@@ -112,10 +114,12 @@ describe("role and email come from the database, not the cookie", () => {
   it("signs a demoted admin out when the superadmin changes the role", async () => {
     const admin = await loggedIn({ role: "admin" });
     const target = await createUser();
-    const demote = await request
-      .put(`/api/profile/updaterole/${admin.username}`)
-      .set("Cookie", fixtures.superadmin.cookie)
-      .send({ role: "user" });
+    const demote = await staffRequest(
+      "put",
+      `/api/profile/updaterole/${admin.username}`,
+      fixtures.superadmin.cookie,
+      { role: "user" }
+    );
     expect(demote.status).toBe(200);
 
     const stale = await ban(admin.cookie, target.username);

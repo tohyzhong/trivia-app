@@ -6,6 +6,7 @@ import authenticate, {
   requireRole
 } from "../routes/authMiddleware.js";
 import { concurrently } from "./helpers/concurrently.js";
+import { staffRequest } from "./helpers/moderation.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
@@ -13,20 +14,19 @@ const moderation = {
   manage: (cookie, username) =>
     request.get(`/api/profile/manage/${username}`).set("Cookie", cookie),
   ban: (cookie, username, unban = false) =>
-    request
-      .post("/api/profile/ban")
-      .set("Cookie", cookie)
-      .send({ bannedUser: username, reason: "test", unban }),
+    staffRequest("post", "/api/profile/ban", cookie, {
+      bannedUser: username,
+      reason: "test",
+      unban
+    }),
   chatban: (cookie, username, unban = false) =>
-    request
-      .post("/api/profile/chatban")
-      .set("Cookie", cookie)
-      .send({ bannedUser: username, reason: "test", unban }),
+    staffRequest("post", "/api/profile/chatban", cookie, {
+      bannedUser: username,
+      reason: "test",
+      unban
+    }),
   role: (cookie, username, role) =>
-    request
-      .put(`/api/profile/updaterole/${username}`)
-      .set("Cookie", cookie)
-      .send({ role })
+    staffRequest("put", `/api/profile/updaterole/${username}`, cookie, { role })
 };
 
 const onAdmin = (action) => (cookie) => action(cookie, "admin");
@@ -214,7 +214,7 @@ describe("authenticate", () => {
 describe("moderation bodies are checked", () => {
   const { superadmin } = fixtures;
   const send = (path, body, method = "post") =>
-    request[method](path).set("Cookie", superadmin.cookie).send(body);
+    staffRequest(method, path, superadmin.cookie, body);
 
   it.each([
     ["ban", "/api/profile/ban"],
@@ -285,7 +285,10 @@ describe("role changes", () => {
     for (let round = 0; round < 8; round++) {
       await User.updateMany(
         { _id: { $in: [first.id, other.id] } },
-        { role: "superadmin", tokenVersion: 0 }
+        {
+          $set: { role: "superadmin", tokenVersion: 0 },
+          $unset: { "mfa.lastStep": "" }
+        }
       );
       const results = await concurrently(2, (i) =>
         i === 0

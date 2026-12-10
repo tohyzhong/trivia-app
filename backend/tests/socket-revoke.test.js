@@ -6,6 +6,7 @@ import {
   waitFor
 } from "./helpers/socketClient.js";
 import { request } from "./helpers/testApp.js";
+import { staffRequest } from "./helpers/moderation.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
 describe("sockets of a user the server removes", () => {
@@ -36,10 +37,12 @@ describe("sockets of a user the server removes", () => {
     const bystander = await open(fixtures.basic.cookie);
     const closed = tabs.map((tab) => waitFor(tab, "disconnect"));
 
-    const res = await request
-      .post("/api/profile/ban")
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ bannedUser: target.username, reason: "Cheating", unban: false });
+    const res = await staffRequest(
+      "post",
+      "/api/profile/ban",
+      fixtures.admin.cookie,
+      { bannedUser: target.username, reason: "Cheating", unban: false }
+    );
 
     expect(res.status).toBe(200);
     await Promise.all(closed);
@@ -48,16 +51,19 @@ describe("sockets of a user the server removes", () => {
   });
 
   it("keeps the sockets of a user who is unbanned", async () => {
-    await request
-      .post("/api/profile/ban")
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ bannedUser: target.username, reason: "Cheating", unban: false });
+    await staffRequest("post", "/api/profile/ban", fixtures.admin.cookie, {
+      bannedUser: target.username,
+      reason: "Cheating",
+      unban: false
+    });
     const tab = await open(target.cookie);
 
-    const res = await request
-      .post("/api/profile/ban")
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ bannedUser: target.username, reason: "Appeal", unban: true });
+    const res = await staffRequest(
+      "post",
+      "/api/profile/ban",
+      fixtures.admin.cookie,
+      { bannedUser: target.username, reason: "Appeal", unban: true }
+    );
 
     expect(res.status).toBe(200);
     // A round trip after the ban route answered: a close would have arrived by now.
