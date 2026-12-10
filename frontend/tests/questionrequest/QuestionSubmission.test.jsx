@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, fireEvent, waitFor, render } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
@@ -194,7 +194,22 @@ describe("ClassicQuestionSubmissionForm", () => {
   });
 });
 
+// jsdom never loads images: each test decides whether the preview loads or fails.
+const stubImageLoad = (loads) =>
+  vi.stubGlobal(
+    "Image",
+    class {
+      set src(_url) {
+        setTimeout(() => (loads ? this.onload?.() : this.onerror?.()), 0);
+      }
+    }
+  );
+
 describe("KnowledgeQuestionSubmissionForm", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     vi.resetAllMocks();
     store.dispatch(setUser({ username: "testUser", role: "user" }));
@@ -219,18 +234,7 @@ describe("KnowledgeQuestionSubmissionForm", () => {
     });
 
     it("prompts 'Please provide a valid image URL' when question is invalid URL", async () => {
-      global.Image = class {
-        constructor() {
-          this.onload = null;
-          this.onerror = null;
-        }
-
-        set src(_url) {
-          if (this.onerror) {
-            setTimeout(() => this.onerror(), 0);
-          }
-        }
-      };
+      stubImageLoad(false);
 
       renderWithProviders(<KnowledgeQuestionSubmissionForm />);
       fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
@@ -251,32 +255,8 @@ describe("KnowledgeQuestionSubmissionForm", () => {
     });
 
     it("prompts 'Answer is required' when question valid but answer empty", async () => {
-      global.Image = class {
-        constructor() {
-          this.onload = null;
-          this.onerror = null;
-        }
-
-        set src(_url) {
-          if (this.onload) {
-            setTimeout(() => this.onload(), 0);
-          }
-        }
-      };
-
+      stubImageLoad(true);
       renderWithProviders(<KnowledgeQuestionSubmissionForm />);
-      global.Image = class {
-        constructor() {
-          this.onload = null;
-          this.onerror = null;
-        }
-
-        set src(_url) {
-          if (this.onload) {
-            setTimeout(() => this.onload(), 0);
-          }
-        }
-      };
 
       fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
         target: { value: "image.jpg" }
@@ -298,6 +278,7 @@ describe("KnowledgeQuestionSubmissionForm", () => {
     });
 
     it("prompts 'Difficulty must be between 1 and 5.' when difficulty is out of range", async () => {
+      stubImageLoad(true);
       renderWithProviders(<KnowledgeQuestionSubmissionForm />);
       fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
         target: { value: "image.jpg" }
@@ -326,18 +307,7 @@ describe("KnowledgeQuestionSubmissionForm", () => {
   });
 
   it("submits valid knowledge question", async () => {
-    global.Image = class {
-      constructor() {
-        this.onload = null;
-        this.onerror = null;
-      }
-
-      set src(_url) {
-        if (this.onload) {
-          setTimeout(() => this.onload(), 0);
-        }
-      }
-    };
+    stubImageLoad(true);
 
     global.fetch = vi.fn().mockResolvedValueOnce({ ok: true });
 

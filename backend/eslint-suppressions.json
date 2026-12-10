@@ -1,15 +1,4 @@
 {
-  "__mocks__/nodemailer.js": {
-    "complexity": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 1
-    },
-    "no-useless-escape": {
-      "count": 2
-    }
-  },
   "routes/auth.js": {
     "no-unused-vars": {
       "count": 1
@@ -90,43 +79,9 @@
       "count": 1
     }
   },
-  "tests/friend.test.js": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 3
-    }
-  },
-  "tests/helpers/authFlow.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "tests/leaderboard.test.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "tests/lobby.test.js": {
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 3
-    },
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "tests/profile.test.js": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "tests/question.test.js": {
-    "max-lines": {
-      "count": 1
     }
   },
   "tests/settings.test.js": {

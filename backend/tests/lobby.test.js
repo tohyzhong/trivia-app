@@ -1,17 +1,14 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import Lobby from "../models/Lobby.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { request } from "./helpers/testApp.js";
+import { fixtures } from "./helpers/users.js";
 
-let request;
-let userCookie;
-
-beforeAll(async () => {
-  request = global.request;
-  userCookie = global.userCookie;
-
+beforeEach(async () => {
+  // This file stores its own users and profiles, so the fixture rows are replaced.
   await ClassicQuestion.deleteMany({});
   await KnowledgeQuestion.deleteMany({});
   await User.deleteMany({});
@@ -31,6 +28,7 @@ beforeAll(async () => {
       chatBan: false
     },
     {
+      _id: fixtures.basic.id,
       email: "test@gmail.com",
       username: "basic",
       password: "asdfgh",
@@ -1406,7 +1404,7 @@ describe("POST /advancelobby/:lobbyId", () => {
   it("should end lobby and update profile with leaderboard stats and match history", async () => {
     const res = await request
       .post("/api/lobby/advancelobby/9f7bf8ae-b09e-47bd-9524-544b92624a23")
-      .set("Cookie", userCookie);
+      .set("Cookie", fixtures.basic.cookie);
 
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("Lobby finished.");

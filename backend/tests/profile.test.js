@@ -1,162 +1,22 @@
-import { registerAndVerifyUser } from "./helpers/authFlow.js";
-import { beforeAll, describe, expect, it } from "vitest";
-import bcrypt from "bcryptjs";
+import { beforeEach, describe, expect, it } from "vitest";
 import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import Friend from "../models/Friend.js";
 import Lobby from "../models/Lobby.js";
+import { mail } from "./helpers/fakes.js";
+import { request } from "./helpers/testApp.js";
+import { createUser, fixtures, seedRoleUsers } from "./helpers/users.js";
 
-let cookie;
 let user;
-let request;
+let cookie;
 
-let superadminCookie;
-let adminCookie;
-let userCookie;
-const hashedPassword = await bcrypt.hash("Password1", 10);
+beforeEach(async () => {
+  // Main test user, a superadmin
+  user = await createUser({ username: "testuser", role: "superadmin" });
+  cookie = user.cookie;
 
-beforeAll(async () => {
-  superadminCookie = global.superadminCookie;
-  adminCookie = global.adminCookie;
-  userCookie = global.userCookie;
-
-  await User.deleteMany({});
-  await Profile.deleteMany({});
-
-  // Main test user (registered via full flow)
-  const obj = await registerAndVerifyUser();
-  cookie = obj.cookie;
-  user = obj.user;
-  request = global.request;
-
-  // Manually inserted users for role-based access tests
-
-  await User.create({
-    username: "basic_user",
-    email: "basic@example.com",
-    verified: true,
-    chatBan: false,
-    gameBan: false,
-    role: "user",
-
-    password: hashedPassword,
-    previousPasswords: [hashedPassword]
-  });
-
-  await User.create({
-    username: "admin_user",
-    email: "admin@example.com",
-    verified: true,
-    chatBan: false,
-    gameBan: false,
-    role: "admin",
-
-    password: hashedPassword,
-    previousPasswords: [hashedPassword]
-  });
-
-  await User.create({
-    username: "superadmin_user",
-    email: "superadmin@example.com",
-    verified: true,
-    chatBan: false,
-    gameBan: false,
-    role: "superadmin",
-
-    password: hashedPassword,
-    previousPasswords: [hashedPassword]
-  });
-
-  await Profile.insertMany([
-    {
-      username: "basic_user",
-      profilePicture: "",
-      currency: 0,
-      matchHistory: [],
-      powerups: {
-        hintBoosts: 0,
-        addTimes: 0,
-        doublePoints: 0
-      },
-      leaderboardStats: {
-        classic: {
-          solo: {},
-          coop: {},
-          versus: {},
-          overall: {}
-        },
-        knowledge: {
-          solo: {},
-          coop: {},
-          versus: {},
-          overall: {}
-        }
-      },
-      reports: {}
-    },
-    {
-      username: "admin_user",
-      profilePicture: "",
-      currency: 0,
-      matchHistory: [],
-      powerups: {
-        hintBoosts: 0,
-        addTimes: 0,
-        doublePoints: 0
-      },
-      leaderboardStats: {
-        classic: {
-          solo: {},
-          coop: {},
-          versus: {},
-          overall: {}
-        },
-        knowledge: {
-          solo: {},
-          coop: {},
-          versus: {},
-          overall: {}
-        }
-      },
-      reports: {}
-    },
-    {
-      username: "superadmin_user",
-      profilePicture: "test.jpg",
-      currency: 0,
-      matchHistory: [],
-      powerups: {
-        hintBoosts: 0,
-        addTimes: 0,
-        doublePoints: 0
-      },
-      leaderboardStats: {
-        classic: {
-          overall: {
-            overall: {
-              correct: 20,
-              total: 50,
-              wonMatches: 5,
-              totalMatches: 10,
-              score: 1234
-            }
-          }
-        },
-        knowledge: {
-          overall: {
-            overall: {
-              correct: 10,
-              total: 20,
-              wonMatches: 2,
-              totalMatches: 4,
-              score: 567
-            }
-          }
-        }
-      },
-      reports: {}
-    }
-  ]);
+  // Users for role-based access tests
+  await seedRoleUsers();
 });
 
 describe("GET /search-profiles", () => {
@@ -241,8 +101,8 @@ describe("GET /api/profile/:username", () => {
     expect(res.headers["set-cookie"]).toBeDefined();
   });
 
-  describe.sequential("Check Friend Logic", () => {
-    it("should show friend and mutualFriend as true if both sent requests", async () => {
+  describe("Check Friend Logic", () => {
+    it("should show addedFriend and receivedFriendRequest as true if both sent requests", async () => {
       await Friend.deleteMany({});
       await Friend.create({ from: user.username, to: "superadmin_user" });
       await Friend.create({ from: "superadmin_user", to: user.username });
@@ -257,7 +117,7 @@ describe("GET /api/profile/:username", () => {
       expect(res.body.receivedFriendRequest).toBe(true);
     });
 
-    it("should show friend=true, mutualFriend=false if only current user sent", async () => {
+    it("should show addedFriend=true, receivedFriendRequest=false if only current user sent", async () => {
       await Friend.deleteMany({});
       await Friend.create({ from: user.username, to: "superadmin_user" });
 
@@ -271,7 +131,7 @@ describe("GET /api/profile/:username", () => {
       expect(res.body.receivedFriendRequest).toBe(false);
     });
 
-    it("should show friend=false, mutualFriend=false if no relationship", async () => {
+    it("should show addedFriend=false, receivedFriendRequest=false if no relationship", async () => {
       await Friend.deleteMany({});
 
       const res = await request
@@ -286,7 +146,7 @@ describe("GET /api/profile/:username", () => {
   });
 });
 
-describe.sequential("PUT /api/profile/updaterole/:username", () => {
+describe("PUT /api/profile/updaterole/:username", () => {
   it("should reject unauthenticated user with 401", async () => {
     const res = await request
       .put("/api/profile/updaterole/testuser")
@@ -366,8 +226,8 @@ describe.sequential("PUT /api/profile/updaterole/:username", () => {
 
   it("should forbid admin from promoting user to superadmin", async () => {
     const res = await request
-      .put(`/api/profile/updaterole/admin_user`)
-      .set("Cookie", adminCookie)
+      .put(`/api/profile/updaterole/basic_user`)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ role: "superadmin" });
 
     expect(res.status).toBe(403);
@@ -376,8 +236,8 @@ describe.sequential("PUT /api/profile/updaterole/:username", () => {
 
   it("should allow admin to promote user to admin", async () => {
     const res = await request
-      .put(`/api/profile/updaterole/admin_user`)
-      .set("Cookie", adminCookie)
+      .put(`/api/profile/updaterole/basic_user`)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ role: "admin" });
 
     expect(res.status).toBe(200);
@@ -387,14 +247,14 @@ describe.sequential("PUT /api/profile/updaterole/:username", () => {
   it("should forbid admin from changing admin role", async () => {
     const res = await request
       .put(`/api/profile/updaterole/admin_user`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ role: "superadmin" });
 
     expect(res.status).toBe(403);
 
     const res2 = await request
       .put(`/api/profile/updaterole/admin_user`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ role: "user" });
 
     expect(res2.status).toBe(403);
@@ -403,14 +263,14 @@ describe.sequential("PUT /api/profile/updaterole/:username", () => {
   it("should forbid admin from changing superadmin role", async () => {
     const res = await request
       .put(`/api/profile/updaterole/${user.username}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ role: "admin" });
 
     expect(res.status).toBe(403);
 
     const res2 = await request
       .put(`/api/profile/updaterole/${user.username}`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ role: "user" });
 
     expect(res2.status).toBe(403);
@@ -419,7 +279,7 @@ describe.sequential("PUT /api/profile/updaterole/:username", () => {
   it("should forbid user from changing anyone’s role", async () => {
     const res = await request
       .put(`/api/profile/updaterole/basic_user`)
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({ role: "admin" });
 
     expect(res.status).toBe(403);
@@ -435,7 +295,7 @@ describe("GET /api/profile/matchhistory/:username", () => {
   it("should return 404 if profile does not exist", async () => {
     const res = await request
       .get("/api/profile/matchhistory/nonexistentuser")
-      .set("Cookie", userCookie);
+      .set("Cookie", fixtures.basic.cookie);
 
     expect(res.status).toBe(404);
     expect(res.body.message).toMatch(/Profile not found/);
@@ -528,7 +388,7 @@ describe("GET /api/profile/matchhistory/:username", () => {
 
     const res = await request
       .get("/api/profile/matchhistory/blerargh")
-      .set("Cookie", userCookie);
+      .set("Cookie", fixtures.basic.cookie);
 
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/Successfully retrieved match history/);
@@ -542,14 +402,14 @@ describe("GET /api/profile/matchhistory/:username", () => {
 
     const res = await request
       .get("/api/profile/matchhistory/emptyuser")
-      .set("Cookie", userCookie);
+      .set("Cookie", fixtures.basic.cookie);
 
     expect(res.status).toBe(200);
     expect(res.body.matchHistory).toEqual([]);
   });
 });
 
-describe.sequential("POST /api/profile/report", () => {
+describe("POST /api/profile/report", () => {
   it("should return 401 for unauthenticated users", async () => {
     const res = await request.post("/api/profile/report").send({
       reported: "basic_user",
@@ -564,7 +424,7 @@ describe.sequential("POST /api/profile/report", () => {
   it("should not allow a user to report themselves", async () => {
     const res = await request
       .post("/api/profile/report")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({
         reported: "basic", // same as current user
         source: "profile",
@@ -578,7 +438,7 @@ describe.sequential("POST /api/profile/report", () => {
   it("should return 404 when trying to report a non-existent user", async () => {
     const res = await request
       .post("/api/profile/report")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({
         reported: "nonexistent_user",
         source: "profile",
@@ -592,7 +452,7 @@ describe.sequential("POST /api/profile/report", () => {
   it("should allow reporting a user with valid reasons", async () => {
     const res = await request
       .post("/api/profile/report")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({
         reported: "basic_user",
         source: "profile",
@@ -609,9 +469,13 @@ describe.sequential("POST /api/profile/report", () => {
   });
 
   it("should prevent duplicate reports for the same reasons", async () => {
+    await Profile.updateOne(
+      { username: "basic_user" },
+      { $set: { "reports.basic": ["Inappropriate Username"] } }
+    );
     const res = await request
       .post("/api/profile/report")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({
         reported: "basic_user",
         source: "profile",
@@ -625,9 +489,13 @@ describe.sequential("POST /api/profile/report", () => {
   });
 
   it("should allow adding new reasons to an existing report", async () => {
+    await Profile.updateOne(
+      { username: "basic_user" },
+      { $set: { "reports.basic": ["Inappropriate Username"] } }
+    );
     const res = await request
       .post("/api/profile/report")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({
         reported: "basic_user",
         source: "lobby",
@@ -674,7 +542,7 @@ describe.sequential("POST /api/profile/report", () => {
 
     const res = await request
       .post("/api/profile/report")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({
         reported: "basic_user",
         source: "lobby",
@@ -685,22 +553,19 @@ describe.sequential("POST /api/profile/report", () => {
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/report submitted successfully/i);
 
-    expect(global.lastReportEmail).toBeDefined();
-    expect(global.lastReportEmail.reportedUser).toBe("basic_user");
-    expect(global.lastReportEmail.reporter).toBe("basic");
-    expect(global.lastReportEmail.reasons).toContain("Harassment");
-    expect(global.lastReportEmail.chatHtml).toContain(
-      "You are so bad at this game!"
-    );
-    expect(global.lastReportEmail.chatHtml).toContain("lol gg ez");
-    expect(global.lastReportEmail.chatHtml).toContain("noob");
-    expect(global.lastReportEmail.chatHtml).not.toContain(
-      "Not basic user message"
-    );
+    const [report] = mail.to("therizzquiz@gmail.com");
+    expect(report.subject).toBe("User Report: basic_user");
+    expect(report.html).toContain("<strong>Reported User:</strong> basic_user");
+    expect(report.html).toContain("<strong>Reporter:</strong> basic</p>");
+    expect(report.html).toContain("Harassment");
+    expect(report.html).toContain("You are so bad at this game!");
+    expect(report.html).toContain("lol gg ez");
+    expect(report.html).toContain("noob");
+    expect(report.html).not.toContain("Not basic user message");
   });
 });
 
-describe.sequential("GET /api/profile/manage/:username", () => {
+describe("GET /api/profile/manage/:username", () => {
   it("should reject unauthenticated access", async () => {
     const res = await request.get("/api/profile/manage/basic_user");
     expect(res.status).toBe(401);
@@ -709,7 +574,7 @@ describe.sequential("GET /api/profile/manage/:username", () => {
   it("should forbid normal users from accessing manage endpoint", async () => {
     const res = await request
       .get("/api/profile/manage/admin_user")
-      .set("Cookie", userCookie);
+      .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
     expect(res.body.message).toBe(
       "User is not authorised to use this feature."
@@ -717,21 +582,9 @@ describe.sequential("GET /api/profile/manage/:username", () => {
   });
 
   it("should forbid admin from managing their own account", async () => {
-    await User.create({
-      username: "admin",
-      email: "admin2@example.com",
-      verified: true,
-      chatBan: false,
-      gameBan: false,
-      role: "admin",
-
-      password: hashedPassword,
-      previousPasswords: [hashedPassword]
-    });
-
     const res = await request
       .get("/api/profile/manage/admin")
-      .set("Cookie", adminCookie);
+      .set("Cookie", fixtures.admin.cookie);
     expect(res.status).toBe(403);
     expect(res.body.message).toBe(
       "You cannot manage your own account's status"
@@ -739,15 +592,9 @@ describe.sequential("GET /api/profile/manage/:username", () => {
   });
 
   it("should forbid admin from managing a superadmin", async () => {
-    await User.collection.findOneAndUpdate(
-      {
-        username: "superadmin_user"
-      },
-      { $set: { role: "superadmin" } }
-    );
     const res = await request
       .get("/api/profile/manage/superadmin_user")
-      .set("Cookie", adminCookie);
+      .set("Cookie", fixtures.admin.cookie);
 
     expect(res.status).toBe(403);
     expect(res.body.message).toBe("Unauthorised attempt.");
@@ -756,7 +603,7 @@ describe.sequential("GET /api/profile/manage/:username", () => {
   it("should allow superadmin to manage admin", async () => {
     const res = await request
       .get("/api/profile/manage/admin_user")
-      .set("Cookie", superadminCookie);
+      .set("Cookie", fixtures.superadmin.cookie);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       username: "admin_user",
@@ -769,16 +616,9 @@ describe.sequential("GET /api/profile/manage/:username", () => {
   });
 
   it("should allow admin to manage a user", async () => {
-    await User.collection.findOneAndUpdate(
-      {
-        username: "basic_user"
-      },
-      { $set: { role: "user" } }
-    );
-
     const res = await request
       .get("/api/profile/manage/basic_user")
-      .set("Cookie", adminCookie);
+      .set("Cookie", fixtures.admin.cookie);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       username: "basic_user",
@@ -793,7 +633,7 @@ describe.sequential("GET /api/profile/manage/:username", () => {
   it("should return 400 for a non-existent user", async () => {
     const res = await request
       .get("/api/profile/manage/ghost_user")
-      .set("Cookie", superadminCookie);
+      .set("Cookie", fixtures.superadmin.cookie);
     expect(res.status).toBe(400);
     expect(res.body.message).toBe("User not found.");
   });
@@ -808,7 +648,7 @@ describe("POST /api/profile/ban", () => {
   it("should forbid a normal user from banning", async () => {
     const res = await request
       .post("/api/profile/ban")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({ bannedUser: "basic_user", reason: "Cheating" });
 
     expect(res.status).toBe(403);
@@ -818,7 +658,7 @@ describe("POST /api/profile/ban", () => {
   it("should ban a user as admin", async () => {
     const res = await request
       .post("/api/profile/ban")
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({
         bannedUser: "basic_user",
         reason: "Toxic behaviour",
@@ -830,9 +670,10 @@ describe("POST /api/profile/ban", () => {
   });
 
   it("should unban a user as superadmin", async () => {
+    await User.updateOne({ username: "basic_user" }, { gameBan: true });
     const res = await request
       .post("/api/profile/ban")
-      .set("Cookie", superadminCookie)
+      .set("Cookie", fixtures.superadmin.cookie)
       .send({
         bannedUser: "basic_user",
         reason: "Apology accepted",
@@ -846,7 +687,7 @@ describe("POST /api/profile/ban", () => {
   it("should return 400 if user already banned/unbanned", async () => {
     const res = await request
       .post("/api/profile/ban")
-      .set("Cookie", superadminCookie)
+      .set("Cookie", fixtures.superadmin.cookie)
       .send({ bannedUser: "basic_user", reason: "Testing", unban: true });
 
     expect(res.status).toBe(400);
@@ -863,7 +704,7 @@ describe("POST /api/profile/chatban", () => {
   it("should forbid a normal user from chat banning", async () => {
     const res = await request
       .post("/api/profile/chatban")
-      .set("Cookie", userCookie)
+      .set("Cookie", fixtures.basic.cookie)
       .send({ bannedUser: "basic_user", reason: "Spamming" });
 
     expect(res.status).toBe(403);
@@ -873,7 +714,7 @@ describe("POST /api/profile/chatban", () => {
   it("should chatban a user as admin", async () => {
     const res = await request
       .post("/api/profile/chatban")
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ bannedUser: "basic_user", reason: "Toxic chat", unban: false });
 
     expect(res.status).toBe(200);
@@ -881,9 +722,10 @@ describe("POST /api/profile/chatban", () => {
   });
 
   it("should un-chatban a user as superadmin", async () => {
+    await User.updateOne({ username: "basic_user" }, { chatBan: true });
     const res = await request
       .post("/api/profile/chatban")
-      .set("Cookie", superadminCookie)
+      .set("Cookie", fixtures.superadmin.cookie)
       .send({
         bannedUser: "basic_user",
         reason: "Pardon granted",
@@ -897,7 +739,7 @@ describe("POST /api/profile/chatban", () => {
   it("should return 400 if user already chat banned/unbanned", async () => {
     const res = await request
       .post("/api/profile/chatban")
-      .set("Cookie", adminCookie)
+      .set("Cookie", fixtures.admin.cookie)
       .send({ bannedUser: "basic_user", reason: "Testing", unban: true });
 
     expect(res.status).toBe(400);

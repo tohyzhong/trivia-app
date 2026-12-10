@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audit fixture with known violations</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/24px Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 320px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 16px;
+        font-size: 24px;
+        line-height: 32px;
+      }
+      /* 0 px between the name and its answer */
+      .row {
+        display: flex;
+        gap: 0;
+        margin-bottom: 16px;
+      }
+      ul {
+        margin: 0 0 16px;
+        padding: 0;
+        list-style: none;
+      }
+      /* 2 px left-edge offset in the list, with no spacing property */
+      .shifted {
+        position: relative;
+        left: 2px;
+      }
+      /* 12 px is on the scale but under the 24 px card minimum */
+      .card {
+        margin-bottom: 16px;
+        padding: 12px;
+        border: 1px solid #ccc;
+      }
+      .card p {
+        margin: 0;
+      }
+      /* 13 px is off the scale */
+      .after {
+        margin: 13px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main data-testid="page">
+      <h1>Results</h1>
+      <div class="row" data-testid="answer-row">
+        <span>Alice</span><span>Paris</span>
+      </div>
+      <ul data-testid="scores">
+        <li>First</li>
+        <li>Second</li>
+        <li class="shifted">Third</li>
+      </ul>
+      <section class="card" data-testid="note"><p>Note</p></section>
+      <p class="after">Footer</p>
+    </main>
+  </body>
+</html>

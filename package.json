@@ -1,20 +1,25 @@
 {
   "name": "trivia-app",
   "scripts": {
+    "prepare": "husky",
     "setup": "npm i --legacy-peer-deps && cd frontend && npm i --legacy-peer-deps && cd ../backend && npm i",
     "dev": "concurrently \"npm run dev --prefix frontend\" \"npm run dev --prefix backend\"",
-    "test": "npm run test --prefix frontend && npm run test --prefix backend",
+    "test": "npm run test --prefix frontend -- run && npm run test --prefix backend -- run",
+    "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "test:ui": "npm run test:ui --prefix frontend && npm run test:ui --prefix backend",
     "test:pw": "npx playwright test",
     "test:pw:headed": "npx playwright test --headed",
     "test:pw:ui": "npx playwright test --ui",
+    "e2e:core": "bash scripts/e2e-local.sh --core",
+    "e2e:full": "bash scripts/e2e-local.sh --full",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "deploy-frontend": "cd frontend && npm run build && cd .. && gcloud app deploy frontend/app.frontendstandard.yaml --version 20250628t033311",
     "deploy-backend": "gcloud run deploy backend-run --source backend",
-    "lint": "cd frontend && npm run lint"
+    "lint": "npm run lint --prefix frontend && npm run lint --prefix backend"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
     "@playwright/test": "^1.54.1",
     "concurrently": "^9.1.2",
     "husky": "^9.1.7",

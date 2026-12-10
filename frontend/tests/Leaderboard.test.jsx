@@ -58,13 +58,6 @@ vi.mock("../src/utils/soundManager", () => ({
   playClickSound: vi.fn()
 }));
 
-vi.mock("../src/hooks/useBGMResumeOverlay", () => ({
-  default: vi.fn(() => ({
-    bgmBlocked: false,
-    handleResume: vi.fn()
-  }))
-}));
-
 describe("Leaderboard Component", () => {
   beforeEach(() => {
     vi.clearAllMocks();

@@ -1,69 +1,36 @@
-vi.mock("nodemailer");
-vi.mock("../socket.js");
+import "./helpers/testEnv.js";
 import mongoose from "mongoose";
-import { MongoMemoryServer } from "mongodb-memory-server";
-import supertest from "supertest";
-import app from "../server.js";
-import jwt from "jsonwebtoken";
-import { vi } from "vitest";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
+import { afterAll, beforeAll, beforeEach, vi } from "vitest";
+import { mail, socketFake } from "./helpers/fakes.js";
+import { resetDb } from "./helpers/users.js";
 
-global.request = null;
-global.mongoServer = null;
+// The mail and Socket.IO boundaries are replaced by the recording fakes in helpers/fakes.js.
+vi.mock("../utils/email.js", () => ({ default: mail.send }));
+vi.mock("../socket.js", () => ({
+  getSocketIO: () => socketFake.io,
+  getUserSocketMap: () => socketFake.userSocketMap
+}));
+
+let replSet;
 
 beforeAll(async () => {
-  global.mongoServer = await MongoMemoryServer.create();
-  const uri = global.mongoServer.getUri();
-  await mongoose.connect(uri, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true
-  });
+  // A single-node replica set, like production, so transaction-based code can be exercised.
+  replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  await mongoose.connect(replSet.getUri());
+  await Promise.all(
+    Object.values(mongoose.models).map((model) => model.init())
+  );
+});
 
-  global.request = supertest(app);
-  const adminToken = jwt.sign(
-    {
-      id: "1000",
-      username: "admin",
-      email: "admin@example.com",
-      verified: true,
-      chatBan: false,
-      gameBan: false,
-      role: "admin"
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: "24h" }
-  );
-  global.adminCookie = `token=${adminToken}; HttpOnly; Path=/; SameSite=${process.env.NODE_ENV === "production" ? "None" : "Lax"};${process.env.NODE_ENV === "production" ? " Secure;" : ""}`;
-  const userToken = jwt.sign(
-    {
-      id: "1001",
-      username: "basic",
-      email: "basic@example.com",
-      verified: true,
-      chatBan: false,
-      gameBan: false,
-      role: "user"
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: "24h" }
-  );
-  global.userCookie = `token=${userToken}; HttpOnly; Path=/; SameSite=${process.env.NODE_ENV === "production" ? "None" : "Lax"};${process.env.NODE_ENV === "production" ? " Secure;" : ""}`;
-  const superadminToken = jwt.sign(
-    {
-      id: "1000",
-      username: "superadmin",
-      email: "admin@example.com",
-      verified: true,
-      chatBan: false,
-      gameBan: false,
-      role: "superadmin"
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: "24h" }
-  );
-  global.superadminCookie = `token=${superadminToken}; HttpOnly; Path=/; SameSite=${process.env.NODE_ENV === "production" ? "None" : "Lax"};${process.env.NODE_ENV === "production" ? " Secure;" : ""}`;
+// Every test starts from the fixture users only and empty fakes.
+beforeEach(async () => {
+  mail.reset();
+  socketFake.reset();
+  await resetDb();
 });
 
 afterAll(async () => {
   await mongoose.disconnect();
-  await global.mongoServer.stop();
+  await replSet.stop();
 });
