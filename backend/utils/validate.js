@@ -32,6 +32,16 @@ const RESERVED_USERNAMES = new Set(
 export const escapeRegex = (text) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// A category becomes a field name in a counter path, so one that would split the path or read as
+// an operator cannot be stored as a statistic.
+/** @param {unknown} name */
+export const isPathSafe = (name) =>
+  typeof name === "string" &&
+  name !== "" &&
+  !name.includes(".") &&
+  !name.includes("\u0000") &&
+  !name.startsWith("$");
+
 /** Sends the 400 every invalid request gets: `message` for new clients, `errors[].msg` for existing ones. */
 export function respondInvalid(res, error) {
   const errors = error.issues.map((issue) => ({ msg: issue.message }));
@@ -179,6 +189,20 @@ export const schemas = {
   }),
   adminSearch: z.strictObject({ searchQuery: z.string().max(100) }),
   textSearch: z.strictObject({ query: z.string().max(100).optional() }),
+  // The route checks the category against the question bank; here it only has to be a safe field name.
+  leaderboardStats: z.strictObject({
+    gameFormat: z.enum(["classic", "knowledge"], "Invalid game format."),
+    mode: z.enum(["solo", "coop", "versus", "overall"], "Invalid mode."),
+    category: z
+      .string("Unknown category.")
+      .min(1, "Unknown category.")
+      .max(100, "Unknown category.")
+      .refine(isPathSafe, "Unknown category."),
+    // The stored statistic a board is ranked by; the route defaults it to the correct answers.
+    sort: z
+      .enum(["correct", "total", "wonMatches", "totalMatches", "score"])
+      .optional()
+  }),
   register: z.strictObject({
     email: email("Please provide a valid email address."),
     username: z

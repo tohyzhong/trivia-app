@@ -9,11 +9,6 @@
       "count": 1
     }
   },
-  "routes/leaderboard.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "routes/lobby.js": {
     "complexity": {
       "count": 6
