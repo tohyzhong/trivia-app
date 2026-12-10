@@ -22,7 +22,13 @@ const errorSlice = createSlice({
   initialState,
   reducers: {
     setError: (state, action: PayloadAction<ErrorStatePayload>) => {
-      state.errorMessage = action.payload.errorMessage;
+      // A caught Error must not reach the popup as an object: React cannot render one.
+      const { errorMessage } = action.payload;
+      state.errorMessage =
+        errorMessage === null || typeof errorMessage === "string"
+          ? errorMessage
+          : (errorMessage as Error | undefined)?.message ||
+            "Something went wrong.";
       state.success = action.payload.success;
       state.timestamp = Date.now();
     },
