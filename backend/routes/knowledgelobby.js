@@ -5,6 +5,7 @@ import Profile from "../models/Profile.js";
 import { z } from "zod";
 import { suggestAnswerNames } from "../game/answerSearch.js";
 import { PHASE, isDuplicateKey, newPlayerState } from "../game/transition.js";
+import { systemLine } from "../game/chat.js";
 import { joinLobbyRoom } from "../game/membership.js";
 import { getSocketIO } from "../socket.js";
 import { saveSettings } from "./lobby.js";
@@ -140,13 +141,7 @@ router.post("/create", createGuards, async (req, res) => {
         answerRevealed: false,
         lastUpdate: new Date()
       },
-      chatMessages: [
-        {
-          sender: "System",
-          message: `${username} has created the lobby.`,
-          timestamp: new Date()
-        }
-      ],
+      chatMessages: [systemLine(`${username} has created the lobby.`)],
       lastActivity: new Date()
     };
 

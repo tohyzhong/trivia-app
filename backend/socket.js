@@ -1,7 +1,7 @@
 import { Server } from "socket.io";
 import cookie from "cookie";
 import Lobby from "./models/Lobby.js";
-import { boundedChatPush } from "./game/chat.js";
+import { boundedChatPush, systemLine } from "./game/chat.js";
 import { joinLobbyRoom, lobbyOf } from "./game/membership.js";
 import { ownSelection, publicGameState } from "./game/publicState.js";
 import { OUTDATED_MESSAGE, isCurrentClient } from "./utils/clientVersion.js";
@@ -55,11 +55,9 @@ async function announceDeparture(username) {
       { [`players.${username}`]: { $exists: true } },
       {
         $push: {
-          chatMessages: boundedChatPush({
-            sender: "System",
-            message: `${username} has disconnected.`,
-            timestamp: new Date()
-          })
+          chatMessages: boundedChatPush(
+            systemLine(`${username} has disconnected.`)
+          )
         },
         $set: { lastActivity: new Date() }
       },

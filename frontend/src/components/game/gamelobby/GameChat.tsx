@@ -19,6 +19,8 @@ import {
 interface ChatMessage {
   sender: string;
   message: string;
+  // Set by the server on lines the game writes; lines stored without it are player lines.
+  system?: boolean;
 }
 
 interface GameChatProps {
@@ -232,7 +234,8 @@ const GameChat: React.FC<GameChatProps> = (props) => {
           {chatMessages &&
             chatMessages.map((msg, index) => {
               const isOwnMessage = msg.sender === loggedInUser;
-              const isSystemMessage = msg.sender === "System";
+              // Only the flag marks a game line: a player may be called "System" or type its text.
+              const isSystemMessage = msg.system === true;
 
               return (
                 <div

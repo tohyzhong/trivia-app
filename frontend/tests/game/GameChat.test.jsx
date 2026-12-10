@@ -33,6 +33,23 @@ describe("GameChat message rendering", () => {
     expect(screen.queryByText("undefined")).not.toBeInTheDocument();
   });
 
+  it("styles only a flagged line as a system line", () => {
+    renderChat([
+      { sender: "System", system: true, message: "bob has connected." },
+      { sender: "System", message: "System" },
+      { sender: "carol", message: "System" }
+    ]);
+
+    const line = (text) => screen.getByText(text).closest(".chat-message");
+    expect(line("bob has connected.")).toHaveClass("system");
+    const [typedBySystem, typedByCarol] = screen.getAllByText("System", {
+      selector: ".chat-text"
+    });
+    expect(typedBySystem.closest(".chat-message")).toHaveClass("other");
+    expect(typedByCarol.closest(".chat-message")).toHaveClass("other");
+    expect(screen.getByAltText("System")).toBeInTheDocument();
+  });
+
   it("renders an object message and sender without throwing", () => {
     renderChat([{ sender: { a: 1 }, message: { a: 1 } }, { sender: "bob" }]);
 

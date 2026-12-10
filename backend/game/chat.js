@@ -13,3 +13,12 @@ export const boundedChatPipeline = (message) => ({
     -MAX_CHAT_MESSAGES
   ]
 });
+
+// A line the game itself writes. Only these carry `system: true`: a player's message never does,
+// whatever the player is called, so clients tell the two apart by the flag alone.
+export const systemLine = (message, timestamp = new Date()) => ({
+  sender: "System",
+  system: true,
+  message,
+  timestamp
+});

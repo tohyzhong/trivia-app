@@ -26,7 +26,11 @@ import { requireVerified } from "./authMiddleware.js";
 import { listPublicLobbies } from "../game/publicLobbies.js";
 import { NOT_SOLO, formatOf, modeOf } from "../game/rules.js";
 import { addRoundRoutes } from "./round.js";
-import { boundedChatPipeline, boundedChatPush } from "../game/chat.js";
+import {
+  boundedChatPipeline,
+  boundedChatPush,
+  systemLine
+} from "../game/chat.js";
 
 const router = express.Router();
 addRoundRoutes(router);
@@ -180,13 +184,7 @@ router.post("/create", createGuards, async (req, res) => {
         answerRevealed: false,
         lastUpdate: new Date()
       },
-      chatMessages: [
-        {
-          sender: "System",
-          message: `${username} has created the lobby.`,
-          timestamp: new Date()
-        }
-      ],
+      chatMessages: [systemLine(`${username} has created the lobby.`)],
       lastActivity: new Date()
     };
 
@@ -427,11 +425,9 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
       });
     }
 
-    const chatMsg = {
-      sender: "System",
-      message: `${hostUsername} has approved the join request of ${usernameToApprove}.`,
-      timestamp: new Date()
-    };
+    const chatMsg = systemLine(
+      `${hostUsername} has approved the join request of ${usernameToApprove}.`
+    );
 
     // Only a lobby that has not started takes a player, and it takes at most MAX_PLAYERS.
     const updatedLobby = await writeLobby(
@@ -495,11 +491,9 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
         .status(403)
         .json({ message: "You are not allowed to kick yourself." });
 
-    const chatMsg = {
-      sender: "System",
-      message: `${hostUsername} has ${isRejection ? "rejected" : "kicked"} ${usernameToKick} from the lobby.`,
-      timestamp: new Date()
-    };
+    const chatMsg = systemLine(
+      `${hostUsername} has ${isRejection ? "rejected" : "kicked"} ${usernameToKick} from the lobby.`
+    );
 
     // Try to remove from either players or joinRequests, while the lobby is waiting: a started
     // match keeps every player's results.
@@ -563,11 +557,7 @@ const playerCount = { $size: { $objectToArray: "$players" } };
 // stay and the player is marked absent; in a waiting lobby the player's state goes too. A
 // concurrent leave moves the count between the two writes, so the pair is tried twice.
 async function removePlayer(lobbyId, username) {
-  const message = {
-    sender: "System",
-    message: `${username} has left.`,
-    timestamp: new Date()
-  };
+  const message = systemLine(`${username} has left.`);
   const stateKey = `gameState.playerStates.${username}`;
   const others = {
     $filter: {
@@ -762,11 +752,9 @@ export async function saveSettings(req, res) {
     const { gameSettings } = req.body;
     const { username } = req.user;
 
-    const newChatMessage = {
-      sender: "System",
-      message: `${username} has updated the game settings.`,
-      timestamp: new Date()
-    };
+    const newChatMessage = systemLine(
+      `${username} has updated the game settings.`
+    );
 
     // One $set per field, so a settings update can never replace the whole object.
     const fields = Object.fromEntries(
@@ -1098,11 +1086,9 @@ async function announcePowerup(lobbyId, username, powerupName) {
     {
       $set: { lastActivity: timeNow },
       $push: {
-        chatMessages: boundedChatPush({
-          sender: "System",
-          message: `${username} used ${powerupName}.`,
-          timestamp: timeNow
-        })
+        chatMessages: boundedChatPush(
+          systemLine(`${username} used ${powerupName}.`, timeNow)
+        )
       }
     }
   );
