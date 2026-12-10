@@ -207,6 +207,17 @@ export const schemas = {
   profileSearch: z.strictObject({ query: z.string().max(32).optional() }),
   friendsList: z.strictObject({ mutual: z.boolean(), incoming: z.boolean() }),
   friendTarget: z.strictObject({ friendUsername: existingUsername }),
+  // Query values arrive as text; the route reads them with Number() once they pass.
+  publicLobbies: z.strictObject({
+    page: z
+      .string()
+      .regex(/^[1-9]\d{0,5}$/)
+      .optional(),
+    limit: z
+      .string()
+      .regex(/^([1-9]\d?|100)$/)
+      .optional()
+  }),
   register: z.strictObject({
     email: email("Please provide a valid email address."),
     username: z

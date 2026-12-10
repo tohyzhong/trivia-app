@@ -17,6 +17,7 @@ import { settleMatch } from "../game/settlement.js";
 import { advanceRefusal } from "../game/advanceGuard.js";
 import { ANSWER_GRACE_SECONDS, answerScore } from "../game/scoring.js";
 import { requireVerified } from "./authMiddleware.js";
+import { listPublicLobbies } from "../game/publicLobbies.js";
 
 const router = express.Router();
 
@@ -47,6 +48,7 @@ const createGuards = [
   validate({ body: schemas.classicLobbyCreate })
 ];
 const kickGuards = [validate({ body: schemas.kick })];
+const publicListGuards = [validate({ query: schemas.publicLobbies })];
 const approveGuards = [validate({ body: schemas.approve })];
 const sessionPlayerGuards = [validate({ body: schemas.sessionPlayer })];
 const powerupGuards = [validate({ body: schemas.powerup })];
@@ -426,15 +428,9 @@ router.post("/disconnect/:lobbyId", sessionPlayerGuards, async (req, res) => {
   }
 });
 
-router.get("/public", async (req, res) => {
+router.get("/public", publicListGuards, async (req, res) => {
   try {
-    const publicLobbies = await Lobby.find({
-      status: "waiting",
-      "gameSettings.publicVisible": true,
-      gameType: { $not: /solo/i }
-    }).select("lobbyId host players gameType gameSettings");
-
-    res.status(200).json({ lobbies: publicLobbies });
+    res.status(200).json({ lobbies: await listPublicLobbies(req.query) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Error fetching lobbies." });

@@ -15,6 +15,7 @@ import { useDispatch } from "react-redux";
 import { setError } from "../../redux/errorSlice";
 import { motion } from "framer-motion";
 import CurrencyBar from "./subcomponents/CurrencyBar";
+import { api } from "../../utils/api";
 
 interface LobbyRow {
   lobbyId: string;
@@ -35,35 +36,33 @@ const LobbyBrowser: React.FC = () => {
   const [isSoundPopupOpen, setIsSoundPopupOpen] = useState<boolean>(false);
 
   const [rowData, setRowData] = useState<LobbyRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
+    "loading"
+  );
   const gridRef = useRef<AgGridReact>(null);
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
+  const [refreshes, setRefreshes] = useState(0);
+
   useEffect(() => {
     const fetchLobbies = async () => {
       try {
-        const res = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/lobby/public`,
-          {
-            credentials: "include"
-          }
-        );
-        const data = await res.json();
+        const data = await api<{ lobbies: LobbyRow[] }>("/api/lobby/public", {
+          fallback: "Failed to fetch lobbies."
+        });
 
-        if (!res.ok)
-          throw new Error(data.message || "Failed to fetch lobbies.");
-
-        setRowData(data.lobbies);
-        setLoading(false);
+        setRowData(data.lobbies ?? []);
+        setStatus("ready");
       } catch (err) {
+        setRowData([]);
+        setStatus("failed");
         dispatch(setError({ errorMessage: err.message, success: false }));
-        setLoading(false);
       }
     };
 
     fetchLobbies();
-  }, []);
+  }, [refreshes]);
 
   const columnDefs: ColDef<LobbyRow>[] = [
     {
@@ -171,7 +170,24 @@ const LobbyBrowser: React.FC = () => {
         </>
 
         <h1>Multiplayer Lobby Browser</h1>
-        {!loading && rowData && rowData.length >= 1 ? (
+        <button
+          className="lobby-refresh-button"
+          disabled={status === "loading"}
+          onClick={() => {
+            playClickSound();
+            setStatus("loading");
+            setRefreshes((count) => count + 1);
+          }}
+        >
+          Refresh
+        </button>
+        {status === "loading" && (
+          <h3 style={{ color: "White" }}>Loading lobbies...</h3>
+        )}
+        {status === "failed" && (
+          <h3 style={{ color: "White" }}>Could not load lobbies</h3>
+        )}
+        {status === "ready" && rowData.length >= 1 && (
           <div className="ag-theme-alpine">
             <AgGridReact
               ref={gridRef}
@@ -183,7 +199,8 @@ const LobbyBrowser: React.FC = () => {
               domLayout="autoHeight"
             />
           </div>
-        ) : (
+        )}
+        {status === "ready" && rowData.length === 0 && (
           <h3 style={{ color: "White" }}>No Lobbies Found</h3>
         )}
       </div>
