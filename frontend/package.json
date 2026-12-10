@@ -12,7 +12,6 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
-    "start": "node server.js",
     "typecheck": "tsc --noEmit -p .",
     "lint:fix": "eslint . --fix"
   },
@@ -20,10 +19,7 @@
     "@reduxjs/toolkit": "^2.8.2",
     "ag-grid-community": "^33.3.0",
     "ag-grid-react": "^33.3.0",
-    "dotenv": "^16.5.0",
-    "express": "^4.22.3",
     "framer-motion": "^12.23.0",
-    "motion": "^12.17.3",
     "obscenity": "^0.4.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
