@@ -177,7 +177,7 @@ describe("reserved usernames", () => {
       const res = await request.post("/api/auth/register").send({
         email: "new@example.test",
         username,
-        password: "Testpass1"
+        password: "Testpass1234"
       });
       expect(res.status).toBe(400);
       expect(await User.countDocuments({ username })).toBe(0);
@@ -192,7 +192,7 @@ describe("email grammar", () => {
       const res = await request.post("/api/auth/register").send({
         email,
         username: "newplayer",
-        password: "Testpass1"
+        password: "Testpass1234"
       });
       expect(res.status).toBe(201);
     }
@@ -212,13 +212,13 @@ describe("email grammar", () => {
 });
 
 describe("email domain", () => {
-  it.each(["a@b", "user@localhost", "user@.com", "user@example."])(
+  it.each(["a@b", "a.b@c", "user@localhost", "user@.com", "user@example."])(
     "refuses %s at signup",
     async (email) => {
       const res = await request.post("/api/auth/register").send({
         email,
         username: "newplayer",
-        password: "Testpass1"
+        password: "Testpass1234"
       });
       expect(res.status).toBe(400);
       expect(await User.countDocuments({ username: "newplayer" })).toBe(0);

@@ -15,11 +15,11 @@ import {
   LINK_USED,
   passwordTail,
   replaceEmail,
-  replacePassword,
   signLink,
   verifyLink
 } from "../utils/links.js";
-import { serverError } from "../utils/http.js";
+import { replacePassword } from "../utils/password.js";
+import { isDuplicateKey, serverError } from "../utils/http.js";
 import { closeUserSockets } from "../utils/revoke.js";
 import {
   clearSession,
@@ -251,7 +251,7 @@ router.post("/verify-action", verifyActionGuard, async (req, res) => {
     }
   } catch (err) {
     // The unique index on email settles two accounts racing for one address.
-    if (err.code === 11000)
+    if (isDuplicateKey(err))
       return res.status(400).json({ error: "Email is already in use" });
     return serverError(res, err);
   }

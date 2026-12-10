@@ -15,11 +15,14 @@ import questionRoutes from "./routes/question.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
 import authenticate from "./routes/authMiddleware.js";
+import Profile from "./models/Profile.js";
+import User from "./models/User.js";
 import {
   defaultBody,
   errorHandler,
   mailRefusalScope,
   requestId,
+  requestLogLine,
   trustProxyHops
 } from "./utils/http.js";
 import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
@@ -80,6 +83,16 @@ app.use(mailRefusalScope);
 
 let isConnected = false;
 
+// The case-insensitive unique indexes are built at startup; a build that fails (for example on an
+// existing duplicate) is logged by name, without the offending value, and the server keeps running.
+export const buildIdentityIndexes = async () => {
+  try {
+    await Promise.all([User.init(), Profile.init()]);
+  } catch (err) {
+    console.error(`Index build failed: ${err.codeName ?? err.name}`);
+  }
+};
+
 export const connectMongo = async () => {
   if (isConnected) {
     console.log("MongoDB already connected");
@@ -92,13 +105,14 @@ export const connectMongo = async () => {
     );
     isConnected = true;
     console.info("MongoDB connected");
+    await buildIdentityIndexes();
   } catch (err) {
     console.error("MongoDB connection error:", err);
     process.exit(1);
   }
 };
 
-app.use(morgan(":method :url :status :response-time ms"));
+app.use(morgan(requestLogLine));
 
 // Every router, by mount path. Anything mounted here is protected unless listed in PUBLIC_ENDPOINTS.
 export const apiRouters = {

@@ -134,38 +134,6 @@ describe("Settings", () => {
         "Your new password cannot be the same as your last 3 passwords."
       );
     });
-
-    it.each([
-      [
-        "shorter than 8 characters",
-        "Abc123",
-        "Password must be at least 8 characters long."
-      ],
-      [
-        "missing uppercase",
-        "lowercase123",
-        "Password must contain at least one uppercase letter."
-      ],
-      [
-        "missing lowercase",
-        "UPPERCASE123",
-        "Password must contain at least one lowercase letter."
-      ],
-      [
-        "missing number",
-        "NoNumbersHere",
-        "Password must contain at least one number."
-      ]
-    ])("should reject password %s", async (_rule, newPassword, message) => {
-      const token = await emailedChangePasswordToken();
-
-      const res = await request
-        .post("/api/settings/verify-action")
-        .send({ token, action: "change-password", newPassword });
-
-      expect(res.status).toBe(400);
-      expect(res.body.errors[0].msg).toBe(message);
-    });
   });
 
   describe("Acting for another username", () => {

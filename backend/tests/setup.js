@@ -14,6 +14,15 @@ vi.mock("../socket.js", () => ({
   getSocketIO: () => socketFake.live ?? socketFake.io
 }));
 
+const BREACH_RANGE_URL = "https://api.pwnedpasswords.com/range/";
+// A padded range answer in the service's own shape: SUFFIX:COUNT rows, padding rows with a count of 0.
+const NOT_BREACHED_RANGE = [
+  "0018A45C4D1DEF81644B54AB7F969B88D65:1",
+  "00D4F6E8FA6EECAD2A3AA415EEC418D38EC:2",
+  "011053FD0102E94D6AE2F8B83D76FAF94F6:0",
+  "012A7CA357541F0AC487871FEEC1891C49C:0"
+].join("\r\n");
+
 let replSet;
 
 beforeAll(async () => {
@@ -28,6 +37,12 @@ beforeAll(async () => {
 // Every test starts from the fixture users only, empty fakes and fresh rate-limit counters.
 beforeEach(async () => {
   stopClock();
+  // Only the breached-password lookup may call out, and it answers "not breached" unless a test stubs its own answer.
+  vi.stubGlobal("fetch", async (url) => {
+    if (!String(url).startsWith(BREACH_RANGE_URL))
+      throw new Error(`unexpected fetch of ${url}`);
+    return new Response(NOT_BREACHED_RANGE);
+  });
   resetLimits();
   mail.reset();
   socketFake.reset();

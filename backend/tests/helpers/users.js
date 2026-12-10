@@ -6,7 +6,7 @@ import User from "../../models/User.js";
 import { clearCategoryCache } from "../../utils/categories.js";
 import { sessionCookieName, signSession } from "../../utils/session.js";
 
-export const DEFAULT_PASSWORD = "Password1";
+export const DEFAULT_PASSWORD = "Password1234";
 // Cost 4 is bcryptjs' minimum: login still verifies the hash, the suite just stays fast.
 const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 4);
 

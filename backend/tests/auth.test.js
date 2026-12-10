@@ -55,7 +55,7 @@ describe("Authentication: Registration", () => {
     const res = await request.post("/api/auth/register").send({
       email: EMAIL,
       username: "anotheruser",
-      password: "Testpass1"
+      password: "Testpass1234"
     });
     expect(res.status).toBe(400);
   });
@@ -65,7 +65,7 @@ describe("Authentication: Registration", () => {
     const res = await request.post("/api/auth/register").send({
       email: "test@gmail.com",
       username: "duplicateuser",
-      password: "Testpass1"
+      password: "Testpass1234"
     });
     expect(res.status).toBe(400);
   });
@@ -74,25 +74,7 @@ describe("Authentication: Registration", () => {
     const res = await request.post("/api/auth/register").send({
       email: EMAIL,
       username: "shortuser",
-      password: "Tes1"
-    });
-    expect(res.status).toBe(400);
-  });
-
-  it("fails if password has no uppercase", async () => {
-    const res = await request.post("/api/auth/register").send({
-      email: EMAIL,
-      username: "noupperuser",
-      password: "testpass1"
-    });
-    expect(res.status).toBe(400);
-  });
-
-  it("fails if password has no number", async () => {
-    const res = await request.post("/api/auth/register").send({
-      email: EMAIL,
-      username: "nonumberuser",
-      password: "Testpass"
+      password: "Testpass123"
     });
     expect(res.status).toBe(400);
   });
@@ -101,14 +83,14 @@ describe("Authentication: Registration", () => {
     const res = await request.post("/api/auth/register").send({
       email: EMAIL,
       username: "a",
-      password: "Testpass1"
+      password: "Testpass1234"
     });
     expect(res.status).toBe(400);
 
     const res2 = await request.post("/api/auth/register").send({
       email: EMAIL,
       username: "abcdefghijklmnopqrstuvwxyz",
-      password: "Testpass1"
+      password: "Testpass1234"
     });
     expect(res2.status).toBe(400);
   });
@@ -139,22 +121,23 @@ describe("Authentication: Login/Logout", () => {
     expect(session.body.username).toBe(username);
   });
 
-  it("fails login with wrong password", async () => {
-    const { username } = await createUser({ username: "testuser" });
-    const res = await request.post("/api/auth/login").send({
+  it("answers an unknown user and a wrong password with the same status and body", async () => {
+    const { username, password } = await createUser({ username: "testuser" });
+    const wrongPassword = await request.post("/api/auth/login").send({
       username,
       password: "Wrongpass1"
     });
-    expect(res.status).toBe(401);
-  });
-
-  it("fails login with wrong username", async () => {
-    const { password } = await createUser({ username: "testuser" });
-    const res = await request.post("/api/auth/login").send({
+    const unknownUser = await request.post("/api/auth/login").send({
       username: "notexist",
       password
     });
-    expect(res.status).toBe(401);
+    expect(wrongPassword.status).toBe(401);
+    expect(wrongPassword.body).toEqual({
+      error: "Invalid username or password"
+    });
+    expect(unknownUser.status).toBe(wrongPassword.status);
+    expect(unknownUser.body).toEqual(wrongPassword.body);
+    expect(unknownUser.headers["set-cookie"]).toBeUndefined();
   });
 
   it.each([
@@ -193,21 +176,40 @@ describe("Authentication: Password Reset", () => {
     expect(tokenFromMail(mail.to(EMAIL)[0])).toBeTruthy();
   });
 
-  it("fails forgot password for nonexistent email", async () => {
-    const res = await request.post("/api/auth/forgotpassword").send({
+  it("answers an unknown email like a known one and sends nothing", async () => {
+    await createUser({ email: EMAIL });
+    const known = await request.post("/api/auth/forgotpassword").send({
+      email: EMAIL
+    });
+    const unknown = await request.post("/api/auth/forgotpassword").send({
       email: "random@gmail.com"
     });
-    expect(res.status).toBe(404);
+    expect(unknown.status).toBe(200);
+    expect(unknown.body).toEqual(known.body);
+    expect(mail.to("random@gmail.com")).toHaveLength(0);
   });
 
-  it("reports an error and sends nothing when the reset email cannot be delivered", async () => {
+  it("finds an account whose stored address differs from the request only in letter case", async () => {
+    await createUser({ email: EMAIL });
+    await User.collection.updateOne(
+      { email: EMAIL },
+      { $set: { email: "TheRizzQuiz@Gmail.com" } }
+    );
+    const res = await request.post("/api/auth/forgotpassword").send({
+      email: ` ${EMAIL.toUpperCase()} `
+    });
+    expect(res.status).toBe(200);
+    expect(mail.to("TheRizzQuiz@Gmail.com")).toHaveLength(1);
+  });
+
+  it("answers 200 and sends nothing when the reset email cannot be delivered", async () => {
     await createUser({ email: EMAIL });
     mail.rejectNext();
     const res = await request.post("/api/auth/forgotpassword").send({
       email: EMAIL
     });
-    expect(res.status).toBe(500);
-    expect(res.body).toEqual({ error: "Server error" });
+    expect(res.status).toBe(200);
+    expect(mail.to(EMAIL)).toHaveLength(0);
   });
 
   it("fails /verifyreset with invalid token", async () => {
@@ -232,30 +234,16 @@ describe("Authentication: Password Reset", () => {
     });
     expect(res.status).toBe(400);
 
-    // no uppercase
-    res = await request.post("/api/auth/resetpassword").send({
-      token,
-      password: "newpass1"
-    });
-    expect(res.status).toBe(400);
-
-    // no number
-    res = await request.post("/api/auth/resetpassword").send({
-      token,
-      password: "Newpass"
-    });
-    expect(res.status).toBe(400);
-
     // valid reset
     res = await request.post("/api/auth/resetpassword").send({
       token,
-      password: "Newpass1"
+      password: "Newpass12345"
     });
     expect(res.status).toBe(200);
 
     const login = await request
       .post("/api/auth/login")
-      .send({ username, password: "Newpass1" });
+      .send({ username, password: "Newpass12345" });
     expect(login.status).toBe(200);
   });
 });
@@ -272,12 +260,26 @@ describe("Authentication: Email Verification", () => {
     expect(tokenFromMail(mail.to(EMAIL)[0])).toBeTruthy();
   });
 
-  it("fails to send verification email with invalid username", async () => {
-    const res = await request
-      .post("/api/auth/send-verification-email")
-      .send({ username: "nouser" });
-    expect(res.status).toBe(500);
-    expect(res.body.error).toBe("Server error");
+  it("answers an unknown, a verified and an unverified user alike, and mails only the unverified one", async () => {
+    await createUser({ username: "unverified", email: EMAIL, verified: false });
+    await createUser({
+      username: "verified",
+      email: "verified@example.test",
+      verified: true
+    });
+    const ask = (username) =>
+      request.post("/api/auth/send-verification-email").send({ username });
+
+    const unverified = await ask("unverified");
+    const verified = await ask("verified");
+    const unknown = await ask("nouser");
+
+    expect(unverified.status).toBe(200);
+    expect(verified.status).toBe(200);
+    expect(unknown.status).toBe(200);
+    expect(verified.body).toEqual(unverified.body);
+    expect(unknown.body).toEqual(unverified.body);
+    expect(mail.sent.map((message) => message.to)).toEqual([EMAIL]);
   });
 
   it("verifies email with valid token", async () => {

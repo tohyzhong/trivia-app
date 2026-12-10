@@ -55,7 +55,8 @@ describe("login limits", () => {
     expect(statuses[20]).toBe(429);
     const blocked = await wrongLogin("nobody-else");
     expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
-  });
+    // Twenty unknown users each cost one full-cost password check.
+  }, 30_000);
 
   it("stops 300 wrong passwords long before the end", async () => {
     const statuses = [];
@@ -360,7 +361,8 @@ describe("login budget by username", () => {
     expect(statuses.every((status) => status === 200)).toBe(true);
     for (let i = 0; i < 10; i++) await login("Wrong-Pass-1");
     expect((await login("Wrong-Pass-1")).status).toBe(429);
-  });
+    // Twelve logins check a hash of the production cost.
+  }, 30_000);
 });
 
 describe("webhook exemption", () => {

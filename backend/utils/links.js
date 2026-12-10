@@ -1,13 +1,18 @@
 import { hkdfSync } from "node:crypto";
-import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
-import { closeUserSockets } from "./revoke.js";
 import { ISSUER, signingSecret } from "./session.js";
 
+const PURPOSES = [
+  "reset",
+  "verify",
+  "change-email",
+  "change-password",
+  "delete-account",
+  "mfa-enrol"
+];
 /** Characters of the stored password hash a password link carries; a changed password changes them. */
 const HASH_TAIL = 12;
-const KEPT_PASSWORDS = 3;
 
 export const LINK_USED = {
   status: 400,
@@ -15,7 +20,8 @@ export const LINK_USED = {
 };
 
 // Derived from the session signing key when LINK_SECRET is unset, so a key rotation drops the links
-// still in flight. Environment is read per use: dotenv runs after this module is imported.
+// still in flight. Environment is read per use: dotenv runs after this module is imported (scripts
+// and tests enter without `bootCheck.js`).
 const linkKey = () =>
   process.env.LINK_SECRET ||
   Buffer.from(hkdfSync("sha256", signingSecret(), "", "rizzquiz-link", 32));
@@ -28,6 +34,8 @@ export const passwordTail = (user) => user.password.slice(-HASH_TAIL);
  * account state it acts on, so it stops working once that state changes.
  */
 export function signLink(purpose, claims, ttl) {
+  if (!PURPOSES.includes(purpose))
+    throw new Error(`Unknown purpose ${purpose}`);
   return jwt.sign(claims, linkKey(), {
     algorithm: "HS256",
     expiresIn: ttl,
@@ -47,51 +55,32 @@ export function verifyLink(token, purpose) {
   return claims;
 }
 
-/** The user a reset or change-password link was issued for, or null once their password or email changed. */
-export async function userOfPasswordLink(claims) {
-  const user = await User.findById(claims.sub);
+/**
+ * A signed link bound to the user's password and address (reset, change-password, change-email,
+ * mfa-enrol): it stops working once either changes, which `userOfPasswordLink` checks. `extra` adds
+ * claims the link acts on.
+ */
+export const signBoundLink = (purpose, user, ttl, extra) =>
+  signLink(
+    purpose,
+    {
+      sub: String(user._id),
+      ph: passwordTail(user),
+      email: user.email,
+      ...extra
+    },
+    ttl
+  );
+
+/**
+ * The user a password-bound link was issued for, or null once their password or email changed.
+ * `select` adds fields a query leaves out by default (`+mfa`).
+ */
+export async function userOfPasswordLink(claims, select) {
+  const user = await User.findById(claims.sub, select);
   return user && passwordTail(user) === claims.ph && user.email === claims.email
     ? user
     : null;
-}
-
-/**
- * Sets the password of the user a password link is bound to. The write only applies to the exact
- * hash and email the link was checked against, so of two parallel uses one wins. Returns `{ status, body }`
- * for the failure to send, or null once the password is changed and every session signed out.
- */
-export async function replacePassword(claims, newPassword) {
-  const user = await userOfPasswordLink(claims);
-  if (!user) return LINK_USED;
-
-  for (const previous of user.previousPasswords) {
-    if (await bcrypt.compare(newPassword, previous))
-      return {
-        status: 400,
-        body: {
-          errors: [
-            {
-              msg: `Your new password cannot be the same as your last ${KEPT_PASSWORDS} passwords.`
-            }
-          ]
-        }
-      };
-  }
-
-  const hashed = await bcrypt.hash(newPassword, 10);
-  const changed = await User.findOneAndUpdate(
-    { _id: user._id, email: user.email, password: user.password },
-    {
-      $set: { password: hashed },
-      $push: {
-        previousPasswords: { $each: [hashed], $slice: -KEPT_PASSWORDS }
-      },
-      $inc: { tokenVersion: 1 }
-    }
-  );
-  if (!changed) return LINK_USED;
-  closeUserSockets(user.username);
-  return null;
 }
 
 /**

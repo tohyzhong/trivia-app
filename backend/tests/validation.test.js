@@ -184,7 +184,7 @@ describe("signup", () => {
     request.post("/api/auth/register").send({
       email: "new@example.test",
       username: "newplayer",
-      password: "Testpass1",
+      password: "Testpass1234",
       ...body
     });
 
@@ -207,14 +207,12 @@ describe("signup", () => {
     expect(res.status).toBe(400);
     expect(res.body.errors.map((e) => e.msg)).toEqual([
       "Username must be between 5 to 16 characters long",
-      "Password must be at least 8 characters long.",
-      "Password must contain at least one uppercase letter.",
-      "Password must contain at least one number."
+      "Password must be at least 12 characters long."
     ]);
   });
 
   it("rejects a password sent as a list", async () => {
-    const res = await register({ password: ["Testpass1"] });
+    const res = await register({ password: ["Testpass1234"] });
     expect(res.status).toBe(400);
   });
 
@@ -257,13 +255,13 @@ describe("settings and contact forms", () => {
     expect(mail.sent).toHaveLength(0);
   });
 
-  it("rejects a weak reset password", async () => {
+  it("rejects a short reset password", async () => {
     const res = await request
       .post("/api/auth/resetpassword")
       .send({ token: "t", password: "weak" });
     expect(res.status).toBe(400);
     expect(res.body.errors[0].msg).toBe(
-      "Password must be at least 8 characters long."
+      "Password must be at least 12 characters long."
     );
   });
 });

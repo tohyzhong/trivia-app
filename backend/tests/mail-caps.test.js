@@ -104,7 +104,7 @@ describe("mail from open routes", () => {
     expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
   });
 
-  it("answers 429 to a reset request whose recipient cap was used up by other routes", async () => {
+  it("answers a reset request 200 and sends nothing when the recipient cap was used up by other routes", async () => {
     const victim = await createUser();
     await exhaust(victim.email);
 
@@ -113,8 +113,8 @@ describe("mail from open routes", () => {
       .set("X-Forwarded-For", "10.9.5.1")
       .send({ email: victim.email });
 
-    expect(res.status).toBe(429);
-    expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
+    expect(res.status).toBe(200);
+    expect(mail.to(victim.email)).toHaveLength(0);
   });
 });
 

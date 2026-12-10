@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { signingKeys } from "../config.js";
 import User from "../models/User.js";
 
 export const ISSUER = "rizzquiz";
@@ -30,16 +31,10 @@ export const sessionCookieName = () =>
   isProduction() ? "__Host-token" : "token";
 
 // Newest key first; older keys stay valid so a rotation does not sign everyone out.
-const secrets = () => {
-  const listed = (process.env.JWT_SECRETS ?? "")
-    .split(",")
-    .map((key) => key.trim())
-    .filter(Boolean);
-  return listed.length > 0 ? listed : [process.env.JWT_SECRET];
-};
+export const signingSecrets = () => signingKeys(process.env);
 
 /** The key new tokens are signed with: the newest of the list. */
-export const signingSecret = () => secrets()[0];
+export const signingSecret = () => signingSecrets()[0];
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
@@ -76,7 +71,7 @@ export function clearSession(res) {
 
 /** The claims of a token signed with any listed key, or null. */
 function verifyToken(token) {
-  for (const secret of secrets()) {
+  for (const secret of signingSecrets()) {
     try {
       return jwt.verify(token, secret, {
         algorithms: ["HS256"],

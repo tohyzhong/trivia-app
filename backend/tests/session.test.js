@@ -3,7 +3,12 @@ import User from "../models/User.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
-import { createUser, fixtures, loginAs } from "./helpers/users.js";
+import {
+  DEFAULT_PASSWORD,
+  createUser,
+  fixtures,
+  loginAs
+} from "./helpers/users.js";
 
 const whoAmI = (cookie) =>
   request.get("/api/auth/verify-token").set("Cookie", cookie);
@@ -38,14 +43,14 @@ describe("a session ends with the password or the account", () => {
     const change = await request.post("/api/settings/verify-action").send({
       token: mailedToken(user.email),
       action: "change-password",
-      newPassword: "Newpass123"
+      newPassword: "Newpass12345"
     });
     expect(change.status).toBe(200);
 
     expect((await whoAmI(user.cookie)).status).toBe(401);
     const fresh = await loginAs(request, {
       username: user.username,
-      password: "Newpass123"
+      password: "Newpass12345"
     });
     expect((await whoAmI(fresh)).status).toBe(200);
   });
@@ -55,7 +60,7 @@ describe("a session ends with the password or the account", () => {
     await request.post("/api/auth/forgotpassword").send({ email: user.email });
     const reset = await request
       .post("/api/auth/resetpassword")
-      .send({ token: mailedToken(user.email), password: "Newpass123" });
+      .send({ token: mailedToken(user.email), password: "Newpass12345" });
     expect(reset.status).toBe(200);
 
     expect((await whoAmI(user.cookie)).status).toBe(401);
@@ -74,7 +79,7 @@ describe("a session ends with the password or the account", () => {
     const signup = await request.post("/api/auth/register").send({
       email: "victim@example.test",
       username: "reused1",
-      password: "Victimpass1"
+      password: DEFAULT_PASSWORD
     });
     expect(signup.status).toBe(201);
     mail.reset();
@@ -168,7 +173,7 @@ describe("accounts stored before the session fields existed", () => {
       .send({ email: legacy.email });
     await request
       .post("/api/auth/resetpassword")
-      .send({ token: mailedToken(legacy.email), password: "Newpass123" });
+      .send({ token: mailedToken(legacy.email), password: "Newpass12345" });
 
     expect((await whoAmI(cookie)).status).toBe(401);
   });
