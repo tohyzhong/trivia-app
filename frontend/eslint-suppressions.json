@@ -4,11 +4,6 @@
       "count": 2
     }
   },
-  "src/components/authentication/subcomponents/LoginPage.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/authentication/subcomponents/PasswordReset.tsx": {
     "max-lines-per-function": {
       "count": 1
