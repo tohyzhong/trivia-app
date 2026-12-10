@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - "/"
+      - "/frontend"
+      - "/backend"
+    schedule:
+      interval: weekly
+    ignore:
+      # Vitest stays on 3.2.4: the coverage runner pins it exactly.
+      - dependency-name: "vitest"
+      - dependency-name: "@vitest/*"
+      # typescript-eslint supports TypeScript only below 6.1.
+      - dependency-name: "typescript"
+        versions: [">=6.1"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
