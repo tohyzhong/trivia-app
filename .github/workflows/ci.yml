@@ -26,8 +26,10 @@ jobs:
       - run: npm run format:check
       - run: npm run test:scripts
       # Only the base commit is needed: the check reads the ratchet files from it with git show.
+      # It runs where a branch lands on main: inside a stack, one pull request may grow a file
+      # that a later one shrinks again.
       - name: Ratchet files must not grow
-        if: github.event_name == 'pull_request'
+        if: github.base_ref == 'main'
         run: |
           git fetch --depth=1 origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
           node scripts/ratchet-check.mjs
@@ -56,4 +58,11 @@ jobs:
       - run: ${{ matrix.install }}
       - run: npm run typecheck
       - run: npm run lint
+      # The coverage thresholds are a landing check, like the ratchet step of the format job: only
+      # what lands on main must meet them. A pull request into another branch runs every test and
+      # reports coverage. Inside a stack a pull request can lower a global percentage while it adds
+      # tests, because a branch counts only in code that ran.
       - run: npm run test:coverage
+        if: github.event_name == 'push' || github.base_ref == 'main'
+      - run: npx vitest run --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
