@@ -80,4 +80,13 @@ describe("refusals that are not about the session", () => {
 
     expect(res.status).toBe(403);
   });
+
+  it("answers 409 when advancing before the round may end", async () => {
+    const lobby = await createLobby({ members: 2 });
+    await lobby.start();
+
+    const res = await lobby.advance(lobby.host);
+
+    expect(res.status).toBe(409);
+  });
 });

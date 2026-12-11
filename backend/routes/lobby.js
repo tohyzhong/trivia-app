@@ -13,6 +13,8 @@ import User from "../models/User.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import { POWERUP_FIELDS, schemas, validate } from "../utils/validate.js";
 import { ownSelection, publicGameState } from "../game/publicState.js";
+import { settleMatch } from "../game/settlement.js";
+import { advanceRefusal } from "../game/advanceGuard.js";
 import { ANSWER_GRACE_SECONDS, answerScore } from "../game/scoring.js";
 
 const router = express.Router();
@@ -425,6 +427,17 @@ router.get("/public", async (req, res) => {
   }
 });
 
+// A join write that matched nothing: a player already in the lobby, or a running match, is the
+// cause worth naming.
+async function refuseWrite(res, lobbyId, status, message, member) {
+  if (member && (await Lobby.exists({ lobbyId, [member]: { $exists: true } })))
+    return res.status(200).json({ message: "Already in lobby." });
+  const running = await Lobby.exists({ lobbyId, status: { $ne: "waiting" } });
+  return running
+    ? res.status(409).json({ message: "The match has already started." })
+    : res.status(status).json({ message });
+}
+
 router.post("/requestjoin/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
@@ -459,8 +472,10 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
       return res.status(404).json({ message: "Player not found or banned." });
     }
 
+    const member = `players.${username}`;
+    const open = { lobbyId, status: "waiting", gameType: { $not: /solo/i } };
     const lobby = await Lobby.collection.findOneAndUpdate(
-      { lobbyId, gameType: { $not: /solo/i } },
+      { ...open, [member]: { $exists: false } },
       {
         $set: {
           [`joinRequests.${username}`]: {
@@ -475,11 +490,7 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
     );
 
     if (!lobby) {
-      return res.status(404).json({ message: "No valid lobby found." });
-    }
-
-    if (lobby.players?.[username]) {
-      return res.status(200).json({ message: "Already in lobby." });
+      return refuseWrite(res, lobbyId, 404, "No valid lobby found.", member);
     }
 
     const io = getSocketIO();
@@ -526,6 +537,7 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
       {
         lobbyId,
         host: hostUsername,
+        status: "waiting",
         [`joinRequests.${usernameToApprove}`]: { $exists: true }
       },
       [
@@ -564,9 +576,7 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
     );
 
     if (!updatedLobby) {
-      return res
-        .status(403)
-        .json({ message: "Unauthorized or invalid request." });
+      return refuseWrite(res, lobbyId, 403, "Unauthorized or invalid request.");
     }
 
     const io = getSocketIO();
@@ -1039,23 +1049,41 @@ router.get("/startlobby/:lobbyId", async (req, res) => {
       answers: {},
       answerSeq: 0,
       answerRevealed: false,
-      lastUpdate: new Date()
+      lastUpdate: new Date(),
+      // Settlement pays this roster and keys the payout by the start, whoever is in the lobby at the end.
+      startedAt: new Date(),
+      roster: players
     };
 
     const gameState = { ...lobby.gameState, ...update };
 
-    await Lobby.collection.updateOne(
-      { lobbyId },
-      { $set: { gameState, status: "in-progress", lastActivity: new Date() } }
+    // The questions were drawn for these settings and this roster of a waiting lobby; anything else
+    // changed it since. The players are compared by count and membership, because a stored
+    // document only equals another with its fields in the same order.
+    const started = await Lobby.collection.findOneAndUpdate(
+      {
+        lobbyId,
+        status: "waiting",
+        gameSettings: lobby.gameSettings,
+        $expr: {
+          $eq: [{ $size: { $objectToArray: "$players" } }, players.length]
+        },
+        ...Object.fromEntries(
+          players.map((u) => [`players.${u}`, { $exists: true }])
+        )
+      },
+      { $set: { gameState, status: "in-progress", lastActivity: new Date() } },
+      { returnDocument: "after" }
     );
+    if (!started) {
+      return res.status(409).json({
+        message: "The lobby changed while it was starting. Try again."
+      });
+    }
 
     // Notify players in the lobby
     getSocketIO().to(lobbyId).emit("updateStatus", { status: "in-progress" });
-    emitState(
-      lobbyId,
-      { gameType: lobby.gameType, gameState },
-      { serverTimeNow: new Date() }
-    );
+    emitState(lobbyId, started, { serverTimeNow: new Date() });
 
     return res.status(200).json({ message: "Lobby started." });
   } catch (error) {
@@ -1692,45 +1720,34 @@ async function revealAnswer(req, res, attempt = 0) {
 
 router.get("/revealanswer/:lobbyId", (req, res) => revealAnswer(req, res));
 
-function initLeaderboardStats() {
-  return {
-    classic: {
-      solo: {},
-      coop: {},
-      versus: {},
-      overall: {}
-    },
-    knowledge: {
-      solo: {},
-      coop: {},
-      versus: {},
-      overall: {}
+// Tells each credited player's open sockets the new balance.
+function emitBalances(credited) {
+  const userSocketMap = getUserSocketMap();
+  for (const { username, currency } of credited) {
+    const socketIds = userSocketMap.get(username);
+    if (!Array.isArray(socketIds)) continue;
+    for (const socketId of socketIds) {
+      getSocketIO().to(socketId).emit("updateCurrency", currency);
     }
-  };
+  }
 }
 
 router.post("/advancelobby/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
 
-    const lobby = await Lobby.collection.findOne({ lobbyId });
+    // Only a member learns anything about the lobby, the "already advanced" answer included.
+    const lobby = await Lobby.collection.findOne({
+      lobbyId,
+      [`players.${req.user.username}`]: { $exists: true }
+    });
     if (!lobby) {
       return res.status(404).json({ message: "Lobby not found" });
     }
 
     const now = new Date();
-
-    // Confirm eligibility for advancing lobby
-    const timeLimit = lobby.gameSettings.timePerQuestion;
-    const lastUpdate = lobby.gameState.lastUpdate;
-    const timePassed = (now - new Date(lastUpdate).getTime()) / 1000;
-
-    const eligible = timePassed > timeLimit || lobby.gameState.answerRevealed;
-    if (!eligible) {
-      return res.status(401).json({
-        message: "Not allowed to advance lobby while question is ongoing"
-      });
-    }
+    const refusal = advanceRefusal(lobby, req.body?.round, now);
+    if (refusal) return res.status(refusal.status).json(refusal.body);
 
     const gameState = lobby.gameState;
     const playerStates = gameState.playerStates;
@@ -1793,21 +1810,8 @@ router.post("/advancelobby/:lobbyId", async (req, res) => {
     }
 
     if (gameState.currentQuestion + 1 > lobby.gameSettings.numQuestions) {
-      // Update player states when lobby ends
-      const usernamesToUpdate = Object.keys(playerStates);
-      const playerUpdates = await Profile.collection
-        .find(
-          { username: { $in: usernamesToUpdate } },
-          {
-            projection: {
-              username: 1,
-              matchHistory: 1,
-              leaderboardStats: 1,
-              currency: 1
-            }
-          }
-        )
-        .toArray();
+      // Everyone on the roster is paid exactly once, whoever is still in the lobby.
+      emitBalances(await settleMatch(lobby, now));
 
       // Reset player states
       const resetPlayerStates = {};
@@ -1825,237 +1829,6 @@ router.post("/advancelobby/:lobbyId", async (req, res) => {
         };
       }
 
-      let teamScore = 0;
-      let teamAnswerHistory = {};
-      if (gameState.team) {
-        teamScore = gameState.team.teamScore ?? 0;
-        teamAnswerHistory = gameState.team.teamAnswerHistory ?? {};
-      }
-
-      const playerScoreSummary = {};
-      usernamesToUpdate.forEach((username) => {
-        const answerHistory = playerStates[username]?.answerHistory || {};
-        const correct = Object.values(answerHistory).filter(
-          (v) => v === "correct"
-        ).length;
-        const score = playerStates[username]?.score || 0;
-        playerScoreSummary[username] = { correct, score };
-      });
-
-      const scores = Object.entries(playerScoreSummary)
-        .map(([username, { score }]) => ({ username, score }))
-        .sort((a, b) => b.score - a.score);
-
-      let ranks = {};
-      if (lobby.gameType.split("-")[0] === "versus") {
-        let currentRank = 1;
-        let prevScore = null;
-        let prevRank = 1;
-        let sameScoreCount = 0;
-        let rankSuffix = (rank) =>
-          rank === 1
-            ? "1st"
-            : rank === 2
-              ? "2nd"
-              : rank === 3
-                ? "3rd"
-                : `${rank}th`;
-
-        scores.forEach((entry, idx) => {
-          if (prevScore !== null && entry.score === prevScore) {
-            sameScoreCount++;
-          } else {
-            currentRank = idx + 1;
-            prevRank = currentRank;
-            sameScoreCount = 1;
-          }
-          ranks[entry.username] = rankSuffix(prevRank);
-          prevScore = entry.score;
-          if (
-            idx + 1 < scores.length &&
-            scores[idx + 1].score !== entry.score
-          ) {
-            prevRank = currentRank + sameScoreCount;
-          }
-        });
-      }
-
-      const gameMode = lobby.gameType.split("-")[0];
-      const gameFormat = lobby.gameType.split("-")[1];
-      const numQuestions = lobby.gameSettings.numQuestions;
-      const matchDate = now;
-      const categoriesInMatch = gameState.questionCategories || [];
-      const initStats = () => ({ correct: 0, total: 0 });
-      const initOverallStats = () => ({
-        correct: 0,
-        total: 0,
-        score: 0,
-        totalMatches: 0,
-        wonMatches: 0
-      });
-
-      const userSocketMap = getUserSocketMap();
-
-      const bulkOps = playerUpdates.map((profile) => {
-        const username = profile.username;
-        const answerHistory = playerStates[username]?.answerHistory || {};
-        let currency = profile.currency;
-
-        const leaderboardStats =
-          profile.leaderboardStats || initLeaderboardStats();
-        const matchCategoryStats = {};
-        const correctCount = Object.values(answerHistory).filter(
-          (v) => v === "correct"
-        ).length;
-        const score = playerStates[username].score;
-        let color = "solo";
-
-        const formatStats = leaderboardStats[gameFormat];
-        const modeStats = formatStats[gameMode];
-        const overallStats = formatStats.overall;
-
-        for (let i = 0; i < numQuestions; i++) {
-          const category =
-            gameFormat === "classic"
-              ? categoriesInMatch[i]
-              : lobby.gameSettings.community
-                ? "Community"
-                : "Overall";
-          const result = answerHistory[i + 1];
-
-          matchCategoryStats[category] =
-            matchCategoryStats[category] || initStats();
-          modeStats[category] = modeStats[category] || initStats();
-          modeStats.overall = modeStats.overall || initOverallStats();
-          overallStats.overall = overallStats.overall || initOverallStats();
-          overallStats[category] = overallStats[category] || initStats();
-
-          matchCategoryStats[category].total++;
-          modeStats[category].total++;
-          overallStats[category].total++;
-
-          if (result === "correct") {
-            matchCategoryStats[category].correct++;
-            modeStats[category].correct++;
-            overallStats[category].correct++;
-          }
-
-          if (
-            (gameFormat === "classic" && category !== "Community") ||
-            (gameFormat === "knowledge" && !lobby.gameSettings.community)
-          ) {
-            modeStats.overall.total++;
-            overallStats.overall.total++;
-            if (result === "correct") {
-              modeStats.overall.correct++;
-              overallStats.overall.correct++;
-            }
-          }
-        }
-
-        if (
-          (gameFormat === "classic" &&
-            !categoriesInMatch.includes("Community")) ||
-          (gameFormat === "knowledge" && !lobby.gameSettings.community)
-        ) {
-          modeStats.overall.score +=
-            gameMode === "coop"
-              ? Math.round(teamScore / usernamesToUpdate.length)
-              : score;
-          overallStats.overall.score +=
-            gameMode === "coop"
-              ? Math.round(teamScore / usernamesToUpdate.length)
-              : score;
-
-          if (gameMode === "versus") {
-            modeStats.overall.totalMatches++;
-            overallStats.overall.totalMatches++;
-            color = "lose";
-
-            if (parseInt(ranks[username]) <= usernamesToUpdate.length / 2) {
-              modeStats.overall.wonMatches++;
-              overallStats.overall.wonMatches++;
-              color = "win";
-            }
-          }
-        } else {
-          modeStats.Community.score ??= 0;
-          modeStats.Community.totalMatches ??= 0;
-          modeStats.Community.wonMatches ??= 0;
-          overallStats.Community.score ??= 0;
-          overallStats.Community.totalMatches ??= 0;
-          overallStats.Community.wonMatches ??= 0;
-
-          modeStats.Community.score +=
-            gameMode === "coop"
-              ? Math.round(teamScore / usernamesToUpdate.length)
-              : score;
-          overallStats.Community.score +=
-            gameMode === "coop"
-              ? Math.round(teamScore / usernamesToUpdate.length)
-              : score;
-
-          if (gameMode === "versus") {
-            modeStats.Community.totalMatches++;
-            overallStats.Community.totalMatches++;
-            color = "lose";
-
-            if (parseInt(ranks[username]) <= usernamesToUpdate.length / 2) {
-              modeStats.Community.wonMatches++;
-              overallStats.Community.wonMatches++;
-              color = "win";
-            }
-          }
-        }
-
-        const matchEntry = {
-          type: lobby.gameType,
-          state: gameMode === "versus" ? ranks[username] : gameMode,
-          totalPlayed: numQuestions,
-          correctNumber: correctCount,
-          date: matchDate,
-          difficulty: lobby.gameSettings.difficulty,
-          categoryStats: matchCategoryStats,
-          answerHistory,
-          playerScoreSummary,
-          color,
-          teamScore,
-          teamAnswerHistory
-        };
-
-        const updatedMatchHistory = [...profile.matchHistory, matchEntry];
-        while (updatedMatchHistory.length > 10) updatedMatchHistory.shift();
-
-        currency +=
-          gameMode === "coop"
-            ? Math.floor(teamScore / usernamesToUpdate.length / 100)
-            : Math.floor(score / 100);
-
-        const targetSocketIds = userSocketMap.get(username);
-        if (targetSocketIds && Array.isArray(targetSocketIds)) {
-          targetSocketIds.forEach((socketId) => {
-            socketIO.to(socketId).emit("updateCurrency", currency);
-          });
-        }
-
-        return {
-          updateOne: {
-            filter: { username },
-            update: {
-              $set: {
-                leaderboardStats,
-                matchHistory: updatedMatchHistory,
-                currency
-              }
-            }
-          }
-        };
-      });
-
-      if (bulkOps.length > 0) {
-        await Profile.collection.bulkWrite(bulkOps);
-      }
-
       // Return to lobby waiting state if set of questions finished
       const updatedGameState = {
         currentQuestion: 0,
@@ -2069,8 +1842,14 @@ router.post("/advancelobby/:lobbyId", async (req, res) => {
         lastUpdate: now
       };
 
-      await Lobby.collection.updateOne(
-        { lobbyId },
+      // Only the request that finds the match still running resets it: a request that read the
+      // lobby before another finished it must not reset a lobby that has started again.
+      const reset = await Lobby.collection.updateOne(
+        {
+          lobbyId,
+          status: "in-progress",
+          "gameState.startedAt": gameState.startedAt ?? null
+        },
         {
           $set: {
             gameState: updatedGameState,
@@ -2079,6 +1858,9 @@ router.post("/advancelobby/:lobbyId", async (req, res) => {
           }
         }
       );
+      if (reset.matchedCount === 0) {
+        return res.status(200).json({ message: "Lobby finished." });
+      }
 
       // Update frontend display through socket
       socketIO.to(lobbyId).emit("updateStatus", { status: "waiting" });
