@@ -38,10 +38,5 @@
   "screens.spec.js > Screens: accessibility, spacing and content > solo lobby and quiz screens": {
     "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
     "reason": "at 390 px the lobby's Leave button covers Update Settings and other controls overlap, so clicks on them wait until the test fails"
-  },
-  "screens.spec.js > Screens: accessibility, spacing and content > player screens": {
-    "finding": "a request cut off by navigation is logged as an error; removed when that logging is fixed",
-    "reason": "at 390 px a request cut off by navigation sometimes logs \"Failed to fetch\", so the test passes on some machines and fails on others",
-    "skip": true
   }
 }

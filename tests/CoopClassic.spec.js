@@ -36,7 +36,8 @@ test.describe("Coop Classic", { tag: "@core" }, () => {
     await hostPage.click("text=Play Multiplayer!");
     await hostPage.click("text=Co-op - Classic");
     await hostPage.fill('input[name="numQuestions"]', "3");
-    await hostPage.fill('input[name="timePerQuestion"]', "5");
+    // Long enough for a slow runner to render the question and click inside the round.
+    await hostPage.fill('input[name="timePerQuestion"]', "15");
     await hostPage.uncheck('input[name="categories"][value="General"]');
     await hostPage.check('input[name="categories"][value="Testing"]');
     await hostPage.click("button.save-settings-button");
@@ -70,7 +71,12 @@ test.describe("Coop Classic", { tag: "@core" }, () => {
     // 2 Correct 1 Missing
     await hostPage.getByText("Correct Answer").click();
     await guestPage.getByText("Correct Answer").click();
-    await guest2Page.waitForTimeout(6000);
+    // The third player never answers: the round ends when its time is up.
+    for (const page of [hostPage, guestPage, guest2Page]) {
+      await expect(page.locator("button.advance-lobby-button")).toBeVisible({
+        timeout: 30_000
+      });
+    }
 
     // Check Correct Score and Answer History
     let summaryHost = await hostPage.locator(".score-display").innerText();
