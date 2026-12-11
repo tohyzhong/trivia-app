@@ -105,6 +105,16 @@ export const schemas = {
     usernameToKick: existingUsername,
     isRejection: z.boolean().optional()
   }),
+  // A classic game takes the number of an option, a knowledge game the typed answer; the route
+  // checks the kind against the lobby. `user` is what older clients still send.
+  submit: z.strictObject({
+    round: z.int("Invalid round.").min(1, "Invalid round.").optional(),
+    option: z.union(
+      [z.int().min(1).max(4), z.string().trim().min(1).max(100)],
+      "Invalid answer."
+    ),
+    user: retired
+  }),
   sessionPlayer: z.strictObject({ player: retired }),
   powerup: z.strictObject({
     powerupName: z.enum(POWERUP_NAMES, "Invalid power-up.")

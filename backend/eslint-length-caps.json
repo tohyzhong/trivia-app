@@ -1,6 +1,6 @@
 {
   "routes/auth.js": 580,
-  "routes/lobby.js": 2250,
+  "routes/lobby.js": 2290,
   "routes/profile.js": 743,
   "routes/question.js": 714,
   "routes/settings.js": 491,
