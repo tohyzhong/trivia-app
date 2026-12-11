@@ -2,11 +2,15 @@ import "./helpers/testEnv.js";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { afterAll, beforeAll, beforeEach, vi } from "vitest";
+import { mailer } from "../utils/mail.js";
 import { mail, socketFake } from "./helpers/fakes.js";
 import { resetDb } from "./helpers/users.js";
 
-// The mail and Socket.IO boundaries are replaced by the recording fakes in helpers/fakes.js.
-vi.mock("../utils/email.js", () => ({ default: mail.send }));
+// Mail goes through the recording transport of helpers/fakes.js; Socket.IO is replaced by its recording fake.
+mailer.setTransport(mail.transport);
+vi.mock("../utils/email.js", () => ({
+  default: (...args) => mail.send(...args)
+}));
 vi.mock("../socket.js", () => ({
   getSocketIO: () => socketFake.io,
   getUserSocketMap: () => socketFake.userSocketMap

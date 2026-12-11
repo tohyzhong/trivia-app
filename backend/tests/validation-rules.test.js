@@ -99,6 +99,22 @@ describe("usernames that name an existing user", () => {
   });
 });
 
+describe("contact form", () => {
+  it("sends the inquiry to the admin address when no username is given", async () => {
+    const res = await request.post("/api/settings/contact").send({
+      name: "Pat",
+      email: "pat@example.com",
+      subject: "Hi",
+      message: "Hello"
+    });
+
+    expect(res.status).toBe(200);
+    expect(mail.sent.map((message) => message.to)).toEqual([
+      "therizzquiz@gmail.com"
+    ]);
+  });
+});
+
 describe("reserved usernames", () => {
   it.each(["toLocaleString", "isPrototypeOf", "SYSTEM"])(
     "rejects %s at signup",

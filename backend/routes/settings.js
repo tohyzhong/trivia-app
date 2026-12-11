@@ -2,6 +2,15 @@ import express from "express";
 import User from "../models/User.js";
 import Profile from "../models/Profile.js";
 import Friend from "../models/Friend.js";
+import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
+import {
+  changeEmailLink,
+  changePasswordLink,
+  contactInquiry,
+  contactReceipt,
+  deleteAccountLink,
+  emailChangeNotice
+} from "../utils/mailTemplates.js";
 import {
   LINK_USED,
   passwordTail,
@@ -11,9 +20,12 @@ import {
   verifyLink
 } from "../utils/links.js";
 import { serverError } from "../utils/http.js";
-import sendEmail from "../utils/email.js";
 import { closeUserSockets } from "../utils/revoke.js";
-import { clearSession } from "../utils/session.js";
+import {
+  clearSession,
+  resolveSession,
+  sessionCookieName
+} from "../utils/session.js";
 import { schemas, validate } from "../utils/validate.js";
 
 const router = express.Router();
@@ -90,17 +102,12 @@ router.post("/change-password", async (req, res) => {
     );
 
     const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=change-password#token=${token}`;
-    const emailContent = `
-      <p>Hi ${username},</p>
-      <p>Click <a href="${verificationLink}">here</a> to change your password.</p>
-    `;
-
-    await sendEmail(
-      user.email,
-      "Change Password Verification",
-      "",
-      emailContent
-    );
+    // Nothing was written: a mail that cannot go out is the failure itself.
+    const sent = await mailer.sendMail({
+      to: user.email,
+      ...changePasswordLink({ username, link: verificationLink })
+    });
+    if (!sent) return serverError(res, new Error("mail not sent"));
 
     res.json({ message: "Verification email sent to change password" });
   } catch (err) {
@@ -135,28 +142,15 @@ router.post(
 
       // Send verification email to the new email
       const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=change-email#token=${token}`;
-      const emailContentNew = `
-        <p>Hi ${username},</p>
-        <p>Click <a href="${verificationLink}">here</a> to verify your new email address.</p>
-      `;
-      await sendEmail(
-        newEmail,
-        "Change Email Verification",
-        "",
-        emailContentNew
-      );
-
-      // Send notification email to the old email
-      const emailContentOld = `
-        <p>Hi ${username},</p>
-        <p>Your email address has been changed. If this was not you, please contact support.</p>
-      `;
-      await sendEmail(
-        user.email,
-        "Email Change Notification",
-        "",
-        emailContentOld
-      );
+      const delivered = await mailer.sendAll([
+        {
+          to: newEmail,
+          ...changeEmailLink({ username, link: verificationLink })
+        },
+        // Send notification email to the old email
+        { to: user.email, ...emailChangeNotice({ username }) }
+      ]);
+      if (!delivered) return serverError(res, new Error("mail not sent"));
 
       res.json({
         message: "Verification email sent to the new email for change"
@@ -185,16 +179,11 @@ router.post("/delete-account", async (req, res) => {
     );
 
     const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=delete-account#token=${token}`;
-    const emailContent = `
-      <p>Hi ${username},</p>
-      <p>Click <a href="${verificationLink}">here</a> to confirm account deletion.</p>
-    `;
-    await sendEmail(
-      user.email,
-      "Delete Account Verification",
-      "",
-      emailContent
-    );
+    const sent = await mailer.sendMail({
+      to: user.email,
+      ...deleteAccountLink({ username, link: verificationLink })
+    });
+    if (!sent) return serverError(res, new Error("mail not sent"));
 
     res.json({
       message: "Verification email sent to confirm account deletion"
@@ -257,169 +246,58 @@ router.post("/verify-action", verifyActionGuard, async (req, res) => {
   }
 });
 
-const formatMessage = (raw) => {
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;")
-    .replace(/\n/g, "<br>");
-};
-
 router.post(
   "/contact",
   validate({ body: schemas.contact }),
   async (req, res) => {
-    const { name, username, email, subject, message } = req.body;
+    const { name, email, subject, message } = req.body;
 
     if (!name) {
       return res.status(400).json({ message: "Name is required" });
-    } else if (!email) {
-      return res.status(400).json({ message: "Email is required" });
     } else if (!subject) {
       return res.status(400).json({ message: "Subject is required" });
     } else if (!message) {
       return res.status(400).json({ message: "Message is required" });
     }
 
-    const formattedMessage = formatMessage(message);
-    const formattedSubject = formatMessage(subject);
-    const formattedName = formatMessage(name);
-    const formattedUsername = formatMessage(username);
-    const formattedEmail = formatMessage(email);
-
-    const userMailContent = `
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-            background-color: #f9f9f9;
-          }
-          h2 {
-            color: #4CAF50;
-          }
-          p {
-            font-size: 16px;
-            line-height: 1.5;
-          }
-          blockquote {
-            border-left: 4px solid #4CAF50;
-            padding-left: 15px;
-            color: #555;
-            font-style: italic;
-          }
-          footer {
-            font-size: 12px;
-            color: #888;
-            margin-top: 20px;
-          }
-        </style>
-      </head>
-      <body>
-        <h2>Thank You for Contacting Us!</h2>
-        <p>Dear ${formattedName},</p>
-        <p>Thank you for reaching out to Rizz Quiz! We have received your message and will get back to you as soon as possible.</p>
-        
-        <p><strong>Here’s a copy of your message:</strong></p>
-        
-        <p><strong>Subject:</strong> ${formattedSubject}</p>
-        <p><strong>Message:</strong></p>
-        <blockquote>
-          ${formattedMessage}
-        </blockquote>
-
-        <p>If you need immediate assistance, feel free to contact us again at <a href="mailto:therizzquiz@gmail.com">therizzquiz@gmail.com</a>.</p>
-
-        <p>Best regards,<br>The Rizz Quiz Team</p>
-        <hr />
-        <footer>
-          <p>If you didn't send this message or think this is an error, please ignore this email.</p>
-        </footer>
-      </body>
-    </html>
-  `;
-
-    const MailContent = `
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-            background-color: #f9f9f9;
-          }
-          h2 {
-            color: #4CAF50;
-          }
-          p {
-            font-size: 16px;
-            line-height: 1.5;
-          }
-          blockquote {
-            border-left: 4px solid #4CAF50;
-            padding-left: 15px;
-            color: #555;
-            font-style: italic;
-          }
-          footer {
-            font-size: 12px;
-            color: #888;
-            margin-top: 20px;
-          }
-        </style>
-      </head>
-      <body>
-        <h2>New Inquiry from ${formattedName}</h2>
-        <p><strong>Username:</strong> ${formattedUsername}</p>
-        <p><strong>Email:</strong> ${formattedEmail}</p>
-        <p><strong>Subject:</strong> ${formattedSubject}</p>
-
-        <p><strong>Message:</strong></p>
-        <blockquote>
-          ${formattedMessage}
-        </blockquote>
-
-        <p><strong>Contact Details:</strong></p>
-        <p>Name: ${formattedName}</p>
-        <p>Username: ${formattedUsername}</p>
-        <p>Email: ${formattedEmail}</p>
-        
-        <p>This message was sent through the contact form on Rizz Quiz.</p>
-
-        <p>Best regards,<br>The Rizz Quiz Team</p>
-        <hr />
-        <footer>
-          <p>Please reply to this email if you'd like to follow up with ${formattedName}.</p>
-        </footer>
-      </body>
-    </html>
-  `;
-
     try {
-      await sendEmail(
-        email,
-        `[Rizz Quiz Inquiry] ${subject}`,
-        "",
-        userMailContent
-      );
-      await sendEmail(
-        "therizzquiz@gmail.com",
-        `[Rizz Quiz Inquiry] ${subject}`,
-        "",
-        MailContent
-      );
+      // The route is open to visitors; a signed-in sender is identified by the session, never by the body.
+      const session = await resolveSession(req.cookies?.[sessionCookieName()]);
+      const account = session?.user ?? null;
 
-      return res.status(200).json({ message: "Message sent successfully" });
-    } catch (error) {
-      console.error("Error sending email:", error);
+      const inquirySent = await mailer.sendMail({
+        to: ADMIN_ADDRESS,
+        ...contactInquiry({
+          name,
+          account: account?.username ?? null,
+          email: account?.email ?? email,
+          subject,
+          text: message
+        })
+      });
+      if (!inquirySent)
+        return res
+          .status(500)
+          .json({ message: "Failed to send message. Please try again later." });
+
+      // Only a verified user's own address gets a copy: the body names no recipient, and the
+      // address of an unverified account is whatever its owner typed.
+      const mailSent = account?.verified
+        ? await mailer.sendMail({
+            to: account.email,
+            ...contactReceipt({ name, subject, text: message })
+          })
+        : true;
+
       return res
-        .status(500)
-        .json({ message: "Failed to send message. Please try again later." });
+        .status(200)
+        .json({ message: "Message sent successfully", mailSent });
+    } catch (error) {
+      return serverError(
+        res,
+        error,
+        "Failed to send message. Please try again later."
+      );
     }
   }
 );
