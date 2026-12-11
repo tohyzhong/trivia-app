@@ -14,7 +14,7 @@ A player signs in with username and password. The server answers with a session 
 
 The 7-day limit is a product choice: a player who stays active signs in again once a week. Change `MAX_SESSION_AGE` to move it.
 
-The token carries only `typ` (always `session`), `sub` (the user's `_id`), `tv` (the account's `tokenVersion`) and `authAt`.
+The token carries only `typ` (always `session`), `sub` (the user's `_id`), `tv` (the account's `tokenVersion`) and `authAt`. A link token (password reset, email verification, change-email, change-password, delete-account) is not a session. It carries the issuer `rizzquiz` and an audience of its own, but it is signed with the link key, has no `typ: "session"` and has the wrong audience, so the session check refuses it.
 
 ### Signing out everywhere
 
@@ -33,3 +33,21 @@ The signing key is `JWT_SECRET`. To rotate it without signing everyone out, set 
 ### Release note
 
 The first deploy that introduces these sessions signs every player out once: cookies issued before it carry no `typ`, issuer or audience and are refused. Players sign in again.
+
+## Mailed links
+
+Password reset, email verification, change-email, change-password and delete-account links are signed tokens, each valid for one purpose only: a route accepts only the purpose it names (the token's audience). The token travels in the URL fragment (`#token=`), so it stays out of server logs and a link scanner that only fetches the page cannot use it; the page posts it when the user presses the confirm button.
+
+| Purpose           | Lifetime   | Bound to                                                                  | Code                         |
+| ----------------- | ---------- | ------------------------------------------------------------------------- | ---------------------------- |
+| `reset`           | 10 minutes | the password hash suffix (last 12 characters) and the current email       | `backend/utils/links.js`     |
+| `verify`          | 1 hour     | the current email, and the account being unverified                       | `backend/routes/auth.js`     |
+| `change-email`    | 1 hour     | the current email and the password hash suffix                            | `backend/routes/settings.js` |
+| `change-password` | 1 hour     | the password hash suffix (last 12 characters) and the current email       | `backend/routes/settings.js` |
+| `delete-account`  | 1 hour     | the account and its current email (it ends the account, so it works once) | `backend/routes/settings.js` |
+
+A link has no stored state. The write it makes is conditional on the state it was bound to (`findOneAndUpdate` on the stored password hash or email), so a used or outdated link fails by itself and two parallel uses succeed once. Every link except `verify` dies when the account's email changes, so a link only works for the mailbox it was sent to, and a change-email link also dies when the password changes, so a stolen session cannot outlive a reset.
+
+### Link key
+
+Links are signed with `LINK_SECRET` when it is set. Otherwise the key is derived (HKDF-SHA256) from the newest session signing key, so no deploy setting is needed. Rotating the session key, or setting `LINK_SECRET`, invalidates every link still in flight; the owner requests a new one (links live at most 1 hour).
