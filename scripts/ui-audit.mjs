@@ -18,8 +18,10 @@
 // Rules (GUD-003); every measured value is rounded to whole px, off-scale to 0.01 px:
 //   text-gap      gap under 16 between two text items in a row (a control or card is not
 //                 text); detail = the gap, selector = the right-hand item.
-//   column-start  row left edge that differs from the list's most common left edge (ties:
-//                 the topmost); detail = the offset.
+//   column-start  row left edge that differs from the most common one among rows CSS does
+//                 not centre (all rows if it centres all; ties: the topmost); detail = the
+//                 offset. Over 3 px not reported if CSS centres its leftmost item: both side
+//                 margins auto, a flex or grid parent centring it, or every child at its edge.
 //   near-edge     the column-start cases whose offset is 1-3 px, which read as accident.
 //   off-scale     margin, padding or row/column gap not in 4/8/12/16/24/32/48/64 (0 and
 //                 auto are ignored); selector ends in [css-property], detail = the value.
@@ -146,6 +148,26 @@ function readChildren(el, node) {
   }
 }
 
+// shortcut: exempt anyway: auto margins or a centring parent with no free space, a wrapper's own
+// padding beside a centred child. Reported anyway: bare text in a centring box, display: contents.
+function isCenteredBlock(el, cs, node) {
+  const auto = ["left", "right"].map(
+    (side) => el.computedStyleMap().get(`margin-${side}`).value === "auto"
+  );
+  if (auto.some(Boolean)) return auto.every(Boolean);
+  const from = node.kids.filter((kid) => kid.box && kid.box.l === node.box.l);
+  if (from.length > 0 && from.every((kid) => kid.cssCentered)) return true;
+  const outer = getComputedStyle(el.parentElement);
+  const own = (self, items) => (self === "auto" ? items : self);
+  const column = outer.flexDirection.startsWith("column");
+  const places = {
+    flex: [column ? own(cs.alignSelf, outer.alignItems) : outer.justifyContent],
+    grid: [own(cs.justifySelf, outer.justifyItems), outer.justifyContent]
+  };
+  const values = places[outer.display.replace("inline-", "")] ?? [];
+  return values.some((value) => value.endsWith("center"));
+}
+
 function buildNode(el) {
   const cs = getComputedStyle(el);
   if (isHidden(el, cs)) return null;
@@ -159,22 +181,25 @@ function buildNode(el) {
     kids: [],
     box: null,
     solid: false,
-    cardPad: null
+    cardPad: null,
+    cssCentered: false
   };
   if (el.matches(PAGE.control)) {
-    return { ...node, box: bounds(rect), solid: true };
+    Object.assign(node, { box: bounds(rect), solid: true });
+  } else {
+    readChildren(el, node);
+    const pads = PAGE.padding
+      .map((name) => parseFloat(cs[name]))
+      .filter((v) => v > 0);
+    if (node.box && sized && !node.inline && pads.length && isDecorated(cs)) {
+      Object.assign(node, {
+        box: bounds(rect),
+        solid: true,
+        cardPad: Math.min(...pads)
+      });
+    }
   }
-  readChildren(el, node);
-  const pads = PAGE.padding
-    .map((name) => parseFloat(cs[name]))
-    .filter((v) => v > 0);
-  if (node.box && sized && !node.inline && pads.length && isDecorated(cs)) {
-    Object.assign(node, {
-      box: bounds(rect),
-      solid: true,
-      cardPad: Math.min(...pads)
-    });
-  }
+  node.cssCentered = isCenteredBlock(el, cs, node);
   return node;
 }
 
@@ -187,7 +212,7 @@ function collectTree() {
 // function declaration; move to an injected script file when they grow past one module.
 const PAGE_SOURCE = `(() => {
   const PAGE = ${JSON.stringify(PAGE)};
-  ${[bounds, union, segment, selectorOf, spacingOf, isDecorated, textBox, isHidden, readChildren, buildNode, collectTree].map(String).join("\n")}
+  ${[bounds, union, segment, selectorOf, spacingOf, isDecorated, textBox, isHidden, isCenteredBlock, readChildren, buildNode, collectTree].map(String).join("\n")}
   return collectTree();
 })()`;
 
@@ -278,11 +303,13 @@ function columnFindings(rows) {
     .map((row) => row.items.reduce((a, b) => (b.box.l < a.box.l ? b : a)))
     .filter((item) => !item.centered);
   if (leaders.length < 2) return [];
-  const edge = mostCommon(leaders.map((item) => round(item.box.l)));
+  const flush = leaders.filter((item) => !item.cssCentered);
+  const voters = flush.length ? flush : leaders;
+  const edge = mostCommon(voters.map((item) => round(item.box.l)));
   return leaders.flatMap((item) => {
     const offset = Math.abs(round(item.box.l) - edge);
     const base = { selector: item.sel, detail: offset };
-    if (offset === 0) return [];
+    if (offset === 0 || (item.cssCentered && offset > NEAR_EDGE_MAX)) return [];
     const found = [{ rule: "column-start", ...base }];
     if (offset <= NEAR_EDGE_MAX) found.push({ rule: "near-edge", ...base });
     return found;
