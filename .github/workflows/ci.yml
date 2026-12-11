@@ -24,6 +24,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run format:check
+      - run: npm run lint:root
       - run: npm run test:scripts
       # Only the base commit is needed: the check reads the ratchet files from it with git show.
       # It runs where a branch lands on main: inside a stack, one pull request may grow a file
