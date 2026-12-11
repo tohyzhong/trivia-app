@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
+import ClassicQuestion from "../models/ClassicQuestion.js";
+import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import Lobby from "../models/Lobby.js";
+import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
-import { createUser } from "./helpers/users.js";
+import { createUser, fixtures } from "./helpers/users.js";
 
 const ADMIN = "therizzquiz@gmail.com";
 const MARKUP =
@@ -98,5 +102,234 @@ describe("a mail failure after a database write", () => {
     });
 
     expect(res.body.mailSent).toBe(true);
+  });
+
+  it("answers 200 and keeps the report when the report mail fails", async () => {
+    const target = await createUser();
+    mail.rejectNext();
+
+    const res = await request
+      .post("/api/profile/report")
+      .set("Cookie", fixtures.basic.cookie)
+      .send({
+        reported: target.username,
+        source: "profile",
+        reasons: ["Spam"]
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.mailSent).toBe(false);
+    const profile = await Profile.findOne({ username: target.username });
+    expect(profile.reports[fixtures.basic.username]).toEqual(["Spam"]);
+  });
+
+  it.each(["ban", "chatban"])(
+    "answers 200 and keeps the %s when its mail fails",
+    async (route) => {
+      const target = await createUser();
+      mail.rejectNext();
+
+      const res = await request
+        .post(`/api/profile/${route}`)
+        .set("Cookie", fixtures.admin.cookie)
+        .send({ bannedUser: target.username, reason: "Spam", unban: false });
+
+      expect(res.status).toBe(200);
+      expect(res.body.mailSent).toBe(false);
+      const field = route === "ban" ? "gameBan" : "chatBan";
+      expect((await User.findById(target.id))[field]).toBe(true);
+    }
+  );
+});
+
+describe("a mail failure after a question write", () => {
+  it("deletes the question and answers 200 when the rejection mail fails", async () => {
+    await createUser({ username: "author", email: "author@example.com" });
+    const stored = await ClassicQuestion.create({
+      question: "Q?",
+      options: ["a", "b", "c", "d"],
+      correctOption: 1,
+      explanation: "e",
+      category: "Community",
+      difficulty: 1,
+      approved: false,
+      createdBy: "author"
+    });
+    mail.rejectNext();
+
+    const res = await request
+      .delete(`/api/questions/reject-classic/${stored._id}`)
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ reason: "no" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.mailSent).toBe(false);
+    expect(await ClassicQuestion.findById(stored._id)).toBeNull();
+  });
+
+  it("approves the question and answers 200 when the approval mail fails", async () => {
+    await createUser({ username: "author", email: "author@example.com" });
+    const stored = await KnowledgeQuestion.create({
+      question: "meme.jpg",
+      correctOption: "Sigma",
+      difficulty: 1,
+      approved: false,
+      createdBy: "author"
+    });
+    mail.rejectNext();
+
+    const res = await request
+      .put(`/api/questions/approve-knowledge/${stored._id}`)
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ difficulty: 2 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.mailSent).toBe(false);
+    expect((await KnowledgeQuestion.findById(stored._id)).approved).toBe(true);
+  });
+});
+
+describe("moderation mail content", () => {
+  it("escapes a submitted question and the reason in the rejection mail", async () => {
+    await createUser({ username: "author", email: "author@example.com" });
+    const stored = await ClassicQuestion.create({
+      question: MARKUP,
+      options: ["a", "b", "c", "d"],
+      correctOption: 1,
+      explanation: "e",
+      category: "Community",
+      difficulty: 1,
+      approved: false,
+      createdBy: "author"
+    });
+
+    await request
+      .delete(`/api/questions/reject-classic/${stored._id}`)
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ reason: MARKUP });
+
+    const [rejection] = mail.to("author@example.com");
+    expectInert(rejection.html);
+    expect(rejection.html.match(/&lt;script&gt;/g)).toHaveLength(2);
+  });
+
+  it("escapes the question and explanation in the edit mail", async () => {
+    await createUser({ username: "author", email: "author@example.com" });
+    const stored = await ClassicQuestion.create({
+      question: "Q?",
+      options: ["a", "b", "c", "d"],
+      correctOption: 1,
+      explanation: MARKUP,
+      category: "Community",
+      difficulty: 1,
+      approved: false,
+      createdBy: "author"
+    });
+
+    await request
+      .put(`/api/questions/update-classic/${stored._id}`)
+      .set("Cookie", fixtures.admin.cookie)
+      .send({
+        question: MARKUP,
+        correctOption: 1,
+        options: ["a", "b", "c", "d"],
+        difficulty: 1,
+        category: "Community"
+      });
+
+    expectInert(mail.to("author@example.com")[0].html);
+  });
+});
+
+describe("account moderation mail content", () => {
+  it("escapes the reason in the ban notice and the ban record", async () => {
+    const target = await createUser();
+
+    await request
+      .post("/api/profile/ban")
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ bannedUser: target.username, reason: MARKUP, unban: false });
+
+    expect(mail.sent).toHaveLength(2);
+    for (const { html } of mail.sent) expectInert(html);
+  });
+
+  it("escapes the chat history in the report mail", async () => {
+    const target = await createUser();
+    await Lobby.create({
+      lobbyId: "chat-lobby",
+      host: target.username,
+      gameType: "versus-classic",
+      chatMessages: [
+        { sender: target.username, message: MARKUP, timestamp: new Date() }
+      ]
+    });
+
+    await request
+      .post("/api/profile/report")
+      .set("Cookie", fixtures.basic.cookie)
+      .send({
+        reported: target.username,
+        source: "lobby",
+        lobbyId: "chat-lobby",
+        reasons: ["Spam"]
+      });
+
+    expect(mail.sent).toHaveLength(2);
+    for (const { html } of mail.sent) expectInert(html);
+  });
+});
+
+describe("question submissions", () => {
+  const classic = (extra) => ({
+    question: "Is this mine?",
+    options: ["a", "b", "c", "d"],
+    correctOption: 1,
+    explanation: "yes",
+    category: "Community",
+    difficulty: 1,
+    approved: false,
+    ...extra
+  });
+
+  it("credits a classic submission to the signed-in user, not the body's createdBy", async () => {
+    const res = await request
+      .post("/api/questions/request")
+      .set("Cookie", fixtures.basic.cookie)
+      .send(classic({ createdBy: "someone_else" }));
+
+    expect(res.status).toBe(201);
+    const stored = await ClassicQuestion.findOne({
+      question: /Is this mine/
+    });
+    expect(stored.createdBy).toBe(fixtures.basic.username);
+    expect(stored.question).toBe(
+      `[Contributed by ${fixtures.basic.username}] Is this mine?`
+    );
+  });
+
+  it("accepts a classic submission without a createdBy", async () => {
+    const res = await request
+      .post("/api/questions/request")
+      .set("Cookie", fixtures.basic.cookie)
+      .send(classic());
+
+    expect(res.status).toBe(201);
+  });
+
+  it("credits a knowledge submission to the signed-in user, not the body's createdBy", async () => {
+    const res = await request
+      .post("/api/questions/requestknowledge")
+      .set("Cookie", fixtures.basic.cookie)
+      .send({
+        question: "meme.jpg",
+        answer: "Sigma",
+        difficulty: 2,
+        createdBy: "someone_else"
+      });
+
+    expect(res.status).toBe(201);
+    const stored = await KnowledgeQuestion.findOne({ question: "meme.jpg" });
+    expect(stored.createdBy).toBe(fixtures.basic.username);
   });
 });

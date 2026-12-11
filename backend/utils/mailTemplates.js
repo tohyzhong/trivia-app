@@ -1,4 +1,15 @@
-import { Markup, html, message, withBreaks } from "./mailMarkup.js";
+import {
+  Markup,
+  NOTHING,
+  formatTime,
+  html,
+  join,
+  message,
+  withBreaks
+} from "./mailMarkup.js";
+
+const capitalised = (text) =>
+  String(text).charAt(0).toUpperCase() + String(text).slice(1);
 
 const linkMail = (subject, { username, link }, body) =>
   message(
@@ -133,3 +144,113 @@ export const contactInquiry = ({ name, account, email, subject, text }) =>
       </html>
     `
   );
+
+const chatLines = (chat) =>
+  chat === null
+    ? NOTHING
+    : join(
+        chat.length
+          ? chat.map(
+              (line) =>
+                html`<div>
+                  <b>[${formatTime(new Date(line.timestamp))}]</b>
+                  ${line.message}
+                </div>`
+            )
+          : [html`<div>(No messages found)</div>`]
+      );
+
+const reportBody = (
+  { reported, reporter, source, reasons, chat },
+  extra
+) => html`
+  <div style="font-family: Arial, sans-serif; padding: 16px;">
+    <h2>New Report Submitted</h2>
+    <p><strong>Reported User:</strong> ${reported}</p>
+    <p><strong>Reporter:</strong> ${reporter}</p>
+    <p><strong>Source:</strong> ${capitalised(source)}</p>
+    <p><strong>Reasons:</strong> ${reasons.join(", ")}</p>
+    <p><strong>Time:</strong> ${formatTime()}</p>
+    ${extra.counts}
+    <h3>Chat History:</h3>
+    <div style="background-color: #f2f2f2; padding: 12px; border-radius: 6px;">
+      ${chatLines(chat)}
+    </div>
+    ${extra.closing}
+  </div>
+`;
+
+/** `counts` lists one line per report reason with its total; `chat` is the reported user's lobby messages, or null. */
+export const reportForAdmin = (details) =>
+  message(
+    `User Report: ${details.reported}`,
+    reportBody(details, {
+      counts: html`<p>
+        <strong>Total Reports:</strong><br />${join(details.counts, "<br />")}
+      </p>`,
+      closing: NOTHING
+    })
+  );
+
+export const reportConfirmation = (details) =>
+  message(
+    `User Report Confirmation: ${details.reported}`,
+    reportBody(details, {
+      counts: NOTHING,
+      closing: html`<p
+        style="margin-top: 24px; font-style: italic; color: #4caf50;"
+      >
+        Thank you for keeping our community safe!
+      </p>`
+    })
+  );
+
+// "game" bans end the account's play; "chat" bans end its chat. The wording differs only by that word.
+const banWords = ({ kind, unban }) => ({
+  title: `${kind === "chat" ? "Chat " : ""}${unban ? "Unb" : "B"}an`,
+  done: `${unban ? "Unb" : "B"}anned`,
+  state: `${kind === "chat" ? "chat " : ""}${unban ? "Un" : ""}banned`
+});
+
+export const banForAdmin = (details) => {
+  const { title, done } = banWords(details);
+  return message(
+    `${title} Report: ${details.bannedUser}`,
+    html`
+      <div style="font-family: Arial, sans-serif; padding: 16px;">
+        <h2>${title} Issue Confirmation</h2>
+        <p><strong>${done} User:</strong> ${details.bannedUser}</p>
+        <p><strong>${done} By:</strong> ${details.bannedBy}</p>
+        <p><strong>Reason:</strong> ${details.reason}</p>
+        <p><strong>Time:</strong> ${formatTime()}</p>
+      </div>
+    `
+  );
+};
+
+export const banNotice = (details) => {
+  const { title, state } = banWords(details);
+  const appeal = details.unban
+    ? NOTHING
+    : html`<p style="margin-top: 24px; font-style: italic; color: #ff0000;">
+        If you believe this was a mistake, please contact support to clarify.
+      </p>`;
+  return message(
+    `${title} Notice: ${details.bannedUser}`,
+    html`
+      <div style="font-family: Arial, sans-serif; padding: 16px;">
+        <h2>${title} Notice</h2>
+        <p>
+          <strong>
+            Your account has been ${state}
+            ${details.kind === "chat" ? "on" : "from"} The Rizz Quiz
+          </strong>
+        </p>
+        <p><strong>Username:</strong> ${details.bannedUser}</p>
+        <p><strong>Reason:</strong> ${details.reason}</p>
+        <p><strong>Time:</strong> ${formatTime()}</p>
+        ${appeal}
+      </div>
+    `
+  );
+};

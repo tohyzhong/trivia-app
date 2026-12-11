@@ -164,6 +164,25 @@ export const schemas = {
   })
 };
 
+// What the report forms offer; the report route counts reports per reason.
+export const REPORT_REASONS = [
+  "Inappropriate Username",
+  "Cheating",
+  "Harassment or Abusive Communications",
+  "Spam"
+];
+
+// A player's report of another player, from a lobby or from a profile page.
+export const reportSchema = z.strictObject({
+  reported: existingUsername,
+  source: z.enum(["lobby", "profile"], "Invalid report source."),
+  lobbyId: z.string().max(64).nullish(),
+  reasons: z
+    .array(z.enum(REPORT_REASONS, "Invalid report reason."))
+    .min(1, "Select at least one reason.")
+    .max(REPORT_REASONS.length)
+});
+
 // Staff moderation bodies. `unban` is required: a missing flag must not read as "ban".
 export const moderationSchemas = {
   ban: z.strictObject({
