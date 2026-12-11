@@ -88,6 +88,41 @@ const email = (message) =>
 
 const token = z.string().min(1).max(2048);
 
+const intBetween = (min, max, message) =>
+  z.int(message).min(min, message).max(max, message);
+
+const nameError = "Lobby name must be between 5 and 30 characters (inclusive).";
+
+// The settings both lobby kinds have, with the texts the settings form shows.
+const commonSettings = {
+  name: z.string(nameError).min(5, nameError).max(30, nameError),
+  numQuestions: intBetween(
+    3,
+    50,
+    "Number of questions must be between 3 and 50 (inclusive)."
+  ),
+  timePerQuestion: intBetween(
+    5,
+    60,
+    "Time per question must be between 5 and 60 (inclusive)."
+  ),
+  difficulty: intBetween(
+    1,
+    5,
+    "Difficulty must be between 1 and 5 (inclusive)."
+  ),
+  publicVisible: z.boolean("Public visibility must be true or false.")
+};
+
+// Whether each name exists is checked against the question bank by the route.
+const classicCategories = z
+  .array(z.string("Unknown category selected."), "Unknown category selected.")
+  .min(1, "At least one category must be selected.")
+  .refine(
+    (names) => names.length === 1 || !names.includes("Community"),
+    "Community Mode cannot be selected with other modes."
+  );
+
 export const schemas = {
   classicLobbyCreate: z.strictObject({
     gameType: z.enum(CLASSIC_GAME_TYPES, "Invalid game type."),
@@ -104,6 +139,18 @@ export const schemas = {
   kick: z.strictObject({
     usernameToKick: existingUsername,
     isRejection: z.boolean().optional()
+  }),
+  classicSettings: z.strictObject({
+    gameSettings: z.strictObject({
+      ...commonSettings,
+      categories: classicCategories
+    })
+  }),
+  knowledgeSettings: z.strictObject({
+    gameSettings: z.strictObject({
+      ...commonSettings,
+      community: z.boolean("Community mode must be true or false.")
+    })
   }),
   // A classic game takes the number of an option, a knowledge game the typed answer; the route
   // checks the kind against the lobby. `user` is what older clients still send.
