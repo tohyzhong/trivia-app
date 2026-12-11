@@ -1,21 +1,15 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
+import { copyInviteLink } from "./utils/invite";
+import { DESKTOP_1080 } from "./utils/viewport";
 import { lockIn } from "./utils/round";
 
 test.describe("Coop Knowledge", { tag: "@core" }, () => {
   test("renders score display, answer history bar, and score summary dots", async ({
     browser
   }) => {
-    const contextHost = await browser.newContext({
-      viewport: { width: 1920, height: 1080 },
-      screen: { width: 1920, height: 1080 },
-      deviceScaleFactor: 1
-    });
-    const contextGuest = await browser.newContext({
-      viewport: { width: 1920, height: 1080 },
-      screen: { width: 1920, height: 1080 },
-      deviceScaleFactor: 1
-    });
+    const contextHost = await browser.newContext(DESKTOP_1080);
+    const contextGuest = await browser.newContext(DESKTOP_1080);
 
     const hostPage = await contextHost.newPage();
     const guestPage = await contextGuest.newPage();
@@ -33,10 +27,7 @@ test.describe("Coop Knowledge", { tag: "@core" }, () => {
     await hostPage.click("button.save-settings-button");
 
     // Copy invite
-    await hostPage.click("button.invite-link");
-    const invitePath = new URL(
-      await hostPage.evaluate(() => navigator.clipboard.readText())
-    ).pathname;
+    const invitePath = (await copyInviteLink(hostPage)).pathname;
 
     // Join
     await guestPage.goto(invitePath);
