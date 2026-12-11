@@ -4,8 +4,11 @@ import mongoose from "mongoose";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import authenticate from "./authMiddleware.js";
+import { escapeRegex, schemas, validate } from "../utils/validate.js";
 
 const router = express.Router();
+
+const searchGuards = [authenticate, validate({ query: schemas.adminSearch })];
 
 const getModelByType = (type) => {
   if (type === "classic") return ClassicQuestion;
@@ -68,7 +71,7 @@ router.get("/fetch-knowledge", authenticate, async (req, res) => {
   }
 });
 
-router.get("/search-classic", authenticate, async (req, res) => {
+router.get("/search-classic", searchGuards, async (req, res) => {
   const { searchQuery } = req.query;
   if (!req.user.role.includes("admin"))
     return res
@@ -76,7 +79,7 @@ router.get("/search-classic", authenticate, async (req, res) => {
       .json({ message: "You are not authorised to view this page." });
 
   try {
-    const regex = new RegExp(searchQuery, "i");
+    const regex = new RegExp(escapeRegex(searchQuery), "i");
 
     const questions = await ClassicQuestion.find({
       $and: [
@@ -103,7 +106,7 @@ router.get("/search-classic", authenticate, async (req, res) => {
   }
 });
 
-router.get("/search-knowledge", authenticate, async (req, res) => {
+router.get("/search-knowledge", searchGuards, async (req, res) => {
   const { searchQuery } = req.query;
   if (!req.user.role.includes("admin"))
     return res
@@ -111,7 +114,7 @@ router.get("/search-knowledge", authenticate, async (req, res) => {
       .json({ message: "You are not authorised to view this page." });
 
   try {
-    const regex = new RegExp(searchQuery, "i");
+    const regex = new RegExp(escapeRegex(searchQuery), "i");
 
     const questions = await KnowledgeQuestion.find({
       $and: [

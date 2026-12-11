@@ -5,11 +5,14 @@ import Profile from "../models/Profile.js";
 import authenticate from "./authMiddleware.js";
 import User from "../models/User.js";
 import sendEmail from "../utils/email.js";
+import { escapeRegex, schemas, validate } from "../utils/validate.js";
 
 const router = express.Router();
 
+const searchGuards = [authenticate, validate({ query: schemas.textSearch })];
+
 // Get users from query
-router.get("/search-profiles", authenticate, async (req, res) => {
+router.get("/search-profiles", searchGuards, async (req, res) => {
   const query = req.query.query?.toLowerCase() || "";
 
   try {
@@ -18,7 +21,7 @@ router.get("/search-profiles", authenticate, async (req, res) => {
     }
 
     const matchingUsers = await User.find({
-      username: { $regex: query, $options: "i" }
+      username: { $regex: escapeRegex(query), $options: "i" }
     })
       .select("username")
       .lean()

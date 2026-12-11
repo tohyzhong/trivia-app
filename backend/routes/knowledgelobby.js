@@ -5,12 +5,19 @@ import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import authenticate from "./authMiddleware.js";
+import { escapeRegex, schemas, validate } from "../utils/validate.js";
 
 // Use /api/knowledgelobby/*
 const router = express.Router();
 
+const createGuards = [
+  authenticate,
+  validate({ body: schemas.knowledgeLobbyCreate })
+];
+const searchGuards = [authenticate, validate({ query: schemas.textSearch })];
+
 // Create a new lobby
-router.post("/create", authenticate, async (req, res) => {
+router.post("/create", createGuards, async (req, res) => {
   try {
     const gameType = req.body.gameType;
     const username = req.user.username;
@@ -232,7 +239,7 @@ router.post("/updateSettings/:lobbyId", authenticate, async (req, res) => {
 });
 
 // Searching possible answer inputs
-router.get("/search-inputs", authenticate, async (req, res) => {
+router.get("/search-inputs", authenticate, searchGuards, async (req, res) => {
   try {
     const query = req.query.query?.toLowerCase() || "";
 
@@ -242,7 +249,7 @@ router.get("/search-inputs", authenticate, async (req, res) => {
 
     const matchingAnswers = await KnowledgeQuestion.find(
       {
-        correctOption: { $regex: query, $options: "i" }
+        correctOption: { $regex: escapeRegex(query), $options: "i" }
       },
       { _id: 0, correctOption: 1 }
     )

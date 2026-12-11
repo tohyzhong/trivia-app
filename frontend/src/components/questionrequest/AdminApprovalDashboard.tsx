@@ -164,7 +164,7 @@ const AdminApprovalDashboard: React.FC = () => {
     setIsLoading(true);
     try {
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/questions/search-${searchMode.toLowerCase()}?searchQuery=${query}`,
+        `${import.meta.env.VITE_API_URL}/api/questions/search-${searchMode.toLowerCase()}?searchQuery=${encodeURIComponent(query)}`,
         {
           method: "GET",
           credentials: "include",
