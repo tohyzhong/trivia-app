@@ -46,6 +46,16 @@ const kickGuards = [validate({ body: schemas.kick })];
 const approveGuards = [validate({ body: schemas.approve })];
 const sessionPlayerGuards = [validate({ body: schemas.sessionPlayer })];
 const powerupGuards = [validate({ body: schemas.powerup })];
+const MAX_CHAT_MESSAGES = 100;
+// Every chatMessages write keeps only the newest MAX_CHAT_MESSAGES entries.
+const boundedChatPush = (message) => ({
+  $each: [message],
+  $slice: -MAX_CHAT_MESSAGES
+});
+const boundedChatPipeline = (message) => ({
+  $slice: [{ $concatArrays: ["$chatMessages", [message]] }, -MAX_CHAT_MESSAGES]
+});
+const chatGuards = [validate({ body: schemas.chat })];
 
 // Create a new Solo lobby
 router.post("/create", createGuards, async (req, res) => {
@@ -333,7 +343,7 @@ router.post("/connect/:lobbyId", async (req, res) => {
         [`players.${username}`]: { $exists: true }
       },
       {
-        $push: { chatMessages: newChatMessage },
+        $push: { chatMessages: boundedChatPush(newChatMessage) },
         $set: { lastActivity: new Date() }
       },
       { returnDocument: "after" }
@@ -388,7 +398,7 @@ router.post("/disconnect/:lobbyId", sessionPlayerGuards, async (req, res) => {
     const updatedLobby = await Lobby.collection.findOneAndUpdate(
       { lobbyId, [`players.${username}`]: { $exists: true } },
       {
-        $push: { chatMessages: newChatMessage },
+        $push: { chatMessages: boundedChatPush(newChatMessage) },
         $set: { lastActivity: new Date() }
       },
       { returnDocument: "after" }
@@ -563,9 +573,7 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
               powerups: freshPowerups()
             },
             lastActivity: new Date(),
-            chatMessages: {
-              $concatArrays: ["$chatMessages", [chatMsg]]
-            }
+            chatMessages: boundedChatPipeline(chatMsg)
           }
         },
         {
@@ -636,7 +644,7 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
           [`joinRequests.${usernameToKick}`]: "",
           [`gameState.playerStates.${usernameToKick}`]: ""
         },
-        $push: { chatMessages: chatMsg },
+        $push: { chatMessages: boundedChatPush(chatMsg) },
         $set: {
           lastActivity: new Date()
         }
@@ -693,9 +701,7 @@ router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
           $set: {
             [`players.${username}`]: "$$REMOVE",
             [`gameState.playerStates.${username}`]: "$$REMOVE",
-            chatMessages: {
-              $concatArrays: ["$chatMessages", [newChatMessage]]
-            },
+            chatMessages: boundedChatPipeline(newChatMessage),
             // Randomly assign another host if the host is leaving
             host: {
               $cond: [
@@ -774,7 +780,7 @@ router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
   }
 });
 
-router.post("/chat/:lobbyId", async (req, res) => {
+router.post("/chat/:lobbyId", chatGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { message } = req.body;
@@ -791,28 +797,27 @@ router.post("/chat/:lobbyId", async (req, res) => {
       timestamp: new Date()
     };
 
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
+    // Chat is not lobby activity: a chatty idle lobby must still expire.
+    const { matchedCount } = await Lobby.collection.updateOne(
       {
         lobbyId,
         [`players.${username}`]: { $exists: true }
       },
       {
-        $push: { chatMessages: newChatMessage },
-        $set: { lastActivity: new Date() }
-      },
-      { returnDocument: "after" }
+        $push: {
+          chatMessages: boundedChatPush(newChatMessage)
+        }
+      }
     );
 
-    if (!updatedLobby) {
+    if (!matchedCount) {
       return res.status(404).json({
         message: "Lobby not found or user not authorised to send messages."
       });
     }
     // Notify all players in the lobby
     const socketIO = getSocketIO();
-    socketIO
-      .to(lobbyId)
-      .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
+    socketIO.to(lobbyId).emit("updateChat", { chatMessage: newChatMessage });
 
     return res.status(200).json({ message: "Chat message sent successfully" });
   } catch (error) {
@@ -905,7 +910,7 @@ export async function saveSettings(req, res) {
       {
         $set: { ...fields, lastActivity: new Date() },
         $push: {
-          chatMessages: newChatMessage
+          chatMessages: boundedChatPush(newChatMessage)
         }
       },
       { returnDocument: "after" }
@@ -2019,11 +2024,11 @@ router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
         lastActivity: timeNow
       },
       $push: {
-        chatMessages: {
+        chatMessages: boundedChatPush({
           sender: "System",
           message: `${username} used ${powerupName}.`,
           timestamp: timeNow
-        }
+        })
       }
     };
 
