@@ -53,15 +53,14 @@ router.post("/create", createGuards, async (req, res) => {
           from: "users",
           pipeline: [
             { $match: { username: username } },
-            { $project: { gameBan: 1, chatBan: 1, _id: 0 } }
+            { $project: { gameBan: 1, _id: 0 } }
           ],
-          as: "chatBanInfo"
+          as: "banInfo"
         }
       },
       {
         $addFields: {
-          chatBan: { $arrayElemAt: ["$chatBanInfo.gameBan", 0] },
-          gameBan: { $arrayElemAt: ["$chatBanInfo.gameBan", 0] }
+          gameBan: { $arrayElemAt: ["$banInfo.gameBan", 0] }
         }
       },
       { $unwind: "$lobbyStatus" },
@@ -83,7 +82,6 @@ router.post("/create", createGuards, async (req, res) => {
           profilePicture: 1,
           currency: 1,
           powerups: 1,
-          chatBan: 1,
           gameBan: 1
         }
       }
@@ -106,8 +104,7 @@ router.post("/create", createGuards, async (req, res) => {
       players: {
         [username]: {
           ready: false,
-          profilePicture: playerDoc.profilePicture,
-          chatBan: playerDoc.chatBan
+          profilePicture: playerDoc.profilePicture
         }
       },
       gameType,

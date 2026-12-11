@@ -36,7 +36,11 @@ const saveUserState: Middleware = (storeAPI) => (next) => (action) => {
   const result = next(action);
   const state = storeAPI.getState();
 
-  localStorage.setItem("user", JSON.stringify(state.user));
+  // The email is personal data: the server sends it again on load, so it stays out of the browser's storage.
+  localStorage.setItem(
+    "user",
+    JSON.stringify({ ...state.user, email: undefined })
+  );
   localStorage.setItem("soundSettings", JSON.stringify(state.soundSettings));
 
   return result;

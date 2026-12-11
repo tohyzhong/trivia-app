@@ -92,13 +92,13 @@ describe("GET /api/profile/:username", () => {
     expect(body.knowledgeStats.score).toBe("567");
   });
 
-  it("should return a new token cookie if user is requesting own profile", async () => {
+  it("should leave the session cookie alone when the user views their own profile", async () => {
     const res = await request
       .get(`/api/profile/${user.username}`)
       .set("Cookie", cookie);
 
     expect(res.status).toBe(200);
-    expect(res.headers["set-cookie"]).toBeDefined();
+    expect(res.headers["set-cookie"]).toBeUndefined();
   });
 
   describe("Check Friend Logic", () => {

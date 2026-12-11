@@ -1,5 +1,4 @@
 import express from "express";
-import jwt from "jsonwebtoken";
 import * as crypto from "node:crypto";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
@@ -86,15 +85,14 @@ router.post("/create", createGuards, async (req, res) => {
           from: "users",
           pipeline: [
             { $match: { username: username } },
-            { $project: { gameBan: 1, chatBan: 1, _id: 0 } }
+            { $project: { gameBan: 1, _id: 0 } }
           ],
-          as: "chatBanInfo"
+          as: "banInfo"
         }
       },
       {
         $addFields: {
-          chatBan: { $arrayElemAt: ["$chatBanInfo.gameBan", 0] },
-          gameBan: { $arrayElemAt: ["$chatBanInfo.gameBan", 0] }
+          gameBan: { $arrayElemAt: ["$banInfo.gameBan", 0] }
         }
       },
       { $unwind: "$lobbyStatus" },
@@ -117,7 +115,6 @@ router.post("/create", createGuards, async (req, res) => {
           profilePicture: 1,
           currency: 1,
           powerups: 1,
-          chatBan: 1,
           gameBan: 1
         }
       }
@@ -147,8 +144,7 @@ router.post("/create", createGuards, async (req, res) => {
       players: {
         [username]: {
           ready: false,
-          profilePicture: playerDoc.profilePicture,
-          chatBan: playerDoc.chatBan
+          profilePicture: playerDoc.profilePicture
         }
       },
       gameType,
@@ -291,28 +287,6 @@ router.get("/check", authenticate, async (req, res) => {
     const categories = result.categories?.map((c) => c.category) ?? [];
     const currency = result.profile[0]?.currency ?? 0;
     const powerups = result.profile[0]?.powerups ?? {};
-
-    const decoded = jwt.verify(req.cookies.token, process.env.JWT_SECRET);
-    const newToken = jwt.sign(
-      {
-        id: decoded.id,
-        username: decoded.username,
-        email: decoded.email,
-        verified: decoded.verified,
-        chatBan: result.user[0].chatBan,
-        gameBan: result.user[0].gameBan,
-        role: decoded.role
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: "24h" }
-    );
-
-    res.cookie("token", newToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      expires: new Date(Date.now() + 24 * 60 * 60 * 1000)
-    });
 
     if (result.user[0].gameBan)
       return res.status(400).json({ message: "User banned." });
@@ -463,7 +437,6 @@ router.post("/requestjoin/:lobbyId", authenticate, async (req, res) => {
       },
       {
         $project: {
-          chatBan: 1,
           "profile.profilePicture": 1
         }
       }
@@ -478,8 +451,7 @@ router.post("/requestjoin/:lobbyId", authenticate, async (req, res) => {
       {
         $set: {
           [`joinRequests.${username}`]: {
-            profilePicture: userData.profile.profilePicture || "",
-            chatBan: userData.chatBan || false
+            profilePicture: userData.profile.profilePicture || ""
           }
         }
       },
@@ -548,8 +520,7 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
           $set: {
             [`players.${usernameToApprove}`]: {
               ready: false,
-              profilePicture: `$joinRequests.${usernameToApprove}.profilePicture`,
-              chatBan: `$joinRequests.${usernameToApprove}.chatBan`
+              profilePicture: `$joinRequests.${usernameToApprove}.profilePicture`
             },
             [`gameState.playerStates.${usernameToApprove}`]: {
               score: 0,
@@ -617,7 +588,7 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
 
     if (hostUsername === usernameToKick)
       return res
-        .status(401)
+        .status(403)
         .json({ message: "You are not allowed to kick yourself." });
 
     const chatMsg = {
@@ -787,7 +758,7 @@ router.post("/chat/:lobbyId", authenticate, async (req, res) => {
     const username = req.user.username;
 
     if (req.user.chatBan)
-      return res.status(404).json({
+      return res.status(403).json({
         message: "User is chat banned."
       });
 
@@ -800,8 +771,7 @@ router.post("/chat/:lobbyId", authenticate, async (req, res) => {
     const updatedLobby = await Lobby.collection.findOneAndUpdate(
       {
         lobbyId,
-        [`players.${username}`]: { $exists: true },
-        [`players.${username}.chatBan`]: false
+        [`players.${username}`]: { $exists: true }
       },
       {
         $push: { chatMessages: newChatMessage },
@@ -1001,7 +971,7 @@ router.get("/startlobby/:lobbyId", authenticate, async (req, res) => {
     const banned = lobby.bannedPlayers;
 
     if (lobby.status === "in-progress" || lobby.status === "finished") {
-      return res.status(401).json({ message: "Lobby has already started." });
+      return res.status(409).json({ message: "Lobby has already started." });
     }
 
     if (lobby.host !== loggedInUser) {

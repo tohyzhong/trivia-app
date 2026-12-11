@@ -133,6 +133,10 @@ export const schemas = {
       ),
     password: passwordRules
   }),
+  login: z.strictObject({
+    username: z.string().min(1).max(32),
+    password: z.string().min(1).max(128)
+  }),
   // One address per request: a list or object would reach the lookup as a MongoDB operator and mail many people.
   forgotPassword: z.strictObject({ email: z.string().min(1).max(254) }),
   sendVerification: z.strictObject({ username: z.string().min(1).max(32) }),

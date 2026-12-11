@@ -31,12 +31,13 @@ const useAuth = () => {
               role: data.role
             })
           );
-        } else {
+        } else if (res.status === 401) {
           dispatch(logout());
         }
       } catch (err) {
-        console.error("Auth check failed:", err);
-        dispatch(logout());
+        // Only the server ending the session signs the player out. A request that did not get an
+        // answer (cancelled by navigation, offline) or a server error says nothing about the session.
+        console.warn("Auth check failed:", err);
       } finally {
         setIsAuthChecked(true);
       }

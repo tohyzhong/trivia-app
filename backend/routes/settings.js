@@ -7,6 +7,8 @@ import Friend from "../models/Friend.js";
 import UsedToken from "../models/UsedToken.js";
 import sendEmail from "../utils/email.js";
 import authenticate from "./authMiddleware.js";
+import { closeUserSockets } from "../utils/revoke.js";
+import { clearSession } from "../utils/session.js";
 import {
   passwordRules,
   respondInvalid,
@@ -31,7 +33,7 @@ router.post("/update-profile-picture", authenticate, async (req, res) => {
   const { username, profilePictureUrl } = req.body;
 
   if (req.user.username !== username)
-    return res.status(401).json({ message: "Request Unauthorised." });
+    return res.status(403).json({ message: "Request Unauthorised." });
 
   try {
     const user = await Profile.findOneAndUpdate(
@@ -55,7 +57,7 @@ router.post("/change-password", authenticate, async (req, res) => {
   const { username } = req.body;
 
   if (req.user.username !== username)
-    return res.status(401).json({ message: "Request Unauthorised." });
+    return res.status(403).json({ message: "Request Unauthorised." });
 
   try {
     const user = await User.findOne({ username });
@@ -91,7 +93,7 @@ router.post(
     const { username, newEmail } = req.body;
 
     if (req.user.username !== username)
-      return res.status(401).json({ message: "Request Unauthorised." });
+      return res.status(403).json({ message: "Request Unauthorised." });
 
     try {
       const user = await User.findOne({ username });
@@ -138,7 +140,7 @@ router.post("/delete-account", authenticate, async (req, res) => {
   const { username } = req.body;
 
   if (req.user.username !== username)
-    return res.status(401).json({ message: "Request Unauthorised." });
+    return res.status(403).json({ message: "Request Unauthorised." });
 
   try {
     const user = await User.findOne({ username });
@@ -213,13 +215,11 @@ router.post("/verify-action", async (req, res) => {
         user.previousPasswords.shift();
       }
 
+      user.tokenVersion += 1;
       await user.save();
+      closeUserSockets(user.username);
 
-      res.clearCookie("token", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
-      });
+      clearSession(res);
 
       res.status(200).json({ message: "Password changed successfully" });
     } else {
@@ -241,47 +241,9 @@ router.post("/verify-action", async (req, res) => {
           user.email = newEmail;
           await user.save();
 
-          const userToken = req.cookies.token;
-
-          if (!userToken) {
-            return res
-              .status(200)
-              .json({ message: "User verified successfully!" });
-          }
-
-          try {
-            const decoded = jwt.verify(userToken, process.env.JWT_SECRET);
-
-            if (decoded.username === user.username) {
-              const newToken = jwt.sign(
-                {
-                  id: user._id,
-                  username: user.username,
-                  email: newEmail,
-                  verified: user.verified,
-                  chatBan: user.chatBan,
-                  gameBan: user.gameBan
-                },
-                process.env.JWT_SECRET,
-                { expiresIn: "24h" }
-              );
-
-              res.cookie("token", newToken, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite:
-                  process.env.NODE_ENV === "production" ? "none" : "lax",
-                expires: new Date(Date.now() + 24 * 60 * 60 * 1000)
-              });
-            }
-            return res
-              .status(200)
-              .json({ message: "Email changed successfully" });
-          } catch (err) {
-            return res
-              .status(200)
-              .json({ message: "Email changed successfully" });
-          }
+          return res
+            .status(200)
+            .json({ message: "Email changed successfully" });
         case "delete-account":
           await Promise.all([
             User.findByIdAndDelete(decoded.userId),
@@ -291,11 +253,8 @@ router.post("/verify-action", async (req, res) => {
             })
           ]);
 
-          res.clearCookie("token", {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
-          });
+          closeUserSockets(user.username);
+          clearSession(res);
 
           res.json({ message: "Account deleted successfully" });
           break;

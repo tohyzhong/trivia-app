@@ -7,6 +7,7 @@ import ReturnButton from "./ReturnButton";
 import { RootState } from "../../../redux/store";
 import { setError } from "../../../redux/errorSlice";
 import { motion } from "framer-motion";
+import { messageOf } from "../../../utils/messageOf";
 
 const LoginPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -67,7 +68,7 @@ const LoginPage: React.FC = () => {
       );
       // navigate('/');
     } else {
-      setLoginError(data.error || "Login failed");
+      setLoginError(messageOf(data, "Login failed"));
     }
   };
 
