@@ -163,3 +163,15 @@ export const schemas = {
     message: z.string().max(5000)
   })
 };
+
+// Staff moderation bodies. `unban` is required: a missing flag must not read as "ban".
+export const moderationSchemas = {
+  ban: z.strictObject({
+    bannedUser: existingUsername,
+    reason: z.string().max(500),
+    unban: z.boolean()
+  }),
+  updateRole: z.strictObject({
+    role: z.enum(["user", "admin", "superadmin"], "Invalid role")
+  })
+};

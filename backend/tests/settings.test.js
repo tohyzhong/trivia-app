@@ -3,6 +3,7 @@ import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
+import { concurrently } from "./helpers/concurrently.js";
 import { createUser } from "./helpers/users.js";
 
 let user;
@@ -290,5 +291,66 @@ describe("Settings", () => {
       expect(deletedUser).toBeNull();
       expect(deletedProfile).toBeNull();
     });
+  });
+});
+
+describe("Delete Account of a superadmin", () => {
+  const confirmDeletion = async (account) => {
+    await request
+      .post("/api/settings/delete-account")
+      .set("Cookie", account.cookie)
+      .send({ username: account.username });
+    const token = tokenFromMail(mail.to(account.email).at(-1));
+    return () =>
+      request
+        .post("/api/settings/verify-action")
+        .send({ token, action: "delete-account" });
+  };
+  const superadmins = () => User.countDocuments({ role: "superadmin" });
+
+  // The suite's seeded superadmin would hide whether the rule counts the others.
+  beforeEach(() => User.deleteMany({ role: "superadmin" }));
+
+  it("is refused for the only superadmin, who keeps the account and the link", async () => {
+    const only = await createUser({ role: "superadmin" });
+    const confirm = await confirmDeletion(only);
+
+    const res = await confirm();
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe("The last superadmin cannot be deleted");
+    expect(await superadmins()).toBe(1);
+    expect(await Profile.countDocuments({ username: only.username })).toBe(1);
+    expect((await confirm()).status).toBe(409);
+  });
+
+  it("goes through while another superadmin remains", async () => {
+    const leaving = await createUser({ role: "superadmin" });
+    await createUser({ role: "superadmin" });
+
+    const res = await (await confirmDeletion(leaving))();
+
+    expect(res.status).toBe(200);
+    expect(await superadmins()).toBe(1);
+  });
+
+  it("leaves one superadmin when the last two delete at the same time", async () => {
+    const first = await confirmDeletion(
+      await createUser({ role: "superadmin" })
+    );
+    const second = await confirmDeletion(
+      await createUser({ role: "superadmin" })
+    );
+
+    const results = await concurrently(2, (index) =>
+      index === 0 ? first() : second()
+    );
+
+    const deleted = results.filter((res) => res.status === 200).length;
+    expect(results.map((res) => res.status).sort()).toEqual(
+      deleted === 1 ? [200, 409] : [409, 409]
+    );
+    expect(await superadmins()).toBe(2 - deleted);
+    expect(await superadmins()).toBeGreaterThanOrEqual(1);
   });
 });

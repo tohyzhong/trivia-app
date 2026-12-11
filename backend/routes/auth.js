@@ -2,7 +2,6 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import Profile from "../models/Profile.js";
-import authenticate from "./authMiddleware.js";
 import {
   LINK_USED,
   passwordTail,
@@ -32,10 +31,7 @@ const forgotGuards = [validate({ body: schemas.forgotPassword })];
 const verifyMailGuards = [validate({ body: schemas.sendVerification })];
 
 // Authentication
-router.get("/verify-token", authenticate, (req, res) => {
-  if (!req.user) {
-    return res.status(401).json({ error: "User not authenticated" });
-  }
+router.get("/verify-token", (req, res) => {
   res.json({
     username: req.user.username,
     email: req.user.email,

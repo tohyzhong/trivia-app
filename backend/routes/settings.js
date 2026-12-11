@@ -12,7 +12,6 @@ import {
 } from "../utils/links.js";
 import { serverError } from "../utils/http.js";
 import sendEmail from "../utils/email.js";
-import authenticate from "./authMiddleware.js";
 import { closeUserSockets } from "../utils/revoke.js";
 import { clearSession } from "../utils/session.js";
 import { schemas, validate } from "../utils/validate.js";
@@ -21,9 +20,16 @@ const router = express.Router();
 
 const verifyActionGuard = validate({ body: schemas.verifyAction });
 
+const LAST_SUPERADMIN = {
+  status: 409,
+  body: { message: "The last superadmin cannot be deleted" }
+};
+
 /**
- * Deletes the user a delete-account link is bound to. Returns `{ status, body }` for the failure
- * to send, or the deleted user.
+ * Deletes the user a delete-account link is bound to. Deletes first, then looks: two concurrent
+ * deletions of the last superadmins cannot both pass a check made beforehand, and the one that
+ * finds none left puts its account back. Returns `{ status, body }` for the failure to send, or
+ * the deleted user.
  */
 async function deleteUser(claims) {
   const user = await User.findOneAndDelete({
@@ -31,12 +37,19 @@ async function deleteUser(claims) {
     email: claims.email
   });
   if (!user) return LINK_USED;
+  if (
+    user.role === "superadmin" &&
+    !(await User.exists({ role: "superadmin" }))
+  ) {
+    await User.create(user.toObject());
+    return LAST_SUPERADMIN;
+  }
   closeUserSockets(user.username);
   return user;
 }
 
 // Change Profile Picture
-router.post("/update-profile-picture", authenticate, async (req, res) => {
+router.post("/update-profile-picture", async (req, res) => {
   const { username, profilePictureUrl } = req.body;
 
   if (req.user.username !== username)
@@ -60,7 +73,7 @@ router.post("/update-profile-picture", authenticate, async (req, res) => {
 });
 
 // Change Password
-router.post("/change-password", authenticate, async (req, res) => {
+router.post("/change-password", async (req, res) => {
   const { username } = req.body;
 
   if (req.user.username !== username)
@@ -98,7 +111,6 @@ router.post("/change-password", authenticate, async (req, res) => {
 // Change Email
 router.post(
   "/change-email",
-  authenticate,
   validate({ body: schemas.changeEmail }),
   async (req, res) => {
     const { username, newEmail } = req.body;
@@ -156,7 +168,7 @@ router.post(
 );
 
 // Delete Account
-router.post("/delete-account", authenticate, async (req, res) => {
+router.post("/delete-account", async (req, res) => {
   const { username } = req.body;
 
   if (req.user.username !== username)

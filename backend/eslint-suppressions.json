@@ -33,7 +33,7 @@
       "count": 4
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 2
     }
   },
   "routes/question.js": {
@@ -41,7 +41,7 @@
       "count": 3
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "no-unused-vars": {
       "count": 1

@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { apiRouters } from "../server.js";
+import { request } from "./helpers/testApp.js";
+
+// The anonymous endpoints: sign-in, account recovery and verification links, the contact form, the Stripe webhook.
+const PUBLIC = [
+  "POST /api/auth/register",
+  "POST /api/auth/login",
+  "POST /api/auth/logout",
+  "POST /api/auth/forgotpassword",
+  "POST /api/auth/verifyreset",
+  "POST /api/auth/resetpassword",
+  "POST /api/auth/send-verification-email",
+  "POST /api/auth/verify",
+  "POST /api/settings/contact",
+  "POST /api/settings/verify-action",
+  "POST /api/shop/webhook"
+];
+
+/** Every `METHOD /api/<mount><route>` the routers register, read from Express's router stacks. */
+function registeredRoutes() {
+  return Object.entries(apiRouters).flatMap(([mount, router]) =>
+    router.stack
+      .filter((layer) => layer.route)
+      .flatMap(({ route }) =>
+        Object.keys(route.methods).map(
+          (method) =>
+            `${method.toUpperCase()} /api${mount}${route.path.replace(/:\w+/g, "x")}`
+        )
+      )
+  );
+}
+
+describe("deny by default", () => {
+  const routes = registeredRoutes();
+
+  it("lists the anonymous endpoints exactly", () => {
+    expect(PUBLIC.filter((route) => !routes.includes(route))).toEqual([]);
+    expect(PUBLIC).toHaveLength(11);
+  });
+
+  it("reads a route table large enough to mean something", () => {
+    expect(routes.length).toBeGreaterThan(60);
+  });
+
+  it.each(routes.filter((route) => !PUBLIC.includes(route)))(
+    "%s answers 401 without a session",
+    async (route) => {
+      const [method, path] = route.split(" ");
+      const res = await request[method.toLowerCase()](path);
+      expect(res.status).toBe(401);
+    }
+  );
+
+  it.each(PUBLIC)("%s stays reachable without a session", async (route) => {
+    const [method, path] = route.split(" ");
+    const res = await request[method.toLowerCase()](path).send({});
+    expect(res.status).not.toBe(401);
+  });
+
+  it("reaches the anonymous endpoints with a trailing slash too", async () => {
+    // Stripe may post to the address as configured, slash included.
+    const res = await request.post("/api/shop/webhook/").send({});
+    expect(res.status).not.toBe(401);
+  });
+});

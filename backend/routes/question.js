@@ -3,12 +3,12 @@ import sendEmail from "../utils/email.js";
 import mongoose from "mongoose";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
-import authenticate from "./authMiddleware.js";
+import { staff } from "./authMiddleware.js";
 import { escapeRegex, schemas, validate } from "../utils/validate.js";
 
 const router = express.Router();
 
-const searchGuards = [authenticate, validate({ query: schemas.adminSearch })];
+const searchGuards = [staff, validate({ query: schemas.adminSearch })];
 
 const getModelByType = (type) => {
   if (type === "classic") return ClassicQuestion;
@@ -16,11 +16,7 @@ const getModelByType = (type) => {
   throw new Error("Invalid type");
 };
 
-router.get("/fetch-classic", authenticate, async (req, res) => {
-  if (!req.user.role.includes("admin"))
-    return res
-      .status(403)
-      .json({ message: "You are not authorised to view this page." });
+router.get("/fetch-classic", staff, async (req, res) => {
   try {
     const result = await ClassicQuestion.aggregate([
       {
@@ -44,12 +40,7 @@ router.get("/fetch-classic", authenticate, async (req, res) => {
   }
 });
 
-router.get("/fetch-knowledge", authenticate, async (req, res) => {
-  if (!req.user.role.includes("admin"))
-    return res
-      .status(403)
-      .json({ message: "You are not authorised to view this page." });
-
+router.get("/fetch-knowledge", staff, async (req, res) => {
   try {
     const result = await KnowledgeQuestion.aggregate([
       {
@@ -73,11 +64,6 @@ router.get("/fetch-knowledge", authenticate, async (req, res) => {
 
 router.get("/search-classic", searchGuards, async (req, res) => {
   const { searchQuery } = req.query;
-  if (!req.user.role.includes("admin"))
-    return res
-      .status(403)
-      .json({ message: "You are not authorised to view this page." });
-
   try {
     const regex = new RegExp(escapeRegex(searchQuery), "i");
 
@@ -108,11 +94,6 @@ router.get("/search-classic", searchGuards, async (req, res) => {
 
 router.get("/search-knowledge", searchGuards, async (req, res) => {
   const { searchQuery } = req.query;
-  if (!req.user.role.includes("admin"))
-    return res
-      .status(403)
-      .json({ message: "You are not authorised to view this page." });
-
   try {
     const regex = new RegExp(escapeRegex(searchQuery), "i");
 
@@ -141,18 +122,12 @@ router.get("/search-knowledge", searchGuards, async (req, res) => {
   }
 });
 
-router.put("/approve-classic/:questionId", authenticate, async (req, res) => {
+router.put("/approve-classic/:questionId", staff, async (req, res) => {
   const { questionId } = req.params;
   const { category, difficulty } = req.body;
-  const { username, role } = req.user;
+  const { username } = req.user;
 
   try {
-    if (!role.includes("admin")) {
-      return res
-        .status(403)
-        .send("You do not have permission to approve questions.");
-    }
-
     if (typeof difficulty !== "number" || difficulty < 1 || difficulty > 5) {
       return res
         .status(400)
@@ -219,18 +194,12 @@ router.put("/approve-classic/:questionId", authenticate, async (req, res) => {
   }
 });
 
-router.put("/approve-knowledge/:questionId", authenticate, async (req, res) => {
+router.put("/approve-knowledge/:questionId", staff, async (req, res) => {
   const { questionId } = req.params;
   const { difficulty } = req.body;
-  const { username, role } = req.user;
+  const { username } = req.user;
 
   try {
-    if (!role.includes("admin")) {
-      return res
-        .status(403)
-        .send("You do not have permission to approve questions.");
-    }
-
     if (typeof difficulty !== "number" || difficulty < 1 || difficulty > 5) {
       return res
         .status(400)
@@ -298,14 +267,7 @@ router.put("/approve-knowledge/:questionId", authenticate, async (req, res) => {
   }
 });
 
-router.delete("/reject-classic/:questionId", authenticate, async (req, res) => {
-  const { role } = req.user;
-  if (!role.includes("admin")) {
-    return res
-      .status(403)
-      .json({ message: "You do not have permission to reject questions." });
-  }
-
+router.delete("/reject-classic/:questionId", staff, async (req, res) => {
   try {
     const { questionId } = req.params;
     const { reason } = req.body;
@@ -359,44 +321,34 @@ router.delete("/reject-classic/:questionId", authenticate, async (req, res) => {
   }
 });
 
-router.delete(
-  "/reject-knowledge/:questionId",
-  authenticate,
-  async (req, res) => {
-    const { role } = req.user;
-    if (!role.includes("admin")) {
-      return res
-        .status(403)
-        .json({ message: "You do not have permission to reject questions." });
+router.delete("/reject-knowledge/:questionId", staff, async (req, res) => {
+  try {
+    const { questionId } = req.params;
+    const { reason } = req.body;
+
+    const result = await KnowledgeQuestion.aggregate([
+      { $match: { _id: new mongoose.Types.ObjectId(questionId) } },
+      {
+        $lookup: {
+          from: "users",
+          localField: "createdBy",
+          foreignField: "username",
+          as: "userInfo"
+        }
+      },
+      { $unwind: { path: "$userInfo", preserveNullAndEmptyArrays: true } }
+    ]);
+
+    if (result.length === 0) {
+      return res.status(404).json({ message: "Question not found." });
     }
 
-    try {
-      const { questionId } = req.params;
-      const { reason } = req.body;
+    const question = result[0];
+    const user = question.userInfo || null;
 
-      const result = await KnowledgeQuestion.aggregate([
-        { $match: { _id: new mongoose.Types.ObjectId(questionId) } },
-        {
-          $lookup: {
-            from: "users",
-            localField: "createdBy",
-            foreignField: "username",
-            as: "userInfo"
-          }
-        },
-        { $unwind: { path: "$userInfo", preserveNullAndEmptyArrays: true } }
-      ]);
-
-      if (result.length === 0) {
-        return res.status(404).json({ message: "Question not found." });
-      }
-
-      const question = result[0];
-      const user = question.userInfo || null;
-
-      if (user) {
-        const subject = "[The Rizz Quiz] Your question was rejected";
-        const html = `
+    if (user) {
+      const subject = "[The Rizz Quiz] Your question was rejected";
+      const html = `
           <div style="font-family: Arial, sans-serif; color: #333;">
             <h2 style="color: #dc3545;">Your question was rejected</h2>
             <p>Hi <strong>${user.username}</strong>,</p>
@@ -412,29 +364,20 @@ router.delete(
             <p style="color: #888;">– The Rizz Quiz Admin</p>
           </div>
         `;
-        await sendEmail(user.email, subject, "", html);
-      }
-
-      await KnowledgeQuestion.findByIdAndDelete(questionId);
-      res.status(200).json({ message: "Question rejected and deleted." });
-    } catch (error) {
-      console.error("Error deleting question:", error);
-      res.status(500).json({ message: "Failed to reject question." });
+      await sendEmail(user.email, subject, "", html);
     }
-  }
-);
 
-router.delete("/delete-:type/:questionId", authenticate, async (req, res) => {
+    await KnowledgeQuestion.findByIdAndDelete(questionId);
+    res.status(200).json({ message: "Question rejected and deleted." });
+  } catch (error) {
+    console.error("Error deleting question:", error);
+    res.status(500).json({ message: "Failed to reject question." });
+  }
+});
+
+router.delete("/delete-:type/:questionId", staff, async (req, res) => {
   const { type, questionId } = req.params;
   const { reason } = req.body;
-  const { role } = req.user;
-
-  if (!role.includes("admin")) {
-    return res
-      .status(403)
-      .json({ message: "You do not have permission to delete questions." });
-  }
-
   try {
     let Model;
     if (type === "classic") {
@@ -514,16 +457,9 @@ router.delete("/delete-:type/:questionId", authenticate, async (req, res) => {
   }
 });
 
-router.put("/update-:type/:questionId", authenticate, async (req, res) => {
+router.put("/update-:type/:questionId", staff, async (req, res) => {
   const { type, questionId } = req.params;
-  const { role } = req.user;
   const { question, correctOption, options, difficulty, category } = req.body;
-
-  if (!role.includes("admin")) {
-    return res
-      .status(403)
-      .send("You do not have permission to update questions.");
-  }
 
   if (typeof difficulty !== "number" || difficulty < 1 || difficulty > 5) {
     return res
@@ -624,7 +560,7 @@ router.put("/update-:type/:questionId", authenticate, async (req, res) => {
   }
 });
 
-router.post("/request", authenticate, async (req, res) => {
+router.post("/request", async (req, res) => {
   const {
     question,
     options,
@@ -678,7 +614,7 @@ router.post("/request", authenticate, async (req, res) => {
   }
 });
 
-router.post("/requestknowledge", authenticate, async (req, res) => {
+router.post("/requestknowledge", async (req, res) => {
   const { question, answer, difficulty, createdBy } = req.body;
 
   if (

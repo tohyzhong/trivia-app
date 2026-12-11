@@ -13,6 +13,7 @@ import knowledgeLobbyRoutes from "./routes/knowledgelobby.js";
 import questionRoutes from "./routes/question.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
+import authenticate from "./routes/authMiddleware.js";
 
 import morgan from "morgan";
 dotenv.config();
@@ -71,31 +72,57 @@ export const connectMongo = async () => {
 
 app.use(morgan(":method :url :status :response-time ms"));
 
-// User Authentication for Login Page
-app.use("/api/auth", authRoutes);
+// Every router, by mount path. Anything mounted here is protected unless listed in PUBLIC_ENDPOINTS.
+export const apiRouters = {
+  // User Authentication for Login Page
+  "/auth": authRoutes,
+  // User Profile for Profile Page
+  "/profile": profileRoutes,
+  // Settings Page (Change Profile Picture, Change Email, Change Password, Delete Account)
+  "/settings": settingsRoutes,
+  // Friends
+  "/friends": friendRoutes,
+  // Lobby (Classic)
+  "/lobby": lobbyRoutes,
+  // Lobby (Knowledge)
+  "/knowledgelobby": knowledgeLobbyRoutes,
+  // Question Requests
+  "/questions": questionRoutes,
+  // Leaderboard
+  "/leaderboard": leaderboardRoutes,
+  // Shop
+  "/shop": shopRoutes
+};
 
-// User Profile for Profile Page
-app.use("/api/profile", profileRoutes);
+// The only anonymous endpoints, as "METHOD path under /api". A new route is not on this list, so it needs a session.
+const PUBLIC_ENDPOINTS = new Set([
+  "POST /auth/register",
+  "POST /auth/login",
+  "POST /auth/logout",
+  "POST /auth/forgotpassword",
+  "POST /auth/verifyreset",
+  "POST /auth/resetpassword",
+  "POST /auth/send-verification-email",
+  "POST /auth/verify",
+  "POST /settings/contact",
+  "POST /settings/verify-action",
+  "POST /shop/webhook"
+]);
 
-// Settings Page (Change Profile Picture, Change Email, Change Password, Delete Account)
-app.use("/api/settings", settingsRoutes);
+// Routers that accept other token types (guest sessions, MFA pre-auth) mount here, before the guard.
+const publicRouter = express.Router();
+publicRouter.use((req, res, next) =>
+  // Express routes "/x/" like "/x", so the match ignores one trailing slash.
+  PUBLIC_ENDPOINTS.has(`${req.method} ${req.path.replace(/\/$/, "")}`)
+    ? next()
+    : next("router")
+);
+for (const [path, router] of Object.entries(apiRouters))
+  publicRouter.use(path, router);
+app.use("/api", publicRouter);
 
-// Friends
-app.use("/api/friends", friendRoutes);
-
-// Lobby (Classic)
-app.use("/api/lobby", lobbyRoutes);
-
-// Lobby (Knowledge)
-app.use("/api/knowledgelobby", knowledgeLobbyRoutes);
-
-// Question Requests
-app.use("/api/questions", questionRoutes);
-
-// Leaderboard
-app.use("/api/leaderboard", leaderboardRoutes);
-
-// Shop
-app.use("/api/shop", shopRoutes);
+app.use("/api", authenticate);
+for (const [path, router] of Object.entries(apiRouters))
+  app.use(`/api${path}`, router);
 
 export default app;
