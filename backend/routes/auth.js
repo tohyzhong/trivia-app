@@ -2,6 +2,8 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import Profile from "../models/Profile.js";
+import { mailer } from "../utils/mail.js";
+import { passwordReset, verifyEmail } from "../utils/mailTemplates.js";
 import {
   LINK_USED,
   passwordTail,
@@ -13,7 +15,6 @@ import {
 import { serverError } from "../utils/http.js";
 import { clearSession, issueSession } from "../utils/session.js";
 import { schemas, validate } from "../utils/validate.js";
-import sendEmail from "../utils/email.js";
 import {
   RegExpMatcher,
   englishDataset,
@@ -26,9 +27,6 @@ const matcher = new RegExpMatcher({
 });
 
 const router = express.Router();
-
-const forgotGuards = [validate({ body: schemas.forgotPassword })];
-const verifyMailGuards = [validate({ body: schemas.sendVerification })];
 
 // Authentication
 router.get("/verify-token", (req, res) => {
@@ -99,9 +97,9 @@ router.post(
         reports: {}
       });
 
-      await emailVerificationToken(username, req, res);
+      const mailSent = await sendVerificationMail(username);
 
-      res.status(201).json({ message: "User registered" });
+      res.status(201).json({ message: "User registered", mailSent });
     } catch (err) {
       // MongoDB error 11000 is for duplicate keys
       if (err.code === 11000) {
@@ -210,39 +208,41 @@ router.post("/logout", (req, res) => {
 });
 
 // Forgot Password
-router.post("/forgotpassword", forgotGuards, async (req, res) => {
-  const { email } = req.body;
-  try {
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res
-        .status(404)
-        .json({ error: "No user found with that email address." });
-    } else {
-      const token = signLink(
-        "reset",
-        { sub: String(user._id), ph: passwordTail(user), email: user.email },
-        "10m"
-      );
-      const link = `${process.env.FRONTEND_URL}/auth/forgotpassword#token=${token}`;
+router.post(
+  "/forgotpassword",
+  validate({ body: schemas.forgotPassword }),
+  async (req, res) => {
+    const { email } = req.body;
+    try {
+      const user = await User.findOne({ email });
+      if (!user) {
+        return res
+          .status(404)
+          .json({ error: "No user found with that email address." });
+      } else {
+        const token = signLink(
+          "reset",
+          { sub: String(user._id), ph: passwordTail(user), email: user.email },
+          "10m"
+        );
+        const link = `${process.env.FRONTEND_URL}/auth/forgotpassword#token=${token}`;
 
-      const emailContent = `
-        <p>Hello ${user.username},</p>
-        <p>To reset your password, click the link below:</p>
-        <p><a href="${link}">Reset Password</a></p>
-        <p>This link will expire in 10 minutes.</p>
-      `;
+        // Nothing was written: a mail that cannot go out is the failure itself.
+        const sent = await mailer.sendMail({
+          to: user.email,
+          ...passwordReset({ username: user.username, link })
+        });
+        if (!sent) return serverError(res, new Error("reset mail not sent"));
 
-      await sendEmail(email, "Password Reset Request", "", emailContent);
-
-      return res
-        .status(200)
-        .json({ message: "Password reset link sent to your email." });
+        return res
+          .status(200)
+          .json({ message: "Password reset link sent to your email." });
+      }
+    } catch (err) {
+      return serverError(res, err);
     }
-  } catch (err) {
-    return serverError(res, err);
   }
-});
+);
 
 // Verify Password Reset Token
 router.post(
@@ -287,16 +287,22 @@ router.post(
 );
 
 // Request Verification Email
-router.post("/send-verification-email", verifyMailGuards, async (req, res) => {
-  const { username } = req.body;
+router.post(
+  "/send-verification-email",
+  validate({ body: schemas.sendVerification }),
+  async (req, res) => {
+    const { username } = req.body;
 
-  try {
-    await emailVerificationToken(username, req, res);
-    res.status(200).json({ message: "Verification email sent successfully" });
-  } catch (err) {
-    serverError(res, err, "Error sending verification email");
+    try {
+      // Nothing was written: a mail that cannot go out is the failure itself.
+      if (!(await sendVerificationMail(username)))
+        throw new Error("verification mail not sent");
+      res.status(200).json({ message: "Verification email sent successfully" });
+    } catch (err) {
+      serverError(res, err, "Error sending verification email");
+    }
   }
-});
+);
 
 // Email Verification API
 router.post(
@@ -324,8 +330,8 @@ router.post(
   }
 );
 
-// Helper function to send email verification token
-const emailVerificationToken = async (username, _req, _res) => {
+// Mails the verification link; true when it was delivered. Throws when the user is missing or already verified.
+const sendVerificationMail = async (username) => {
   const user = await User.findOne({ username });
 
   if (!user) {
@@ -342,20 +348,11 @@ const emailVerificationToken = async (username, _req, _res) => {
     "1h"
   );
 
-  const verificationUrl = `${process.env.FRONTEND_URL}/settings/verify-action?action=verify#token=${token}`;
-  const emailContent = `
-    <p>Hello ${user.username},</p>
-    <p>To verify your email address, click the link below:</p>
-    <p><a href="${verificationUrl}">Verify Email</a></p>
-    <p>This link will expire in 1 hour.</p>
-  `;
-
-  await sendEmail(
-    user.email,
-    "Please verify your email address",
-    "",
-    emailContent
-  );
+  const link = `${process.env.FRONTEND_URL}/settings/verify-action?action=verify#token=${token}`;
+  return mailer.sendMail({
+    to: user.email,
+    ...verifyEmail({ username: user.username, link })
+  });
 };
 
 export default router;
