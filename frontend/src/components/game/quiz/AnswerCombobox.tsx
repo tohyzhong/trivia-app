@@ -26,9 +26,9 @@ function useSuggestions(disabled: boolean) {
   // A search that is waiting or running when the input goes away or is locked has no use.
   useEffect(() => {
     if (!disabled) return cancel;
-    cancel();
-    setNames([]);
   }, [disabled]);
+  // Cleared while rendering, so unlocking the input cannot show the old list again.
+  if (disabled && names.length > 0) setNames([]);
 
   const search = (text: string) => {
     cancel();
