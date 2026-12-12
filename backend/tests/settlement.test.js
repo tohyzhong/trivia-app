@@ -30,7 +30,11 @@ describe("settling a finished match", () => {
     const { lobby, host, guest } = await versusMatch();
     await lobby.advance(host);
 
-    const results = await concurrently(10, () => lobby.advance(guest));
+    // Each request names the round, as the web client does: one that arrives after the match is
+    // settled is then answered as done, whatever the order the server takes them in.
+    const results = await concurrently(10, () =>
+      lobby.advance(guest, { round: ROUNDS })
+    );
 
     expect(results.every((res) => res.status === 200)).toBe(true);
     const winner = await profileOf(host);
