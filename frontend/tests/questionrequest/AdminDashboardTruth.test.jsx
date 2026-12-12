@@ -1,16 +1,16 @@
-import "@testing-library/jest-dom";
-import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
-import store from "../../src/redux/store";
-import { setUser } from "../../src/redux/userSlice";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { setError } from "../../src/redux/errorSlice";
-import AdminApprovalDashboard from "../../src/components/questionrequest/AdminApprovalDashboard";
-import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
-
-ModuleRegistry.registerModules([AllCommunityModule]);
+import {
+  callsTo,
+  failure,
+  json,
+  openQueue,
+  queueOf,
+  renderWithProviders,
+  signInAdmin,
+  waitingClassic as pending
+} from "./adminDashboardHarness";
 
 vi.mock("../../src/redux/errorSlice", async () => {
   const actual = await vi.importActual("../../src/redux/errorSlice");
@@ -20,57 +20,13 @@ vi.mock("../../src/redux/errorSlice", async () => {
   };
 });
 
-const pending = {
-  _id: "2",
-  question: "What is 2 + 2?",
-  options: ["1", "2", "3", "4"],
-  correctOption: 4,
-  explanation: "2 + 2 = 4",
-  category: "General",
-  difficulty: 1,
-  createdBy: "user1",
-  type: "classic"
-};
-
-const json = (body) => ({ ok: true, json: async () => body });
-const queueOf = (question) =>
-  json({ questions: [question], categories: ["General"] });
-
-const open = async (question, ...replies) => {
-  global.fetch = vi.fn().mockResolvedValueOnce(queueOf(question));
-  replies.forEach((reply) => global.fetch.mockResolvedValueOnce(reply));
-  render(
-    <Provider store={store}>
-      <MemoryRouter>
-        <AdminApprovalDashboard />
-      </MemoryRouter>
-    </Provider>
-  );
-  await screen.findByText(question.question);
-};
-
-const callsTo = (path) =>
-  global.fetch.mock.calls.filter(([url]) => url.includes(path));
-
 describe("the admin question dashboard tells the truth", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    store.dispatch(
-      setUser({
-        username: "testuser",
-        email: "test@test.com",
-        verified: true,
-        chatBan: false,
-        gameBan: false,
-        role: "admin"
-      })
-    );
-  });
+  beforeEach(signInAdmin);
 
   it("keeps the waiting grid on screen while a search is running", async () => {
     let finishSearch;
-    await open(
-      pending,
+    await openQueue(
+      [pending],
       new Promise((resolve) => {
         finishSearch = resolve;
       })
@@ -91,7 +47,10 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   it("closes the detail panel once the question is approved", async () => {
-    await open(pending, json({ message: "Question approved successfully." }));
+    await openQueue(
+      [pending],
+      json({ message: "Question approved successfully." })
+    );
     fireEvent.click(screen.getByText("What is 2 + 2?"));
     await screen.findByText(/Edit/);
     fireEvent.change(document.querySelector(".category-select"), {
@@ -107,7 +66,7 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   it("closes the detail panel once the question is rejected", async () => {
-    await open(pending, json({ message: "Question rejected." }));
+    await openQueue([pending], json({ message: "Question rejected." }));
     fireEvent.click(screen.getByText("What is 2 + 2?"));
     await screen.findByText(/Edit/);
 
@@ -120,7 +79,7 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   it("words the delete confirmation as Delete, not Reject", async () => {
-    await open(pending);
+    await openQueue([pending]);
     fireEvent.click(screen.getByText("What is 2 + 2?"));
     fireEvent.click(await screen.findByText(/Delete/));
 
@@ -131,7 +90,7 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   it("does not approve a Community question until a real category is chosen", async () => {
-    await open({ ...pending, category: "Community" });
+    await openQueue([{ ...pending, category: "Community" }]);
     fireEvent.click(screen.getByText("What is 2 + 2?"));
     fireEvent.click(await screen.findByText(/Edit/));
     fireEvent.click(await screen.findByText("Cancel"));
@@ -148,11 +107,7 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   it("shows a failed search as an error, not as an empty result", async () => {
-    await open(pending, {
-      ok: false,
-      status: 500,
-      json: async () => ({ message: "Search is unavailable." })
-    });
+    await openQueue([pending], failure("Search is unavailable."));
 
     fireEvent.change(screen.getByPlaceholderText(/Search by Questions/), {
       target: { value: "two" }
@@ -167,23 +122,12 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   describe("when the waiting queue cannot be loaded", () => {
-    const renderDashboard = () =>
-      render(
-        <Provider store={store}>
-          <MemoryRouter>
-            <AdminApprovalDashboard />
-          </MemoryRouter>
-        </Provider>
-      );
-
     it("says so with a retry, never that the queue is empty", async () => {
-      global.fetch = vi.fn().mockResolvedValueOnce({
-        ok: false,
-        status: 500,
-        json: async () => ({ message: "Queue is unavailable." })
-      });
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(failure("Queue is unavailable."));
 
-      renderDashboard();
+      renderWithProviders();
 
       // The page fades in from opacity 0, so the message is visible once the fade has run.
       const message = await screen.findByText("Queue is unavailable.");
@@ -197,14 +141,10 @@ describe("the admin question dashboard tells the truth", () => {
     it("loads the queue when the moderator retries", async () => {
       global.fetch = vi
         .fn()
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 500,
-          json: async () => ({ message: "Queue is unavailable." })
-        })
-        .mockResolvedValueOnce(queueOf(pending));
+        .mockResolvedValueOnce(failure("Queue is unavailable."))
+        .mockResolvedValueOnce(queueOf([pending]));
 
-      renderDashboard();
+      renderWithProviders();
       fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
 
       expect(await screen.findByText("What is 2 + 2?")).toBeVisible();
