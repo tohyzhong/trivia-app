@@ -104,6 +104,23 @@ describe("role and email come from the database, not the cookie", () => {
     expect(await isGameBanned(target.username)).toBe(false);
   });
 
+  it("signs a demoted admin out when the superadmin changes the role", async () => {
+    const admin = await loggedIn({ role: "admin" });
+    const target = await createUser();
+    const demote = await request
+      .put(`/api/profile/updaterole/${admin.username}`)
+      .set("Cookie", fixtures.superadmin.cookie)
+      .send({ role: "user" });
+    expect(demote.status).toBe(200);
+
+    const stale = await ban(admin.cookie, target.username);
+    const relogin = await ban(await loginAs(request, admin), target.username);
+
+    expect(stale.status).toBe(401);
+    expect(relogin.status).toBe(403);
+    expect(await isGameBanned(target.username)).toBe(false);
+  });
+
   it("keeps the role after the player changes their email", async () => {
     const player = await loggedIn();
     const target = await createUser();

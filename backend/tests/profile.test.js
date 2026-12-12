@@ -170,8 +170,8 @@ describe("PUT /api/profile/updaterole/:username", () => {
       .set("Cookie", cookie)
       .send({ role: "admin" });
 
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/Can't change your own role/);
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/your own account/);
   });
 
   it("should forbid superadmin from promoting user to superadmin", async () => {
@@ -181,7 +181,7 @@ describe("PUT /api/profile/updaterole/:username", () => {
       .send({ role: "superadmin" });
 
     expect(res.status).toBe(403);
-    expect(res.body.message).toMatch(/Insufficient permissions/i);
+    expect(res.body.message).toMatch(/Unauthorised attempt/i);
   });
 
   it("should allow superadmin to promote user to admin", async () => {
@@ -211,7 +211,7 @@ describe("PUT /api/profile/updaterole/:username", () => {
       .send({ role: "user" });
 
     expect(res.status).toBe(403);
-    expect(res.body.message).toMatch(/Insufficient permissions/i);
+    expect(res.body.message).toMatch(/Unauthorised attempt/i);
   });
 
   it("should allow superadmin to demote superadmin to admin", async () => {
@@ -231,7 +231,7 @@ describe("PUT /api/profile/updaterole/:username", () => {
       .send({ role: "superadmin" });
 
     expect(res.status).toBe(403);
-    expect(res.body.message).toMatch(/Insufficient permissions/);
+    expect(res.body.message).toMatch(/Unauthorised attempt/);
   });
 
   it("should allow admin to promote user to admin", async () => {
@@ -576,9 +576,7 @@ describe("GET /api/profile/manage/:username", () => {
       .get("/api/profile/manage/admin_user")
       .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe(
-      "User is not authorised to use this feature."
-    );
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should forbid admin from managing their own account", async () => {
@@ -652,7 +650,7 @@ describe("POST /api/profile/ban", () => {
       .send({ bannedUser: "basic_user", reason: "Cheating" });
 
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("User is not authorised to issue bans.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should ban a user as admin", async () => {
@@ -708,7 +706,7 @@ describe("POST /api/profile/chatban", () => {
       .send({ bannedUser: "basic_user", reason: "Spamming" });
 
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("User is not authorised to issue chat bans.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should chatban a user as admin", async () => {

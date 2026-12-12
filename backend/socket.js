@@ -10,6 +10,12 @@ process.on("unhandledRejection", (reason) => {
 let io;
 const userSocketMap = new Map();
 
+// The create routes name every lobby with crypto.randomUUID(). A client may only ask for a room of
+// that shape, so it can never reach another room such as a user's own.
+const LOBBY_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isLobbyId = (value) => typeof value === "string" && LOBBY_ID.test(value);
+
 export function initSocket(server) {
   io = new Server(server, {
     cors: {
@@ -72,12 +78,14 @@ export function initSocket(server) {
     });
 
     socket.on("joinLobby", (lobbyId) => {
+      if (!isLobbyId(lobbyId)) return;
       socket.join(lobbyId);
       io.to(lobbyId).emit("lobbyJoined", lobbyId);
       console.log(`User ${socket.id} joined lobby ${lobbyId}`);
     });
 
     socket.on("leaveLobby", (lobbyId) => {
+      if (!isLobbyId(lobbyId)) return;
       socket.leave(lobbyId);
       console.log(`User ${socket.id} left lobby ${lobbyId}`);
     });

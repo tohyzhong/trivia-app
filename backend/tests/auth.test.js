@@ -28,6 +28,23 @@ describe("Authentication: Registration", () => {
     expect((await User.findOne({ username: "testuser" })).verified).toBe(true);
   });
 
+  it("answers 201 with mailSent false and keeps the new user and profile when the verification email fails", async () => {
+    mail.rejectNext();
+    const response = await request.post("/api/auth/register").send({
+      email: EMAIL,
+      username: "testuser",
+      password: "Testpassword123"
+    });
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({
+      message: "User registered",
+      mailSent: false
+    });
+
+    expect(await User.countDocuments({ username: "testuser" })).toBe(1);
+    expect(await Profile.countDocuments({ username: "testuser" })).toBe(1);
+  });
+
   it("fails if required fields are missing", async () => {
     const res = await request.post("/api/auth/register").send({});
     expect(res.status).toBe(400);
