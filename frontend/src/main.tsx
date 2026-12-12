@@ -5,6 +5,7 @@ import App from "./App";
 import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
 import React from "react";
 import { BrowserRouter } from "react-router-dom";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { SocketProvider } from "./context/SocketContext";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -12,13 +13,15 @@ const root = document.getElementById("root") as HTMLElement;
 if (root !== null) {
   createRoot(root).render(
     // <StrictMode>
-    <Provider store={store}>
-      <SocketProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </SocketProvider>
-    </Provider>
+    <ErrorBoundary>
+      <Provider store={store}>
+        <SocketProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </SocketProvider>
+      </Provider>
+    </ErrorBoundary>
     /* </StrictMode>, */
   );
 }

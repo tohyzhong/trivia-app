@@ -59,6 +59,37 @@ test.describe("auditPage", { tag: "@core" }, () => {
     ]);
   });
 
+  test("reports every offset row except one the page centres", async ({
+    page
+  }) => {
+    await page.goto(fixture("centred-block.html"));
+
+    expect(await auditPage(page, "centred")).toEqual([
+      finding("centred", "column-start", '[data-testid="offset"]', 48),
+      finding("centred", "column-start", '[data-testid="indented"]', 24),
+      finding("centred", "column-start", '[data-testid="inset"]', 2),
+      finding("centred", "near-edge", '[data-testid="inset"]', 2),
+      finding("centred", "column-start", '[data-testid="gutter"]', 32),
+      finding("centred", "column-start", '[data-testid="wrapper-offset"]', 16),
+      finding("centred", "column-start", '[data-testid="wrapper-near"]', 2),
+      finding("centred", "near-edge", '[data-testid="wrapper-near"]', 2),
+      finding("centred", "column-start", '[data-testid="margin-gutter"]', 32),
+      finding("centred", "column-start", '[data-testid="wide-gutter"]', 40),
+      finding("centred", "column-start", '[data-testid="wrapper-gutter"]', 40),
+      finding("centred", "column-start", '[data-testid="wrong-axis"]', 8),
+      finding("centred", "column-start", '[data-testid="self-start"]', 12),
+      finding("centred", "column-start", '[data-testid="wrapper-mixed"]', 64),
+      finding("centred", "column-start", '[data-testid="wrapper-shared"]', 24),
+      finding("centred", "column-start", '[data-testid="push-flex"]', 200),
+      finding("centred", "column-start", '[data-testid="push-grid"]', 220),
+      ...["wide-gutter", "wrapped-gutter"].flatMap((row) =>
+        ["padding-right", "padding-left"].map((side) =>
+          finding("centred", "off-scale", `[data-testid="${row}"][${side}]`, 40)
+        )
+      )
+    ]);
+  });
+
   test("reports nothing for a page that follows the scale", async ({
     page
   }) => {
