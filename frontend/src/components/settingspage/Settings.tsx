@@ -8,7 +8,7 @@ import { motion } from "motion/react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { setError } from "../../redux/errorSlice";
 import ProfilePictureChange from "./ProfilePictureChange";
-import Spinner from "./Spinner";
+import Spinner from "../Spinner";
 import { messageOf } from "../../utils/messageOf";
 
 interface UserProfile {

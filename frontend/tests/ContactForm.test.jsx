@@ -34,7 +34,9 @@ vi.mock("motion/react", async () => {
   return {
     ...actual,
     motion: {
-      div: ({ children }) => <div>{children}</div>
+      div: ({ children, className }) => (
+        <div className={className}>{children}</div>
+      )
     }
   };
 });

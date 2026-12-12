@@ -6,7 +6,7 @@ import { RootState } from "../../redux/store";
 import { setError } from "../../redux/errorSlice";
 import defaultAvatar from "../../assets/default-avatar.jpg";
 import { motion } from "framer-motion";
-import Spinner from "../settingspage/Spinner";
+import Spinner from "../Spinner";
 import { api } from "../../utils/api";
 
 interface ManageUserProfile {
