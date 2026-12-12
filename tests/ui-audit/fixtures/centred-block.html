@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audit fixture with a centred block</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/24px Arial,
+          sans-serif;
+      }
+      /* one-sided padding: the common edge is not the page edge */
+      main {
+        padding-left: 64px;
+      }
+      .centred {
+        width: 240px;
+        margin: 0 auto;
+      }
+      .offset {
+        width: 240px;
+        margin-left: 48px;
+      }
+      .indented {
+        padding-left: 24px;
+      }
+      /* centred, but only 2 px in from the common edge: reads as an accident */
+      .inset {
+        width: calc(100% - 4px);
+        margin: 0 auto;
+      }
+      /* its undecorated full-width wrapper shows only this centred card */
+      .card {
+        width: 240px;
+        margin: 0 auto;
+        padding: 24px;
+        border: 1px solid #ccc;
+      }
+      .card.shifted {
+        width: 120px;
+        margin-left: 16px;
+      }
+      .card.snug {
+        box-sizing: border-box;
+        width: calc(100% - 4px);
+      }
+      .spread {
+        display: flex;
+        justify-content: space-between;
+      }
+      /* symmetric, but nothing centres it */
+      .gutter {
+        padding: 0 32px;
+      }
+      .wide-gutter {
+        padding: 0 40px;
+      }
+      .margin-gutter {
+        margin: 0 32px;
+      }
+      /* each centred width differs, so no two of these share a left edge */
+      .auto-200 {
+        width: 200px;
+        margin: 0 auto;
+      }
+      .flex-row {
+        display: flex;
+        justify-content: center;
+      }
+      .flex-row > div {
+        width: 180px;
+      }
+      .flex-column {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .flex-column > div {
+        width: 160px;
+      }
+      .grid-items {
+        display: grid;
+        justify-items: center;
+      }
+      .grid-items > div {
+        width: 140px;
+      }
+      .grid-tracks {
+        display: grid;
+        grid-template-columns: 120px;
+        justify-content: center;
+      }
+      /* align-items is the block axis of a row: it centres nothing inline */
+      .wrong-axis {
+        display: flex;
+        align-items: center;
+      }
+      .wrong-axis > div {
+        margin-left: 8px;
+      }
+      .flex-column > .self-start {
+        align-self: flex-start;
+        margin-left: 12px;
+      }
+      /* the leftmost child supplies the edge, not the centred one */
+      .pushed {
+        margin-left: 64px;
+      }
+      .auto-100 {
+        width: 100px;
+        margin: 0 auto;
+      }
+      /* a filling auto-margin block and a flush one start at the same x */
+      .shared {
+        padding-left: 24px;
+      }
+      .shared > .auto-fill {
+        margin: 0 auto;
+      }
+      /* the common edge comes from the rows CSS does not centre */
+      .auto-120 {
+        width: 120px;
+        margin: 0 auto;
+      }
+      /* one auto margin takes the free space: the child is pushed to the end, not centred */
+      .push {
+        width: 300px;
+        display: flex;
+        justify-content: center;
+      }
+      .push.grid {
+        width: 320px;
+        display: grid;
+        justify-content: normal;
+        justify-items: center;
+      }
+      .push > div {
+        width: 100px;
+        margin-left: auto;
+      }
+      /* starts further right than the centred child, so only that child sets the wrapper's edge */
+      .far {
+        position: relative;
+        left: 70%;
+      }
+    </style>
+  </head>
+  <body>
+    <main data-testid="page">
+      <nav data-testid="bar">Navigation across the full width</nav>
+      <div class="centred" data-testid="centred">Centred column</div>
+      <div class="offset" data-testid="offset">Off centre</div>
+      <div class="indented" data-testid="indented">Indented</div>
+      <div class="inset" data-testid="inset">Inset</div>
+      <div data-testid="wrapper">
+        <div class="card" data-testid="panel">Panel</div>
+      </div>
+      <div class="spread" data-testid="flush">
+        <span>Left</span><span>Right</span>
+      </div>
+      <div class="spread gutter" data-testid="gutter">
+        <span>Left</span><span>Right</span>
+      </div>
+      <div data-testid="wrapper-offset">
+        <div class="card shifted">Shifted</div>
+      </div>
+      <div data-testid="wrapper-near">
+        <div class="card snug">Snug</div>
+      </div>
+      <div data-testid="wrapper-auto">
+        <div class="auto-200">Auto</div>
+      </div>
+      <div class="flex-row" data-testid="flex-row">
+        <div>Row</div>
+      </div>
+      <div class="flex-column" data-testid="flex-column">
+        <div>Column</div>
+      </div>
+      <div class="grid-items" data-testid="grid-items">
+        <div>Items</div>
+      </div>
+      <div class="grid-tracks" data-testid="grid-tracks">
+        <div>Tracks</div>
+      </div>
+      <div class="spread margin-gutter" data-testid="margin-gutter">
+        <span>Left</span><span>Right</span>
+      </div>
+      <div class="spread wide-gutter" data-testid="wide-gutter">
+        <span>Left</span><span>Right</span>
+      </div>
+      <div data-testid="wrapper-gutter">
+        <div class="spread wide-gutter" data-testid="wrapped-gutter">
+          <span>Left</span><span>Right</span>
+        </div>
+      </div>
+      <div class="wrong-axis" data-testid="wrong-axis">
+        <div>Axis</div>
+      </div>
+      <div class="flex-column" data-testid="self-start">
+        <div class="self-start">Self</div>
+      </div>
+      <div data-testid="wrapper-mixed">
+        <div class="pushed">Pushed</div>
+        <div class="auto-100">Auto</div>
+      </div>
+      <div class="shared" data-testid="wrapper-shared">
+        <div class="auto-fill">Filling</div>
+        <div>Flush</div>
+      </div>
+      <div data-testid="mix-top">
+        <div class="auto-120">One</div>
+        <div class="auto-120">Two</div>
+        <div data-testid="flush-top">Flush</div>
+      </div>
+      <div data-testid="mix-bottom">
+        <div data-testid="flush-bottom">Flush</div>
+        <div class="auto-120">One</div>
+        <div class="auto-120">Two</div>
+      </div>
+      <div data-testid="only-centred">
+        <div class="auto-120">Wide</div>
+        <div class="auto-100">Narrow</div>
+      </div>
+      <div class="push" data-testid="push-flex"><div>Pushed</div></div>
+      <div class="push grid" data-testid="push-grid"><div>Pushed</div></div>
+      <div data-testid="wrapper-edge">
+        <div class="auto-120">Centred</div>
+        <div class="far">Far</div>
+      </div>
+      <!-- a wrapper with nothing to show has no box -->
+      <div><div></div></div>
+    </main>
+  </body>
+</html>

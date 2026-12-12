@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   connectClient,
@@ -19,9 +20,24 @@ describe("socket server", () => {
     server = await startSocketServer();
     client = await connectClient(server.url, fixtures.basic.cookie);
 
+    const lobbyId = randomUUID();
     const joined = waitFor(client, "lobbyJoined");
-    client.emit("joinLobby", "room-1");
+    client.emit("joinLobby", lobbyId);
 
-    expect(await joined).toBe("room-1");
+    expect(await joined).toBe(lobbyId);
+  });
+
+  it("keeps serving after a client emits an unknown event without an acknowledgement", async () => {
+    server = await startSocketServer();
+    client = await connectClient(server.url, fixtures.basic.cookie);
+
+    client.emit("pingCheck");
+
+    const lobbyId = randomUUID();
+    const joined = waitFor(client, "lobbyJoined");
+    client.emit("joinLobby", lobbyId);
+    expect(await joined).toBe(lobbyId);
+    const second = await connectClient(server.url, fixtures.admin.cookie);
+    second.close();
   });
 });

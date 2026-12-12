@@ -1,6 +1,6 @@
 {
   "src/components/game/gamelobby/GameSettings.tsx": 511,
-  "src/components/game/quiz/Knowledge.tsx": 409,
+  "src/components/game/quiz/Knowledge.tsx": 402,
   "src/components/profilepage/ManageUser.tsx": 445,
   "src/components/profilepage/Profile.tsx": 419,
   "src/components/questionrequest/AdminApprovalDashboard.tsx": 1525,
