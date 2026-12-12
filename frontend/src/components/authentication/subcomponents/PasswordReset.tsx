@@ -1,10 +1,12 @@
 import React, { useEffect } from "react";
 import "../../../styles/forgotpassword.css";
 import ReturnButton from "./ReturnButton";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { setError } from "../../../redux/errorSlice";
 import { motion } from "framer-motion";
+import { useLinkToken } from "../../../hooks/useLinkToken";
+import { messageOf } from "../../../utils/messageOf";
 
 const PasswordReset: React.FC = () => {
   const navigate = useNavigate();
@@ -19,8 +21,10 @@ const PasswordReset: React.FC = () => {
   // Post-verification
   const [errorMessages, setErrorMessages] = React.useState<string[]>([]);
   const [verified, setVerified] = React.useState(false);
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get("token");
+  const token = useLinkToken();
+  const location = useLocation();
+  // An old link carried the token in the query string; the request form below is the normal page.
+  const linkOutOfDate = !token && location.search.includes("token=");
 
   // Verification of unique token
   const verifyToken = async (token) => {
@@ -74,7 +78,7 @@ const PasswordReset: React.FC = () => {
     } else {
       dispatch(
         setError({
-          errorMessage: `${data.error || "Failed to send OTP"}`,
+          errorMessage: messageOf(data, "Failed to send OTP"),
           success: false
         })
       );
@@ -118,26 +122,32 @@ const PasswordReset: React.FC = () => {
       return;
     }
 
-    const res = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/auth/resetpassword`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ token, password: newPassword })
-      }
-    );
-
-    const data = await res.json();
-
-    if (res.ok) {
-      alert("Password reset successfully. Redirecting to Login Page...");
-      navigate("/auth/login");
-    } else {
-      const errorMessages = data.errors.map(
-        (error: { msg: string }) => error.msg
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_API_URL}/api/auth/resetpassword`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ token, password: newPassword })
+        }
       );
-      setErrorMessages(errorMessages);
+
+      // A failure page (a gateway error, say) may not be JSON.
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        alert("Password reset successfully. Redirecting to Login Page...");
+        navigate("/auth/login");
+      } else {
+        setErrorMessages(
+          data.errors?.map((error: { msg: string }) => error.msg) ?? [
+            data.error || "Password reset failed"
+          ]
+        );
+      }
+    } catch {
+      setErrorMessages(["Password reset failed"]);
     }
   };
 
@@ -188,6 +198,11 @@ const PasswordReset: React.FC = () => {
       <div className="password-reset-page">
         <div className="form-container">
           <form onSubmit={handleSendEmail}>
+            {linkOutOfDate && (
+              <p className="error-message">
+                This link is out of date or invalid. Request a new one.
+              </p>
+            )}
             <input
               type="text"
               value={messageEmail}
