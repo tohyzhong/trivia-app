@@ -24,13 +24,9 @@ const allowedOrigins = [
 ];
 
 const app = express();
-app.use((req, res, next) => {
-  if (req.originalUrl === "/api/shop/webhook") {
-    next();
-  } else {
-    express.json()(req, res, next);
-  }
-});
+// Stripe signs the raw body, so the webhook is read as bytes before express.json() runs.
+app.use("/api/shop/webhook", express.raw({ type: "application/json" }));
+app.use(express.json());
 app.use(cookieParser());
 app.use(
   cors({

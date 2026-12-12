@@ -20,8 +20,63 @@ const classicQuestion = (category, extra = {}) => ({
 const post = (path, cookie, body) =>
   request.post(path).set("Cookie", cookie).send(body);
 
+const settingsWith = (categories) => ({
+  gameSettings: {
+    name: "Test lobby",
+    numQuestions: 3,
+    timePerQuestion: 30,
+    difficulty: 3,
+    categories,
+    publicVisible: false
+  }
+});
+
 beforeEach(async () => {
   await ClassicQuestion.create(classicQuestion("General", { approved: true }));
+});
+
+describe("categories a host can pick", () => {
+  async function hostWithLobby() {
+    const host = await createUser();
+    const created = await post("/api/lobby/create", host.cookie, {
+      gameType: "solo-classic"
+    });
+    return { host, created };
+  }
+
+  it("accepts the category of a question that has no approved field", async () => {
+    await ClassicQuestion.create(classicQuestion("Legacy"));
+    const { host, created } = await hostWithLobby();
+
+    const res = await post(
+      `/api/lobby/updateSettings/${created.body.lobbyId}`,
+      host.cookie,
+      settingsWith(["Legacy"])
+    );
+
+    expect(res.status).toBe(200);
+    expect(created.body.categories).toContain("Legacy");
+  });
+
+  it("neither lists nor accepts a category that only a pending question has", async () => {
+    await ClassicQuestion.create(
+      classicQuestion("Pending", { approved: false })
+    );
+    const { host, created } = await hostWithLobby();
+
+    const checked = await request
+      .get("/api/lobby/check")
+      .set("Cookie", host.cookie);
+    const res = await post(
+      `/api/lobby/updateSettings/${created.body.lobbyId}`,
+      host.cookie,
+      settingsWith(["Pending"])
+    );
+
+    expect(created.body.categories).toEqual(["General"]);
+    expect(checked.body.categories).toEqual(["General"]);
+    expect(res.status).toBe(400);
+  });
 });
 
 describe("usernames that name an existing user", () => {

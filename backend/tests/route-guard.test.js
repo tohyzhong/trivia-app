@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiRouters } from "../server.js";
+import app, { apiRouters } from "../server.js";
 import { request } from "./helpers/testApp.js";
 
 // The anonymous endpoints: sign-in, account recovery and verification links, the contact form, the Stripe webhook.
@@ -62,5 +62,17 @@ describe("deny by default", () => {
     // Stripe may post to the address as configured, slash included.
     const res = await request.post("/api/shop/webhook/").send({});
     expect(res.status).not.toBe(401);
+  });
+
+  it("puts only the known middleware and the public router before the guard", () => {
+    const names = app.router.stack.map((layer) => layer.name);
+    expect(names.slice(0, names.indexOf("authenticate"))).toEqual([
+      "rawParser",
+      "jsonParser",
+      "cookieParser",
+      "corsMiddleware",
+      "logger",
+      "router"
+    ]);
   });
 });

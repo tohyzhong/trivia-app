@@ -10,8 +10,11 @@ import {
   getKnowledgeQuestionById
 } from "../utils/generatequestions.js";
 import User from "../models/User.js";
+import ClassicQuestion from "../models/ClassicQuestion.js";
 import { POWERUP_FIELDS, schemas, validate } from "../utils/validate.js";
 import { ownSelection, publicGameState } from "../game/publicState.js";
+import { settleMatch } from "../game/settlement.js";
+import { advanceRefusal } from "../game/advanceGuard.js";
 import { ANSWER_GRACE_SECONDS, answerScore } from "../game/scoring.js";
 
 const router = express.Router();
@@ -33,12 +36,26 @@ const freshPowerups = () => ({
 });
 
 const notRejected = { approved: { $ne: false } };
+const approvedCategories = async () => [
+  ...(await ClassicQuestion.distinct("category", notRejected)),
+  "Community"
+];
 
 const createGuards = [validate({ body: schemas.classicLobbyCreate })];
 const kickGuards = [validate({ body: schemas.kick })];
 const approveGuards = [validate({ body: schemas.approve })];
 const sessionPlayerGuards = [validate({ body: schemas.sessionPlayer })];
 const powerupGuards = [validate({ body: schemas.powerup })];
+const MAX_CHAT_MESSAGES = 100;
+// Every chatMessages write keeps only the newest MAX_CHAT_MESSAGES entries.
+const boundedChatPush = (message) => ({
+  $each: [message],
+  $slice: -MAX_CHAT_MESSAGES
+});
+const boundedChatPipeline = (message) => ({
+  $slice: [{ $concatArrays: ["$chatMessages", [message]] }, -MAX_CHAT_MESSAGES]
+});
+const chatGuards = [validate({ body: schemas.chat })];
 
 // Create a new Solo lobby
 router.post("/create", createGuards, async (req, res) => {
@@ -326,7 +343,7 @@ router.post("/connect/:lobbyId", async (req, res) => {
         [`players.${username}`]: { $exists: true }
       },
       {
-        $push: { chatMessages: newChatMessage },
+        $push: { chatMessages: boundedChatPush(newChatMessage) },
         $set: { lastActivity: new Date() }
       },
       { returnDocument: "after" }
@@ -381,7 +398,7 @@ router.post("/disconnect/:lobbyId", sessionPlayerGuards, async (req, res) => {
     const updatedLobby = await Lobby.collection.findOneAndUpdate(
       { lobbyId, [`players.${username}`]: { $exists: true } },
       {
-        $push: { chatMessages: newChatMessage },
+        $push: { chatMessages: boundedChatPush(newChatMessage) },
         $set: { lastActivity: new Date() }
       },
       { returnDocument: "after" }
@@ -420,6 +437,17 @@ router.get("/public", async (req, res) => {
   }
 });
 
+// A join write that matched nothing: a player already in the lobby, or a running match, is the
+// cause worth naming.
+async function refuseWrite(res, lobbyId, status, message, member) {
+  if (member && (await Lobby.exists({ lobbyId, [member]: { $exists: true } })))
+    return res.status(200).json({ message: "Already in lobby." });
+  const running = await Lobby.exists({ lobbyId, status: { $ne: "waiting" } });
+  return running
+    ? res.status(409).json({ message: "The match has already started." })
+    : res.status(status).json({ message });
+}
+
 router.post("/requestjoin/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
@@ -454,8 +482,10 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
       return res.status(404).json({ message: "Player not found or banned." });
     }
 
+    const member = `players.${username}`;
+    const open = { lobbyId, status: "waiting", gameType: { $not: /solo/i } };
     const lobby = await Lobby.collection.findOneAndUpdate(
-      { lobbyId, gameType: { $not: /solo/i } },
+      { ...open, [member]: { $exists: false } },
       {
         $set: {
           [`joinRequests.${username}`]: {
@@ -470,11 +500,7 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
     );
 
     if (!lobby) {
-      return res.status(404).json({ message: "No valid lobby found." });
-    }
-
-    if (lobby.players?.[username]) {
-      return res.status(200).json({ message: "Already in lobby." });
+      return refuseWrite(res, lobbyId, 404, "No valid lobby found.", member);
     }
 
     const io = getSocketIO();
@@ -521,6 +547,7 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
       {
         lobbyId,
         host: hostUsername,
+        status: "waiting",
         [`joinRequests.${usernameToApprove}`]: { $exists: true }
       },
       [
@@ -546,9 +573,7 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
               powerups: freshPowerups()
             },
             lastActivity: new Date(),
-            chatMessages: {
-              $concatArrays: ["$chatMessages", [chatMsg]]
-            }
+            chatMessages: boundedChatPipeline(chatMsg)
           }
         },
         {
@@ -559,9 +584,7 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
     );
 
     if (!updatedLobby) {
-      return res
-        .status(403)
-        .json({ message: "Unauthorized or invalid request." });
+      return refuseWrite(res, lobbyId, 403, "Unauthorized or invalid request.");
     }
 
     const io = getSocketIO();
@@ -621,7 +644,7 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
           [`joinRequests.${usernameToKick}`]: "",
           [`gameState.playerStates.${usernameToKick}`]: ""
         },
-        $push: { chatMessages: chatMsg },
+        $push: { chatMessages: boundedChatPush(chatMsg) },
         $set: {
           lastActivity: new Date()
         }
@@ -678,9 +701,7 @@ router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
           $set: {
             [`players.${username}`]: "$$REMOVE",
             [`gameState.playerStates.${username}`]: "$$REMOVE",
-            chatMessages: {
-              $concatArrays: ["$chatMessages", [newChatMessage]]
-            },
+            chatMessages: boundedChatPipeline(newChatMessage),
             // Randomly assign another host if the host is leaving
             host: {
               $cond: [
@@ -759,7 +780,7 @@ router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
   }
 });
 
-router.post("/chat/:lobbyId", async (req, res) => {
+router.post("/chat/:lobbyId", chatGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { message } = req.body;
@@ -776,28 +797,27 @@ router.post("/chat/:lobbyId", async (req, res) => {
       timestamp: new Date()
     };
 
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
+    // Chat is not lobby activity: a chatty idle lobby must still expire.
+    const { matchedCount } = await Lobby.collection.updateOne(
       {
         lobbyId,
         [`players.${username}`]: { $exists: true }
       },
       {
-        $push: { chatMessages: newChatMessage },
-        $set: { lastActivity: new Date() }
-      },
-      { returnDocument: "after" }
+        $push: {
+          chatMessages: boundedChatPush(newChatMessage)
+        }
+      }
     );
 
-    if (!updatedLobby) {
+    if (!matchedCount) {
       return res.status(404).json({
         message: "Lobby not found or user not authorised to send messages."
       });
     }
     // Notify all players in the lobby
     const socketIO = getSocketIO();
-    socketIO
-      .to(lobbyId)
-      .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
+    socketIO.to(lobbyId).emit("updateChat", { chatMessage: newChatMessage });
 
     return res.status(200).json({ message: "Chat message sent successfully" });
   } catch (error) {
@@ -845,46 +865,26 @@ router.post("/ready/:lobbyId", async (req, res) => {
   }
 });
 
-router.post("/updateSettings/:lobbyId", async (req, res) => {
+async function knownCategories(req, res, next) {
+  try {
+    const allowedCategories = await approvedCategories();
+    const { categories } = req.body.gameSettings;
+    if (!categories.every((category) => allowedCategories.includes(category))) {
+      return res.status(400).json({ message: "Unknown category selected." });
+    }
+    next();
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error updating game settings" });
+  }
+}
+
+/** Saves already validated settings for the host of a waiting lobby; the knowledge routes share it. */
+export async function saveSettings(req, res) {
   try {
     const { lobbyId } = req.params;
     const { gameSettings } = req.body;
     const { username } = req.user;
-
-    const { numQuestions, timePerQuestion, difficulty, categories, name } =
-      gameSettings;
-
-    if (name.length > 30 || name.length < 5) {
-      return res.status(400).json({
-        message: "Lobby name must be between 5 and 30 characters (inclusive)."
-      });
-    }
-
-    if (numQuestions < 3 || numQuestions > 20) {
-      return res.status(400).json({
-        message: "Number of questions must be between 3 and 20 (inclusive)."
-      });
-    }
-    if (timePerQuestion < 5 || timePerQuestion > 60) {
-      return res.status(400).json({
-        message: "Time per question must be between 5 and 60 (inclusive)."
-      });
-    }
-    if (difficulty < 1 || difficulty > 5) {
-      return res
-        .status(400)
-        .json({ message: "Difficulty must be between 1 and 5 (inclusive)." });
-    }
-    if (categories.length === 0) {
-      return res
-        .status(400)
-        .json({ message: "At least one category must be selected." });
-    }
-    if (categories.length > 1 && categories.includes("Community")) {
-      return res.status(400).json({
-        message: "Community Mode cannot be selected with other modes."
-      });
-    }
 
     const newChatMessage = {
       sender: "System",
@@ -892,21 +892,36 @@ router.post("/updateSettings/:lobbyId", async (req, res) => {
       timestamp: new Date()
     };
 
+    // One $set per field, so a settings update can never replace the whole object.
+    const fields = Object.fromEntries(
+      Object.entries(gameSettings).map(([key, value]) => [
+        `gameSettings.${key}`,
+        value
+      ])
+    );
+
     const updatedLobby = await Lobby.collection.findOneAndUpdate(
-      { lobbyId, [`players.${username}`]: { $exists: true }, host: username },
       {
-        $set: {
-          gameSettings,
-          lastActivity: new Date()
-        },
+        lobbyId,
+        [`players.${username}`]: { $exists: true },
+        host: username,
+        status: "waiting"
+      },
+      {
+        $set: { ...fields, lastActivity: new Date() },
         $push: {
-          chatMessages: newChatMessage
+          chatMessages: boundedChatPush(newChatMessage)
         }
       },
       { returnDocument: "after" }
     );
 
     if (!updatedLobby) {
+      if (await Lobby.exists({ lobbyId, host: username })) {
+        return res.status(409).json({
+          message: "Settings cannot be changed after the game has started."
+        });
+      }
       return res
         .status(404)
         .json({ message: "Lobby not found or access denied." });
@@ -927,7 +942,13 @@ router.post("/updateSettings/:lobbyId", async (req, res) => {
     console.error(error);
     res.status(500).json({ message: "Error updating game settings" });
   }
-});
+}
+
+const settingsGuards = [
+  validate({ body: schemas.classicSettings }),
+  knownCategories
+];
+router.post("/updateSettings/:lobbyId", settingsGuards, saveSettings);
 
 router.get("/startlobby/:lobbyId", async (req, res) => {
   try {
@@ -1033,23 +1054,41 @@ router.get("/startlobby/:lobbyId", async (req, res) => {
       answers: {},
       answerSeq: 0,
       answerRevealed: false,
-      lastUpdate: new Date()
+      lastUpdate: new Date(),
+      // Settlement pays this roster and keys the payout by the start, whoever is in the lobby at the end.
+      startedAt: new Date(),
+      roster: players
     };
 
     const gameState = { ...lobby.gameState, ...update };
 
-    await Lobby.collection.updateOne(
-      { lobbyId },
-      { $set: { gameState, status: "in-progress", lastActivity: new Date() } }
+    // The questions were drawn for these settings and this roster of a waiting lobby; anything else
+    // changed it since. The players are compared by count and membership, because a stored
+    // document only equals another with its fields in the same order.
+    const started = await Lobby.collection.findOneAndUpdate(
+      {
+        lobbyId,
+        status: "waiting",
+        gameSettings: lobby.gameSettings,
+        $expr: {
+          $eq: [{ $size: { $objectToArray: "$players" } }, players.length]
+        },
+        ...Object.fromEntries(
+          players.map((u) => [`players.${u}`, { $exists: true }])
+        )
+      },
+      { $set: { gameState, status: "in-progress", lastActivity: new Date() } },
+      { returnDocument: "after" }
     );
+    if (!started) {
+      return res.status(409).json({
+        message: "The lobby changed while it was starting. Try again."
+      });
+    }
 
     // Notify players in the lobby
     getSocketIO().to(lobbyId).emit("updateStatus", { status: "in-progress" });
-    emitState(
-      lobbyId,
-      { gameType: lobby.gameType, gameState },
-      { serverTimeNow: new Date() }
-    );
+    emitState(lobbyId, started, { serverTimeNow: new Date() });
 
     return res.status(200).json({ message: "Lobby started." });
   } catch (error) {
@@ -1686,45 +1725,34 @@ async function revealAnswer(req, res, attempt = 0) {
 
 router.get("/revealanswer/:lobbyId", (req, res) => revealAnswer(req, res));
 
-function initLeaderboardStats() {
-  return {
-    classic: {
-      solo: {},
-      coop: {},
-      versus: {},
-      overall: {}
-    },
-    knowledge: {
-      solo: {},
-      coop: {},
-      versus: {},
-      overall: {}
+// Tells each credited player's open sockets the new balance.
+function emitBalances(credited) {
+  const userSocketMap = getUserSocketMap();
+  for (const { username, currency } of credited) {
+    const socketIds = userSocketMap.get(username);
+    if (!Array.isArray(socketIds)) continue;
+    for (const socketId of socketIds) {
+      getSocketIO().to(socketId).emit("updateCurrency", currency);
     }
-  };
+  }
 }
 
 router.post("/advancelobby/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
 
-    const lobby = await Lobby.collection.findOne({ lobbyId });
+    // Only a member learns anything about the lobby, the "already advanced" answer included.
+    const lobby = await Lobby.collection.findOne({
+      lobbyId,
+      [`players.${req.user.username}`]: { $exists: true }
+    });
     if (!lobby) {
       return res.status(404).json({ message: "Lobby not found" });
     }
 
     const now = new Date();
-
-    // Confirm eligibility for advancing lobby
-    const timeLimit = lobby.gameSettings.timePerQuestion;
-    const lastUpdate = lobby.gameState.lastUpdate;
-    const timePassed = (now - new Date(lastUpdate).getTime()) / 1000;
-
-    const eligible = timePassed > timeLimit || lobby.gameState.answerRevealed;
-    if (!eligible) {
-      return res.status(401).json({
-        message: "Not allowed to advance lobby while question is ongoing"
-      });
-    }
+    const refusal = advanceRefusal(lobby, req.body?.round, now);
+    if (refusal) return res.status(refusal.status).json(refusal.body);
 
     const gameState = lobby.gameState;
     const playerStates = gameState.playerStates;
@@ -1787,21 +1815,8 @@ router.post("/advancelobby/:lobbyId", async (req, res) => {
     }
 
     if (gameState.currentQuestion + 1 > lobby.gameSettings.numQuestions) {
-      // Update player states when lobby ends
-      const usernamesToUpdate = Object.keys(playerStates);
-      const playerUpdates = await Profile.collection
-        .find(
-          { username: { $in: usernamesToUpdate } },
-          {
-            projection: {
-              username: 1,
-              matchHistory: 1,
-              leaderboardStats: 1,
-              currency: 1
-            }
-          }
-        )
-        .toArray();
+      // Everyone on the roster is paid exactly once, whoever is still in the lobby.
+      emitBalances(await settleMatch(lobby, now));
 
       // Reset player states
       const resetPlayerStates = {};
@@ -1819,237 +1834,6 @@ router.post("/advancelobby/:lobbyId", async (req, res) => {
         };
       }
 
-      let teamScore = 0;
-      let teamAnswerHistory = {};
-      if (gameState.team) {
-        teamScore = gameState.team.teamScore ?? 0;
-        teamAnswerHistory = gameState.team.teamAnswerHistory ?? {};
-      }
-
-      const playerScoreSummary = {};
-      usernamesToUpdate.forEach((username) => {
-        const answerHistory = playerStates[username]?.answerHistory || {};
-        const correct = Object.values(answerHistory).filter(
-          (v) => v === "correct"
-        ).length;
-        const score = playerStates[username]?.score || 0;
-        playerScoreSummary[username] = { correct, score };
-      });
-
-      const scores = Object.entries(playerScoreSummary)
-        .map(([username, { score }]) => ({ username, score }))
-        .sort((a, b) => b.score - a.score);
-
-      let ranks = {};
-      if (lobby.gameType.split("-")[0] === "versus") {
-        let currentRank = 1;
-        let prevScore = null;
-        let prevRank = 1;
-        let sameScoreCount = 0;
-        let rankSuffix = (rank) =>
-          rank === 1
-            ? "1st"
-            : rank === 2
-              ? "2nd"
-              : rank === 3
-                ? "3rd"
-                : `${rank}th`;
-
-        scores.forEach((entry, idx) => {
-          if (prevScore !== null && entry.score === prevScore) {
-            sameScoreCount++;
-          } else {
-            currentRank = idx + 1;
-            prevRank = currentRank;
-            sameScoreCount = 1;
-          }
-          ranks[entry.username] = rankSuffix(prevRank);
-          prevScore = entry.score;
-          if (
-            idx + 1 < scores.length &&
-            scores[idx + 1].score !== entry.score
-          ) {
-            prevRank = currentRank + sameScoreCount;
-          }
-        });
-      }
-
-      const gameMode = lobby.gameType.split("-")[0];
-      const gameFormat = lobby.gameType.split("-")[1];
-      const numQuestions = lobby.gameSettings.numQuestions;
-      const matchDate = now;
-      const categoriesInMatch = gameState.questionCategories || [];
-      const initStats = () => ({ correct: 0, total: 0 });
-      const initOverallStats = () => ({
-        correct: 0,
-        total: 0,
-        score: 0,
-        totalMatches: 0,
-        wonMatches: 0
-      });
-
-      const userSocketMap = getUserSocketMap();
-
-      const bulkOps = playerUpdates.map((profile) => {
-        const username = profile.username;
-        const answerHistory = playerStates[username]?.answerHistory || {};
-        let currency = profile.currency;
-
-        const leaderboardStats =
-          profile.leaderboardStats || initLeaderboardStats();
-        const matchCategoryStats = {};
-        const correctCount = Object.values(answerHistory).filter(
-          (v) => v === "correct"
-        ).length;
-        const score = playerStates[username].score;
-        let color = "solo";
-
-        const formatStats = leaderboardStats[gameFormat];
-        const modeStats = formatStats[gameMode];
-        const overallStats = formatStats.overall;
-
-        for (let i = 0; i < numQuestions; i++) {
-          const category =
-            gameFormat === "classic"
-              ? categoriesInMatch[i]
-              : lobby.gameSettings.community
-                ? "Community"
-                : "Overall";
-          const result = answerHistory[i + 1];
-
-          matchCategoryStats[category] =
-            matchCategoryStats[category] || initStats();
-          modeStats[category] = modeStats[category] || initStats();
-          modeStats.overall = modeStats.overall || initOverallStats();
-          overallStats.overall = overallStats.overall || initOverallStats();
-          overallStats[category] = overallStats[category] || initStats();
-
-          matchCategoryStats[category].total++;
-          modeStats[category].total++;
-          overallStats[category].total++;
-
-          if (result === "correct") {
-            matchCategoryStats[category].correct++;
-            modeStats[category].correct++;
-            overallStats[category].correct++;
-          }
-
-          if (
-            (gameFormat === "classic" && category !== "Community") ||
-            (gameFormat === "knowledge" && !lobby.gameSettings.community)
-          ) {
-            modeStats.overall.total++;
-            overallStats.overall.total++;
-            if (result === "correct") {
-              modeStats.overall.correct++;
-              overallStats.overall.correct++;
-            }
-          }
-        }
-
-        if (
-          (gameFormat === "classic" &&
-            !categoriesInMatch.includes("Community")) ||
-          (gameFormat === "knowledge" && !lobby.gameSettings.community)
-        ) {
-          modeStats.overall.score +=
-            gameMode === "coop"
-              ? Math.round(teamScore / usernamesToUpdate.length)
-              : score;
-          overallStats.overall.score +=
-            gameMode === "coop"
-              ? Math.round(teamScore / usernamesToUpdate.length)
-              : score;
-
-          if (gameMode === "versus") {
-            modeStats.overall.totalMatches++;
-            overallStats.overall.totalMatches++;
-            color = "lose";
-
-            if (parseInt(ranks[username]) <= usernamesToUpdate.length / 2) {
-              modeStats.overall.wonMatches++;
-              overallStats.overall.wonMatches++;
-              color = "win";
-            }
-          }
-        } else {
-          modeStats.Community.score ??= 0;
-          modeStats.Community.totalMatches ??= 0;
-          modeStats.Community.wonMatches ??= 0;
-          overallStats.Community.score ??= 0;
-          overallStats.Community.totalMatches ??= 0;
-          overallStats.Community.wonMatches ??= 0;
-
-          modeStats.Community.score +=
-            gameMode === "coop"
-              ? Math.round(teamScore / usernamesToUpdate.length)
-              : score;
-          overallStats.Community.score +=
-            gameMode === "coop"
-              ? Math.round(teamScore / usernamesToUpdate.length)
-              : score;
-
-          if (gameMode === "versus") {
-            modeStats.Community.totalMatches++;
-            overallStats.Community.totalMatches++;
-            color = "lose";
-
-            if (parseInt(ranks[username]) <= usernamesToUpdate.length / 2) {
-              modeStats.Community.wonMatches++;
-              overallStats.Community.wonMatches++;
-              color = "win";
-            }
-          }
-        }
-
-        const matchEntry = {
-          type: lobby.gameType,
-          state: gameMode === "versus" ? ranks[username] : gameMode,
-          totalPlayed: numQuestions,
-          correctNumber: correctCount,
-          date: matchDate,
-          difficulty: lobby.gameSettings.difficulty,
-          categoryStats: matchCategoryStats,
-          answerHistory,
-          playerScoreSummary,
-          color,
-          teamScore,
-          teamAnswerHistory
-        };
-
-        const updatedMatchHistory = [...profile.matchHistory, matchEntry];
-        while (updatedMatchHistory.length > 10) updatedMatchHistory.shift();
-
-        currency +=
-          gameMode === "coop"
-            ? Math.floor(teamScore / usernamesToUpdate.length / 100)
-            : Math.floor(score / 100);
-
-        const targetSocketIds = userSocketMap.get(username);
-        if (targetSocketIds && Array.isArray(targetSocketIds)) {
-          targetSocketIds.forEach((socketId) => {
-            socketIO.to(socketId).emit("updateCurrency", currency);
-          });
-        }
-
-        return {
-          updateOne: {
-            filter: { username },
-            update: {
-              $set: {
-                leaderboardStats,
-                matchHistory: updatedMatchHistory,
-                currency
-              }
-            }
-          }
-        };
-      });
-
-      if (bulkOps.length > 0) {
-        await Profile.collection.bulkWrite(bulkOps);
-      }
-
       // Return to lobby waiting state if set of questions finished
       const updatedGameState = {
         currentQuestion: 0,
@@ -2063,8 +1847,14 @@ router.post("/advancelobby/:lobbyId", async (req, res) => {
         lastUpdate: now
       };
 
-      await Lobby.collection.updateOne(
-        { lobbyId },
+      // Only the request that finds the match still running resets it: a request that read the
+      // lobby before another finished it must not reset a lobby that has started again.
+      const reset = await Lobby.collection.updateOne(
+        {
+          lobbyId,
+          status: "in-progress",
+          "gameState.startedAt": gameState.startedAt ?? null
+        },
         {
           $set: {
             gameState: updatedGameState,
@@ -2073,6 +1863,9 @@ router.post("/advancelobby/:lobbyId", async (req, res) => {
           }
         }
       );
+      if (reset.matchedCount === 0) {
+        return res.status(200).json({ message: "Lobby finished." });
+      }
 
       // Update frontend display through socket
       socketIO.to(lobbyId).emit("updateStatus", { status: "waiting" });
@@ -2231,11 +2024,11 @@ router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
         lastActivity: timeNow
       },
       $push: {
-        chatMessages: {
+        chatMessages: boundedChatPush({
           sender: "System",
           message: `${username} used ${powerupName}.`,
           timestamp: timeNow
-        }
+        })
       }
     };
 
