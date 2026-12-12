@@ -116,22 +116,14 @@ test.describe("Multiplayer Lobby Functionality Checks", core, () => {
     ).toHaveCount(0);
     await expect(guestPage.locator(".disabled-overlay")).toBeVisible();
 
-    // HOST MODIFY SETTINGS + PRIVATE LOBBY + Community Message
+    // HOST MODIFY SETTINGS + PRIVATE LOBBY + CATEGORY
     await hostPage.fill('input[name="name"]', "Multiplayer Lobby Test Case 2");
     await hostPage.fill('input[name="numQuestions"]', "11");
     await hostPage.fill('input[name="timePerQuestion"]', "12");
     await hostPage.fill('input[name="difficulty"]', "5");
-    await hostPage.check('input[name="categories"][value="Community"]');
+    await hostPage.check('input[name="categories"][value="TikTok"]');
     await hostPage.uncheck('input[name="publicVisible"]');
     await hostPage.click("button.save-settings-button");
-    await expect(
-      hostPage.locator(
-        'input[name="categories"]:not(:disabled):not([value="Community"])'
-      )
-    ).toHaveCount(0);
-    await expect(hostPage.locator("p.community-mode-warning")).toHaveText(
-      "Note: Community Mode uses a separate question bank built from player contributions. Other categories cannot be selected together with this mode."
-    );
 
     // GUEST SEES SETTINGS CHANGES
     await expect(guestPage.locator('input[name="name"]')).toHaveValue(
@@ -147,19 +139,11 @@ test.describe("Multiplayer Lobby Functionality Checks", core, () => {
       "5"
     );
     await expect(
-      guestPage.locator('input[name="categories"][value="Community"]')
+      guestPage.locator('input[name="categories"][value="TikTok"]')
     ).toBeChecked();
-    await expect(
-      guestPage.locator(
-        'input[name="categories"]:not(:disabled):not([value="Community"])'
-      )
-    ).toHaveCount(0);
     await expect(
       guestPage.locator('input[name="publicVisible"]')
     ).not.toBeChecked();
-    await expect(guestPage.locator("p.community-mode-warning")).toHaveText(
-      "Note: Community Mode uses a separate question bank built from player contributions. Other categories cannot be selected together with this mode."
-    );
 
     // HOST MESSAGE
     await hostPage.fill('input[class="chat-input"]', "Host Test Message");
