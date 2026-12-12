@@ -1,0 +1,261 @@
+import { z } from "zod";
+
+const CLASSIC_GAME_TYPES = ["solo-classic", "coop-classic", "versus-classic"];
+const KNOWLEDGE_GAME_TYPES = [
+  "solo-knowledge",
+  "coop-knowledge",
+  "versus-knowledge"
+];
+// Power-up name sent by clients -> counter field on Profile.powerups.
+export const POWERUP_FIELDS = new Map([
+  ["Hint Boost", "hintBoosts"],
+  ["Add Time", "addTimes"],
+  ["Double Points", "doublePoints"]
+]);
+const POWERUP_NAMES = [...POWERUP_FIELDS.keys()];
+
+// Coins offered in the shop -> price in cents.
+export const TOP_UP_PRICES = new Map([
+  [100, 149],
+  [500, 499],
+  [1000, 799]
+]);
+
+// Every key of Object.prototype, "prototype", and the lobby chat sender.
+const RESERVED_USERNAMES = new Set(
+  [...Object.getOwnPropertyNames(Object.prototype), "prototype", "system"].map(
+    (name) => name.toLowerCase()
+  )
+);
+
+/** Escapes text so it matches itself literally inside a regular expression. */
+export const escapeRegex = (text) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Sends the 400 every invalid request gets: `message` for new clients, `errors[].msg` for existing ones. */
+export function respondInvalid(res, error) {
+  const errors = error.issues.map((issue) => ({ msg: issue.message }));
+  return res.status(400).json({ message: errors[0].msg, errors });
+}
+
+/**
+ * Express middleware that checks `req.body`, `req.params` and `req.query` against zod schemas and
+ * answers 400 on the first part that fails. A passing body is replaced by the parsed value.
+ */
+export function validate({ body, params, query }) {
+  const parts = Object.entries({ body, params, query }).filter(
+    ([, schema]) => schema
+  );
+  return (req, res, next) => {
+    for (const [part, schema] of parts) {
+      const result = schema.safeParse(req[part] ?? {});
+      if (!result.success) return respondInvalid(res, result.error);
+      // req.query is a read-only getter in Express 5; only the body is replaced.
+      if (part === "body") req.body = result.data;
+    }
+    next();
+  };
+}
+
+// A field older clients still send that the server now takes from the session or the lobby.
+const retired = z.unknown().optional();
+
+// A username that arrives in a body and becomes part of a MongoDB field path. Legacy accounts may
+// predate the signup charset, so only the characters that break a path are refused.
+const existingUsername = z
+  .string()
+  .min(1)
+  .max(32)
+  .refine(
+    (value) => !/[.$]/.test(value) && !value.includes("\0"),
+    "Invalid username."
+  );
+
+export const passwordRules = z
+  .string("Password must be at least 8 characters long.")
+  .min(8, "Password must be at least 8 characters long.")
+  .max(128, "Password must be at most 128 characters long.")
+  .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
+  .regex(/[a-z]/, "Password must contain at least one lowercase letter.")
+  .regex(/[0-9]/, "Password must contain at least one number.");
+
+// HTML5 address grammar, plus a dot in the domain: "a@b" and "user@localhost" are refused.
+const email = (message) =>
+  z
+    .email({ pattern: z.regexes.html5Email, error: message })
+    .max(254, message)
+    .refine((value) => value.includes(".", value.indexOf("@")), message);
+
+const token = z.string().min(1).max(2048);
+
+const intBetween = (min, max, message) =>
+  z.int(message).min(min, message).max(max, message);
+
+const nameError = "Lobby name must be between 5 and 30 characters (inclusive).";
+
+// The settings both lobby kinds have, with the texts the settings form shows.
+const commonSettings = {
+  name: z.string(nameError).min(5, nameError).max(30, nameError),
+  numQuestions: intBetween(
+    3,
+    50,
+    "Number of questions must be between 3 and 50 (inclusive)."
+  ),
+  timePerQuestion: intBetween(
+    5,
+    60,
+    "Time per question must be between 5 and 60 (inclusive)."
+  ),
+  difficulty: intBetween(
+    1,
+    5,
+    "Difficulty must be between 1 and 5 (inclusive)."
+  ),
+  publicVisible: z.boolean("Public visibility must be true or false.")
+};
+
+// Whether each name exists is checked against the question bank by the route.
+const classicCategories = z
+  .array(z.string("Unknown category selected."), "Unknown category selected.")
+  .min(1, "At least one category must be selected.")
+  .refine(
+    (names) => names.length === 1 || !names.includes("Community"),
+    "Community Mode cannot be selected with other modes."
+  );
+
+export const schemas = {
+  classicLobbyCreate: z.strictObject({
+    gameType: z.enum(CLASSIC_GAME_TYPES, "Invalid game type."),
+    player: retired
+  }),
+  knowledgeLobbyCreate: z.strictObject({
+    gameType: z.enum(KNOWLEDGE_GAME_TYPES, "Invalid game type."),
+    player: retired
+  }),
+  approve: z.strictObject({
+    usernameToApprove: existingUsername,
+    gameType: retired
+  }),
+  kick: z.strictObject({
+    usernameToKick: existingUsername,
+    isRejection: z.boolean().optional()
+  }),
+  classicSettings: z.strictObject({
+    gameSettings: z.strictObject({
+      ...commonSettings,
+      categories: classicCategories
+    })
+  }),
+  knowledgeSettings: z.strictObject({
+    gameSettings: z.strictObject({
+      ...commonSettings,
+      community: z.boolean("Community mode must be true or false.")
+    })
+  }),
+  // A classic game takes the number of an option, a knowledge game the typed answer; the route
+  // checks the kind against the lobby. `user` is what older clients still send.
+  submit: z.strictObject({
+    round: z.int("Invalid round.").min(1, "Invalid round.").optional(),
+    option: z.union(
+      [z.int().min(1).max(4), z.string().trim().min(1).max(100)],
+      "Invalid answer."
+    ),
+    user: retired
+  }),
+  sessionPlayer: z.strictObject({ player: retired }),
+  chat: z.strictObject({
+    message: z
+      .string("Message must be text.")
+      .trim()
+      .min(1, "Message cannot be empty.")
+      .max(300, "Message must be at most 300 characters long."),
+    player: retired
+  }),
+  powerup: z.strictObject({
+    powerupName: z.enum(POWERUP_NAMES, "Invalid power-up.")
+  }),
+  checkout: z.strictObject({
+    amount: z.literal([...TOP_UP_PRICES.keys()], "Invalid top-up amount.")
+  }),
+  adminSearch: z.strictObject({ searchQuery: z.string().max(100) }),
+  textSearch: z.strictObject({ query: z.string().max(100).optional() }),
+  register: z.strictObject({
+    email: email("Please provide a valid email address."),
+    username: z
+      .string("Username is required.")
+      .min(1, "Username is required.")
+      .refine(
+        (value) => value.length >= 5 && value.length <= 16,
+        "Username must be between 5 to 16 characters long"
+      )
+      .regex(
+        /^[a-zA-Z0-9]+$/,
+        "Username must only contain letters and numbers."
+      )
+      .refine(
+        (value) => !RESERVED_USERNAMES.has(value.toLowerCase()),
+        "Username is reserved."
+      ),
+    password: passwordRules
+  }),
+  login: z.strictObject({
+    username: z.string().min(1).max(32),
+    password: z.string().min(1).max(128)
+  }),
+  // One address per request: a list or object would reach the lookup as a MongoDB operator and mail many people.
+  forgotPassword: z.strictObject({ email: z.string().min(1).max(254) }),
+  sendVerification: z.strictObject({ username: z.string().min(1).max(32) }),
+  resetPassword: z.strictObject({ token, password: passwordRules }),
+  linkToken: z.strictObject({ token }),
+  verifyAction: z.discriminatedUnion("action", [
+    z.strictObject({
+      action: z.literal("change-password"),
+      token,
+      newPassword: passwordRules
+    }),
+    z.strictObject({ action: z.literal("change-email"), token }),
+    z.strictObject({ action: z.literal("delete-account"), token })
+  ]),
+  changeEmail: z.strictObject({
+    username: existingUsername,
+    newEmail: email("Invalid email format.")
+  }),
+  contact: z.strictObject({
+    name: z.string().max(100),
+    username: z.string().max(32).default(""),
+    email: email("Invalid email format."),
+    subject: z.string().max(200),
+    message: z.string().max(5000)
+  })
+};
+
+// What the report forms offer; the report route counts reports per reason.
+export const REPORT_REASONS = [
+  "Inappropriate Username",
+  "Cheating",
+  "Harassment or Abusive Communications",
+  "Spam"
+];
+
+// A player's report of another player, from a lobby or from a profile page.
+export const reportSchema = z.strictObject({
+  reported: existingUsername,
+  source: z.enum(["lobby", "profile"], "Invalid report source."),
+  lobbyId: z.string().max(64).nullish(),
+  reasons: z
+    .array(z.enum(REPORT_REASONS, "Invalid report reason."))
+    .min(1, "Select at least one reason.")
+    .max(REPORT_REASONS.length)
+});
+
+// Staff moderation bodies. `unban` is required: a missing flag must not read as "ban".
+export const moderationSchemas = {
+  ban: z.strictObject({
+    bannedUser: existingUsername,
+    reason: z.string().max(500),
+    unban: z.boolean()
+  }),
+  updateRole: z.strictObject({
+    role: z.enum(["user", "admin", "superadmin"], "Invalid role")
+  })
+};

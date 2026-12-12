@@ -1,0 +1,152 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import Profile from "../models/Profile.js";
+import { createLobby } from "./helpers/lobbyBuilder.js";
+import { concurrently } from "./helpers/concurrently.js";
+import { socketFake } from "./helpers/fakes.js";
+import { request } from "./helpers/testApp.js";
+import {
+  BASE_CURRENCY,
+  ROUNDS,
+  givePlayersCurrency,
+  playToTheLastAdvance,
+  profileOf
+} from "./helpers/finishedMatch.js";
+
+afterEach(() => vi.restoreAllMocks());
+
+async function versusMatch(scores = [250, 90]) {
+  const lobby = await createLobby({ type: "versus-classic", members: 2 });
+  const [host, guest] = lobby.players;
+  await givePlayersCurrency(lobby);
+  await playToTheLastAdvance(lobby, lobby.players, {
+    [host.username]: scores[0],
+    [guest.username]: scores[1]
+  });
+  return { lobby, host, guest };
+}
+
+describe("settling a finished match", () => {
+  it("pays each player once when finishing requests arrive together", async () => {
+    const { lobby, host, guest } = await versusMatch();
+    await lobby.advance(host);
+
+    const results = await concurrently(10, () => lobby.advance(guest));
+
+    expect(results.every((res) => res.status === 200)).toBe(true);
+    const winner = await profileOf(host);
+    const loser = await profileOf(guest);
+    expect(winner.currency).toBe(BASE_CURRENCY + 2);
+    expect(winner.matchHistory).toHaveLength(1);
+    expect(loser.currency).toBe(BASE_CURRENCY);
+    expect(loser.matchHistory).toHaveLength(1);
+    expect(winner.leaderboardStats.classic.versus.overall).toMatchObject({
+      total: ROUNDS,
+      score: 250,
+      totalMatches: 1,
+      wonMatches: 1
+    });
+  });
+
+  it("pays only the remaining player when a settlement is run again after a crash", async () => {
+    const { lobby, host, guest } = await versusMatch();
+    await lobby.advance(host);
+    const credit = Profile.collection.findOneAndUpdate.bind(Profile.collection);
+    let calls = 0;
+    vi.spyOn(Profile.collection, "findOneAndUpdate").mockImplementation(
+      (...args) => {
+        calls += 1;
+        if (calls === 2) return Promise.reject(new Error("process crashed"));
+        return credit(...args);
+      }
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const crashed = await lobby.advance(guest);
+    expect(crashed.status).toBe(500);
+    expect((await profileOf(host)).matchHistory).toHaveLength(1);
+    expect((await profileOf(guest)).matchHistory).toHaveLength(0);
+
+    const retried = await lobby.advance(guest);
+
+    expect(retried.status).toBe(200);
+    const winner = await profileOf(host);
+    expect(winner.currency).toBe(BASE_CURRENCY + 2);
+    expect(winner.matchHistory).toHaveLength(1);
+    expect((await profileOf(guest)).matchHistory).toHaveLength(1);
+    expect((await lobby.document()).status).toBe("waiting");
+  });
+});
+
+describe("settling a match by its roster", () => {
+  it("pays a player who left after the start by the roster", async () => {
+    const lobby = await createLobby({ type: "versus-classic", members: 2 });
+    const [host, guest] = lobby.players;
+    await givePlayersCurrency(lobby);
+    await playToTheLastAdvance(lobby, [host], { [host.username]: 250 }, () =>
+      request
+        .post(`/api/lobby/leave/${lobby.lobbyId}`)
+        .set("Cookie", guest.cookie)
+        .send({})
+    );
+
+    expect((await lobby.advance(host)).status).toBe(200);
+
+    const leaver = await profileOf(guest);
+    expect(leaver.matchHistory).toHaveLength(1);
+    expect(leaver.matchHistory[0]).toMatchObject({
+      state: "2nd",
+      color: "lose"
+    });
+    expect(leaver.leaderboardStats.classic.versus.overall).toMatchObject({
+      total: ROUNDS,
+      correct: 0,
+      totalMatches: 1,
+      wonMatches: 0
+    });
+    expect((await profileOf(host)).currency).toBe(BASE_CURRENCY + 2);
+  });
+
+  it("pays again for a second match in the same lobby", async () => {
+    const lobby = await createLobby({ type: "solo-classic", members: 1 });
+    const [player] = lobby.players;
+    await givePlayersCurrency(lobby);
+    for (let match = 1; match <= 2; match++) {
+      await playToTheLastAdvance(lobby, [player], { [player.username]: 300 });
+      expect((await lobby.advance(player)).status).toBe(200);
+    }
+
+    const profile = await profileOf(player);
+    expect(profile.currency).toBe(BASE_CURRENCY + 6);
+    expect(profile.matchHistory).toHaveLength(2);
+  });
+
+  it("keeps the roster and start time private to the server", async () => {
+    const lobby = await createLobby({ type: "versus-classic", members: 2 });
+    await lobby.start();
+
+    const stored = (await lobby.document()).gameState;
+    expect(stored.roster).toEqual(lobby.players.map((p) => p.username));
+    expect(stored.startedAt).toBeInstanceOf(Date);
+    const frames = socketFake.emitted.filter((e) => e.event === "updateState");
+    expect(frames.length).toBeGreaterThan(0);
+    for (const frame of frames) {
+      expect(frame.payload.gameState).not.toHaveProperty("roster");
+      expect(frame.payload.gameState).not.toHaveProperty("startedAt");
+    }
+  });
+});
+
+describe("recording leaderboard stats", () => {
+  it("writes a knowledge match to the one lower-case overall bucket", async () => {
+    const lobby = await createLobby({ type: "solo-knowledge", members: 1 });
+    const [player] = lobby.players;
+    await playToTheLastAdvance(lobby, [player], {});
+    await lobby.advance(player);
+
+    const { solo, overall } = (await profileOf(player)).leaderboardStats
+      .knowledge;
+    expect(Object.keys(solo)).toEqual(["overall"]);
+    expect(Object.keys(overall)).toEqual(["overall"]);
+    expect(solo.overall).toMatchObject({ correct: 3, total: 3 });
+  });
+});

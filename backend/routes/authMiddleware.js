@@ -1,41 +1,69 @@
-import jwt from "jsonwebtoken";
+import {
+  renewSession,
+  resolveSession,
+  sessionCookieName
+} from "../utils/session.js";
 
-const authenticate = (req, res, next) => {
-  const token = req.cookies.token;
+// req.user comes from the database, never from the cookie, so bans and role changes apply at once.
+// The deny-by-default mount in server.js runs this first; a router's own use of it then passes through.
+const authenticate = async (req, res, next) => {
+  if (req.user) return next();
 
-  if (!token) {
-    return res.status(401).json({ message: "Not authenticated" });
-  }
+  const session = await resolveSession(req.cookies[sessionCookieName()]);
+  if (!session) return res.status(401).json({ message: "Not authenticated" });
 
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const newToken = jwt.sign(
-      {
-        id: decoded.id,
-        username: decoded.username,
-        email: decoded.email,
-        verified: decoded.verified,
-        chatBan: decoded.chatBan,
-        gameBan: decoded.gameBan,
-        role: decoded.role
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: "24h" }
-    );
-
-    res.cookie("token", newToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      expires: new Date(Date.now() + 24 * 60 * 60 * 1000)
-    });
-
-    req.user = decoded;
-    next();
-  } catch (err) {
-    res.status(401).json({ message: "Invalid or expired token", err });
-  }
+  req.user = session.user;
+  renewSession(res, session);
+  next();
 };
 
 export default authenticate;
+
+const RANK = { user: 0, admin: 1, superadmin: 2 };
+
+// Who may move whom to which role, by the actor's role then the target's current role.
+const ROLE_CHANGES = {
+  superadmin: {
+    user: ["admin"],
+    admin: ["superadmin", "user"],
+    superadmin: ["admin"]
+  },
+  admin: { user: ["admin"] }
+};
+
+/** Allow-list: only the named roles pass. An unknown or missing role never does. */
+export const requireRole =
+  (...roles) =>
+  (req, res, next) =>
+    roles.includes(req.user?.role)
+      ? next()
+      : res.status(403).json({ message: "You are not authorised to do this." });
+
+/** Admins and superadmins. */
+export const staff = requireRole("admin", "superadmin");
+
+const denied = (message) => Object.assign(new Error(message), { status: 403 });
+const REFUSED = "Unauthorised attempt.";
+
+// An account stored without a role is a user. Any other role not in RANK ranks above everyone as a
+// target (so it is never moderated by mistake) and below everyone as an actor.
+const rankOf = (role, unknown) =>
+  Object.hasOwn(RANK, role ?? "user") ? RANK[role ?? "user"] : unknown;
+
+/**
+ * Throws a 403 error unless `actor` may act on `target` (both `{ _id, role }`): never on themselves,
+ * and only on a strictly lower role. `allowPeer` lets the actor also act on an equal role.
+ */
+export function assertCanModerate(actor, target, { allowPeer = false } = {}) {
+  if (String(actor._id) === String(target._id))
+    throw denied("You cannot manage your own account's status");
+  const gap = rankOf(actor.role, -1) - rankOf(target.role, Infinity);
+  if (gap < 0 || (gap === 0 && !allowPeer)) throw denied(REFUSED);
+}
+
+/** Throws a 403 error unless `actor` may move `target` to `newRole`; superadmins may demote each other. */
+export function assertCanChangeRole(actor, target, newRole) {
+  assertCanModerate(actor, target, { allowPeer: actor.role === "superadmin" });
+  if (!ROLE_CHANGES[actor.role]?.[target.role]?.includes(newRole))
+    throw denied(REFUSED);
+}
