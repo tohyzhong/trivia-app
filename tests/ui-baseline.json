@@ -3,7 +3,6 @@
     "/": [
       "axe:color-contrast",
       "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-      "console:TypeError: Failed to fetch",
       "http:401 GET /api/auth/verify-token"
     ],
     "/about": ["axe:color-contrast"],
@@ -28,12 +27,7 @@
       "axe:color-contrast",
       "axe:select-name"
     ],
-    "/play": [
-      "axe:button-name",
-      "axe:color-contrast",
-      "axe:link-name",
-      "console:TypeError: Failed to fetch"
-    ],
+    "/play": ["axe:button-name", "axe:color-contrast", "axe:link-name"],
     "/play/:id": [
       "axe:button-name",
       "axe:color-contrast",
@@ -70,7 +64,6 @@
   "phone-390": {
     "/": [
       "axe:color-contrast",
-      "console:Auth check failed: TypeError: Failed to fetch",
       "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
       "http:401 GET /api/auth/verify-token"
     ],
@@ -122,145 +115,149 @@
   },
   "spacing": {
     "desktop-1080:admin-dashboard": {
-      "card-padding": 46,
+      "card-padding": 45,
       "column-start": 2,
       "near-edge": 1,
       "off-scale": 212,
       "text-gap": 1
     },
-    "desktop-1080:home": { "card-padding": 7, "off-scale": 51, "text-gap": 1 },
+    "desktop-1080:home": {
+      "card-padding": 6,
+      "off-scale": 51,
+      "text-gap": 1
+    },
     "desktop-1080:leaderboard": {
-      "card-padding": 77,
+      "card-padding": 76,
       "column-start": 10,
       "near-edge": 1,
       "off-scale": 476,
       "text-gap": 1
     },
     "desktop-1080:lobby-browser": {
-      "card-padding": 7,
+      "card-padding": 6,
       "column-start": 4,
       "off-scale": 51,
       "text-gap": 1
     },
     "desktop-1080:match-history": {
-      "card-padding": 3,
+      "card-padding": 2,
       "column-start": 1,
       "off-scale": 39,
       "text-gap": 1
     },
     "desktop-1080:mode-select": {
-      "card-padding": 18,
+      "card-padding": 17,
       "column-start": 7,
       "off-scale": 177,
       "text-gap": 1
     },
     "desktop-1080:play": {
-      "card-padding": 12,
+      "card-padding": 11,
       "column-start": 7,
       "off-scale": 109,
       "text-gap": 1
     },
     "desktop-1080:profile": {
-      "card-padding": 3,
+      "card-padding": 2,
       "column-start": 3,
       "near-edge": 1,
       "off-scale": 74,
       "text-gap": 1
     },
     "desktop-1080:question-submission": {
-      "card-padding": 2,
+      "card-padding": 1,
       "column-start": 1,
       "off-scale": 42,
       "text-gap": 1
     },
     "desktop-1080:quiz": {
-      "card-padding": 13,
+      "card-padding": 12,
       "column-start": 9,
       "off-scale": 110,
       "text-gap": 1
     },
     "desktop-1080:settings": {
-      "card-padding": 4,
+      "card-padding": 3,
       "column-start": 2,
       "off-scale": 79,
       "text-gap": 1
     },
     "desktop-1080:shop": {
-      "card-padding": 15,
+      "card-padding": 14,
       "column-start": 7,
       "off-scale": 149,
       "text-gap": 1
     },
     "desktop-1080:waiting-lobby": {
-      "card-padding": 13,
+      "card-padding": 12,
       "column-start": 8,
-      "off-scale": 167,
+      "off-scale": 164,
       "text-gap": 1
     },
     "phone-390:admin-dashboard": {
-      "card-padding": 46,
+      "card-padding": 45,
       "column-start": 4,
       "near-edge": 1,
       "off-scale": 212,
       "text-gap": 2
     },
     "phone-390:home": {
-      "card-padding": 7,
+      "card-padding": 6,
       "column-start": 2,
       "off-scale": 51,
       "text-gap": 1
     },
     "phone-390:leaderboard": {
-      "card-padding": 77,
+      "card-padding": 76,
       "column-start": 12,
       "near-edge": 1,
       "off-scale": 474,
       "text-gap": 10
     },
     "phone-390:lobby-browser": {
-      "card-padding": 7,
+      "card-padding": 6,
       "column-start": 6,
       "off-scale": 51,
       "text-gap": 1
     },
     "phone-390:match-history": {
-      "card-padding": 3,
+      "card-padding": 2,
       "column-start": 2,
       "off-scale": 39,
       "text-gap": 1
     },
     "phone-390:mode-select": {
-      "card-padding": 18,
+      "card-padding": 17,
       "column-start": 6,
       "off-scale": 177,
       "text-gap": 1
     },
     "phone-390:play": {
-      "card-padding": 12,
+      "card-padding": 11,
       "column-start": 6,
       "off-scale": 109,
       "text-gap": 1
     },
     "phone-390:profile": {
-      "card-padding": 3,
+      "card-padding": 2,
       "column-start": 4,
       "off-scale": 74,
       "text-gap": 3
     },
     "phone-390:question-submission": {
-      "card-padding": 3,
+      "card-padding": 2,
       "column-start": 2,
       "off-scale": 48,
       "text-gap": 1
     },
     "phone-390:settings": {
-      "card-padding": 4,
+      "card-padding": 3,
       "column-start": 3,
       "off-scale": 79,
       "text-gap": 1
     },
     "phone-390:shop": {
-      "card-padding": 15,
+      "card-padding": 14,
       "column-start": 6,
       "off-scale": 149,
       "text-gap": 1

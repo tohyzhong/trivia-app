@@ -35,7 +35,7 @@ beforeEach(async () => {
       previousPasswords: ["123", "234"],
       verified: true,
       __v: 14,
-      role: "superadmin",
+      role: "user",
       chatBan: false,
       gameBan: false
     }

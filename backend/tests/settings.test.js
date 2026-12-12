@@ -3,6 +3,7 @@ import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
+import { concurrently } from "./helpers/concurrently.js";
 import { createUser } from "./helpers/users.js";
 
 let user;
@@ -72,6 +73,7 @@ describe("Settings", () => {
       const newPassword = "NewPassw0rd!!";
       const verifyRes = await request.post("/api/settings/verify-action").send({
         token,
+        action: "change-password",
         newPassword
       });
 
@@ -103,12 +105,14 @@ describe("Settings", () => {
       const token = await emailedChangePasswordToken();
       const firstRes = await request.post("/api/settings/verify-action").send({
         token,
+        action: "change-password",
         newPassword: "NewPassw0rd!!"
       });
       expect(firstRes.status).toBe(200);
 
       const reusedRes = await request.post("/api/settings/verify-action").send({
         token,
+        action: "change-password",
         newPassword: "AnotherNewPassword1!"
       });
 
@@ -121,6 +125,7 @@ describe("Settings", () => {
 
       const verifyRes = await request.post("/api/settings/verify-action").send({
         token,
+        action: "change-password",
         newPassword: user.password
       });
 
@@ -156,11 +161,52 @@ describe("Settings", () => {
 
       const res = await request
         .post("/api/settings/verify-action")
-        .send({ token, newPassword });
+        .send({ token, action: "change-password", newPassword });
 
       expect(res.status).toBe(400);
       expect(res.body.errors[0].msg).toBe(message);
     });
+  });
+
+  describe("Acting for another username", () => {
+    it.each([
+      ["update-profile-picture", { profilePictureUrl: "x.png" }],
+      ["change-password", {}],
+      ["change-email", { newEmail: "newemail@example.com" }],
+      ["delete-account", {}]
+    ])("%s answers 403 and sends no mail", async (route, extra) => {
+      const other = await createUser();
+
+      const res = await request
+        .post(`/api/settings/${route}`)
+        .set("Cookie", user.cookie)
+        .send({ username: other.username, ...extra });
+
+      expect(res.status).toBe(403);
+      expect(res.body.message).toBe("Request Unauthorised.");
+      expect(mail.sent).toHaveLength(0);
+    });
+  });
+
+  describe("Mail delivery failure", () => {
+    it.each([
+      ["change-password", {}],
+      ["change-email", { newEmail: "newemail@example.com" }],
+      ["delete-account", {}]
+    ])(
+      "%s answers a generic 500 without the thrown error",
+      async (route, extra) => {
+        mail.rejectNext();
+
+        const res = await request
+          .post(`/api/settings/${route}`)
+          .set("Cookie", user.cookie)
+          .send({ username: user.username, ...extra });
+
+        expect(res.status).toBe(500);
+        expect(res.body).toEqual({ error: "Server error" });
+      }
+    );
   });
 
   describe("Change Email", () => {
@@ -185,7 +231,7 @@ describe("Settings", () => {
       const verifyRes = await request
         .post("/api/settings/verify-action")
         .set("Cookie", user.cookie)
-        .send({ token });
+        .send({ token, action: "change-email" });
 
       expect(verifyRes.status).toBe(200);
       expect(verifyRes.body.message).toBe("Email changed successfully");
@@ -208,7 +254,7 @@ describe("Settings", () => {
       const verifyRes = await request
         .post("/api/settings/verify-action")
         .set("Cookie", user.cookie)
-        .send({ token });
+        .send({ token, action: "change-email" });
 
       expect(verifyRes.status).toBe(400);
       expect(verifyRes.body.error).toBe("Email is already in use");
@@ -233,7 +279,8 @@ describe("Settings", () => {
       const token = tokenFromMail(mail.to(user.email)[0]);
 
       const res2 = await request.post("/api/settings/verify-action").send({
-        token
+        token,
+        action: "delete-account"
       });
 
       expect(res2.status).toBe(200);
@@ -244,5 +291,66 @@ describe("Settings", () => {
       expect(deletedUser).toBeNull();
       expect(deletedProfile).toBeNull();
     });
+  });
+});
+
+describe("Delete Account of a superadmin", () => {
+  const confirmDeletion = async (account) => {
+    await request
+      .post("/api/settings/delete-account")
+      .set("Cookie", account.cookie)
+      .send({ username: account.username });
+    const token = tokenFromMail(mail.to(account.email).at(-1));
+    return () =>
+      request
+        .post("/api/settings/verify-action")
+        .send({ token, action: "delete-account" });
+  };
+  const superadmins = () => User.countDocuments({ role: "superadmin" });
+
+  // The suite's seeded superadmin would hide whether the rule counts the others.
+  beforeEach(() => User.deleteMany({ role: "superadmin" }));
+
+  it("is refused for the only superadmin, who keeps the account and the link", async () => {
+    const only = await createUser({ role: "superadmin" });
+    const confirm = await confirmDeletion(only);
+
+    const res = await confirm();
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe("The last superadmin cannot be deleted");
+    expect(await superadmins()).toBe(1);
+    expect(await Profile.countDocuments({ username: only.username })).toBe(1);
+    expect((await confirm()).status).toBe(409);
+  });
+
+  it("goes through while another superadmin remains", async () => {
+    const leaving = await createUser({ role: "superadmin" });
+    await createUser({ role: "superadmin" });
+
+    const res = await (await confirmDeletion(leaving))();
+
+    expect(res.status).toBe(200);
+    expect(await superadmins()).toBe(1);
+  });
+
+  it("leaves one superadmin when the last two delete at the same time", async () => {
+    const first = await confirmDeletion(
+      await createUser({ role: "superadmin" })
+    );
+    const second = await confirmDeletion(
+      await createUser({ role: "superadmin" })
+    );
+
+    const results = await concurrently(2, (index) =>
+      index === 0 ? first() : second()
+    );
+
+    const deleted = results.filter((res) => res.status === 200).length;
+    expect(results.map((res) => res.status).sort()).toEqual(
+      deleted === 1 ? [200, 409] : [409, 409]
+    );
+    expect(await superadmins()).toBe(2 - deleted);
+    expect(await superadmins()).toBeGreaterThanOrEqual(1);
   });
 });
