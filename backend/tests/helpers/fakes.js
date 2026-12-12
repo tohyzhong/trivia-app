@@ -6,18 +6,19 @@ function createMailFake() {
 
   return {
     sent,
-    // Same signature as utils/email.js.
-    async send(to, subject, text, html) {
-      if (nextFailure) {
-        const failure = nextFailure;
-        nextFailure = null;
-        throw failure;
+    // The transport the shared mailer sends through (see utils/mail.js `setTransport`).
+    transport: {
+      async sendMail({ to, subject, text, html }) {
+        if (nextFailure) {
+          const failure = nextFailure;
+          nextFailure = null;
+          throw failure;
+        }
+        sent.push({ to, subject, text, html });
       }
-      sent.push({ to, subject, text, html });
     },
     rejectNext() {
-      // Same error the real utils/email.js throws when delivery fails.
-      nextFailure = new Error("Failed to send email");
+      nextFailure = new Error("smtp down");
     },
     to(address) {
       return sent.filter((message) => message.to === address);
@@ -38,20 +39,26 @@ export function tokenFromMail(message) {
 
 function createSocketFake() {
   const emitted = [];
+  const disconnected = [];
   const userSocketMap = new Map();
   const io = {
     to: (room) => ({
       emit: (event, payload) => emitted.push({ room, event, payload })
     }),
-    emit: (event, payload) => emitted.push({ room: null, event, payload })
+    emit: (event, payload) => emitted.push({ room: null, event, payload }),
+    in: (room) => ({
+      disconnectSockets: (close) => disconnected.push({ room, close })
+    })
   };
 
   return {
     io,
     emitted,
+    disconnected,
     userSocketMap,
     reset() {
       emitted.length = 0;
+      disconnected.length = 0;
       userSocketMap.clear();
     }
   };

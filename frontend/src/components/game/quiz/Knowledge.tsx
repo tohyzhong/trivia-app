@@ -7,14 +7,18 @@ import { resetHintRevealed } from "../../../redux/lobbySlice";
 import { playClickSound } from "../../../utils/soundManager";
 import { IoIosInformationCircle } from "react-icons/io";
 import Explanation from "./Explanation";
+import type { OwnSelection } from "./QuizDisplay";
+import { submitAnswer } from "./submitAnswer";
+import { advanceLobby } from "./advanceLobby";
 
 interface SearchInput {
   correctOption: string;
 }
 
+// The answer key is only sent once the round is revealed.
 interface KnowledgeQuestion {
   question: string;
-  correctOption: string;
+  correctOption?: string;
   difficulty: number;
   createdBy?: string;
 }
@@ -24,6 +28,8 @@ interface KnowledgeQuestionProps {
   currentQuestion: number;
   totalQuestions: number;
   knowledgeQuestion: KnowledgeQuestion;
+  optionSelected: string;
+  onOwnSelection: (selection: OwnSelection) => void;
   submitted: boolean;
   answerRevealed: boolean;
   playerStates: object;
@@ -42,6 +48,8 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
   currentQuestion,
   totalQuestions,
   knowledgeQuestion,
+  optionSelected,
+  onOwnSelection,
   submitted,
   answerRevealed,
   playerStates,
@@ -58,9 +66,7 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
     : playerStates[loggedInUser]?.answerHistory || [];
 
   // Input handlers
-  const [answerInput, setAnswerInput] = useState<string>(
-    playerStates[loggedInUser]?.selectedOption ?? ""
-  );
+  const [answerInput, setAnswerInput] = useState<string>(optionSelected);
   const [matchingInputs, setMatchingInputs] = useState<SearchInput[]>([]);
 
   const handleInputChange = async (e) => {
@@ -112,18 +118,13 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
   const handleSendAnswer = async () => {
     if (
       answerRevealed ||
-      playerStates[loggedInUser]?.selectedOption === answerInput ||
+      optionSelected === answerInput ||
       answerInput === ""
     ) {
       return;
     }
 
-    await fetch(`${import.meta.env.VITE_API_URL}/api/lobby/submit/${lobbyId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ user: loggedInUser, option: answerInput })
-    });
+    await submitAnswer(lobbyId, currentQuestion, answerInput, onOwnSelection);
   };
 
   // Update/Reset input states when answer is revealed
@@ -137,14 +138,7 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
   const handleNextQuestion = async () => {
     if (currentQuestionRef.current !== currentQuestion) return;
     try {
-      await fetch(
-        `${import.meta.env.VITE_API_URL}/api/lobby/advancelobby/${lobbyId}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include"
-        }
-      );
+      await advanceLobby(lobbyId, currentQuestion);
       setAnswerInput("");
     } catch (error) {
       console.error("Failed to advance lobby", error);
@@ -341,19 +335,14 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
             <input
               className={
                 answerRevealed
-                  ? playerStates[loggedInUser]?.selectedOption ===
-                    knowledgeQuestion.correctOption
+                  ? optionSelected === knowledgeQuestion.correctOption
                     ? "answer-correct"
                     : "answer-wrong"
                   : ""
               }
               type="text"
               placeholder={placeholder}
-              value={
-                answerRevealed
-                  ? playerStates[loggedInUser]?.selectedOption
-                  : answerInput
-              }
+              value={answerRevealed ? optionSelected : answerInput}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
               disabled={answerRevealed}
@@ -381,16 +370,14 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
           </div>
 
           <button
-            className={`confirm-button ${answerRevealed || playerStates[loggedInUser]?.selectedOption === answerInput || answerInput === "" ? "disabled" : ""}`}
+            className={`confirm-button ${answerRevealed || optionSelected === answerInput || answerInput === "" ? "disabled" : ""}`}
             onClick={handleSendAnswer}
           >
             Confirm
           </button>
         </div>
 
-        <p className="submitted-answer-display">
-          Submitted: {playerStates[loggedInUser]?.selectedOption}
-        </p>
+        <p className="submitted-answer-display">Submitted: {optionSelected}</p>
 
         <p className="knowledge-score-display">
           {teamStates

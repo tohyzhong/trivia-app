@@ -65,7 +65,8 @@ const GameRoutes: React.FC = () => {
             navigate(`/play/${data.lobbyId}`, { state: location.state });
           }
         } catch (error) {
-          console.error("Error fetching lobby:", error);
+          // A cancelled or dropped request leaves the lobby as it was; the next visit asks again.
+          console.warn("Error fetching lobby:", error);
         }
       };
 

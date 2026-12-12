@@ -119,7 +119,8 @@ spacing counts that fell.
 ## 4. Quality gates
 
 CI (`.github/workflows/ci.yml`) runs these on every pull request and on pushes to `main` (the
-ratchet check on pull requests only); run
+ratchet check on pull requests into `main` only; the coverage thresholds on pull requests into
+`main` and on `main`); run
 them locally with the same commands.
 
 | Gate                  | Command                                                             |
@@ -139,7 +140,8 @@ capped in `eslint-length-caps.json` (imported by `eslint.config.mjs`); lower or 
 a violation), shrink the file with `npm run lint:prune` in that package and commit the result.
 
 **Coverage.** The thresholds in each `vitest.config.ts` sit at the measured value. Raise them when
-coverage rises; lowering one is refused by the ratchet check.
+coverage rises; lowering one is refused by the ratchet check. CI enforces them on pull requests into
+`main` and on `main`; a pull request into another branch reports coverage without them.
 
 **Ratchets.** `scripts/ratchet-check.mjs` compares `eslint-suppressions.json` (both packages), the
 coverage thresholds, `eslint-length-caps.json`, `tests/ui-baseline.json` and `tests/phone-known.json` with the base branch

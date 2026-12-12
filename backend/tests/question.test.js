@@ -59,7 +59,7 @@ describe("GET /fetch-classic", () => {
       .get("/api/questions/fetch-classic")
       .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You are not authorised to view this page.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it.each(["admin", "superadmin"])(
@@ -94,7 +94,7 @@ describe("GET /fetch-knowledge", () => {
       .get("/api/questions/fetch-knowledge")
       .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You are not authorised to view this page.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it.each(["admin", "superadmin"])(
@@ -124,7 +124,7 @@ describe("GET /search-classic", () => {
       .get("/api/questions/search-classic?searchQuery=2")
       .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You are not authorised to view this page.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return matching classic questions for admin", async () => {
@@ -174,7 +174,7 @@ describe("GET /search-knowledge", () => {
       .get("/api/questions/search-knowledge?searchQuery=mike")
       .set("Cookie", fixtures.basic.cookie);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You are not authorised to view this page.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return matching knowledge questions for admin", async () => {
@@ -234,7 +234,7 @@ describe("PUT /approve-classic/:questionId", () => {
       .send({ category: "Math", difficulty: 2 });
 
     expect(res.status).toBe(403);
-    expect(res.text).toBe("You do not have permission to approve questions.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return 400 if difficulty is invalid", async () => {
@@ -344,7 +344,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
 
   beforeEach(async () => {
     const created = await KnowledgeQuestion.create({
-      question: "meme.jpg",
+      question: "https://cdn.example.test/meme.jpg",
       correctOption: "Success Kid",
       difficulty: 1,
       approved: false,
@@ -361,7 +361,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
       .send({ difficulty: 3 });
 
     expect(res.status).toBe(403);
-    expect(res.text).toBe("You do not have permission to approve questions.");
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return 400 for invalid difficulty", async () => {
@@ -413,20 +413,20 @@ describe("PUT /approve-knowledge/:questionId", () => {
       approvedBy: "admin",
       difficulty: 2,
 
-      question: "meme.jpg",
+      question: "https://cdn.example.test/meme.jpg",
       correctOption: "Success Kid",
       createdBy: "basic_user"
     });
 
     const [approval] = mail.to(CONTRIBUTOR_EMAIL);
     expect(approval.html).toContain("Success Kid");
-    expect(approval.html).toContain("meme.jpg");
+    expect(approval.html).toContain("https://cdn.example.test/meme.jpg");
     expect(approval.html).toContain("<strong>Difficulty:</strong> 2");
   });
 
   it("should allow superadmin to approve another knowledge question and email", async () => {
     const another = await KnowledgeQuestion.create({
-      question: "doge.jpg",
+      question: "https://cdn.example.test/doge.jpg",
       correctOption: "Doge",
       difficulty: 1,
       approved: false,
@@ -447,14 +447,14 @@ describe("PUT /approve-knowledge/:questionId", () => {
       approvedBy: "superadmin",
       difficulty: 4,
 
-      question: "doge.jpg",
+      question: "https://cdn.example.test/doge.jpg",
       correctOption: "Doge",
       createdBy: "basic_user"
     });
 
     const [approval] = mail.to(CONTRIBUTOR_EMAIL);
     expect(approval.html).toContain("Doge");
-    expect(approval.html).toContain("doge.jpg");
+    expect(approval.html).toContain("https://cdn.example.test/doge.jpg");
     expect(approval.html).toContain("<strong>Difficulty:</strong> 4");
   });
 });
@@ -483,9 +483,7 @@ describe("DELETE /reject-classic/:questionId", () => {
       .send({ reason: "Not a good question" });
 
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe(
-      "You do not have permission to reject questions."
-    );
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return 404 if question not found", async () => {
@@ -568,9 +566,7 @@ describe("DELETE /reject-knowledge/:questionId", () => {
       .send({ reason: "Not a good meme" });
 
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe(
-      "You do not have permission to reject questions."
-    );
+    expect(res.body.message).toBe("You are not authorised to do this.");
   });
 
   it("should return 404 if question not found", async () => {
@@ -679,7 +675,9 @@ describe("POST /request", () => {
     });
 
     expect(stored).not.toBeNull();
-    expect(stored?.question).toContain("[Contributed by basic_user]");
+    expect(stored?.question).toContain(
+      `[Contributed by ${fixtures.basic.username}]`
+    );
     expect(stored?.approved).toBe(false);
     expect(stored?.options).toEqual(payload.options);
     expect(stored?.correctOption).toBe(payload.correctOption);
@@ -732,6 +730,6 @@ describe("POST /requestknowledge", () => {
     expect(stored?.correctOption).toBe(payload.answer);
     expect(stored?.difficulty).toBe(payload.difficulty);
     expect(stored?.approved).toBe(false);
-    expect(stored?.createdBy).toBe(payload.createdBy);
+    expect(stored?.createdBy).toBe(fixtures.basic.username);
   });
 });
