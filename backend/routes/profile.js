@@ -8,10 +8,18 @@ import {
 } from "./authMiddleware.js";
 import User from "../models/User.js";
 import { closeUserSockets } from "../utils/revoke.js";
-import sendEmail from "../utils/email.js";
+import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
+import {
+  banForAdmin,
+  banNotice,
+  reportConfirmation,
+  reportForAdmin
+} from "../utils/mailTemplates.js";
 import {
   escapeRegex,
   moderationSchemas,
+  REPORT_REASONS,
+  reportSchema,
   schemas,
   validate
 } from "../utils/validate.js";
@@ -362,10 +370,10 @@ router.get("/matchhistory/:username", async (req, res) => {
   }
 });
 
-router.post("/report", async (req, res) => {
+router.post("/report", validate({ body: reportSchema }), async (req, res) => {
   try {
     const { reported, source, lobbyId, reasons } = req.body;
-    const { username, email } = req.user;
+    const { username, email, verified } = req.user;
 
     if (reported === username) {
       return res.status(400).json({ message: "You cannot report yourself." });
@@ -396,107 +404,33 @@ router.post("/report", async (req, res) => {
       { returnDocument: "after" }
     );
 
-    // Filter out messages sent by reported user
-    let chatContent = "";
+    // The reported user's lobby messages (null when the report has no lobby to read)
+    let chat = null;
     if (source !== "profile" && lobbyId) {
       const lobby = await Lobby.findOne({ lobbyId });
-      if (lobby?.chatMessages) {
-        const messages =
-          lobby.chatMessages
-            .filter((m) => m.sender === reported)
-            .map(
-              (m) =>
-                `<div><b>[${new Date(m.timestamp).toLocaleString(undefined, {
-                  weekday: "short",
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                  hour12: true
-                })}]</b> ${m.message}</div>`
-            )
-            .join("") || "<div>(No messages found)</div>";
-        chatContent = messages;
-      }
+      if (lobby?.chatMessages)
+        chat = lobby.chatMessages.filter((m) => m.sender === reported);
     }
 
-    const allReasons = [
-      "Inappropriate Username",
-      "Cheating",
-      "Harassment or Abusive Communications",
-      "Spam"
-    ];
     const reports = Object.values(updatedUser.reports);
-    const reportCount = allReasons.map(
+    const reportCount = REPORT_REASONS.map(
       (reason) =>
         `${reason}: ${reports.filter((report) => report.includes(reason)).length}`
     );
-    const htmlContentAdmin = `
-      <div style="font-family: Arial, sans-serif; padding: 16px;">
-        <h2>New Report Submitted</h2>
-        <p><strong>Reported User:</strong> ${reported}</p>
-        <p><strong>Reporter:</strong> ${username}</p>
-        <p><strong>Source:</strong> ${String(source).charAt(0).toUpperCase() + String(source).slice(1)}</p>
-        <p><strong>Reasons:</strong> ${reasons.join(", ")}</p>
-        <p><strong>Time:</strong> ${new Date().toLocaleString(undefined, {
-          weekday: "short",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true
-        })}</p>
-        <p><strong>Total Reports:</strong><br/>${reportCount.join("<br/>")}</p>
-        <h3>Chat History:</h3>
-        <div style="background-color: #f2f2f2; padding: 12px; border-radius: 6px;">
-          ${chatContent}
-        </div>
-      </div>
-    `;
+    const details = { reported, reporter: username, source, reasons, chat };
+    const messages = [
+      {
+        to: ADMIN_ADDRESS,
+        ...reportForAdmin({ ...details, counts: reportCount })
+      }
+    ];
+    // The address on an unverified account is whatever its owner typed, so no mail goes there.
+    if (verified) messages.push({ to: email, ...reportConfirmation(details) });
+    const mailSent = await mailer.sendAll(messages);
 
-    const htmlContentUser = `
-      <div style="font-family: Arial, sans-serif; padding: 16px;">
-        <h2>New Report Submitted</h2>
-        <p><strong>Reported User:</strong> ${reported}</p>
-        <p><strong>Reporter:</strong> ${username}</p>
-        <p><strong>Source:</strong> ${String(source).charAt(0).toUpperCase() + String(source).slice(1)}</p>
-        <p><strong>Reasons:</strong> ${reasons.join(", ")}</p>
-        <p><strong>Time:</strong> ${new Date().toLocaleString(undefined, {
-          weekday: "short",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true
-        })}</p>
-        <h3>Chat History:</h3>
-        <div style="background-color: #f2f2f2; padding: 12px; border-radius: 6px;">
-          ${chatContent}
-        </div>
-        <p style="margin-top: 24px; font-style: italic; color: #4caf50;">
-          Thank you for keeping our community safe!
-        </p>
-      </div>
-    `;
-
-    await sendEmail(
-      "therizzquiz@gmail.com",
-      `User Report: ${reported}`,
-      "",
-      htmlContentAdmin
-    );
-
-    await sendEmail(
-      email,
-      `User Report Confirmation: ${reported}`,
-      "",
-      htmlContentUser
-    );
-
-    return res.status(200).json({ message: "Report submitted successfully." });
+    return res
+      .status(200)
+      .json({ message: "Report submitted successfully.", mailSent });
   } catch (err) {
     console.error("Error handling report:", err);
     return res.status(500).json({ message: "Server error." });
@@ -573,63 +507,21 @@ router.post(
         });
       }
 
-      const htmlContentAdmin = `
-      <div style="font-family: Arial, sans-serif; padding: 16px;">
-        <h2>${unban ? "Unb" : "B"}an Issue Confirmation</h2>
-        <p><strong>${unban ? "Unb" : "B"}anned User:</strong> ${bannedUser}</p>
-        <p><strong>${unban ? "Unb" : "B"}anned By:</strong> ${username}</p>
-        <p><strong>Reason:</strong> ${reason}</p>
-        <p><strong>Time:</strong> ${new Date().toLocaleString(undefined, {
-          weekday: "short",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true
-        })}</p>
-      </div>
-    `;
+      const details = {
+        kind: "game",
+        unban,
+        bannedUser,
+        bannedBy: username,
+        reason
+      };
+      const mailSent = await mailer.sendAll([
+        { to: ADMIN_ADDRESS, ...banForAdmin(details) },
+        { to: userDoc.email, ...banNotice(details) }
+      ]);
 
-      const htmlContentUser = `<div style="font-family: Arial, sans-serif; padding: 16px;">
-        <h2>${unban ? "Unb" : "B"}an Notice</h2>
-        <p><strong>Your account has been ${unban ? "Un" : ""}banned from The Rizz Quiz</strong></p>
-        <p><strong>Username:</strong> ${bannedUser}</p>
-        <p><strong>Reason:</strong> ${reason}</p>
-        <p><strong>Time:</strong> ${new Date().toLocaleString(undefined, {
-          weekday: "short",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true
-        })}</p>
-        ${
-          !unban
-            ? `
-        <p style="margin-top: 24px; font-style: italic; color: #ff0000;">
-          If you believe this was a mistake, please contact support to clarify.
-        </p>`
-            : ""
-        }
-      </div>`;
-
-      await sendEmail(
-        "therizzquiz@gmail.com",
-        `${unban ? "Unb" : "B"}an Report: ${bannedUser}`,
-        "",
-        htmlContentAdmin
-      );
-
-      await sendEmail(
-        userDoc.email,
-        `${unban ? "Unb" : "B"}an Notice: ${bannedUser}`,
-        "",
-        htmlContentUser
-      );
-
-      return res.status(200).json({ message: "User banned successfully." });
+      return res
+        .status(200)
+        .json({ message: "User banned successfully.", mailSent });
     } catch (err) {
       if (err.status)
         return res.status(err.status).json({ message: err.message });
@@ -656,66 +548,21 @@ router.post(
         });
       }
 
-      const htmlContentAdmin = `
-      <div style="font-family: Arial, sans-serif; padding: 16px;">
-        <h2>Chat ${unban ? "Unb" : "B"}an Issue Confirmation</h2>
-        <p><strong>${unban ? "Unb" : "B"}anned User:</strong> ${bannedUser}</p>
-        <p><strong>${unban ? "Unb" : "B"}anned By:</strong> ${username}</p>
-        <p><strong>Reason:</strong> ${reason}</p>
-        <p><strong>Time:</strong> ${new Date().toLocaleString(undefined, {
-          weekday: "short",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true
-        })}</p>
-      </div>
-    `;
-
-      // TODO: retrieve chat logs (including from closed lobbies?)
-      const htmlContentUser = `<div style="font-family: Arial, sans-serif; padding: 16px;">
-        <h2>Chat ${unban ? "Unb" : "B"}an Notice</h2>
-        <p><strong>Your account has been chat ${unban ? "Un" : ""}banned on The Rizz Quiz</strong></p>
-        <p><strong>Username:</strong> ${bannedUser}</p>
-        <p><strong>Reason:</strong> ${reason}</p>
-        <p><strong>Time:</strong> ${new Date().toLocaleString(undefined, {
-          weekday: "short",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true
-        })}</p>
-        ${
-          !unban
-            ? `
-        <p style="margin-top: 24px; font-style: italic; color: #ff0000;">
-          If you believe this was a mistake, please contact support to clarify.
-        </p>`
-            : ""
-        }
-      </div>`;
-
-      await sendEmail(
-        "therizzquiz@gmail.com",
-        `Chat ${unban ? "Unb" : "B"}an Report: ${bannedUser}`,
-        "",
-        htmlContentAdmin
-      );
-
-      await sendEmail(
-        userDoc.email,
-        `Chat ${unban ? "Unb" : "B"}an Notice: ${bannedUser}`,
-        "",
-        htmlContentUser
-      );
+      const details = {
+        kind: "chat",
+        unban,
+        bannedUser,
+        bannedBy: username,
+        reason
+      };
+      const mailSent = await mailer.sendAll([
+        { to: ADMIN_ADDRESS, ...banForAdmin(details) },
+        { to: userDoc.email, ...banNotice(details) }
+      ]);
 
       return res
         .status(200)
-        .json({ message: "User chat banned successfully." });
+        .json({ message: "User chat banned successfully.", mailSent });
     } catch (err) {
       if (err.status)
         return res.status(err.status).json({ message: err.message });

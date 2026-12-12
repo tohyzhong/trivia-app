@@ -17,10 +17,6 @@ function createMailFake() {
         sent.push({ to, subject, text, html });
       }
     },
-    // The mocked utils/email.js the question routes still send through until they use the shared mailer.
-    send(to, subject, text, html) {
-      return this.transport.sendMail({ to, subject, text, html });
-    },
     rejectNext() {
       nextFailure = new Error("smtp down");
     },

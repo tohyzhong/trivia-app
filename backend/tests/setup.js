@@ -8,9 +8,6 @@ import { resetDb } from "./helpers/users.js";
 
 // Mail goes through the recording transport of helpers/fakes.js; Socket.IO is replaced by its recording fake.
 mailer.setTransport(mail.transport);
-vi.mock("../utils/email.js", () => ({
-  default: (...args) => mail.send(...args)
-}));
 vi.mock("../socket.js", () => ({
   getSocketIO: () => socketFake.io,
   getUserSocketMap: () => socketFake.userSocketMap
