@@ -1,10 +1,8 @@
 {
-  "routes/auth.js": 580,
-  "routes/lobby.js": 2296,
-  "routes/profile.js": 743,
-  "routes/question.js": 714,
-  "routes/settings.js": 491,
+  "routes/lobby.js": 2092,
+  "routes/profile.js": 575,
+  "routes/question.js": 540,
   "tests/lobby.test.js": 2608,
-  "tests/profile.test.js": 748,
-  "tests/question.test.js": 737
+  "tests/profile.test.js": 746,
+  "tests/question.test.js": 735
 }

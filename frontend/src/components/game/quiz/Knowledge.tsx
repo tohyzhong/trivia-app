@@ -9,6 +9,7 @@ import { IoIosInformationCircle } from "react-icons/io";
 import Explanation from "./Explanation";
 import type { OwnSelection } from "./QuizDisplay";
 import { submitAnswer } from "./submitAnswer";
+import { advanceLobby } from "./advanceLobby";
 
 interface SearchInput {
   correctOption: string;
@@ -137,14 +138,7 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
   const handleNextQuestion = async () => {
     if (currentQuestionRef.current !== currentQuestion) return;
     try {
-      await fetch(
-        `${import.meta.env.VITE_API_URL}/api/lobby/advancelobby/${lobbyId}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include"
-        }
-      );
+      await advanceLobby(lobbyId, currentQuestion);
       setAnswerInput("");
     } catch (error) {
       console.error("Failed to advance lobby", error);
