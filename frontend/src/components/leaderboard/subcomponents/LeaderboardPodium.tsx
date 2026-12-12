@@ -1,19 +1,7 @@
 import React from "react";
 import defaultAvatar from "../../../assets/default-avatar.jpg";
 import { Link } from "react-router-dom";
-
-interface RowData {
-  username: string;
-  profilePicture: string;
-  correctAnswer: number;
-  totalAnswer: number;
-  correctRate?: number;
-  wonMatches?: number;
-  totalMatches?: number;
-  winRate?: number;
-  rank: number;
-  score: number;
-}
+import type { RowData } from "./useRankedRows";
 
 // A ratio the table computed; -1 marks a player with nothing to divide by.
 const percent = (value?: number) =>
