@@ -196,6 +196,7 @@ test.describe("Multiplayer Lobby Functionality Checks", core, () => {
     // GUEST ACCEPTS THEN KICKS OLD HOST
     await guestPage.click("button.approve-join");
     await expect(hostPage.getByText("Not Ready")).toHaveCount(2);
+    guestPage.once("dialog", (dialog) => dialog.accept());
     await guestPage.click("button.kick-user");
 
     // OLD HOST SEES THEY WERE KICKED

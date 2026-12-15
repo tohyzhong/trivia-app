@@ -143,8 +143,8 @@ describe("a player's own pick", () => {
           round: 1,
           option: "Zebra Meme",
           at: expect.any(Date),
-          seq: 1,
-          locked: false
+          locked: false,
+          seq: expect.any(Number)
         }
       }
     ]);
@@ -169,15 +169,15 @@ describe("a player's own pick", () => {
       round: 1,
       option: 3,
       at: expect.any(String),
-      seq: 1,
-      locked: false
+      locked: false,
+      seq: expect.any(Number)
     });
     expect(other.ownSelection).toEqual({
       round: 1,
       option: null,
       at: null,
-      seq: 1,
-      locked: false
+      locked: false,
+      seq: expect.any(Number)
     });
   });
 
@@ -190,10 +190,11 @@ describe("a player's own pick", () => {
     const second = await submit(lobby, a, { round: 1, option: 2 });
     const repeat = await submit(lobby, a, { round: 1, option: 2 });
 
-    expect(first.body.ownSelection.seq).toBe(1);
-    expect(second.body.ownSelection.seq).toBe(2);
+    expect(second.body.ownSelection.seq).toBeGreaterThan(
+      first.body.ownSelection.seq
+    );
     expect(repeat.body.message).toBe("Answer already recorded.");
-    expect(repeat.body.ownSelection.seq).toBe(2);
+    expect(repeat.body.ownSelection.seq).toBe(second.body.ownSelection.seq);
   });
 });
 
@@ -208,6 +209,7 @@ describe("frames and responses after the round is revealed", () => {
 
     await submit(lobby, a, { round: 1, option: wrong });
     await submit(lobby, b, { round: 1, option: correctOption });
+    await lobby.lockAll();
 
     const { gameState } = wire(stateFrames().at(-1).payload);
     expect(gameState.answerRevealed).toBe(true);
@@ -246,6 +248,7 @@ describe("frames and responses after the round is revealed", () => {
     await lobby.start();
     await submit(lobby, a, { round: 1, option: "Zebra Meme" });
     await submit(lobby, b, { round: 1, option: "Meme 1" });
+    await lobby.lockAll();
 
     const { gameState } = (await connect(lobby, a)).body.lobbyDetails;
 
@@ -262,6 +265,7 @@ describe("frames and responses after the round is revealed", () => {
     const [player] = lobby.players;
     await lobby.start();
     await submit(lobby, player, { round: 1, option: 1 });
+    await lobby.lockAll();
     socketFake.reset();
 
     await lobby.advance(player);

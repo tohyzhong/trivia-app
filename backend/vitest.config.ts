@@ -13,6 +13,8 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
+    // some tests send dozens of requests: 2 to 5 s on a quiet machine, more on a busy runner
+    testTimeout: 15000,
     hookTimeout: 60000,
     sequence: { shuffle: true },
     // the host is shared with other work

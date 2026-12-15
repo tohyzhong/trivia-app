@@ -73,6 +73,7 @@ const ReportUser: React.FC<ReportUserProps> = ({
             success: true
           })
         );
+        setActive?.(false);
       } else {
         dispatch(
           setError({
@@ -91,7 +92,6 @@ const ReportUser: React.FC<ReportUserProps> = ({
       );
     }
     setReportSending(false);
-    setActive(false);
   };
 
   // Handle report reason selections
@@ -130,6 +130,7 @@ const ReportUser: React.FC<ReportUserProps> = ({
           <button
             className={`report-send-button ${reportSending && "disabled"}`}
             onClick={handleReportSubmit}
+            disabled={reportSending || selectedReasons.length === 0}
           >
             Report Player
             {reportSending && (

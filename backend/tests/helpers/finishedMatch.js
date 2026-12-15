@@ -24,6 +24,7 @@ export async function playToTheLastAdvance(lobby, players, scores, afterStart) {
     for (const player of players) {
       await lobby.submit(player, await lobby.correctOption());
     }
+    await lobby.lockAll();
     if (round < ROUNDS) {
       for (const player of players) await lobby.advance(player);
     }

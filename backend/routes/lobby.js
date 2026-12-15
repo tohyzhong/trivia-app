@@ -2,44 +2,37 @@ import express from "express";
 import * as crypto from "node:crypto";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
-import { getSocketIO, getUserSocketMap } from "../socket.js";
-import {
-  generateUniqueQuestionIds,
-  generateUniqueKnowledgeQuestionIds,
-  getQuestionById,
-  getKnowledgeQuestionById
-} from "../utils/generatequestions.js";
+import { getSocketIO } from "../socket.js";
+import { PLAYABLE, draw } from "../game/questionBank.js";
 import User from "../models/User.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
-import { POWERUP_FIELDS, schemas, validate } from "../utils/validate.js";
+import { listedCategories } from "../utils/categories.js";
+import { schemas, validate } from "../utils/validate.js";
+import { answerCutoff, usePowerup } from "../game/powerups.js";
 import { ownSelection, publicGameState } from "../game/publicState.js";
-import { settleMatch } from "../game/settlement.js";
-import { advanceRefusal } from "../game/advanceGuard.js";
-import { ANSWER_GRACE_SECONDS, answerScore } from "../game/scoring.js";
+import { arm, emitState, tryTick } from "../game/clock.js";
+import { tryFinishEarly } from "../game/earlyFinish.js";
+import { joinLobbyRoom, memberOf } from "../game/membership.js";
+import {
+  MAX_PLAYERS,
+  PHASE,
+  isDuplicateKey,
+  newPlayerState,
+  openedRound,
+  transitionLobby,
+  writeLobby
+} from "../game/transition.js";
 import { requireVerified } from "./authMiddleware.js";
 import { listPublicLobbies } from "../game/publicLobbies.js";
+import { NOT_SOLO, formatOf, modeOf } from "../game/rules.js";
+import { addRoundRoutes } from "./round.js";
+import { boundedChatPipeline, boundedChatPush } from "../game/chat.js";
 
 const router = express.Router();
+addRoundRoutes(router);
 
-const ANSWER_GRACE_MS = ANSWER_GRACE_SECONDS * 1000;
-
-// Every frame that carries game state goes through publicGameState, never the stored document.
-const emitState = (lobbyId, lobby, extra) =>
-  getSocketIO()
-    .to(lobbyId)
-    .emit("updateState", { gameState: publicGameState(lobby), ...extra });
-
-// A question counts unless a moderator rejected it; questions without the field predate moderation.
-// A player's power-ups before any is used.
-const freshPowerups = () => ({
-  "Hint Boost": [],
-  "Add Time": false,
-  "Double Points": false
-});
-
-const notRejected = { approved: { $ne: false } };
 const approvedCategories = async () => [
-  ...(await ClassicQuestion.distinct("category", notRejected)),
+  ...(await ClassicQuestion.distinct("category", PLAYABLE)),
   "Community"
 ];
 
@@ -50,17 +43,12 @@ const createGuards = [
 const kickGuards = [validate({ body: schemas.kick })];
 const publicListGuards = [validate({ query: schemas.publicLobbies })];
 const approveGuards = [validate({ body: schemas.approve })];
+const STARTED_MESSAGE = "The game has already started.";
+// The phase and players of a lobby the host runs, to say why a change to it was refused.
+const hostedLobby = (lobbyId, host) =>
+  Lobby.findOne({ lobbyId, host }, { players: 1, "gameState.phase": 1 }).lean();
 const sessionPlayerGuards = [validate({ body: schemas.sessionPlayer })];
 const powerupGuards = [validate({ body: schemas.powerup })];
-const MAX_CHAT_MESSAGES = 100;
-// Every chatMessages write keeps only the newest MAX_CHAT_MESSAGES entries.
-const boundedChatPush = (message) => ({
-  $each: [message],
-  $slice: -MAX_CHAT_MESSAGES
-});
-const boundedChatPipeline = (message) => ({
-  $slice: [{ $concatArrays: ["$chatMessages", [message]] }, -MAX_CHAT_MESSAGES]
-});
 const chatGuards = [validate({ body: schemas.chat })];
 
 // Create a new Solo lobby
@@ -99,7 +87,7 @@ router.post("/create", createGuards, async (req, res) => {
         $lookup: {
           from: "classicquestions",
           pipeline: [
-            { $match: notRejected },
+            { $match: PLAYABLE },
             { $group: { _id: "$category" } },
             { $project: { _id: 0, category: "$_id" } }
           ],
@@ -151,7 +139,7 @@ router.post("/create", createGuards, async (req, res) => {
     if (playerDoc.lobbyExists)
       return res.status(400).json({ message: "Lobby ID already exists." });
     if (playerDoc.playerExists)
-      return res.status(400).json({ message: "Player already in a lobby." });
+      return res.status(409).json({ message: "Player already in a lobby." });
     if (playerDoc.categories.length === 0) {
       return res.status(400).json({ message: "No categories found." });
     }
@@ -183,19 +171,12 @@ router.post("/create", createGuards, async (req, res) => {
         name: `${username}'s Lobby`
       },
       gameState: {
+        phase: PHASE.LOBBY,
+        round: 0,
+        v: 0,
         currentQuestion: 0,
         question: null,
-        playerStates: {
-          [username]: {
-            score: 0,
-            correctScore: 0,
-            streakBonus: 0,
-            selectedOption: gameType.includes("classic") ? 0 : "",
-            submitted: false,
-            answerHistory: {},
-            powerups: freshPowerups()
-          }
-        },
+        playerStates: { [username]: newPlayerState() },
         answerRevealed: false,
         lastUpdate: new Date()
       },
@@ -210,6 +191,7 @@ router.post("/create", createGuards, async (req, res) => {
     };
 
     await Lobby.collection.insertOne(lobby);
+    await joinLobbyRoom(getSocketIO(), username, lobbyId);
     return res.status(201).json({
       lobbyId,
       message: "Lobby created successfully",
@@ -219,6 +201,10 @@ router.post("/create", createGuards, async (req, res) => {
       status: lobby.status ?? ""
     });
   } catch (error) {
+    // A second create by the same host passes the checks above together with the first.
+    if (isDuplicateKey(error)) {
+      return res.status(409).json({ message: "Player already in a lobby." });
+    }
     console.error(error);
     res.status(500).json({ message: "Error creating lobby" });
   }
@@ -228,102 +214,29 @@ router.get("/check", async (req, res) => {
   try {
     const username = req.user.username;
 
-    const [result] = await Profile.collection
-      .aggregate([
-        { $match: { username } },
+    const [lobby, categories, profile, user] = await Promise.all([
+      // A player is a key of `players`, which the index on `players` serves.
+      Lobby.collection.findOne(
+        { [`players.${username}`]: { $exists: true } },
+        { projection: { _id: 0, lobbyId: 1, status: 1 } }
+      ),
+      listedCategories(),
+      Profile.findOne(
+        { username },
+        { _id: 0, currency: 1, powerups: 1 }
+      ).lean(),
+      User.findOne({ username }, { _id: 0, gameBan: 1, chatBan: 1 }).lean()
+    ]);
 
-        {
-          $facet: {
-            lobby: [
-              {
-                $lookup: {
-                  from: "lobbies",
-                  pipeline: [
-                    {
-                      $match: {
-                        $expr: {
-                          $ne: [{ $type: `$players.${username}` }, "missing"]
-                        }
-                      }
-                    },
-                    { $project: { lobbyId: 1, status: 1 } }
-                  ],
-                  as: "lobby"
-                }
-              },
-              { $unwind: { path: "$lobby", preserveNullAndEmptyArrays: true } },
-              { $match: { lobby: { $ne: null } } },
-              { $replaceRoot: { newRoot: "$lobby" } }
-            ],
-            categories: [
-              {
-                $lookup: {
-                  from: "classicquestions",
-                  pipeline: [
-                    { $match: notRejected },
-                    { $group: { _id: "$category" } },
-                    { $project: { _id: 0, category: "$_id" } }
-                  ],
-                  as: "categories"
-                }
-              },
-              {
-                $unwind: {
-                  path: "$categories",
-                  preserveNullAndEmptyArrays: true
-                }
-              },
-              { $match: { categories: { $ne: null } } },
-              { $replaceRoot: { newRoot: "$categories" } }
-            ],
-            profile: [
-              {
-                $project: {
-                  _id: 0,
-                  currency: 1,
-                  powerups: 1
-                }
-              }
-            ],
-            user: [
-              {
-                $lookup: {
-                  from: "users",
-                  pipeline: [
-                    {
-                      $match: {
-                        username
-                      }
-                    },
-                    { $project: { _id: 0, gameBan: 1, chatBan: 1 } }
-                  ],
-                  as: "user"
-                }
-              },
-              { $unwind: { path: "$user", preserveNullAndEmptyArrays: true } },
-              { $match: { user: { $ne: null } } },
-              { $replaceRoot: { newRoot: "$user" } }
-            ]
-          }
-        }
-      ])
-      .toArray();
-
-    const lobby = result.lobby[0] ?? null;
-    const categories = result.categories?.map((c) => c.category) ?? [];
-    const currency = result.profile[0]?.currency ?? 0;
-    const powerups = result.profile[0]?.powerups ?? {};
-
-    if (result.user[0].gameBan)
-      return res.status(400).json({ message: "User banned." });
+    if (user.gameBan) return res.status(400).json({ message: "User banned." });
 
     return res.status(200).json({
       lobbyId: lobby?.lobbyId ?? null,
       categories,
-      currency,
-      powerups,
+      currency: profile?.currency ?? 0,
+      powerups: profile?.powerups ?? {},
       status: lobby?.status ?? "",
-      chatBan: result.user[0].chatBan
+      chatBan: user.chatBan
     });
   } catch (error) {
     console.error(error);
@@ -336,6 +249,9 @@ router.post("/connect/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const username = req.user.username;
+
+    // A player who comes back finds a round that is due already closed.
+    await tryTick(lobbyId);
 
     const newChatMessage = {
       sender: "System",
@@ -362,6 +278,8 @@ router.post("/connect/:lobbyId", async (req, res) => {
     }
 
     const socketIO = getSocketIO();
+    // A tab opened after the player's other tabs joined the room is in it too; a banned player's are not.
+    if (!req.user.gameBan) await joinLobbyRoom(socketIO, username, lobbyId);
     socketIO.to(lobbyId).emit("updateChat", {
       chatMessages: updatedLobby.chatMessages
     });
@@ -381,50 +299,11 @@ router.post("/connect/:lobbyId", async (req, res) => {
           ownSelection: ownSelection(updatedLobby, username)
         }
       },
-      serverTimeNow: new Date()
+      serverNow: new Date()
     });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Error retrieving lobby" });
-  }
-});
-
-// Disconnect a player from a Solo lobby (DIFFERENT FROM LEAVING A LOBBY)
-router.post("/disconnect/:lobbyId", sessionPlayerGuards, async (req, res) => {
-  try {
-    const { lobbyId } = req.params;
-    const { username } = req.user;
-
-    const newChatMessage = {
-      sender: "System",
-      message: `${username} has disconnected.`,
-      timestamp: new Date()
-    };
-
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
-      { lobbyId, [`players.${username}`]: { $exists: true } },
-      {
-        $push: { chatMessages: boundedChatPush(newChatMessage) },
-        $set: { lastActivity: new Date() }
-      },
-      { returnDocument: "after" }
-    );
-
-    if (!updatedLobby) {
-      return res.status(404).json({ message: "Lobby not found." });
-    }
-
-    const socketIO = getSocketIO();
-    socketIO
-      .to(lobbyId)
-      .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
-
-    return res
-      .status(200)
-      .json({ message: "Player disconnected successfully" });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Error disconnecting from lobby" });
   }
 });
 
@@ -436,17 +315,6 @@ router.get("/public", publicListGuards, async (req, res) => {
     res.status(500).json({ message: "Error fetching lobbies." });
   }
 });
-
-// A join write that matched nothing: a player already in the lobby, or a running match, is the
-// cause worth naming.
-async function refuseWrite(res, lobbyId, status, message, member) {
-  if (member && (await Lobby.exists({ lobbyId, [member]: { $exists: true } })))
-    return res.status(200).json({ message: "Already in lobby." });
-  const running = await Lobby.exists({ lobbyId, status: { $ne: "waiting" } });
-  return running
-    ? res.status(409).json({ message: "The match has already started." })
-    : res.status(status).json({ message });
-}
 
 router.post("/requestjoin/:lobbyId", async (req, res) => {
   try {
@@ -482,25 +350,35 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
       return res.status(404).json({ message: "Player not found or banned." });
     }
 
-    const member = `players.${username}`;
-    const open = { lobbyId, status: "waiting", gameType: { $not: /solo/i } };
-    const lobby = await Lobby.collection.findOneAndUpdate(
-      { ...open, [member]: { $exists: false } },
+    // Only a lobby that has not started takes a request, and a member never asks to join.
+    const lobby = await writeLobby(
+      {
+        lobbyId,
+        gameType: NOT_SOLO,
+        "gameState.phase": PHASE.LOBBY,
+        [`players.${username}`]: { $exists: false }
+      },
       {
         $set: {
           [`joinRequests.${username}`]: {
             profilePicture: userData.profile.profilePicture || ""
           }
         }
-      },
-      {
-        returnDocument: "after",
-        projection: { joinRequests: 1 }
       }
     );
 
     if (!lobby) {
-      return refuseWrite(res, lobbyId, 404, "No valid lobby found.", member);
+      const current = await Lobby.findOne(
+        { lobbyId, gameType: NOT_SOLO },
+        { [`players.${username}`]: 1, "gameState.phase": 1 }
+      ).lean();
+      if (!current) {
+        return res.status(404).json({ message: "No valid lobby found." });
+      }
+      if (current.players?.[username]) {
+        return res.status(200).json({ message: "Already in lobby." });
+      }
+      return res.status(409).json({ message: STARTED_MESSAGE });
     }
 
     const io = getSocketIO();
@@ -512,6 +390,18 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
     return res.status(500).json({ message: "Error processing join request." });
   }
 });
+
+// Says why the guarded approval wrote nothing: the match started, the lobby is full, or the host is not the host.
+async function refuseApproval(res, lobbyId, hostUsername) {
+  const current = await hostedLobby(lobbyId, hostUsername);
+  if (current && current.gameState.phase !== PHASE.LOBBY) {
+    return res.status(409).json({ message: STARTED_MESSAGE });
+  }
+  if (current && Object.keys(current.players).length >= MAX_PLAYERS) {
+    return res.status(409).json({ message: "The lobby is full." });
+  }
+  return res.status(403).json({ message: "Unauthorized or invalid request." });
+}
 
 router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
   try {
@@ -543,12 +433,16 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
       timestamp: new Date()
     };
 
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
+    // Only a lobby that has not started takes a player, and it takes at most MAX_PLAYERS.
+    const updatedLobby = await writeLobby(
       {
         lobbyId,
         host: hostUsername,
-        status: "waiting",
-        [`joinRequests.${usernameToApprove}`]: { $exists: true }
+        "gameState.phase": PHASE.LOBBY,
+        [`joinRequests.${usernameToApprove}`]: { $exists: true },
+        $expr: {
+          $lt: [{ $size: { $objectToArray: "$players" } }, MAX_PLAYERS]
+        }
       },
       [
         {
@@ -557,21 +451,7 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
               ready: false,
               profilePicture: `$joinRequests.${usernameToApprove}.profilePicture`
             },
-            [`gameState.playerStates.${usernameToApprove}`]: {
-              score: 0,
-              correctScore: 0,
-              streakBonus: 0,
-              selectedOption: {
-                $cond: [
-                  { $regexMatch: { input: "$gameType", regex: "classic" } },
-                  0,
-                  ""
-                ]
-              },
-              submitted: false,
-              answerHistory: {},
-              powerups: freshPowerups()
-            },
+            [`gameState.playerStates.${usernameToApprove}`]: newPlayerState(),
             lastActivity: new Date(),
             chatMessages: boundedChatPipeline(chatMsg)
           }
@@ -579,22 +459,15 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
         {
           $unset: [`joinRequests.${usernameToApprove}`]
         }
-      ],
-      { returnDocument: "after" }
+      ]
     );
 
-    if (!updatedLobby) {
-      return refuseWrite(res, lobbyId, 403, "Unauthorized or invalid request.");
-    }
+    if (!updatedLobby) return refuseApproval(res, lobbyId, hostUsername);
 
     const io = getSocketIO();
-    const userSocketMap = getUserSocketMap();
-    const targetSocketIds = userSocketMap.get(usernameToApprove);
-    if (targetSocketIds && Array.isArray(targetSocketIds)) {
-      targetSocketIds.forEach((socketId) => {
-        io.to(socketId).emit("approveUser", lobbyId);
-      });
-    }
+    const userRoom = `user:${usernameToApprove}`;
+    await joinLobbyRoom(io, usernameToApprove, lobbyId);
+    io.to(userRoom).emit("approveUser", lobbyId);
     io.to(lobbyId).emit("updateUsers", {
       players: updatedLobby.players,
       host: updatedLobby.host
@@ -628,11 +501,13 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
       timestamp: new Date()
     };
 
-    // Try to remove from either players or joinRequests
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
+    // Try to remove from either players or joinRequests, while the lobby is waiting: a started
+    // match keeps every player's results.
+    const updatedLobby = await writeLobby(
       {
         lobbyId,
         host: hostUsername,
+        "gameState.phase": PHASE.LOBBY,
         $or: [
           { [`players.${usernameToKick}`]: { $exists: true } },
           { [`joinRequests.${usernameToKick}`]: { $exists: true } }
@@ -645,28 +520,26 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
           [`gameState.playerStates.${usernameToKick}`]: ""
         },
         $push: { chatMessages: boundedChatPush(chatMsg) },
-        $set: {
-          lastActivity: new Date()
-        }
-      },
-      { returnDocument: "after" }
+        $set: { lastActivity: new Date() }
+      }
     );
 
     if (!updatedLobby) {
+      const current = await hostedLobby(lobbyId, hostUsername);
+      if (current && current.gameState.phase !== PHASE.LOBBY) {
+        return res.status(409).json({ message: STARTED_MESSAGE });
+      }
       return res
         .status(403)
         .json({ message: "Unauthorized or user not found." });
     }
 
     const io = getSocketIO();
-    const userSocketMap = getUserSocketMap();
-    const targetSocketIds = userSocketMap.get(usernameToKick);
-    if (targetSocketIds && Array.isArray(targetSocketIds)) {
-      targetSocketIds.forEach((socketId) => {
-        io.to(socketId).emit(isRejection ? "rejectUser" : "kickUser", lobbyId);
-      });
-    }
+    const userRoom = `user:${usernameToKick}`;
+    io.to(userRoom).emit(isRejection ? "rejectUser" : "kickUser", lobbyId);
     io.to(lobbyId).emit("updateKick", usernameToKick);
+    // From here on the kicked player's sockets receive nothing of this lobby.
+    io.in(userRoom).socketsLeave(lobbyId);
     io.to(lobbyId).emit("updateUsers", {
       players: updatedLobby.players,
       host: updatedLobby.host
@@ -683,75 +556,78 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
   }
 });
 
+const playerCount = { $size: { $objectToArray: "$players" } };
+
+// Removes `username` from the lobby and returns the lobby after, or "deleted" when they were the
+// last player and the lobby went with them in one delete. During a match the player's results
+// stay and the player is marked absent; in a waiting lobby the player's state goes too. A
+// concurrent leave moves the count between the two writes, so the pair is tried twice.
+async function removePlayer(lobbyId, username) {
+  const message = {
+    sender: "System",
+    message: `${username} has left.`,
+    timestamp: new Date()
+  };
+  const stateKey = `gameState.playerStates.${username}`;
+  const others = {
+    $filter: {
+      input: { $objectToArray: "$players" },
+      as: "item",
+      cond: { $ne: ["$$item.k", username] }
+    }
+  };
+  const leave = [
+    {
+      $set: {
+        [`players.${username}`]: "$$REMOVE",
+        [stateKey]: {
+          $cond: [
+            { $eq: ["$gameState.phase", PHASE.LOBBY] },
+            "$$REMOVE",
+            { $mergeObjects: [`$${stateKey}`, { absent: true }] }
+          ]
+        },
+        chatMessages: boundedChatPipeline(message),
+        // Randomly assign another host if the host is leaving
+        host: {
+          $cond: [
+            { $eq: ["$host", username] },
+            {
+              $arrayElemAt: [
+                { $map: { input: others, as: "item", in: "$$item.k" } },
+                { $floor: { $multiply: [{ $rand: {} }, { $size: others }] } }
+              ]
+            },
+            "$host"
+          ]
+        },
+        lastActivity: new Date()
+      }
+    }
+  ];
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const last = await Lobby.findOneAndDelete({
+      lobbyId,
+      ...memberOf(username),
+      $expr: { $eq: [playerCount, 1] }
+    });
+    if (last) return "deleted";
+    const left = await writeLobby(
+      { lobbyId, ...memberOf(username), $expr: { $gt: [playerCount, 1] } },
+      leave
+    );
+    if (left) return left;
+  }
+  return null;
+}
+
 router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { username } = req.user;
 
-    const newChatMessage = {
-      sender: "System",
-      message: `${username} has left.`,
-      timestamp: new Date()
-    };
-
-    const lobby = await Lobby.collection.findOneAndUpdate(
-      { lobbyId, [`players.${username}`]: { $exists: true } },
-      [
-        {
-          $set: {
-            [`players.${username}`]: "$$REMOVE",
-            [`gameState.playerStates.${username}`]: "$$REMOVE",
-            chatMessages: boundedChatPipeline(newChatMessage),
-            // Randomly assign another host if the host is leaving
-            host: {
-              $cond: [
-                { $eq: ["$host", username] },
-                {
-                  $let: {
-                    vars: { remaining: { $objectToArray: "$players" } },
-                    in: {
-                      $cond: [
-                        { $gt: [{ $size: "$$remaining" }, 1] },
-                        {
-                          $arrayElemAt: [
-                            {
-                              $map: {
-                                input: {
-                                  $filter: {
-                                    input: "$$remaining",
-                                    as: "item",
-                                    cond: { $ne: ["$$item.k", username] }
-                                  }
-                                },
-                                as: "item",
-                                in: "$$item.k"
-                              }
-                            },
-                            {
-                              $floor: {
-                                $multiply: [
-                                  { $rand: {} },
-                                  { $subtract: [{ $size: "$$remaining" }, 1] }
-                                ]
-                              }
-                            }
-                          ]
-                        },
-                        null
-                      ]
-                    }
-                  }
-                },
-                "$host"
-              ]
-            },
-            lastActivity: new Date()
-          }
-        }
-      ],
-      { returnDocument: "after" }
-    );
-
+    const lobby = await removePlayer(lobbyId, username);
     if (!lobby) {
       return res
         .status(404)
@@ -759,18 +635,18 @@ router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
     }
 
     const socketIO = getSocketIO();
-    socketIO
-      .to(lobbyId)
-      .emit("updateChat", { chatMessages: lobby.chatMessages });
-    socketIO.to(lobbyId).emit("updateUsers", {
-      players: lobby.players,
-      host: lobby.host
-    });
-    emitState(lobbyId, lobby);
-
-    // Delete lobby if it's empty
-    if (!lobby.players || Object.keys(lobby.players).length === 0) {
-      await Lobby.deleteOne({ lobbyId });
+    socketIO.in(`user:${username}`).socketsLeave(lobbyId);
+    if (lobby !== "deleted") {
+      socketIO
+        .to(lobbyId)
+        .emit("updateChat", { chatMessages: lobby.chatMessages });
+      socketIO.to(lobbyId).emit("updateUsers", {
+        players: lobby.players,
+        host: lobby.host
+      });
+      emitState(lobbyId, lobby);
+      // The player who left may have been the only one the others were waiting for.
+      await tryFinishEarly(lobby);
     }
 
     return res.status(200).json({ message: "Successfully left lobby." });
@@ -831,7 +707,8 @@ router.post("/ready/:lobbyId", async (req, res) => {
     const { lobbyId } = req.params;
     const { username } = req.user;
 
-    const updateResult = await Lobby.collection.findOneAndUpdate(
+    // The reply carries the lobby as this toggle left it, never a read from before it.
+    const updateResult = await writeLobby(
       { lobbyId, [`players.${username}`]: { $exists: true } },
       [
         {
@@ -842,8 +719,7 @@ router.post("/ready/:lobbyId", async (req, res) => {
             lastActivity: new Date()
           }
         }
-      ],
-      { returnDocument: "after" }
+      ]
     );
 
     if (!updateResult) {
@@ -900,20 +776,19 @@ export async function saveSettings(req, res) {
       ])
     );
 
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
+    const updatedLobby = await writeLobby(
       {
         lobbyId,
         [`players.${username}`]: { $exists: true },
         host: username,
-        status: "waiting"
+        "gameState.phase": PHASE.LOBBY
       },
       {
         $set: { ...fields, lastActivity: new Date() },
         $push: {
           chatMessages: boundedChatPush(newChatMessage)
         }
-      },
-      { returnDocument: "after" }
+      }
     );
 
     if (!updatedLobby) {
@@ -950,7 +825,7 @@ const settingsGuards = [
 ];
 router.post("/updateSettings/:lobbyId", settingsGuards, saveSettings);
 
-router.get("/startlobby/:lobbyId", async (req, res) => {
+router.post("/startlobby/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const loggedInUser = req.user.username;
@@ -999,7 +874,7 @@ router.get("/startlobby/:lobbyId", async (req, res) => {
     const lobby = lobbyResult;
     const banned = lobby.bannedPlayers;
 
-    if (lobby.status === "in-progress" || lobby.status === "finished") {
+    if (lobby.gameState.phase !== PHASE.LOBBY) {
       return res.status(409).json({ message: "Lobby has already started." });
     }
 
@@ -1022,53 +897,45 @@ router.get("/startlobby/:lobbyId", async (req, res) => {
         .status(403)
         .json({ message: "At least 50% must be ready to start." });
 
-    if (!lobby.gameType.includes("solo") && players.length <= 1)
+    if (modeOf(lobby.gameType) !== "solo" && players.length <= 1)
       return res.status(403).json({
         message: "You can't start a multiplayer game with only 1 player."
       });
 
     // Configure game state
-    const { questionIds, questionCategories, question } =
-      lobby.gameType.includes("classic")
-        ? await generateUniqueQuestionIds(
-            lobby.gameSettings.numQuestions,
-            lobby.gameSettings.categories,
-            lobby.gameSettings.difficulty
-          )
-        : await generateUniqueKnowledgeQuestionIds(
-            lobby.gameSettings.numQuestions,
-            lobby.gameSettings.difficulty,
-            lobby.gameSettings.community
-          );
+    const { questionIds, questionCategories, question } = await draw({
+      type: formatOf(lobby.gameType),
+      count: lobby.gameSettings.numQuestions,
+      difficulty: lobby.gameSettings.difficulty,
+      categories: lobby.gameSettings.categories,
+      community: lobby.gameSettings.community
+    });
 
     if (questionIds.length < lobby.gameSettings.numQuestions)
       return res.status(500).json({
         message: `Error starting lobby. There ${questionIds.length === 0 ? "are no questions available." : questionIds.length === 1 ? "is only 1 question available." : "are only " + questionIds.length + " questions available."} `
       });
 
-    const update = {
-      currentQuestion: 1,
+    const now = new Date();
+    const fields = {
       questionIds,
       question,
       questionCategories,
       answers: {},
-      answerSeq: 0,
-      answerRevealed: false,
-      lastUpdate: new Date(),
+      locked: {},
       // Settlement pays this roster and keys the payout by the start, whoever is in the lobby at the end.
-      startedAt: new Date(),
+      startedAt: now,
       roster: players
     };
-
-    const gameState = { ...lobby.gameState, ...update };
 
     // The questions were drawn for these settings and this roster of a waiting lobby; anything else
     // changed it since. The players are compared by count and membership, because a stored
     // document only equals another with its fields in the same order.
-    const started = await Lobby.collection.findOneAndUpdate(
+    const started = await transitionLobby(
+      lobbyId,
       {
-        lobbyId,
-        status: "waiting",
+        phase: PHASE.LOBBY,
+        round: 0,
         gameSettings: lobby.gameSettings,
         $expr: {
           $eq: [{ $size: { $objectToArray: "$players" } }, players.length]
@@ -1077,35 +944,37 @@ router.get("/startlobby/:lobbyId", async (req, res) => {
           players.map((u) => [`players.${u}`, { $exists: true }])
         )
       },
-      { $set: { gameState, status: "in-progress", lastActivity: new Date() } },
-      { returnDocument: "after" }
+      { phase: PHASE.OPEN, round: 1 },
+      {
+        $set: {
+          ...Object.fromEntries(
+            Object.entries(fields).map(([key, value]) => [
+              `gameState.${key}`,
+              value
+            ])
+          ),
+          ...openedRound(now, lobby.gameSettings.timePerQuestion),
+          lastActivity: now
+        }
+      }
     );
+
     if (!started) {
       return res.status(409).json({
         message: "The lobby changed while it was starting. Try again."
       });
     }
+    arm(started);
 
     // Notify players in the lobby
     getSocketIO().to(lobbyId).emit("updateStatus", { status: "in-progress" });
-    emitState(lobbyId, started, { serverTimeNow: new Date() });
+    emitState(lobbyId, started);
 
     return res.status(200).json({ message: "Lobby started." });
   } catch (error) {
     console.error(error);
     return res.status(500).json({ message: "Error starting lobby." });
   }
-});
-
-// The filter a write needs to apply only to the round it was computed from: still open, with no
-// answer stored or replaced since `lobby` was read (null also matches a missing counter). A counter
-// stands in for the answers themselves: a stored document only equals another with its fields in
-// the same order, and a username made of digits changes the order a read-back object has.
-const roundSnapshot = ({ lobbyId, gameState }) => ({
-  lobbyId,
-  "gameState.currentQuestion": gameState.currentQuestion,
-  "gameState.answerRevealed": false,
-  "gameState.answerSeq": gameState.answerSeq ?? null
 });
 
 /**
@@ -1116,43 +985,36 @@ const roundSnapshot = ({ lobbyId, gameState }) => ({
 function recordAnswer({ lobbyId, username, round, option }, at) {
   const filter = {
     lobbyId,
-    status: "in-progress",
-    gameType: typeof option === "number" ? /classic/ : /knowledge/,
+    "gameState.phase": PHASE.OPEN,
+    // The format is the part of "<mode>-<format>" after the dash.
+    gameType: typeof option === "number" ? /-classic$/ : /-knowledge$/,
     [`players.${username}`]: { $exists: true },
-    "gameState.answerRevealed": false,
     [`gameState.answers.${username}.option`]: { $ne: option },
-    $expr: {
-      $gt: [
-        {
-          $add: [
-            "$gameState.lastUpdate",
-            { $multiply: ["$gameSettings.timePerQuestion", 1000] },
-            ANSWER_GRACE_MS
-          ]
-        },
-        at
-      ]
-    }
+    // An answer after the player's own cutoff (the deadline, the grace and that player's Add Time) is late.
+    $expr: { $gt: [answerCutoff(username), at] },
+    // A locked answer stays until its player unlocks it.
+    [`gameState.locked.${username}`]: { $ne: true }
   };
   // Clients older than the round number answer for the round that is open.
-  if (round !== undefined) filter["gameState.currentQuestion"] = round;
+  if (round !== undefined) filter["gameState.round"] = round;
 
-  return Lobby.collection.findOneAndUpdate(
-    filter,
-    {
-      $set: {
-        [`gameState.answers.${username}`]: { option, at },
-        // The fields today's scoring and screens read, until they read gameState.answers.
-        [`gameState.playerStates.${username}.selectedOption`]: option,
-        [`gameState.playerStates.${username}.timeSubmitted`]: at,
-        [`gameState.playerStates.${username}.submitted`]: true,
-        lastActivity: at
-      },
-      // Counts the answers stored this round: a write computed from an earlier count is stale.
-      $inc: { "gameState.answerSeq": 1 }
-    },
-    { returnDocument: "after" }
-  );
+  return writeLobby(filter, {
+    $set: {
+      [`gameState.answers.${username}`]: { option, at },
+      lastActivity: at
+    }
+  });
+}
+
+// The 409 for a different option sent to a closed round, after time is up or to a locked answer;
+// a late one also closes a round whose timer was lost.
+async function refuseChange(lobby, lobbyId, locked) {
+  const { phase, closeAt } = lobby.gameState;
+  if (locked && phase === PHASE.OPEN && new Date(closeAt) > new Date()) {
+    return "Unlock your answer to change it.";
+  }
+  if (phase === PHASE.OPEN) await tryTick(lobbyId);
+  return phase === PHASE.CLOSED ? "The round is over." : "Time is up.";
 }
 
 /** Answers why recordAnswer stored nothing; the same option as the stored one is not a failure. */
@@ -1161,25 +1023,30 @@ async function rejectAnswer(res, { lobbyId, username, round, option }) {
     { lobbyId, [`players.${username}`]: { $exists: true } },
     {
       projection: {
-        status: 1,
         gameType: 1,
-        "gameState.currentQuestion": 1,
-        "gameState.answerRevealed": 1,
-        "gameState.answerSeq": 1,
-        [`gameState.answers.${username}`]: 1
+        "gameState.phase": 1,
+        "gameState.round": 1,
+        "gameState.closeAt": 1,
+        [`gameState.answers.${username}`]: 1,
+        [`gameState.locked.${username}`]: 1,
+        // The write counter orders this reply against the confirmations the client already has.
+        "gameState.v": 1
       }
     }
   );
   if (!lobby) {
     return res.status(404).json({ message: "Lobby or player not found." });
   }
-  if (lobby.gameType.includes("classic") !== (typeof option === "number")) {
+  if (
+    (formatOf(lobby.gameType) === "classic") !==
+    (typeof option === "number")
+  ) {
     return res.status(400).json({ message: "Invalid answer." });
   }
-  if (lobby.status !== "in-progress") {
+  if (lobby.gameState.phase === PHASE.LOBBY) {
     return res.status(409).json({ message: "The game has not started." });
   }
-  if (round !== undefined && round !== lobby.gameState.currentQuestion) {
+  if (round !== undefined && round !== lobby.gameState.round) {
     return res.status(409).json({ message: "That round is over." });
   }
   const own = ownSelection(lobby, username);
@@ -1188,23 +1055,8 @@ async function rejectAnswer(res, { lobbyId, username, round, option }) {
       .status(200)
       .json({ message: "Answer already recorded.", ownSelection: own });
   }
-  return res.status(409).json({
-    message: lobby.gameState.answerRevealed
-      ? "The round is over."
-      : "Time is up."
-  });
-}
-
-/**
- * Sends the lobby the state a submit produced and answers the caller. `state` is null when another
- * request already scored the round: the answer is stored and there is nothing to send.
- */
-function announce(res, lobbyId, state, message, own) {
-  if (state) emitState(lobbyId, state);
-  return res.status(200).json({
-    message: state ? message : "Option submitted. Waiting for others.",
-    ownSelection: own
-  });
+  const message = await refuseChange(lobby, lobbyId, own.locked);
+  return res.status(409).json({ message });
 }
 
 const submitGuards = [validate({ body: schemas.submit })];
@@ -1226,803 +1078,25 @@ router.post("/submit/:lobbyId", submitGuards, async (req, res) => {
 
     const own = ownSelection(lobby, username);
     getSocketIO().to(`user:${username}`).emit("ownSelection", own);
-
-    const updatedPlayerStates = lobby.gameState.playerStates;
-    const answered = lobby.gameState.answers;
-    const allSubmitted = Object.keys(lobby.players).every((name) =>
-      Object.hasOwn(answered, name)
-    );
-    if (allSubmitted) {
-      if (lobby.gameType.split("-")[0] !== "coop") {
-        const currentQuestion = lobby.gameState.currentQuestion;
-        const timeLimit = lobby.gameSettings.timePerQuestion;
-        const question = lobby.gameState.question;
-
-        for (const username of Object.keys(lobby.players)) {
-          const state = updatedPlayerStates[username];
-          const selected = state.selectedOption;
-          const isCorrect = selected === question.correctOption;
-          const bonusScoreEnabled = state.powerups?.["Double Points"] ?? false;
-
-          state.answerHistory = state.answerHistory || {};
-          state.correctScore = 0;
-          state.streakBonus = 0;
-
-          if (selected) {
-            if (isCorrect) {
-              const timeElapsed =
-                (state.timeSubmitted - lobby.gameState.lastUpdate) / 1000;
-              state.correctScore = answerScore(
-                timeElapsed,
-                timeLimit,
-                bonusScoreEnabled
-              );
-
-              state.score += state.correctScore;
-              state.answerHistory[currentQuestion] = "correct";
-            } else {
-              state.answerHistory[currentQuestion] = "wrong";
-            }
-          } else {
-            state.answerHistory[currentQuestion] = "missing";
-          }
-
-          // Also mark earlier unanswered questions as missing (if user missed a few questions while lobby was ongoing)
-          for (let i = currentQuestion - 1; i >= 1; i--) {
-            const prev = state.answerHistory[i];
-            if (prev) break;
-            state.answerHistory[i] = "missing";
-          }
-
-          // Max bonus is 50 for 5 correct in a row, if correctScore === 0 player is cheating
-          if (
-            state.answerHistory[currentQuestion] === "correct" &&
-            state.correctScore !== 0
-          ) {
-            let bonusCount = 0;
-            for (
-              let i = currentQuestion - 1;
-              i >= currentQuestion - 5 && i > 0;
-              i--
-            ) {
-              if (state.answerHistory[i] === "correct") bonusCount++;
-              else break;
-            }
-            state.streakBonus = bonusCount * 10;
-            state.score += state.streakBonus;
-          }
-        }
-
-        const updatedLobby = await Lobby.collection.findOneAndUpdate(
-          roundSnapshot(lobby),
-          {
-            $set: {
-              "gameState.playerStates": updatedPlayerStates,
-              "gameState.answerRevealed": true,
-              lastActivity: new Date()
-            }
-          },
-          { returnDocument: "after" }
-        );
-
-        return announce(
-          res,
-          lobbyId,
-          updatedLobby,
-          "All players submitted. Answer revealed.",
-          own
-        );
-      } else {
-        // Co-op
-        const voteDetails = Object.create(null);
-        const playerStates = updatedPlayerStates;
-        const currentQuestion = lobby.gameState.currentQuestion;
-        const correctOption = lobby.gameState.question.correctOption;
-        const timeLimit = lobby.gameSettings.timePerQuestion;
-        let bonusScoreEnabled = false;
-
-        for (const username of Object.keys(lobby.players)) {
-          const state = playerStates[username] ?? {};
-          const selected = state.selectedOption ?? 0;
-          state.submitted = true;
-          state.answerHistory = state.answerHistory || {};
-          state.correctScore = 0;
-          state.streakBonus = 0;
-
-          if (selected > 0 || selected !== "") {
-            voteDetails[selected] = voteDetails[selected] || [];
-            if (!voteDetails[selected].includes(username)) {
-              voteDetails[selected].push(username);
-            }
-          } else {
-            state.answerHistory[currentQuestion] = "missing";
-          }
-
-          const isCorrect = selected === correctOption;
-
-          if (isCorrect) {
-            state.answerHistory[currentQuestion] = "correct";
-          } else {
-            state.answerHistory[currentQuestion] = "wrong";
-          }
-
-          for (let i = currentQuestion - 1; i >= 1; i--) {
-            if (!state.answerHistory[i]) state.answerHistory[i] = "missing";
-          }
-
-          playerStates[username] = state;
-
-          bonusScoreEnabled =
-            bonusScoreEnabled || (state.powerups?.["Double Points"] ?? false);
-        }
-
-        const maxVotes = Math.max(
-          ...Object.values(voteDetails).map((obj) => obj.length),
-          0
-        );
-        const topOptions = Object.entries(voteDetails)
-          .filter(([_, users]) => users.length === maxVotes)
-          .map(([opt]) => {
-            const num = Number(opt);
-            return isNaN(num) ? opt : num;
-          });
-
-        const isCorrect =
-          topOptions.length === 1
-            ? topOptions[0] === correctOption
-            : topOptions.length === 2 &&
-              topOptions.includes(correctOption) &&
-              maxVotes > 0;
-
-        let teamCorrectScore = 0;
-        let teamStreakBonus = 0;
-
-        const teamAnswerHistory = lobby.gameState.team?.teamAnswerHistory || {};
-        teamAnswerHistory[currentQuestion] = isCorrect
-          ? ["correct", voteDetails]
-          : maxVotes === 0
-            ? ["missing"]
-            : ["wrong", voteDetails];
-        for (let i = currentQuestion - 1; i >= 1; i--) {
-          if (!teamAnswerHistory[i]) teamAnswerHistory[i] = ["missing"];
-        }
-
-        if (isCorrect) {
-          const timeElapsed = (timeNow - lobby.gameState.lastUpdate) / 1000;
-          teamCorrectScore = answerScore(
-            timeElapsed,
-            timeLimit,
-            bonusScoreEnabled
-          );
-
-          let streak = 0;
-          if (teamCorrectScore !== 0) {
-            for (
-              let i = currentQuestion - 1;
-              i >= currentQuestion - 5 && i > 0;
-              i--
-            ) {
-              if (teamAnswerHistory[i][0] === "correct") streak++;
-              else break;
-            }
-          }
-
-          teamStreakBonus = streak * 10;
-        }
-
-        const updatedLobby = await Lobby.collection.findOneAndUpdate(
-          roundSnapshot(lobby),
-          {
-            $set: {
-              "gameState.playerStates": playerStates,
-              "gameState.team": {
-                teamAnswerHistory,
-                teamScore:
-                  (lobby.gameState.team?.teamScore || 0) +
-                  teamCorrectScore +
-                  teamStreakBonus,
-                teamCorrectScore,
-                teamStreakBonus
-              },
-              "gameState.answerRevealed": true,
-              lastActivity: new Date()
-            }
-          },
-          { returnDocument: "after" }
-        );
-
-        return announce(
-          res,
-          lobbyId,
-          updatedLobby,
-          "Answer revealed (co-op).",
-          own
-        );
-      }
-    } else {
-      return announce(
-        res,
-        lobbyId,
-        lobby,
-        "Option submitted. Waiting for others.",
-        own
-      );
-    }
+    // The round closes when every player present has locked in, or at its close time.
+    emitState(lobbyId, lobby);
+    return res.status(200).json({
+      message: "Option submitted. Waiting for others.",
+      ownSelection: own
+    });
   } catch (error) {
     console.error(error);
     return res.status(500).json({ message: "Error starting lobby." });
   }
 });
 
-// A reveal reads the round again when an answer landed after its read, a few times at most.
-const MAX_REVEAL_READS = 3;
-const rescoreOrGiveUp = (req, res, attempt) =>
-  attempt + 1 < MAX_REVEAL_READS
-    ? revealAnswer(req, res, attempt + 1)
-    : res
-        .status(409)
-        .json({ message: "The round changed while it was revealed." });
-
-const revealedMessage = ({ gameType }) =>
-  gameType.split("-")[0] === "coop"
-    ? "Answer revealed (co-op)."
-    : "Answer revealed.";
-
-async function revealAnswer(req, res, attempt = 0) {
-  try {
-    const { lobbyId } = req.params;
-    const { username } = req.user;
-
-    const lobby = await Lobby.collection.findOne({
-      lobbyId,
-      [`players.${username}`]: { $exists: true }
-    });
-    if (!lobby) {
-      return res.status(404).json({ message: "Lobby or player not found" });
-    }
-    if (lobby.status !== "in-progress") {
-      return res.status(409).json({ message: "The lobby is not in a match." });
-    }
-    // Clients whose timers end together all reveal the same round: the later ones get the same answer.
-    if (lobby.gameState.answerRevealed) {
-      return res.status(200).json({ message: revealedMessage(lobby) });
-    }
-
-    const timeNow = new Date();
-    const timeLimit = lobby.gameSettings.timePerQuestion;
-    const lastUpdate = new Date(lobby.gameState.lastUpdate);
-    const secondsElapsed = (timeNow - lastUpdate) / 1000;
-
-    if (secondsElapsed < timeLimit - 2) {
-      return res.status(403).json({ message: "Too early to reveal answer." });
-    }
-
-    if (lobby.gameType.split("-")[0] !== "coop") {
-      const currentQuestion = lobby.gameState.currentQuestion;
-      const updatedPlayerStates = { ...lobby.gameState.playerStates };
-
-      for (const player of Object.keys(lobby.players)) {
-        const state = updatedPlayerStates[player] ?? {};
-
-        if (!state.submitted) {
-          state.selectedOption = lobby.gameType.includes("classic") ? 0 : "";
-          state.submitted = false;
-          state.correctScore = 0;
-          state.streakBonus = 0;
-
-          state.answerHistory = state.answerHistory || {};
-          state.answerHistory[currentQuestion] = "missing";
-
-          // Also mark earlier unanswered questions as missing (if user missed a few questions while lobby was ongoing)
-          for (let qNum = currentQuestion - 1; qNum >= 1; qNum--) {
-            const history = state.answerHistory?.[qNum];
-            if (history) {
-              break;
-            }
-            state.answerHistory[qNum] = "missing";
-          }
-
-          updatedPlayerStates[player] = state;
-        } else {
-          const selected = state.selectedOption;
-          const isCorrect = selected === lobby.gameState.question.correctOption;
-          const bonusScoreEnabled = state.powerups["Double Points"];
-
-          state.answerHistory = state.answerHistory || {};
-          state.correctScore = 0;
-          state.streakBonus = 0;
-
-          if (isCorrect) {
-            const timeElapsed =
-              (state.timeSubmitted - lobby.gameState.lastUpdate) / 1000;
-            state.correctScore = answerScore(
-              timeElapsed,
-              timeLimit,
-              bonusScoreEnabled
-            );
-
-            state.score += state.correctScore;
-            state.answerHistory[currentQuestion] = "correct";
-          } else {
-            state.answerHistory[currentQuestion] = "wrong";
-          }
-
-          // Also mark earlier unanswered questions as missing (if user missed a few questions while lobby was ongoing)
-          for (let i = currentQuestion - 1; i >= 1; i--) {
-            const prev = state.answerHistory[i];
-            if (prev) break;
-            state.answerHistory[i] = "missing";
-          }
-
-          // Max bonus is 50 for 5 correct in a row
-          if (
-            state.answerHistory[currentQuestion] === "correct" &&
-            state.correctScore !== 0
-          ) {
-            let bonusCount = 0;
-            for (
-              let i = currentQuestion - 1;
-              i >= currentQuestion - 5 && i > 0;
-              i--
-            ) {
-              if (state.answerHistory[i] === "correct") bonusCount++;
-              else break;
-            }
-            state.streakBonus = bonusCount * 10;
-            state.score += state.streakBonus;
-          }
-        }
-      }
-
-      const updatedLobby = await Lobby.collection.findOneAndUpdate(
-        roundSnapshot(lobby),
-        {
-          $set: {
-            "gameState.answerRevealed": true,
-            "gameState.playerStates": updatedPlayerStates,
-            lastActivity: new Date()
-          }
-        },
-        { returnDocument: "after" }
-      );
-      if (!updatedLobby) return rescoreOrGiveUp(req, res, attempt);
-
-      emitState(lobbyId, updatedLobby);
-
-      return res.status(200).json({ message: revealedMessage(lobby) });
-    } else {
-      // Co-op logic if not all players submit
-      const voteDetails = Object.create(null);
-      const playerStates = { ...lobby.gameState.playerStates };
-      const currentQuestion = lobby.gameState.currentQuestion;
-      const correctOption = lobby.gameState.question.correctOption;
-      const timeLimit = lobby.gameSettings.timePerQuestion;
-      let bonusScoreEnabled = false;
-
-      for (const username of Object.keys(lobby.players)) {
-        const state = playerStates[username] ?? {};
-        const selected = state.selectedOption;
-        const gameMode = lobby.gameType.split("-")[1];
-        state.submitted = true;
-        state.answerHistory = state.answerHistory || {};
-        state.correctScore = 0;
-        state.streakBonus = 0;
-
-        if (
-          (gameMode === "classic" && selected > 0) ||
-          (gameMode === "knowledge" && selected !== "")
-        ) {
-          voteDetails[selected] = voteDetails[selected] || [];
-          if (!voteDetails[selected].includes(username)) {
-            voteDetails[selected].push(username);
-          }
-          const isCorrect = selected === correctOption;
-
-          if (isCorrect) {
-            state.answerHistory[currentQuestion] = "correct";
-          } else {
-            state.answerHistory[currentQuestion] = "wrong";
-          }
-        } else {
-          state.answerHistory[currentQuestion] = "missing";
-        }
-
-        for (let i = currentQuestion - 1; i >= 1; i--) {
-          if (!state.answerHistory[i]) state.answerHistory[i] = "missing";
-        }
-
-        playerStates[username] = state;
-
-        bonusScoreEnabled =
-          bonusScoreEnabled || (state?.powerups["Double Points"] ?? false);
-      }
-
-      const maxVotes = Math.max(
-        ...Object.values(voteDetails).map((obj) => obj.length),
-        0
-      );
-      const topOptions = Object.entries(voteDetails)
-        .filter(([_, users]) => users.length === maxVotes)
-        .map(([opt]) => {
-          const num = Number(opt);
-          return isNaN(num) ? opt : num;
-        });
-
-      const isCorrect =
-        topOptions.length === 1
-          ? topOptions[0] === correctOption
-          : topOptions.length === 2 &&
-            topOptions.includes(correctOption) &&
-            maxVotes > 0;
-
-      let teamCorrectScore = 0;
-      let teamStreakBonus = 0;
-
-      const teamAnswerHistory = lobby.gameState.team?.teamAnswerHistory || {};
-      teamAnswerHistory[currentQuestion] = isCorrect
-        ? ["correct", voteDetails]
-        : maxVotes === 0
-          ? ["missing"]
-          : ["wrong", voteDetails];
-      for (let i = currentQuestion - 1; i >= 1; i--) {
-        if (!teamAnswerHistory[i]) teamAnswerHistory[i] = ["missing"];
-      }
-
-      if (isCorrect) {
-        const timeElapsed = (timeNow - lobby.gameState.lastUpdate) / 1000;
-        teamCorrectScore = answerScore(
-          timeElapsed,
-          timeLimit,
-          bonusScoreEnabled
-        );
-
-        let streak = 0;
-        if (teamCorrectScore !== 0) {
-          for (
-            let i = currentQuestion - 1;
-            i >= currentQuestion - 5 && i > 0;
-            i--
-          ) {
-            if (teamAnswerHistory[i][0] === "correct") streak++;
-            else break;
-          }
-        }
-
-        teamStreakBonus = streak * 10;
-      }
-
-      const updatedLobby = await Lobby.collection.findOneAndUpdate(
-        roundSnapshot(lobby),
-        {
-          $set: {
-            "gameState.playerStates": playerStates,
-            "gameState.team": {
-              teamAnswerHistory,
-              teamScore:
-                (lobby.gameState.team?.teamScore || 0) +
-                teamCorrectScore +
-                teamStreakBonus,
-              teamCorrectScore,
-              teamStreakBonus
-            },
-            "gameState.answerRevealed": true,
-            lastActivity: new Date()
-          }
-        },
-        { returnDocument: "after" }
-      );
-      if (!updatedLobby) return rescoreOrGiveUp(req, res, attempt);
-
-      emitState(lobbyId, updatedLobby);
-
-      return res.status(200).json({ message: revealedMessage(lobby) });
-    }
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: "Error revealing answer." });
-  }
-}
-
-router.get("/revealanswer/:lobbyId", (req, res) => revealAnswer(req, res));
-
-// Tells each credited player's open sockets the new balance.
-function emitBalances(credited) {
-  const userSocketMap = getUserSocketMap();
-  for (const { username, currency } of credited) {
-    const socketIds = userSocketMap.get(username);
-    if (!Array.isArray(socketIds)) continue;
-    for (const socketId of socketIds) {
-      getSocketIO().to(socketId).emit("updateCurrency", currency);
-    }
-  }
-}
-
-router.post("/advancelobby/:lobbyId", async (req, res) => {
-  try {
-    const { lobbyId } = req.params;
-
-    // Only a member learns anything about the lobby, the "already advanced" answer included.
-    const lobby = await Lobby.collection.findOne({
-      lobbyId,
-      [`players.${req.user.username}`]: { $exists: true }
-    });
-    if (!lobby) {
-      return res.status(404).json({ message: "Lobby not found" });
-    }
-
-    const now = new Date();
-    const refusal = advanceRefusal(lobby, req.body?.round, now);
-    if (refusal) return res.status(refusal.status).json(refusal.body);
-
-    const gameState = lobby.gameState;
-    const playerStates = gameState.playerStates;
-    const player = req.user.username;
-    const socketIO = getSocketIO();
-
-    if (!Object.hasOwn(playerStates, player)) {
-      return res
-        .status(400)
-        .json({ message: "Player not found in game state" });
-    }
-
-    const updateOps = {};
-
-    if (!lobby.gameState.countdownStarted) {
-      const startTime = now;
-      updateOps["gameState.countdownStarted"] = true;
-      updateOps["gameState.countdownStartTime"] = startTime;
-
-      socketIO.to(lobbyId).emit("startCountdown", {
-        serverStartTime: startTime
-      });
-    }
-
-    updateOps[`gameState.playerStates.${player}.ready`] = true;
-    playerStates[player].ready = true;
-
-    // Calculate if everyone is ready or 10 seconds have passed
-    const countdownStartTime = lobby.gameState.countdownStartTime || now;
-    const allReady =
-      Object.values(playerStates).every((p) => p.ready === true) ||
-      (now - new Date(countdownStartTime)) / 1000 >= 9;
-
-    if (!allReady) {
-      await Lobby.collection.updateOne({ lobbyId }, { $set: updateOps });
-
-      emitState(
-        lobbyId,
-        {
-          gameType: lobby.gameType,
-          gameState: {
-            ...lobby.gameState,
-            countdownStarted: true,
-            countdownStartTime,
-            playerStates: {
-              ...playerStates,
-              [player]: {
-                ...playerStates[player],
-                ready: true
-              }
-            }
-          }
-        },
-        { serverTimeNow: now }
-      );
-
-      return res.status(200).json({
-        message: "Marked as ready. Waiting for others."
-      });
-    }
-
-    if (gameState.currentQuestion + 1 > lobby.gameSettings.numQuestions) {
-      // Everyone on the roster is paid exactly once, whoever is still in the lobby.
-      emitBalances(await settleMatch(lobby, now));
-
-      // Reset player states
-      const resetPlayerStates = {};
-      for (const username in playerStates) {
-        resetPlayerStates[username] = {
-          ...playerStates[username],
-          score: 0,
-          correctScore: 0,
-          streakBonus: 0,
-          selectedOption: lobby.gameType.includes("classic") ? 0 : "",
-          submitted: false,
-          answerHistory: {},
-          ready: false,
-          powerups: freshPowerups()
-        };
-      }
-
-      // Return to lobby waiting state if set of questions finished
-      const updatedGameState = {
-        currentQuestion: 0,
-        questionIds: [],
-        question: null,
-        questionCategories: [],
-        playerStates: resetPlayerStates,
-        answers: {},
-        answerSeq: 0,
-        answerRevealed: false,
-        lastUpdate: now
-      };
-
-      // Only the request that finds the match still running resets it: a request that read the
-      // lobby before another finished it must not reset a lobby that has started again.
-      const reset = await Lobby.collection.updateOne(
-        {
-          lobbyId,
-          status: "in-progress",
-          "gameState.startedAt": gameState.startedAt ?? null
-        },
-        {
-          $set: {
-            gameState: updatedGameState,
-            status: "waiting",
-            lastActivity: now
-          }
-        }
-      );
-      if (reset.matchedCount === 0) {
-        return res.status(200).json({ message: "Lobby finished." });
-      }
-
-      // Update frontend display through socket
-      socketIO.to(lobbyId).emit("updateStatus", { status: "waiting" });
-      emitState(
-        lobbyId,
-        { gameType: lobby.gameType, gameState: updatedGameState },
-        { serverTimeNow: now }
-      );
-
-      return res.status(200).json({ message: "Lobby finished." });
-    } else {
-      // Go to next question
-      const question = lobby.gameType.includes("knowledge")
-        ? await getKnowledgeQuestionById(
-            gameState.questionIds[gameState.currentQuestion]
-          )
-        : await getQuestionById(
-            gameState.questionIds[gameState.currentQuestion]
-          );
-
-      // Reset player states
-
-      const resetPlayerStates = {};
-      for (const username in playerStates) {
-        resetPlayerStates[username] = {
-          ...playerStates[username],
-          correctScore: 0,
-          streakBonus: 0,
-          selectedOption: lobby.gameType.includes("knowledge") ? "" : 0,
-          submitted: false,
-          ready: false,
-          powerups: freshPowerups()
-        };
-      }
-
-      const updatedFields = {
-        "gameState.currentQuestion": gameState.currentQuestion + 1,
-        "gameState.question": question,
-        "gameState.playerStates": resetPlayerStates,
-        "gameState.answers": {},
-        "gameState.answerSeq": 0,
-        "gameState.answerRevealed": false,
-        "gameState.lastUpdate": now,
-        lastActivity: now,
-        "gameState.countdownStarted": false,
-        "gameState.countdownStartTime": null
-      };
-
-      if (lobby.gameType.includes("coop")) {
-        updatedFields["gameState.team.teamCorrectScore"] = 0;
-        updatedFields["gameState.team.teamStreakBonus"] = 0;
-      }
-
-      await Lobby.collection.updateOne({ lobbyId }, { $set: updatedFields });
-
-      emitState(
-        lobbyId,
-        {
-          gameType: lobby.gameType,
-          gameState: {
-            ...gameState,
-            currentQuestion: updatedFields["gameState.currentQuestion"],
-            question,
-            playerStates: resetPlayerStates,
-            answerRevealed: false,
-            lastUpdate: now,
-            countdownStarted: false,
-            countdownStartTime: null
-          }
-        },
-        { serverTimeNow: now }
-      );
-
-      return res.status(200).json({ message: "Lobby advanced." });
-    }
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: "Error starting lobby." });
-  }
-});
-
-router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
-  const { lobbyId } = req.params;
-  try {
-    const { powerupName } = req.body;
-    const username = req.user.username;
-
-    const lobby = await Lobby.findOne({ lobbyId });
-
-    if (!lobby) {
-      return res.status(404).json({ message: "Lobby not found." });
-    }
-
-    if (lobby.status !== "in-progress") {
-      return res.status(409).json({ message: "The lobby is not in a match." });
-    }
-
-    if (!Object.hasOwn(lobby.gameState.playerStates, username)) {
-      return res.status(400).json({ message: "Player not in game." });
-    }
-
-    // Disable unnecessary usage of powerup
-    if (powerupName === "Double Points") {
-      const lobbyType = lobby.gameType.split("-")[0];
-      const doubleUsed = Object.values(lobby.gameState.playerStates)
-        .map((value) => value.powerups["Double Points"])
-        .includes(true);
-
-      if (lobbyType === "coop" && doubleUsed) {
-        return res.status(400).json({
-          message: "One of your teammates already used this powerup."
-        });
-      }
-    }
-
-    // Round ended
-    if (lobby.gameState.answerRevealed) {
-      return res.status(400).json({
-        message: "You cannot use powerups after the round has ended."
-      });
-    }
-
-    // Powerup already used
-    const alreadyUsed =
-      lobby.gameState.playerStates[username].powerups?.[powerupName];
-    if (
-      (powerupName === "Hint Boost" && alreadyUsed?.length > 0) ||
-      (powerupName !== "Hint Boost" && alreadyUsed)
-    ) {
-      return res
-        .status(400)
-        .json({ message: "Powerup already used this round." });
-    }
-
-    // Deduct powerup from Profile tracking
-    const profile = await Profile.findOneAndUpdate(
-      {
-        username,
-        [`powerups.${POWERUP_FIELDS.get(powerupName)}`]: { $gt: 0 }
-      },
-      {
-        $inc: { [`powerups.${POWERUP_FIELDS.get(powerupName)}`]: -1 }
-      },
-      { new: true }
-    );
-
-    if (!profile) {
-      return res.status(400).json({ message: "Not enough powerups." });
-    }
-
-    const timeNow = new Date();
-
-    // Update lobby player state to track powerup usage and apply powerup
-    const update = {
-      $set: {
-        lastActivity: timeNow
-      },
+// Tells the lobby's players that a power-up was used: a chat line, and the clock for Add Time.
+async function announcePowerup(lobbyId, username, powerupName) {
+  const timeNow = new Date();
+  const updatedLobby = await writeLobby(
+    { lobbyId },
+    {
+      $set: { lastActivity: timeNow },
       $push: {
         chatMessages: boundedChatPush({
           sender: "System",
@@ -2030,50 +1104,55 @@ router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
           timestamp: timeNow
         })
       }
-    };
+    }
+  );
+  if (!updatedLobby) return;
+  if (powerupName === "Add Time") {
+    emitState(lobbyId, updatedLobby);
+  }
+  getSocketIO()
+    .to(lobbyId)
+    .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
+}
 
-    const path = `gameState.playerStates.${username}.powerups`;
+router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
+  const { lobbyId } = req.params;
+  try {
+    const { powerupName } = req.body;
+    const username = req.user.username;
 
-    let revealed = [];
+    const lobby = await Lobby.findOne({ lobbyId }).lean();
 
-    if (powerupName === "Hint Boost") {
-      const correctOption = lobby.gameState.question.correctOption;
-      if (lobby.gameType.includes("classic")) {
-        const all = [1, 2, 3, 4];
-        const wrongOptions = all.filter((o) => o !== correctOption);
-        revealed = wrongOptions.sort(() => 0.5 - Math.random()).slice(0, 2);
-        update.$set[`${path}.Hint Boost`] = revealed;
-      } else if (lobby.gameType.includes("knowledge")) {
-        revealed = correctOption.slice(0, 2);
-        update.$set[`${path}.Hint Boost`] = revealed;
-      }
-    } else if (powerupName === "Add Time") {
-      update.$set[`${path}.Add Time`] = true;
-      update.$set[`gameState.lastUpdate`] = new Date(
-        new Date(lobby.gameState.lastUpdate).getTime() + 5000
-      );
-    } else if (powerupName === "Double Points") {
-      update.$set[`${path}.Double Points`] = true;
+    if (!lobby) {
+      return res.status(404).json({ message: "Lobby not found." });
     }
 
-    const updatedLobby = await Lobby.findOneAndUpdate({ lobbyId }, update, {
-      new: true
-    });
-
-    const socketIO = getSocketIO();
-    if (powerupName === "Add Time") {
-      emitState(lobbyId, updatedLobby, { serverTimeNow: timeNow });
+    if (lobby.gameState.phase === PHASE.LOBBY) {
+      return res.status(409).json({ message: "The lobby is not in a match." });
     }
 
-    socketIO
-      .to(lobbyId)
-      .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
+    if (!Object.hasOwn(lobby.players, username)) {
+      return res.status(400).json({ message: "Player not in game." });
+    }
 
-    res.json({
-      hintBoost: revealed,
-      powerups: profile.powerups,
-      message: `${powerupName} used successfully.`
-    });
+    if (lobby.gameState.phase !== PHASE.OPEN) {
+      return res.status(400).json({
+        message: "You cannot use powerups after the round has ended."
+      });
+    }
+
+    const used = await usePowerup(lobby, username, powerupName);
+    if (used.status !== 200) {
+      return res.status(used.status).json(used.body);
+    }
+
+    // The players hear of it only now that the power-up is paid for and applied; failing to tell
+    // them does not undo it, so the player still gets the answer (the hint is only in it).
+    await announcePowerup(lobbyId, username, powerupName).catch((error) =>
+      console.error("Could not announce a power-up", error)
+    );
+
+    res.json(used.body);
   } catch (error) {
     console.error(error);
     return res.status(500).json({ message: "Error using powerup." });
