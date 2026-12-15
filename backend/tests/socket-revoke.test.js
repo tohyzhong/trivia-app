@@ -7,7 +7,7 @@ import {
 } from "./helpers/socketClient.js";
 import { request } from "./helpers/testApp.js";
 import { staffRequest } from "./helpers/moderation.js";
-import { createUser, fixtures } from "./helpers/users.js";
+import { createUser, fixtures, loginAs } from "./helpers/users.js";
 
 describe("sockets of a user the server removes", () => {
   let server;
@@ -35,7 +35,7 @@ describe("sockets of a user the server removes", () => {
   it("closes every tab of a user who is game banned, and no other socket", async () => {
     const tabs = [await open(target.cookie), await open(target.cookie)];
     const bystander = await open(fixtures.basic.cookie);
-    const closed = tabs.map((tab) => waitFor(tab, "disconnect"));
+    const closed = tabs.map((tab) => waitFor(tab, "disconnect", 10000));
 
     const res = await staffRequest(
       "post",
@@ -50,13 +50,52 @@ describe("sockets of a user the server removes", () => {
     expect(bystander.connected).toBe(true);
   });
 
+  it("closes every tab of a user who is chat banned", async () => {
+    const tabs = [await open(target.cookie), await open(target.cookie)];
+    const closed = tabs.map((tab) => waitFor(tab, "disconnect", 10000));
+
+    const res = await staffRequest(
+      "post",
+      "/api/profile/chatban",
+      fixtures.admin.cookie,
+      { bannedUser: target.username, reason: "Spam", unban: false }
+    );
+
+    expect(res.status).toBe(200);
+    await Promise.all(closed);
+    expect(tabs.map((tab) => tab.connected)).toEqual([false, false]);
+  });
+
+  it("closes every tab of a user whose email address changed", async () => {
+    const tabs = [await open(target.cookie), await open(target.cookie)];
+    const closed = tabs.map((tab) => waitFor(tab, "disconnect", 10000));
+    const newEmail = "moved@example.test";
+    await request
+      .post("/api/settings/change-email")
+      .set("Cookie", target.cookie)
+      .send({
+        username: target.username,
+        newEmail,
+        currentPassword: target.password
+      });
+
+    const res = await request.post("/api/settings/verify-action").send({
+      token: tokenFromMail(mail.to(newEmail).at(-1)),
+      action: "change-email"
+    });
+
+    expect(res.status).toBe(200);
+    await Promise.all(closed);
+    expect(tabs.map((tab) => tab.connected)).toEqual([false, false]);
+  });
+
   it("keeps the sockets of a user who is unbanned", async () => {
     await staffRequest("post", "/api/profile/ban", fixtures.admin.cookie, {
       bannedUser: target.username,
       reason: "Cheating",
       unban: false
     });
-    const tab = await open(target.cookie);
+    const tab = await open(await loginAs(request, target));
 
     const res = await staffRequest(
       "post",
@@ -77,7 +116,7 @@ describe("sockets of a user the server removes", () => {
     await request
       .post("/api/settings/delete-account")
       .set("Cookie", target.cookie)
-      .send({ username: target.username });
+      .send({ username: target.username, currentPassword: target.password });
     const token = tokenFromMail(mail.to(target.email).at(-1));
 
     const res = await request

@@ -76,6 +76,7 @@ describe("deny by default", () => {
       "helmetMiddleware",
       "noStore",
       "corsMiddleware",
+      "securityEvents",
       "requireAllowedOrigin",
       "rawParser",
       "rateLimit",

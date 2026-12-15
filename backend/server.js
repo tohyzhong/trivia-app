@@ -29,6 +29,7 @@ import {
 import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
 import { requireCurrentClient } from "./utils/clientVersion.js";
 import { ALLOWED_ORIGINS, requireAllowedOrigin } from "./utils/origin.js";
+import { securityEvents } from "./utils/logger.js";
 
 import morgan from "morgan";
 dotenv.config();
@@ -72,6 +73,8 @@ app.use(
     maxAge: 600
   })
 );
+// Before every check that can refuse a request, so its refusal is logged too.
+app.use("/api", securityEvents);
 // Right after CORS, before any parser or counter, so a foreign write costs the server nothing.
 app.use("/api", requireAllowedOrigin);
 // Stripe signs the raw body, so the webhook is read as bytes before express.json() runs.

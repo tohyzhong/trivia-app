@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import SuperadminGuard from "../models/SuperadminGuard.js";
 import User from "../models/User.js";
 import authenticate, {
   assertCanChangeRole,
@@ -283,6 +284,9 @@ describe("role changes", () => {
     const [first, second] = [fixtures.superadmin, other];
 
     for (let round = 0; round < 8; round++) {
+      // The guard document exists only after the first removal of a superadmin: every round is a first.
+      await SuperadminGuard.deleteMany({});
+      // Each round spends a code per account, and only a few time steps are open at once.
       await User.updateMany(
         { _id: { $in: [first.id, other.id] } },
         {
@@ -301,19 +305,13 @@ describe("role changes", () => {
       expect(
         statuses.every((status) => [200, 401, 403, 409].includes(status))
       ).toBe(true);
-      expect(await User.countDocuments({ role: "superadmin" })).toBeGreaterThan(
-        0
-      );
-      // Both demotions took effect (or were rolled back): each account was signed out once, and a
-      // rollback must not lower the version, or the signed-out cookie would work again.
-      if (statuses.every((status) => status === 200 || status === 409)) {
-        const versions = await User.find({
-          _id: { $in: [first.id, other.id] }
-        });
-        expect(versions.map((u) => u.tokenVersion).every((v) => v >= 1)).toBe(
-          true
-        );
-      }
+      // Exactly one demotion went through, so exactly one superadmin is left.
+      expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+      expect(await User.countDocuments({ role: "superadmin" })).toBe(1);
+      // The refused demotion wrote nothing: its target keeps the role and the version it had.
+      const stored = await User.find({ _id: { $in: [first.id, other.id] } });
+      const [kept] = stored.filter((u) => u.role === "superadmin");
+      expect(kept.tokenVersion ?? 0).toBe(0);
     }
   });
 });

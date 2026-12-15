@@ -5,7 +5,7 @@ import { schemas } from "../utils/validate.js";
 import { mail } from "./helpers/fakes.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
-import { createUser, fixtures } from "./helpers/users.js";
+import { DEFAULT_PASSWORD, createUser, fixtures } from "./helpers/users.js";
 
 const classicQuestion = (category, extra = {}) => ({
   question: `${category} question?`,
@@ -147,7 +147,8 @@ describe("usernames that name an existing user", () => {
       fixtures.basic.cookie,
       {
         username: "basic.role",
-        newEmail: "fine@example.com"
+        newEmail: "fine@example.com",
+        currentPassword: DEFAULT_PASSWORD
       }
     );
     expect(res.status).toBe(400);
@@ -204,7 +205,11 @@ describe("email grammar", () => {
       const res = await post(
         "/api/settings/change-email",
         fixtures.basic.cookie,
-        { username: fixtures.basic.username, newEmail }
+        {
+          username: fixtures.basic.username,
+          newEmail,
+          currentPassword: DEFAULT_PASSWORD
+        }
       );
       expect(res.status).toBe(200);
     }
@@ -231,7 +236,11 @@ describe("email domain", () => {
       const res = await post(
         "/api/settings/change-email",
         fixtures.basic.cookie,
-        { username: fixtures.basic.username, newEmail }
+        {
+          username: fixtures.basic.username,
+          newEmail,
+          currentPassword: DEFAULT_PASSWORD
+        }
       );
       expect(res.status).toBe(400);
       expect(mail.sent).toHaveLength(0);
