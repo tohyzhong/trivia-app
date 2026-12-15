@@ -2,16 +2,17 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import bcrypt from "bcryptjs";
+import dotenv from "dotenv";
 import mongoose from "mongoose";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import Profile from "../models/Profile.js";
 import User from "../models/User.js";
-import { findCaseDuplicates } from "../scripts/check-case-duplicates.js";
+import { findCaseDuplicates, main } from "../scripts/check-case-duplicates.js";
 import { buildIdentityIndexes } from "../server.js";
 import { requestLogLine } from "../utils/http.js";
 import { costFrom } from "../config.js";
 import { BCRYPT_COST } from "../utils/passwordHash.js";
-import { passwordTail } from "../utils/links.js";
+import { passwordTail, replaceEmail } from "../utils/links.js";
 import { replacePassword } from "../utils/password.js";
 import { request } from "./helpers/testApp.js";
 import { createUser } from "./helpers/users.js";
@@ -213,6 +214,20 @@ describe("accounts stored with a mixed-case email", () => {
     const stored = await User.findById(user._id);
     expect(await bcrypt.compare("Newpass12345", stored.password)).toBe(true);
   });
+
+  it("can still move to a new address through a change-email link", async () => {
+    const user = await mixedCase();
+    const claims = {
+      sub: String(user._id),
+      ph: passwordTail(user),
+      email: user.email,
+      newEmail: "moved@example.test"
+    };
+
+    expect(await replaceEmail(claims)).toEqual({ username: user.username });
+
+    expect((await User.findById(user._id)).email).toBe("moved@example.test");
+  });
 });
 
 describe("check-case-duplicates", () => {
@@ -282,6 +297,61 @@ describe("check-case-duplicates", () => {
     ]);
 
     expect(await findCaseDuplicates(scratch)).toEqual([]);
+  });
+
+  describe("run as a command", () => {
+    const exitCode = process.exitCode;
+
+    afterEach(() => {
+      process.exitCode = exitCode;
+      vi.restoreAllMocks();
+    });
+
+    // main() reads scratch collections in place of users and profiles, and keeps the suite's connection.
+    const runOn = async (accounts) => {
+      const scratch = {};
+      for (const [name, docs] of Object.entries(accounts)) {
+        scratch[name] = mongoose.connection.collection(`scratch_main_${name}`);
+        await scratch[name].deleteMany({});
+        await scratch[name].insertMany(docs);
+      }
+      vi.spyOn(mongoose.connection, "collection").mockImplementation(
+        (name) => scratch[name]
+      );
+      vi.spyOn(dotenv, "config").mockReturnValue({});
+      vi.spyOn(mongoose, "connect").mockResolvedValue();
+      const disconnect = vi.spyOn(mongoose, "disconnect").mockResolvedValue();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await main();
+
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      return log.mock.calls.flat();
+    };
+
+    it("names each duplicate and fails, so the index is not built over it", async () => {
+      const lines = await runOn({
+        users: [{ username: "qaadmin1" }, { username: "QAAdmin1" }],
+        profiles: [{ username: "dana" }, { username: "Dana" }]
+      });
+
+      expect(lines).toEqual([
+        'users.username: "QAAdmin1", "qaadmin1"',
+        'profiles.username: "Dana", "dana"',
+        "2 case-duplicate group(s) found"
+      ]);
+      expect(process.exitCode).toBe(1);
+    });
+
+    it("reports none and succeeds on clean collections", async () => {
+      const lines = await runOn({
+        users: [{ username: "one" }],
+        profiles: [{ username: "two" }]
+      });
+
+      expect(lines).toEqual(["0 case-duplicate group(s) found"]);
+      expect(process.exitCode).toBe(0);
+    });
   });
 });
 

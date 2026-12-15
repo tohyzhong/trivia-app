@@ -60,6 +60,8 @@ PORT = 8080
 TRUST_PROXY_HOPS = <Optional: number of reverse proxies in front of the server, default 1; 0 when none. Set it to the real count: too low lets clients spoof their IP past the rate limits, too high makes every player share one limit>
 ```
 
+The Stripe webhook endpoint (`/api/shop/webhook`) must be subscribed to `checkout.session.completed`, `charge.refunded` and `charge.dispute.created`; without the last two, refunded and disputed coin purchases are never taken back.
+
 ---
 
 ## 4. Run the development server
@@ -95,6 +97,22 @@ npm run test:ui
 ---
 
 ## 3. Run the end-to-end tests
+
+MongoDB must run as a replica set, with `mongod` and `mongosh` installed. Create a data folder and
+start the server, which keeps this terminal:
+
+```bash
+mkdir -p ~/mongo-e2e
+mongod --replSet rs0 --port 27018 --dbpath ~/mongo-e2e
+```
+
+In a second terminal, initiate the set, once per data folder:
+
+```bash
+mongosh --port 27018 --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27018"}]})'
+```
+
+Then run the tests in that terminal:
 
 ```bash
 export E2E_PASSWORD=<any password; every seeded account gets it>

@@ -81,6 +81,7 @@ describe("createMailer", () => {
     ["a comma-separated string", "a@example.test, b@example.test"],
     ["a one-element list", ["a@example.test"]],
     ["a display-name form", "Pat <a@example.test>"],
+    ["two @ signs", "a@b@c"],
     ["a missing address", undefined]
   ])("sends nothing and answers false for %s", async (_label, to) => {
     vi.spyOn(console, "error").mockImplementation(() => {});

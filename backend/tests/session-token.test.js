@@ -51,6 +51,30 @@ describe("what a session token carries", () => {
 
     const claims = jwt.decode(tokenOf(cookie));
 
+    // A staff session also records that it went through the second factor.
+    expect(Object.keys(claims).sort()).toEqual([
+      "amr",
+      "aud",
+      "authAt",
+      "exp",
+      "iat",
+      "iss",
+      "sub",
+      "tv",
+      "typ"
+    ]);
+    expect(claims).toMatchObject({
+      typ: "session",
+      sub: user.id,
+      tv: 0,
+      amr: ["pwd", "mfa"]
+    });
+  });
+
+  it("carries no authentication method for a user account", async () => {
+    const user = await createUser();
+    const claims = jwt.decode(tokenOf(await loginAs(request, user)));
+
     expect(Object.keys(claims).sort()).toEqual([
       "aud",
       "authAt",
@@ -61,7 +85,6 @@ describe("what a session token carries", () => {
       "tv",
       "typ"
     ]);
-    expect(claims).toMatchObject({ typ: "session", sub: user.id, tv: 0 });
   });
 });
 
@@ -69,7 +92,10 @@ describe("the user a session resolves to", () => {
   it("carries the fields the guards read and no credentials", async () => {
     const { user } = await createUser({ role: "admin" });
 
-    const { user: resolved } = await resolveSession(signSession(user));
+    // A staff session carries the second factor; without it the session resolves to nothing.
+    const { user: resolved } = await resolveSession(
+      signSession(user, undefined, true)
+    );
 
     expect(resolved).toMatchObject({
       username: user.username,

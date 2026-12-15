@@ -4,7 +4,7 @@ import User from "../models/User.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { concurrently } from "./helpers/concurrently.js";
-import { createUser } from "./helpers/users.js";
+import { DEFAULT_PASSWORD, createUser } from "./helpers/users.js";
 
 let user;
 
@@ -16,7 +16,7 @@ async function emailedChangePasswordToken() {
   const res = await request
     .post("/api/settings/change-password")
     .set("Cookie", user.cookie)
-    .send({ username: user.username });
+    .send({ username: user.username, currentPassword: DEFAULT_PASSWORD });
   expect(res.status).toBe(200);
   return tokenFromMail(mail.to(user.email)[0]);
 }
@@ -60,7 +60,7 @@ describe("Settings", () => {
       const res = await request
         .post("/api/settings/change-password")
         .set("Cookie", user.cookie)
-        .send({ username: user.username });
+        .send({ username: user.username, currentPassword: DEFAULT_PASSWORD });
 
       expect(res.status).toBe(200);
       expect(res.body.message).toBe(
@@ -96,7 +96,7 @@ describe("Settings", () => {
       const res = await request
         .post("/api/settings/change-password")
         .set("Cookie", user.cookie)
-        .send({ username: user.username });
+        .send({ username: user.username, currentPassword: DEFAULT_PASSWORD });
 
       expect(res.status).toBe(500);
     });
@@ -148,7 +148,11 @@ describe("Settings", () => {
       const res = await request
         .post(`/api/settings/${route}`)
         .set("Cookie", user.cookie)
-        .send({ username: other.username, ...extra });
+        .send({
+          username: other.username,
+          currentPassword: DEFAULT_PASSWORD,
+          ...extra
+        });
 
       expect(res.status).toBe(403);
       expect(res.body.message).toBe("Request Unauthorised.");
@@ -169,7 +173,11 @@ describe("Settings", () => {
         const res = await request
           .post(`/api/settings/${route}`)
           .set("Cookie", user.cookie)
-          .send({ username: user.username, ...extra });
+          .send({
+            username: user.username,
+            currentPassword: DEFAULT_PASSWORD,
+            ...extra
+          });
 
         expect(res.status).toBe(500);
         expect(res.body).toEqual({ error: "Server error" });
@@ -184,7 +192,11 @@ describe("Settings", () => {
       request
         .post("/api/settings/change-email")
         .set("Cookie", user.cookie)
-        .send({ username: user.username, newEmail });
+        .send({
+          username: user.username,
+          newEmail,
+          currentPassword: DEFAULT_PASSWORD
+        });
 
     it("should send verification to new email and complete email change", async () => {
       const res = await requestEmailChange();
@@ -237,7 +249,7 @@ describe("Settings", () => {
       const res = await request
         .post("/api/settings/delete-account")
         .set("Cookie", user.cookie)
-        .send({ username: user.username });
+        .send({ username: user.username, currentPassword: DEFAULT_PASSWORD });
 
       expect(res.status).toBe(200);
       expect(res.body.message).toBe(
@@ -267,7 +279,7 @@ describe("Delete Account of a superadmin", () => {
     await request
       .post("/api/settings/delete-account")
       .set("Cookie", account.cookie)
-      .send({ username: account.username });
+      .send({ username: account.username, currentPassword: DEFAULT_PASSWORD });
     const token = tokenFromMail(mail.to(account.email).at(-1));
     return () =>
       request

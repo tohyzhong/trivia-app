@@ -14,8 +14,10 @@ const profileSchema = new mongoose.Schema(
     // Match settlements already credited, newest last: a settlement run again skips these.
     settledKeys: { type: [String], default: [] },
     reports: { type: mongoose.Schema.Types.Mixed },
-    // Latest Stripe checkout session ids credited to this profile, so a session pays once.
+    // Stripe session ids credited before purchases were recorded in Payment; no longer written, still read so such a session is not credited again.
     stripeSessions: { type: [String], default: [] },
+    // Set when a purchase of this account was refunded or disputed, for a person to review.
+    paymentFlagged: { type: Boolean, default: false },
     powerups: {
       hintBoosts: { type: Number, default: 0 },
       addTimes: { type: Number, default: 0 },
