@@ -80,7 +80,7 @@ router.post("/update-profile-picture", async (req, res) => {
 
   try {
     const user = await Profile.findOneAndUpdate(
-      { username },
+      { username: { $eq: username } },
       { $set: { profilePicture: picture.data } },
       { returnDocument: "after" }
     );

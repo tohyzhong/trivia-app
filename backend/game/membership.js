@@ -26,7 +26,7 @@ export const isMember = async (username, lobbyId) =>
  */
 export async function reportedChat(reported, lobbyId, reporter) {
   if (!(await isMember(reporter, lobbyId))) return null;
-  const lobby = await Lobby.findOne({ lobbyId });
+  const lobby = await Lobby.findOne({ lobbyId: { $eq: lobbyId } });
   return lobby?.chatMessages?.filter((m) => m.sender === reported) ?? null;
 }
 

@@ -128,14 +128,14 @@ router.put(
     }
 
     try {
-      if (!(await Profile.exists({ username: friendUsername }))) {
+      if (!(await Profile.exists({ username: { $eq: friendUsername } }))) {
         return res.status(404).json({ message: "User not found." });
       }
       await Friend.collection.insertOne({ from: username, to: friendUsername });
 
       const mutual = await Friend.exists({
-        from: friendUsername,
-        to: username
+        from: { $eq: friendUsername },
+        to: { $eq: username }
       });
 
       return res.status(200).json({
@@ -167,8 +167,8 @@ router.put("/:username/remove", targetGuards, async (req, res) => {
   try {
     const result = await Friend.deleteMany({
       $or: [
-        { from: username, to: friendUsername },
-        { from: friendUsername, to: username }
+        { from: username, to: { $eq: friendUsername } },
+        { from: { $eq: friendUsername }, to: username }
       ]
     });
 

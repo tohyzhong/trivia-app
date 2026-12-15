@@ -311,12 +311,12 @@ router.post("/report", reportGuards, async (req, res) => {
     // One open report per reporter: the filter makes the check and the write a single atomic step.
     const reportKey = `reports.${username}`;
     const updatedUser = await Profile.findOneAndUpdate(
-      { username: reported, [reportKey]: { $exists: false } },
+      { username: { $eq: reported }, [reportKey]: { $exists: false } },
       { $set: { [reportKey]: [...new Set(reasons)] } },
       { returnDocument: "after" }
     );
     if (!updatedUser) {
-      const exists = await Profile.exists({ username: reported });
+      const exists = await Profile.exists({ username: { $eq: reported } });
       return exists
         ? res.status(409).json({
             message:
