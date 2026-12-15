@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mail, socketFake, tokenFromMail } from "./helpers/fakes.js";
+import {
+  connectClient,
+  startSocketServer,
+  waitFor
+} from "./helpers/socketClient.js";
+import { request } from "./helpers/testApp.js";
+import { createUser, fixtures } from "./helpers/users.js";
+
+describe("sockets of a user the server removes", () => {
+  let server;
+  let target;
+  const clients = [];
+
+  // Two tabs of the target account and one of an unrelated account, all on the real socket server.
+  beforeEach(async () => {
+    server = await startSocketServer();
+    socketFake.live = server.io;
+    target = await createUser();
+  });
+
+  afterEach(async () => {
+    clients.splice(0).forEach((client) => client.close());
+    await server.close();
+  });
+
+  const open = async (cookie) => {
+    const client = await connectClient(server.url, cookie);
+    clients.push(client);
+    return client;
+  };
+
+  it("closes every tab of a user who is game banned, and no other socket", async () => {
+    const tabs = [await open(target.cookie), await open(target.cookie)];
+    const bystander = await open(fixtures.basic.cookie);
+    const closed = tabs.map((tab) => waitFor(tab, "disconnect"));
+
+    const res = await request
+      .post("/api/profile/ban")
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ bannedUser: target.username, reason: "Cheating", unban: false });
+
+    expect(res.status).toBe(200);
+    await Promise.all(closed);
+    expect(tabs.map((tab) => tab.connected)).toEqual([false, false]);
+    expect(bystander.connected).toBe(true);
+  });
+
+  it("keeps the sockets of a user who is unbanned", async () => {
+    await request
+      .post("/api/profile/ban")
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ bannedUser: target.username, reason: "Cheating", unban: false });
+    const tab = await open(target.cookie);
+
+    const res = await request
+      .post("/api/profile/ban")
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ bannedUser: target.username, reason: "Appeal", unban: true });
+
+    expect(res.status).toBe(200);
+    // A round trip after the ban route answered: a close would have arrived by now.
+    await new Promise((resolve) => tab.emit("time", resolve));
+    expect(tab.connected).toBe(true);
+  });
+
+  it("closes every tab of a user whose account is deleted", async () => {
+    const tabs = [await open(target.cookie), await open(target.cookie)];
+    const closed = tabs.map((tab) => waitFor(tab, "disconnect"));
+    await request
+      .post("/api/settings/delete-account")
+      .set("Cookie", target.cookie)
+      .send({ username: target.username });
+    const token = tokenFromMail(mail.to(target.email).at(-1));
+
+    const res = await request
+      .post("/api/settings/verify-action")
+      .send({ token, action: "delete-account" });
+
+    expect(res.status).toBe(200);
+    await Promise.all(closed);
+    expect(tabs.map((tab) => tab.connected)).toEqual([false, false]);
+  });
+});

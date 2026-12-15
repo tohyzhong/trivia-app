@@ -111,7 +111,7 @@ describe("a start while the players change", () => {
     });
 
     const res = await request
-      .get(`/api/lobby/startlobby/${lobby.lobbyId}`)
+      .post(`/api/lobby/startlobby/${lobby.lobbyId}`)
       .set("Cookie", lobby.host.cookie);
 
     expect(res.status).toBe(409);
@@ -138,7 +138,7 @@ describe("a start while the players change", () => {
     });
 
     const res = await request
-      .get(`/api/lobby/startlobby/${lobby.lobbyId}`)
+      .post(`/api/lobby/startlobby/${lobby.lobbyId}`)
       .set("Cookie", lobby.host.cookie);
 
     expect(res.status).toBe(409);

@@ -32,6 +32,9 @@ const RESERVED_USERNAMES = new Set(
 export const escapeRegex = (text) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** A text MongoDB can search for and store: it refuses a null character inside a pattern. */
+export const noNul = (text) => !text.includes("\0");
+
 // A category becomes a field name in a counter path, so one that would split the path or read as
 // an operator cannot be stored as a statistic.
 /** @param {unknown} name */
@@ -98,8 +101,14 @@ const email = (message) =>
 
 const token = z.string().min(1).max(2048);
 
-const intBetween = (min, max, message) =>
+export const intBetween = (min, max, message) =>
   z.int(message).min(min, message).max(max, message);
+
+// `?page` of a list, 1-based.
+const pageNumber = z
+  .string()
+  .regex(/^[1-9]\d{0,5}$/, "Invalid page.")
+  .optional();
 
 const nameError = "Lobby name must be between 5 and 30 characters (inclusive).";
 
@@ -172,6 +181,15 @@ export const schemas = {
     ),
     user: ignoredLegacy
   }),
+  // The round the client advances from; without it the lobby advances from the round it is in.
+  advance: z.strictObject({
+    round: z.int("Invalid round.").min(1, "Invalid round.").optional()
+  }),
+  // Locking in (or unlocking) the answer of one round.
+  lock: z.strictObject({
+    round: z.int("Invalid round.").min(1, "Invalid round."),
+    locked: z.boolean("Invalid lock flag.")
+  }),
   sessionPlayer: z.strictObject({ player: ignoredLegacy }),
   chat: z.strictObject({
     message: z
@@ -187,8 +205,15 @@ export const schemas = {
   checkout: z.strictObject({
     amount: z.literal([...TOP_UP_PRICES.keys()], "Invalid top-up amount.")
   }),
-  adminSearch: z.strictObject({ searchQuery: z.string().max(100) }),
-  textSearch: z.strictObject({ query: z.string().max(100).optional() }),
+  adminSearch: z.strictObject({
+    searchQuery: z
+      .string()
+      .max(100)
+      .refine(noNul, "Text cannot contain null characters."),
+    page: pageNumber
+  }),
+  // A username is at most 32 characters, so a longer prefix can match nothing.
+  profileSearch: z.strictObject({ query: z.string().max(32).optional() }),
   // The route checks the category against the question bank; here it only has to be a safe field name.
   leaderboardStats: z.strictObject({
     gameFormat: z.enum(["classic", "knowledge"], "Invalid game format."),
@@ -203,8 +228,6 @@ export const schemas = {
       .enum(["correct", "total", "wonMatches", "totalMatches", "score"])
       .optional()
   }),
-  // A username is at most 32 characters, so a longer prefix can match nothing.
-  profileSearch: z.strictObject({ query: z.string().max(32).optional() }),
   friendsList: z.strictObject({ mutual: z.boolean(), incoming: z.boolean() }),
   friendTarget: z.strictObject({ friendUsername: existingUsername }),
   // Query values arrive as text; the route reads them with Number() once they pass.
@@ -327,3 +350,5 @@ export const pictureUrl = z
   .string("Invalid profile picture.")
   .max(300, "Profile picture address is too long.")
   .refine(isAllowedPicture, "Profile picture must be an https image address.");
+
+export const queuePage = z.strictObject({ page: pageNumber });

@@ -3,7 +3,7 @@ import { createLobby } from "./helpers/lobbyBuilder.js";
 import { createUser, loginAs } from "./helpers/users.js";
 import { request } from "./helpers/testApp.js";
 
-const STARTED = { message: "The match has already started." };
+const STARTED = { message: "The game has already started." };
 
 const requestJoin = (lobby, who) =>
   request

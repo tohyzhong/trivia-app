@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { addModerationFields } from "./moderationFields.js";
 
 const classicQuestionSchema = new mongoose.Schema({
   question: { type: String, required: true },
@@ -11,6 +12,7 @@ const classicQuestionSchema = new mongoose.Schema({
   createdBy: { type: String, ref: "User" },
   approvedBy: { type: String, ref: "User" }
 });
+addModerationFields(classicQuestionSchema);
 
 const ClassicQuestion = mongoose.model(
   "ClassicQuestion",
