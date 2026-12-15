@@ -11,13 +11,10 @@
   },
   "routes/lobby.js": {
     "complexity": {
-      "count": 6
-    },
-    "max-depth": {
-      "count": 38
+      "count": 2
     },
     "max-lines-per-function": {
-      "count": 9
+      "count": 2
     }
   },
   "routes/profile.js": {

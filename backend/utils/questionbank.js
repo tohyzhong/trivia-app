@@ -1,5 +1,6 @@
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { buildAnswerNames } from "../game/answerNames.js";
 import fs from "fs";
 import path from "path";
 
@@ -38,6 +39,9 @@ const generateQuestions = async () => {
   await KnowledgeQuestion.insertMany(knowledgeQuestionData);
   await KnowledgeQuestion.insertMany(knowledgeQuestionTests);
   console.log("Questions added.");
+
+  await buildAnswerNames();
+  console.log("Answer names built.");
 };
 
 export default generateQuestions;

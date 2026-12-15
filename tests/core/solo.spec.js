@@ -1,5 +1,6 @@
 import { test, expect } from "../fixtures";
 import { loginViaAPI } from "../utils/login";
+import { lockIn } from "../utils/round";
 
 const QUESTIONS = 3;
 
@@ -51,6 +52,7 @@ test.describe("Solo matches", () => {
           exact: true
         });
         await correct.click();
+        await lockIn(page);
         await expect(correct).toHaveClass(/correct/);
         await advanceButton(page, question).click();
       }
@@ -76,13 +78,13 @@ test.describe("Solo matches", () => {
         const answer = page.getByPlaceholder("Meme Name");
         await answer.fill("Corr");
         await page
-          .getByRole("listitem")
-          .filter({ hasText: /^Correct Answer$/ })
+          .getByRole("option", { name: "Correct Answer", exact: true })
           // the test bank lists the same answer for several questions
           .first()
           .click();
         await expect(answer).toHaveValue("Correct Answer");
         await page.getByRole("button", { name: "Confirm" }).click();
+        await lockIn(page);
 
         await expect(page.getByText("Submitted: Correct Answer")).toBeVisible();
         await expect(
