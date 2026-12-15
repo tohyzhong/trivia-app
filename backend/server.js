@@ -22,14 +22,11 @@ import {
   trustProxyHops
 } from "./utils/http.js";
 import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
+import { requireCurrentClient } from "./utils/clientVersion.js";
+import { ALLOWED_ORIGINS } from "./utils/origin.js";
 
 import morgan from "morgan";
 dotenv.config();
-const allowedOrigins = [
-  process.env.FRONTEND_URL,
-  "http://localhost:5173",
-  "https://console.cron-job.org"
-];
 
 const app = express();
 // The reverse proxies in front of the server each append the address they saw; the client address is
@@ -42,7 +39,7 @@ app.use(
   cors({
     origin: function (origin, callback) {
       if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) {
+      if (ALLOWED_ORIGINS.has(origin)) {
         callback(null, true);
       } else {
         callback(new Error("Not allowed by CORS"));
@@ -72,11 +69,7 @@ export const connectMongo = async () => {
 
   try {
     await mongoose.connect(
-      process.env.CONNECTION_STRING + process.env.NODE_ENV,
-      {
-        useNewUrlParser: true,
-        useUnifiedTopology: true
-      }
+      process.env.CONNECTION_STRING + process.env.NODE_ENV
     );
     isConnected = true;
     console.info("MongoDB connected");
@@ -126,6 +119,9 @@ const PUBLIC_ENDPOINTS = new Set([
 ]);
 
 app.use("/api", endpointLimits);
+// Before the session check, so a build from before the round protocol changed is told to reload
+// instead of being signed out by a 401.
+app.use("/api/lobby", requireCurrentClient);
 
 // Routers that accept other token types (guest sessions, MFA pre-auth) mount here, before the guard.
 const publicRouter = express.Router();
