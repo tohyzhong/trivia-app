@@ -66,3 +66,46 @@ jobs:
         if: github.event_name == 'push' || github.base_ref == 'main'
       - run: npx vitest run --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
         if: github.event_name == 'pull_request' && github.base_ref != 'main'
+
+  e2e:
+    # Pull requests into other branches run only the quick jobs.
+    if: github.event_name == 'push' || github.base_ref == 'main'
+    # Playwright 1.54 installs browsers only up to Ubuntu 24.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27018:27017
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+            backend/package-lock.json
+      - run: npm ci --legacy-peer-deps
+      - run: npm ci --legacy-peer-deps
+        working-directory: frontend
+      - run: npm ci
+        working-directory: backend
+      - run: npx playwright install --with-deps chromium
+      - name: Throwaway password for the seeded e2e accounts
+        run: |
+          pw=$(openssl rand -hex 16)
+          echo "::add-mask::$pw"
+          echo "E2E_PASSWORD=$pw" >> "$GITHUB_ENV"
+      # The spacing baseline was measured with Windows fonts; axe, console and request checks still run.
+      - run: bash scripts/e2e-local.sh --core
+        env:
+          UI_AUDIT_SPACING: "off"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

@@ -65,7 +65,8 @@ export function writeLobby(filter, update) {
     ? [...update, bumpVersion]
     : { ...update, $inc: { ...update.$inc, "gameState.v": 1 } };
   return Lobby.findOneAndUpdate(filter, stamped, {
-    returnDocument: "after"
+    returnDocument: "after",
+    updatePipeline: true
   }).lean();
 }
 
@@ -182,7 +183,8 @@ export async function migrateLegacyLobbies(now = new Date()) {
           chatMessages: boundedChatPipeline(interrupted)
         }
       }
-    ]
+    ],
+    { updatePipeline: true }
   );
   await Lobby.updateMany(unphased, {
     $set: {
