@@ -157,6 +157,14 @@ export const limits = {
     key: byField("username"),
     refundIf: (res) => res.statusCode < 400
   }),
+  // The second-factor steps, together: they guess codes and exchange mailed links, and a password
+  // holder with many staff accounts would otherwise get the per-account allowance on each of them.
+  mfaByIp: limiter({
+    name: "mfa-ip",
+    limit: 20,
+    windowMs: 15 * MINUTE,
+    key: byIp
+  }),
   // Routes that send a mail to an address the caller names or that costs the shared mail quota.
   mailByIp: limiter({ name: "mail-ip", limit: 10, windowMs: HOUR, key: byIp }),
   mailByEmail: limiter({
@@ -195,6 +203,13 @@ for (const path of [
   "/settings/contact"
 ])
   endpointLimits.post(path, limits.mailByIp);
+for (const path of [
+  "/mfa/verify",
+  "/mfa/enrol/link",
+  "/mfa/enrol",
+  "/mfa/enrol/confirm"
+])
+  endpointLimits.post(path, limits.mfaByIp);
 
 // Limits on signed-in routes, mounted under /api after the session check.
 export const accountLimits = express.Router();

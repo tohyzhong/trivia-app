@@ -8,6 +8,8 @@ import { motion } from "motion/react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { setError } from "../../redux/errorSlice";
 import ProfilePictureChange from "./ProfilePictureChange";
+import Spinner from "./Spinner";
+import { messageOf } from "../../utils/messageOf";
 
 interface UserProfile {
   username: string;
@@ -75,26 +77,45 @@ const Settings: React.FC = () => {
   }, [username]);
 
   const [newEmail, setNewEmail] = useState<string>("");
+  const [currentPassword, setCurrentPassword] = useState<string>("");
+
+  // Sends one of the account requests that need the current password. A refusal the player can act
+  // on (a wrong password, too many tries) shows the server's words; anything else shows `fallback`.
+  const postAccountRequest = async (
+    path: string,
+    extra: Record<string, string>,
+    fallback: string
+  ) => {
+    const response = await fetch(
+      `${import.meta.env.VITE_API_URL}/api/settings/${path}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        credentials: "include",
+        body: JSON.stringify({ username, currentPassword, ...extra })
+      }
+    );
+
+    if (!response.ok) {
+      const refusal = [400, 429].includes(response.status)
+        ? messageOf(await response.json().catch(() => ({})), fallback)
+        : fallback;
+      throw new Error(refusal);
+    }
+    setCurrentPassword("");
+  };
 
   // Handle password reset request
   const handlePasswordResetRequest = async () => {
     setSendingPassword(true);
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/settings/change-password`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          credentials: "include",
-          body: JSON.stringify({ username })
-        }
+      await postAccountRequest(
+        "change-password",
+        {},
+        "Error sending password reset request"
       );
-
-      if (!response.ok) {
-        throw new Error("Error sending password reset request");
-      }
 
       triggerPasswordResetCooldown();
       dispatch(
@@ -120,21 +141,11 @@ const Settings: React.FC = () => {
   const handleEmailChangeRequest = async () => {
     try {
       setSendingEmail(true);
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/settings/change-email`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          credentials: "include",
-          body: JSON.stringify({ username, newEmail })
-        }
+      await postAccountRequest(
+        "change-email",
+        { newEmail },
+        "Error changing email"
       );
-
-      if (!response.ok) {
-        throw new Error("Error changing email");
-      }
 
       triggerEmailChangeCooldown();
       dispatch(
@@ -160,24 +171,7 @@ const Settings: React.FC = () => {
   const handleAccountDeletion = async () => {
     try {
       setSendingDelete(true);
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/settings/delete-account`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          credentials: "include",
-          body: JSON.stringify({ username })
-        }
-      );
-
-      await response.json();
-
-      if (!response.ok) {
-        throw new Error();
-        return;
-      }
+      await postAccountRequest("delete-account", {}, "Error deleting account");
 
       triggerDeleteCooldown();
       dispatch(
@@ -350,6 +344,18 @@ const Settings: React.FC = () => {
           />
 
           <div className="email-change">
+            <label htmlFor="current-password">Current Password:</label>
+            <input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Needed to change your email or password, or to delete your account"
+            />
+          </div>
+
+          <div className="email-change">
             <label>New Email:</label>
             <input
               type="email"
@@ -359,36 +365,16 @@ const Settings: React.FC = () => {
             />
             <button
               onClick={handleEmailChangeRequest}
-              disabled={sendingEmail || emailChangeCooldown > 0}
+              disabled={
+                sendingEmail || emailChangeCooldown > 0 || !currentPassword
+              }
             >
               {emailChangeCooldown > 0 ? (
                 `Wait ${Math.ceil(emailChangeCooldown / 1000)}s to Change Email Again`
               ) : (
                 <>
                   Request Email Change
-                  {sendingEmail && (
-                    <>
-                      &nbsp;
-                      <motion.div
-                        className="loading-icon-container"
-                        animate={{ rotate: 360 }}
-                        transition={{
-                          repeat: Infinity,
-                          duration: 2,
-                          ease: "linear"
-                        }}
-                      >
-                        <AiOutlineLoading3Quarters
-                          className="loading-icon"
-                          style={{
-                            fontSize: "1.2rem",
-                            marginLeft: "5px",
-                            marginRight: "5px"
-                          }}
-                        />
-                      </motion.div>
-                    </>
-                  )}
+                  {sendingEmail && <Spinner />}
                 </>
               )}
             </button>
@@ -397,36 +383,16 @@ const Settings: React.FC = () => {
           <div className="password-reset">
             <button
               onClick={handlePasswordResetRequest}
-              disabled={sendingPassword || passwordResetCooldown > 0}
+              disabled={
+                sendingPassword || passwordResetCooldown > 0 || !currentPassword
+              }
             >
               {passwordResetCooldown > 0 ? (
                 `Wait ${Math.ceil(passwordResetCooldown / 1000)}s to Change Password Again`
               ) : (
                 <>
                   Request Password Reset
-                  {sendingPassword && (
-                    <>
-                      &nbsp;
-                      <motion.div
-                        className="loading-icon-container"
-                        animate={{ rotate: 360 }}
-                        transition={{
-                          repeat: Infinity,
-                          duration: 2,
-                          ease: "linear"
-                        }}
-                      >
-                        <AiOutlineLoading3Quarters
-                          className="loading-icon"
-                          style={{
-                            fontSize: "1.2rem",
-                            marginLeft: "5px",
-                            marginRight: "5px"
-                          }}
-                        />
-                      </motion.div>
-                    </>
-                  )}
+                  {sendingPassword && <Spinner />}
                 </>
               )}
             </button>
@@ -435,36 +401,14 @@ const Settings: React.FC = () => {
           <div className="delete-account">
             <button
               onClick={handleAccountDeletion}
-              disabled={sendingDelete || deleteCooldown > 0}
+              disabled={sendingDelete || deleteCooldown > 0 || !currentPassword}
             >
               {deleteCooldown > 0 ? (
                 `Wait ${Math.ceil(deleteCooldown / 1000)}s to Request Deletions Again`
               ) : (
                 <>
                   Delete Account
-                  {sendingDelete && (
-                    <>
-                      &nbsp;
-                      <motion.div
-                        className="loading-icon-container"
-                        animate={{ rotate: 360 }}
-                        transition={{
-                          repeat: Infinity,
-                          duration: 2,
-                          ease: "linear"
-                        }}
-                      >
-                        <AiOutlineLoading3Quarters
-                          className="loading-icon"
-                          style={{
-                            fontSize: "1.2rem",
-                            marginLeft: "5px",
-                            marginRight: "5px"
-                          }}
-                        />
-                      </motion.div>
-                    </>
-                  )}
+                  {sendingDelete && <Spinner />}
                 </>
               )}
             </button>

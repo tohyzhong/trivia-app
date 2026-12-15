@@ -195,3 +195,11 @@
   color: white;
   font-size: 1.2rem !important;
 }
+
+.mfa-code-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+  margin: 12px 0;
+}

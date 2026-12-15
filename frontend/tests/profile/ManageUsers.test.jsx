@@ -46,6 +46,26 @@ function renderWithRoute(path) {
   );
 }
 
+function signIn(username, email, role) {
+  store.dispatch(
+    setUser({
+      username,
+      email,
+      verified: true,
+      chatBan: false,
+      gameBan: false,
+      role
+    })
+  );
+}
+
+// Bans and role changes carry a fresh authenticator code, typed into one field.
+const CODE = "287082";
+const enterCode = async () =>
+  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+    target: { value: CODE }
+  });
+
 describe("ManageUsers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -59,16 +79,7 @@ describe("ManageUsers", () => {
 
   describe("role-based rendering", () => {
     it("superadmin sees promote for User + chat/game ban", async () => {
-      store.dispatch(
-        setUser({
-          username: "adminboss",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "superadmin"
-        })
-      );
+      signIn("adminboss", "admin@site.com", "superadmin");
 
       renderWithRoute("/manage/testuser");
 
@@ -84,16 +95,7 @@ describe("ManageUsers", () => {
     });
 
     it("superadmin sees promote/demote for Admin + chat/game ban", async () => {
-      store.dispatch(
-        setUser({
-          username: "adminboss",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "superadmin"
-        })
-      );
+      signIn("adminboss", "admin@site.com", "superadmin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -122,16 +124,7 @@ describe("ManageUsers", () => {
     });
 
     it("admin only sees promote option for user + chat/game ban", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "admin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "admin");
 
       renderWithRoute("/manage/testuser");
 
@@ -151,16 +144,7 @@ describe("ManageUsers", () => {
     });
 
     it("admin sees no promote/demote for admin + no chat/game ban", async () => {
-      store.dispatch(
-        setUser({
-          username: "adminboss",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "admin"
-        })
-      );
+      signIn("adminboss", "admin@site.com", "admin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -191,16 +175,7 @@ describe("ManageUsers", () => {
     });
 
     it("admin sees no promote/demote for superadmin + no chat/game ban", async () => {
-      store.dispatch(
-        setUser({
-          username: "adminboss",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "admin"
-        })
-      );
+      signIn("adminboss", "admin@site.com", "admin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -231,20 +206,12 @@ describe("ManageUsers", () => {
 
   describe("API actions", () => {
     it("calls correct API to promote user", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "admin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "admin");
 
       renderWithRoute("/manage/testuser");
 
       const btn = await screen.findByText("Promote to Admin");
+      await enterCode();
       fireEvent.click(btn);
 
       await waitFor(() => {
@@ -252,7 +219,7 @@ describe("ManageUsers", () => {
           expect.stringContaining("/api/profile/updaterole/testuser"),
           expect.objectContaining({
             method: "POST",
-            body: JSON.stringify({ role: "admin" }),
+            body: JSON.stringify({ role: "admin", mfaCode: CODE }),
             credentials: "include",
             headers: {
               "Content-Type": "application/json"
@@ -264,16 +231,7 @@ describe("ManageUsers", () => {
     });
 
     it("calls correct API to promote admin", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "superadmin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "superadmin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -290,6 +248,7 @@ describe("ManageUsers", () => {
       renderWithRoute("/manage/testuser");
 
       const btn = await screen.findByText("Promote to Superadmin");
+      await enterCode();
       fireEvent.click(btn);
 
       await waitFor(() => {
@@ -297,7 +256,7 @@ describe("ManageUsers", () => {
           expect.stringContaining("/api/profile/updaterole/testuser"),
           expect.objectContaining({
             method: "POST",
-            body: JSON.stringify({ role: "superadmin" }),
+            body: JSON.stringify({ role: "superadmin", mfaCode: CODE }),
             credentials: "include",
             headers: {
               "Content-Type": "application/json"
@@ -309,16 +268,7 @@ describe("ManageUsers", () => {
     });
 
     it("calls correct API to demote superadmin", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "superadmin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "superadmin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -335,6 +285,7 @@ describe("ManageUsers", () => {
       renderWithRoute("/manage/testuser");
 
       const btn = await screen.findByText("Demote to Admin");
+      await enterCode();
       fireEvent.click(btn);
 
       await waitFor(() => {
@@ -342,7 +293,7 @@ describe("ManageUsers", () => {
           expect.stringContaining("/api/profile/updaterole/testuser"),
           expect.objectContaining({
             method: "POST",
-            body: JSON.stringify({ role: "admin" }),
+            body: JSON.stringify({ role: "admin", mfaCode: CODE }),
             credentials: "include",
             headers: {
               "Content-Type": "application/json"
@@ -354,16 +305,7 @@ describe("ManageUsers", () => {
     });
 
     it("calls correct API to demote admin", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "superadmin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "superadmin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -380,6 +322,7 @@ describe("ManageUsers", () => {
       renderWithRoute("/manage/testuser");
 
       const btn = await screen.findByText("Demote to User");
+      await enterCode();
       fireEvent.click(btn);
 
       await waitFor(() => {
@@ -387,7 +330,7 @@ describe("ManageUsers", () => {
           expect.stringContaining("/api/profile/updaterole/testuser"),
           expect.objectContaining({
             method: "POST",
-            body: JSON.stringify({ role: "user" }),
+            body: JSON.stringify({ role: "user", mfaCode: CODE }),
             credentials: "include",
             headers: {
               "Content-Type": "application/json"
@@ -399,16 +342,7 @@ describe("ManageUsers", () => {
     });
 
     it("admin chat bans user", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "admin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "admin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -430,6 +364,7 @@ describe("ManageUsers", () => {
       fireEvent.change(input, { target: { value: "Spamming" } });
 
       const banBtn = screen.getByText(/Chat Ban/);
+      await enterCode();
       fireEvent.click(banBtn);
 
       await waitFor(() => {
@@ -440,7 +375,8 @@ describe("ManageUsers", () => {
             body: JSON.stringify({
               bannedUser: "testuser",
               reason: "Spamming",
-              unban: false
+              unban: false,
+              mfaCode: CODE
             }),
             credentials: "include",
             headers: {
@@ -452,16 +388,7 @@ describe("ManageUsers", () => {
     });
 
     it("superadmin chat ban admin", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "superadmin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "superadmin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -483,6 +410,7 @@ describe("ManageUsers", () => {
       fireEvent.change(input, { target: { value: "Spamming" } });
 
       const banBtn = screen.getByText(/Chat Ban/);
+      await enterCode();
       fireEvent.click(banBtn);
 
       await waitFor(() => {
@@ -493,7 +421,8 @@ describe("ManageUsers", () => {
             body: JSON.stringify({
               bannedUser: "testuser",
               reason: "Spamming",
-              unban: false
+              unban: false,
+              mfaCode: CODE
             }),
             credentials: "include",
             headers: {
@@ -505,16 +434,7 @@ describe("ManageUsers", () => {
     });
 
     it("superadmin chat ban superadmin", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "superadmin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "superadmin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -536,6 +456,7 @@ describe("ManageUsers", () => {
       fireEvent.change(input, { target: { value: "Spamming" } });
 
       const banBtn = screen.getByText(/Chat Ban/);
+      await enterCode();
       fireEvent.click(banBtn);
 
       await waitFor(() => {
@@ -546,7 +467,8 @@ describe("ManageUsers", () => {
             body: JSON.stringify({
               bannedUser: "testuser",
               reason: "Spamming",
-              unban: false
+              unban: false,
+              mfaCode: CODE
             }),
             credentials: "include",
             headers: {
@@ -560,16 +482,7 @@ describe("ManageUsers", () => {
     // GAME BAN
 
     it("admin game bans user", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "admin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "admin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -591,6 +504,7 @@ describe("ManageUsers", () => {
       fireEvent.change(input, { target: { value: "Cheating" } });
 
       const banBtn = screen.getByText(/Game Ban/);
+      await enterCode();
       fireEvent.click(banBtn);
 
       await waitFor(() => {
@@ -601,7 +515,8 @@ describe("ManageUsers", () => {
             body: JSON.stringify({
               bannedUser: "testuser",
               reason: "Cheating",
-              unban: false
+              unban: false,
+              mfaCode: CODE
             }),
             credentials: "include",
             headers: {
@@ -613,16 +528,7 @@ describe("ManageUsers", () => {
     });
 
     it("superadmin game ban admin", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "superadmin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "superadmin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -644,6 +550,7 @@ describe("ManageUsers", () => {
       fireEvent.change(input, { target: { value: "Cheating" } });
 
       const banBtn = screen.getByText(/Game Ban/);
+      await enterCode();
       fireEvent.click(banBtn);
 
       await waitFor(() => {
@@ -654,7 +561,8 @@ describe("ManageUsers", () => {
             body: JSON.stringify({
               bannedUser: "testuser",
               reason: "Cheating",
-              unban: false
+              unban: false,
+              mfaCode: CODE
             }),
             credentials: "include",
             headers: {
@@ -666,16 +574,7 @@ describe("ManageUsers", () => {
     });
 
     it("superadmin game ban superadmin", async () => {
-      store.dispatch(
-        setUser({
-          username: "admin1",
-          email: "admin@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "superadmin"
-        })
-      );
+      signIn("admin1", "admin@site.com", "superadmin");
 
       const adminProfile = {
         ...mockProfileData,
@@ -697,6 +596,7 @@ describe("ManageUsers", () => {
       fireEvent.change(input, { target: { value: "Cheating" } });
 
       const banBtn = screen.getByText(/Game Ban/);
+      await enterCode();
       fireEvent.click(banBtn);
 
       await waitFor(() => {
@@ -707,7 +607,8 @@ describe("ManageUsers", () => {
             body: JSON.stringify({
               bannedUser: "testuser",
               reason: "Cheating",
-              unban: false
+              unban: false,
+              mfaCode: CODE
             }),
             credentials: "include",
             headers: {
@@ -723,16 +624,7 @@ describe("ManageUsers", () => {
 
   describe("unauthorized logic", () => {
     it("redirects if user has no permission", async () => {
-      store.dispatch(
-        setUser({
-          username: "lowuser",
-          email: "user@site.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "user"
-        })
-      );
+      signIn("lowuser", "user@site.com", "user");
 
       renderWithRoute("/manage/testuser");
 
@@ -746,16 +638,7 @@ describe("ManageUsers", () => {
     });
 
     it("redirects if managing own account", async () => {
-      store.dispatch(
-        setUser({
-          username: "testuser",
-          email: "test@example.com",
-          verified: true,
-          chatBan: false,
-          gameBan: false,
-          role: "admin"
-        })
-      );
+      signIn("testuser", "test@example.com", "admin");
 
       renderWithRoute("/manage/testuser");
 

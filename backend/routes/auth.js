@@ -19,7 +19,13 @@ import {
   spendCheckTime
 } from "../utils/passwordHash.js";
 import { breachFailure, replacePassword } from "../utils/password.js";
-import { clearSession, issueSession } from "../utils/session.js";
+import { secondFactorStep } from "../utils/mfa.js";
+import { isStaff } from "../utils/roles.js";
+import {
+  accountSummary,
+  clearSession,
+  issueSession
+} from "../utils/session.js";
 import { schemas, validate } from "../utils/validate.js";
 const router = express.Router();
 
@@ -124,7 +130,9 @@ router.post(
 router.post("/login", validate({ body: schemas.login }), async (req, res) => {
   const { username, password } = req.body;
   try {
-    const user = await User.findOne({ username });
+    const user = await User.findOne({ username: { $eq: username } }).select(
+      "+mfa"
+    );
     // One answer, and the same hashing work, whether the account is missing or the password wrong.
     const isMatch = user
       ? await bcrypt.compare(password, user.password)
@@ -198,15 +206,12 @@ router.post("/login", validate({ body: schemas.login }), async (req, res) => {
     //   ]
     // );
 
+    // Staff get no session from a password alone: they go on to the second factor.
+    if (isStaff(user.role)) return secondFactorStep(res, user);
+
     issueSession(res, user);
 
-    res.json({
-      email: user.email,
-      verified: user.verified,
-      role: user.role || "user",
-      chatBan: user.chatBan,
-      gameBan: user.gameBan
-    });
+    res.json(accountSummary(user));
   } catch (err) {
     serverError(res, err);
   }

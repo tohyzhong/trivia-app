@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { signingKeys } from "../config.js";
 import User from "../models/User.js";
+import { isStaff } from "./roles.js";
 
 export const ISSUER = "rizzquiz";
 const AUDIENCE = "rizzquiz-session";
@@ -10,11 +11,12 @@ const HOUR = 60 * 60;
 const SESSION_TTL = 24 * HOUR;
 const RENEW_BELOW = 12 * HOUR;
 /** Longest a session lasts from its login, however often it is renewed (see SECURITY.md). */
-export const MAX_SESSION_AGE = 7 * 24 * HOUR;
+const MAX_SESSION_AGE = 7 * 24 * HOUR;
 
 const isProduction = () => process.env.NODE_ENV === "production";
 
-// Environment is read per use: dotenv runs after this module is imported.
+// Environment is read per use: dotenv runs after this module is imported (scripts and tests enter
+// without `bootCheck.js`).
 export const COOKIE_OPTS = {
   httpOnly: true,
   path: "/",
@@ -38,14 +40,21 @@ export const signingSecret = () => signingSecrets()[0];
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-/** The signed session token for a user; `authAt` is when the user last logged in. */
-export function signSession(user, authAt = nowSeconds()) {
+/** The authentication methods a session token that went through the second factor records (RFC 8176). */
+const MFA_METHODS = ["pwd", "mfa"];
+
+/**
+ * The signed session token for a user; `authAt` is when the user last logged in. `mfa` marks a
+ * session that completed the second factor, which every staff session must have.
+ */
+export function signSession(user, authAt = nowSeconds(), mfa = false) {
   return jwt.sign(
     {
       typ: "session",
       sub: String(user._id),
       tv: user.tokenVersion ?? 0,
-      authAt
+      authAt,
+      ...(mfa && { amr: MFA_METHODS })
     },
     signingSecret(),
     {
@@ -57,9 +66,9 @@ export function signSession(user, authAt = nowSeconds()) {
   );
 }
 
-/** Sets the session cookie. A renewal passes the `authAt` of the session it replaces. */
-export function issueSession(res, user, authAt) {
-  res.cookie(sessionCookieName(), signSession(user, authAt), {
+/** Sets the session cookie. A renewal passes the `authAt` and `mfa` of the session it replaces. */
+export function issueSession(res, user, authAt, mfa) {
+  res.cookie(sessionCookieName(), signSession(user, authAt, mfa), {
     ...COOKIE_OPTS,
     maxAge: SESSION_TTL * 1000
   });
@@ -69,20 +78,75 @@ export function clearSession(res) {
   res.clearCookie(sessionCookieName(), COOKIE_OPTS);
 }
 
-/** The claims of a token signed with any listed key, or null. */
-function verifyToken(token) {
+/** What a sign-in answers with: the account's state, never a token. */
+export const accountSummary = (user) => ({
+  email: user.email,
+  verified: user.verified,
+  role: user.role || "user",
+  chatBan: user.chatBan,
+  gameBan: user.gameBan
+});
+
+function verifyToken(token, audience = AUDIENCE) {
+  let failure;
   for (const secret of signingSecrets()) {
     try {
       return jwt.verify(token, secret, {
         algorithms: ["HS256"],
         issuer: ISSUER,
-        audience: AUDIENCE
+        audience
       });
-    } catch {
-      // Signed with another key, or not a valid token: try the next key.
+    } catch (err) {
+      failure = err;
     }
   }
-  return null;
+  throw failure;
+}
+
+const MFA_AUDIENCE = "rizzquiz-mfa";
+/** How long the second-factor step lasts: a sign-in waiting for its code, or an enrolment. */
+const MFA_TTL = { "mfa-pending": 5 * 60, "mfa-enrol": 30 * 60 };
+
+/** The cookie that carries a second-factor step token. It is never a session and reaches only `/api/mfa`. */
+export const mfaCookieName = () => (isProduction() ? "__Host-mfa" : "mfa");
+
+/** Sets the step token: `typ` is `mfa-pending` (with the `jti` the account is waiting on) or `mfa-enrol`. */
+export function issueMfaStep(res, typ, user, jti) {
+  const token = jwt.sign(
+    {
+      typ,
+      sub: String(user._id),
+      tv: user.tokenVersion ?? 0,
+      ...(jti && { jti })
+    },
+    signingSecret(),
+    {
+      algorithm: "HS256",
+      expiresIn: MFA_TTL[typ],
+      issuer: ISSUER,
+      audience: MFA_AUDIENCE
+    }
+  );
+  res.cookie(mfaCookieName(), token, {
+    ...COOKIE_OPTS,
+    maxAge: MFA_TTL[typ] * 1000
+  });
+}
+
+export function clearMfaStep(res) {
+  res.clearCookie(mfaCookieName(), COOKIE_OPTS);
+}
+
+/** The claims of the request's step token when it is a live one of type `typ`, else null. */
+export function readMfaStep(req, typ) {
+  const token = req.cookies?.[mfaCookieName()];
+  if (!token) return null;
+  try {
+    const claims = verifyToken(token, MFA_AUDIENCE);
+    return claims.typ === typ ? claims : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -92,8 +156,13 @@ function verifyToken(token) {
  */
 export async function resolveSession(token) {
   if (!token) return null;
-  const claims = verifyToken(token);
-  if (!claims || claims.typ !== "session" || typeof claims.authAt !== "number")
+  let claims;
+  try {
+    claims = verifyToken(token);
+  } catch {
+    return null;
+  }
+  if (claims.typ !== "session" || typeof claims.authAt !== "number")
     return null;
   if (nowSeconds() - claims.authAt > MAX_SESSION_AGE) return null;
 
@@ -102,12 +171,22 @@ export async function resolveSession(token) {
     claims.sub,
     "username email role verified chatBan gameBan tokenVersion"
   ).lean();
-  if (!user || (user.tokenVersion ?? 0) !== claims.tv) return null;
+  if (!standsBehind(user, claims)) return null;
   return { user: { ...user, role: user.role ?? "user" }, claims };
 }
 
-/** Re-issues the cookie once less than 12 h remain; `authAt` carries over so the 7-day cap holds. */
+const hasSecondFactor = (claims) =>
+  Array.isArray(claims.amr) && claims.amr.includes("mfa");
+
+// Whether the stored account still backs the claims: it exists, has not signed out everywhere, and,
+// for staff, the session went through the second factor (one from before it existed did not).
+const standsBehind = (user, claims) =>
+  Boolean(user) &&
+  (user.tokenVersion ?? 0) === claims.tv &&
+  (!isStaff(user.role) || hasSecondFactor(claims));
+
+/** Re-issues the cookie once less than 12 h remain; `authAt` and the second factor carry over. */
 export function renewSession(res, { user, claims }) {
   if (claims.exp - nowSeconds() < RENEW_BELOW)
-    issueSession(res, user, claims.authAt);
+    issueSession(res, user, claims.authAt, hasSecondFactor(claims));
 }

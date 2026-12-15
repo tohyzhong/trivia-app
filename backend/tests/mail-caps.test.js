@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mailer } from "../utils/mail.js";
-import { mail } from "./helpers/fakes.js";
+import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
-import { createUser } from "./helpers/users.js";
+import { DEFAULT_PASSWORD, createUser } from "./helpers/users.js";
 import { concurrently } from "./helpers/concurrently.js";
 
 afterEach(() => {
@@ -19,7 +19,11 @@ const changeEmail = (player, newEmail, ip = "10.9.0.1") =>
     .post("/api/settings/change-email")
     .set("Cookie", player.cookie)
     .set("X-Forwarded-For", ip)
-    .send({ username: player.username, newEmail });
+    .send({
+      username: player.username,
+      newEmail,
+      currentPassword: DEFAULT_PASSWORD
+    });
 
 describe("mail from signed-in routes", () => {
   it("lets one account start no more than 3 change-email mails an hour", async () => {
@@ -44,7 +48,7 @@ describe("mail from signed-in routes", () => {
         .post(`/api/settings/${route}`)
         .set("Cookie", player.cookie)
         .set("X-Forwarded-For", `10.9.2.${i}`)
-        .send({ username: player.username });
+        .send({ username: player.username, currentPassword: DEFAULT_PASSWORD });
 
     const statuses = [];
     for (let i = 0; i < 4; i++)
@@ -56,9 +60,9 @@ describe("mail from signed-in routes", () => {
     expect(statuses[3]).toBe(429);
   });
 
-  it("sends nothing to the new address when the account's own address is capped, and answers 429", async () => {
+  it("sends nothing and answers 429 when the new address is capped", async () => {
     const player = await createUser();
-    await exhaust(player.email);
+    await exhaust("victim@example.test");
 
     const res = await changeEmail(player, "victim@example.test");
 
@@ -76,7 +80,7 @@ describe("mail from signed-in routes", () => {
         .post(`/api/settings/${route}`)
         .set("Cookie", player.cookie)
         .set("X-Forwarded-For", `10.9.3.${route.length}`)
-        .send({ username: player.username });
+        .send({ username: player.username, currentPassword: DEFAULT_PASSWORD });
 
       expect(res.status).toBe(429);
       expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
@@ -154,5 +158,60 @@ describe("mailer caps", () => {
     );
 
     expect(results).toEqual([true, true, true, true]);
+  });
+});
+
+describe("the notice to the old address after an email change", () => {
+  const NEW_ADDRESS = "moved@example.test";
+
+  it("is sent even when the old address already used its hourly mail cap", async () => {
+    const player = await createUser();
+    await changeEmail(player, NEW_ADDRESS);
+    const token = tokenFromMail(mail.to(NEW_ADDRESS).at(-1));
+    await exhaust(player.email);
+
+    const res = await request
+      .post("/api/settings/verify-action")
+      .send({ token, action: "change-email" });
+
+    expect(res.status).toBe(200);
+    expect(mail.to(player.email)).toHaveLength(1);
+  });
+
+  it("is logged as an error when it still cannot be delivered, and the change stands", async () => {
+    const player = await createUser();
+    await changeEmail(player, NEW_ADDRESS);
+    const token = tokenFromMail(mail.to(NEW_ADDRESS).at(-1));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    mail.rejectNext();
+
+    const res = await request
+      .post("/api/settings/verify-action")
+      .send({ token, action: "change-email" });
+
+    const messages = logged.mock.calls.map(([first]) => String(first));
+    logged.mockRestore();
+    expect(res.status).toBe(200);
+    expect(messages.some((line) => /email change notice/i.test(line))).toBe(
+      true
+    );
+    expect(mail.to(player.email)).toHaveLength(0);
+  });
+
+  it("still counts against the daily ceiling", async () => {
+    const player = await createUser();
+    await changeEmail(player, NEW_ADDRESS);
+    const token = tokenFromMail(mail.to(NEW_ADDRESS).at(-1));
+    process.env.RATE_LIMIT_FACTOR = "0.01";
+    for (let i = 0; i < 5; i++)
+      await mailer.sendMail(note(`day${i}@example.test`));
+    mail.reset();
+
+    const res = await request
+      .post("/api/settings/verify-action")
+      .send({ token, action: "change-email" });
+
+    expect(res.status).toBe(200);
+    expect(mail.to(player.email)).toHaveLength(0);
   });
 });

@@ -6,6 +6,7 @@ import cors from "cors";
 import helmet from "helmet";
 
 import authRoutes from "./routes/auth.js";
+import mfaRoutes from "./routes/mfa.js";
 import profileRoutes from "./routes/profile.js";
 import settingsRoutes from "./routes/settings.js";
 import friendRoutes from "./routes/friend.js";
@@ -28,6 +29,7 @@ import {
 import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
 import { requireCurrentClient } from "./utils/clientVersion.js";
 import { ALLOWED_ORIGINS, requireAllowedOrigin } from "./utils/origin.js";
+import { securityEvents } from "./utils/logger.js";
 
 import morgan from "morgan";
 dotenv.config();
@@ -71,6 +73,8 @@ app.use(
     maxAge: 600
   })
 );
+// Before every check that can refuse a request, so its refusal is logged too.
+app.use("/api", securityEvents);
 // Right after CORS, before any parser or counter, so a foreign write costs the server nothing.
 app.use("/api", requireAllowedOrigin);
 // Stripe signs the raw body, so the webhook is read as bytes before express.json() runs.
@@ -118,6 +122,8 @@ app.use(morgan(requestLogLine));
 export const apiRouters = {
   // User Authentication for Login Page
   "/auth": authRoutes,
+  // Staff second factor: the sign-in code step and enrolment
+  "/mfa": mfaRoutes,
   // User Profile for Profile Page
   "/profile": profileRoutes,
   // Settings Page (Change Profile Picture, Change Email, Change Password, Delete Account)
@@ -146,6 +152,11 @@ const PUBLIC_ENDPOINTS = new Set([
   "POST /auth/resetpassword",
   "POST /auth/send-verification-email",
   "POST /auth/verify",
+  // Authorised by their own step token (a cookie that is never a session), checked in routes/mfa.js.
+  "POST /mfa/verify",
+  "POST /mfa/enrol/link",
+  "POST /mfa/enrol",
+  "POST /mfa/enrol/confirm",
   "POST /settings/contact",
   "POST /settings/verify-action",
   "POST /shop/webhook"

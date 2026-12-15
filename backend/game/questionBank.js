@@ -1,6 +1,7 @@
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
+import { audited } from "../utils/audit.js";
 
 export const MODELS = {
   classic: ClassicQuestion,
@@ -63,15 +64,21 @@ const IN_A_MATCH = { "gameState.phase": { $ne: "LOBBY" } };
 /**
  * Takes a question out of the bank: it is retired at once, so no new match draws it, and deleted
  * when no match uses it (otherwise the purge deletes it when the match is gone). `filter` says
- * which question may be taken; answers the document as it was, or null when none matched.
+ * which question may be taken; answers the document as it was, or null when none matched. The audit
+ * row `entry` of the request `req` commits with the retirement: a row that cannot be written undoes
+ * it and throws, and the queries after it cannot lose the row.
  */
-export async function removeQuestion(type, filter) {
+export async function removeQuestion(type, filter, req, entry) {
   const Model = MODELS[type];
-  const before = await Model.findOneAndUpdate(
-    { ...filter, retired: { $ne: true } },
-    { $set: { retired: true } },
-    { returnDocument: "before" }
-  ).lean();
+  const before = await audited(req, async (txn, record) => {
+    const retired = await Model.findOneAndUpdate(
+      { ...filter, retired: { $ne: true } },
+      { $set: { retired: true } },
+      { returnDocument: "before", session: txn }
+    ).lean();
+    if (retired) await record(entry);
+    return retired;
+  });
   if (!before) return null;
   const inUse = await Lobby.exists({
     ...IN_A_MATCH,
