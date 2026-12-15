@@ -13,6 +13,8 @@ import Profile from "../models/Profile.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { buildAnswerNames } from "../game/answerNames.js";
+import { encryptSecret } from "../utils/mfaCrypto.js";
+import { E2E_STAFF_MFA_SECRET } from "./e2eStaffSecret.js";
 
 const LOCAL_HOSTS = ["127.0.0.1", "localhost"];
 const QUESTION_DIR = path.join(
@@ -114,6 +116,13 @@ export async function loadQuestions() {
   });
 }
 
+// Staff accounts sign in with a second factor, so the seeded ones hold the shared test secret
+// (encrypted under the key the seeding process is configured with, like the backend's own).
+export const secondFactorOf = (role) =>
+  role === "user"
+    ? {}
+    : { mfa: { secret: encryptSecret(E2E_STAFF_MFA_SECRET), enabled: true } };
+
 async function seedAccounts(password) {
   const hash = await bcrypt.hash(password, 10);
   for (const [index, { username, role }] of ACCOUNTS.entries()) {
@@ -123,7 +132,8 @@ async function seedAccounts(password) {
       password: hash,
       previousPasswords: [hash],
       verified: true,
-      role
+      role,
+      ...secondFactorOf(role)
     });
     const ranked = role === "user" && index < 3;
     await Profile.create({

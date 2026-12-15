@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "../../../styles/signuppage.css";
+import PasswordChecklist from "./PasswordChecklist";
 import ReturnButton from "./ReturnButton";
 import { RootState } from "../../../redux/store";
 import { useDispatch, useSelector } from "react-redux";
@@ -113,6 +114,7 @@ const SignupPage: React.FC = () => {
               required
             />
           </div>
+          <PasswordChecklist password={password} />
           <div>
             <input
               type="password"

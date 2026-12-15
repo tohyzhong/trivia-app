@@ -5,12 +5,13 @@ import {
   assertCanChangeRole,
   assertCanModerate,
   requireVerifiedPlayer,
-  STAFF_ROLES,
   staff
 } from "./authMiddleware.js";
 import User from "../models/User.js";
-import { closeUserSockets } from "../utils/revoke.js";
 import { reportedChat } from "../game/membership.js";
+import { isStaff } from "../utils/roles.js";
+import { applyRole, setBan } from "../utils/moderation.js";
+import { requireFreshCode, withCode } from "../utils/mfa.js";
 import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
 import {
   banForAdmin,
@@ -195,8 +196,7 @@ router.get("/:username", async (req, res) => {
       profile.leaderboardStats?.knowledge?.overall?.overall ?? {};
 
     const viewer = req.user.username;
-    const seesPrivate =
-      viewer === username || STAFF_ROLES.includes(req.user.role);
+    const seesPrivate = viewer === username || isStaff(req.user.role);
 
     // A banned player's profile is for the player and staff only.
     if (profile.gameBan && !seesPrivate)
@@ -242,54 +242,12 @@ router.get("/:username", async (req, res) => {
   }
 });
 
-// An account stored without a role is a user; a bare `role: "user"` filter would never match it.
-const roleIs = (role = "user") =>
-  role === "user" ? { $in: ["user", null] } : role;
-
-/** Sets the role and bumps the token version. Returns the reason it was refused, or null. */
-async function applyRole(target, newRole) {
-  // Conditional on the role the caller's checks read: a concurrent change makes this a no-op.
-  const changed = await User.findOneAndUpdate(
-    { _id: target._id, role: roleIs(target.role) },
-    { $set: { role: newRole }, $inc: { tokenVersion: 1 } }
-  );
-  if (!changed) return "Role changed meanwhile, retry";
-  closeUserSockets(target.username);
-
-  // Demote first, then look: two concurrent demotions cannot both pass a check made beforehand.
-  if (
-    target.role === "superadmin" &&
-    !(await User.exists({ role: "superadmin" }))
-  ) {
-    await User.updateOne(
-      { _id: target._id, role: newRole },
-      // Versions only go up: lowering one would make a cookie signed out by the demotion valid again.
-      { $set: { role: target.role }, $inc: { tokenVersion: 1 } }
-    );
-    return "The last superadmin cannot be demoted";
-  }
-  return null;
-}
-
-/** Flips a ban flag after the moderation check. Null: no such user, or already in that state. */
-async function setBan(actor, username, field, unban) {
-  const target = await User.findOne({ username }, "role").lean();
-  if (!target) return null;
-  assertCanModerate(actor, target);
-
-  // Conditional on the role just checked: a concurrent promotion makes this a no-op.
-  return User.findOneAndUpdate(
-    { _id: target._id, role: roleIs(target.role), [field]: unban },
-    { $set: { [field]: !unban } },
-    { returnDocument: "after" }
-  );
-}
-
 // Update user roles
 router.put(
   "/updaterole/:username",
   staff,
-  validate({ body: moderationSchemas.updateRole }),
+  validate({ body: withCode(moderationSchemas.updateRole) }),
+  requireFreshCode,
   async (req, res) => {
     const { username } = req.params;
     const { role: targetRole } = req.body;
@@ -304,7 +262,7 @@ router.put(
 
       assertCanChangeRole(actor, target, targetRole);
 
-      const conflict = await applyRole(target, targetRole);
+      const conflict = await applyRole(req, target, targetRole);
       if (conflict) return res.status(409).json({ message: conflict });
 
       res.json({ message: `User role changed to ${targetRole}` });
@@ -452,20 +410,20 @@ router.get("/manage/:username", staff, async (req, res) => {
 router.post(
   "/ban",
   staff,
-  validate({ body: moderationSchemas.ban }),
+  validate({ body: withCode(moderationSchemas.ban) }),
+  requireFreshCode,
   async (req, res) => {
     try {
       const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
       const { username } = req.user;
 
-      const userDoc = await setBan(req.user, bannedUser, "gameBan", unban);
+      const userDoc = await setBan(req, bannedUser, "gameBan", unban, reason);
 
       if (!userDoc) {
         return res.status(400).json({
           message: `User not found or user already ${unban && "un"}banned.`
         });
       }
-      if (!unban) closeUserSockets(bannedUser);
       const details = {
         kind: "game",
         unban,
@@ -493,13 +451,14 @@ router.post(
 router.post(
   "/chatban",
   staff,
-  validate({ body: moderationSchemas.ban }),
+  validate({ body: withCode(moderationSchemas.ban) }),
+  requireFreshCode,
   async (req, res) => {
     try {
       const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
       const { username } = req.user;
 
-      const userDoc = await setBan(req.user, bannedUser, "chatBan", unban);
+      const userDoc = await setBan(req, bannedUser, "chatBan", unban, reason);
 
       if (!userDoc) {
         return res.status(400).json({
