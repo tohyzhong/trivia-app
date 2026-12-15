@@ -67,11 +67,17 @@ describe("deny by default", () => {
   it("puts only the known middleware and the public router before the guard", () => {
     const names = app.router.stack.map((layer) => layer.name);
     expect(names.slice(0, names.indexOf("authenticate"))).toEqual([
-      "rawParser",
-      "jsonParser",
-      "cookieParser",
+      "requestId",
       "corsMiddleware",
+      "rawParser",
+      "rateLimit",
+      "jsonParser",
+      "defaultBody",
+      "cookieParser",
+      "mailRefusalScope",
       "logger",
+      "router",
+      "requireCurrentClient",
       "router"
     ]);
   });

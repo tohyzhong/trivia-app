@@ -7,7 +7,13 @@ import { motion } from "framer-motion";
 import { useLinkToken } from "../../hooks/useLinkToken";
 import { messageOf } from "../../utils/messageOf";
 
-const CONFIRMABLE_ACTIONS = ["verify", "change-email", "delete-account"];
+// What each link that needs a click does, shown beside the button.
+const CONFIRM_PROMPTS: Record<string, string> = {
+  verify: "Confirm that you want to verify your email address.",
+  "change-email": "Confirm that you want to change your email address.",
+  "delete-account": "Confirm that you want to permanently delete your account."
+};
+const CONFIRMABLE_ACTIONS = Object.keys(CONFIRM_PROMPTS);
 const ACTIONS = [...CONFIRMABLE_ACTIONS, "change-password"];
 // The server answers these when the link itself is refused; trying again cannot help.
 const REFUSED_LINK = [400, 404];
@@ -150,7 +156,10 @@ const SettingsActions: React.FC = () => {
         )}
 
         {usable && CONFIRMABLE_ACTIONS.includes(action) && !sent && (
-          <button onClick={handleConfirm}>Confirm</button>
+          <>
+            <p>{CONFIRM_PROMPTS[action]}</p>
+            <button onClick={handleConfirm}>Confirm</button>
+          </>
         )}
 
         {usable && action === "change-password" && (

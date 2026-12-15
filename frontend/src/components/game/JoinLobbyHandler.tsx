@@ -3,7 +3,6 @@ import { useSocket } from "../../context/SocketContext";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import GameLoading from "./gamelobby/GameLoading";
-import { useLobbySocketRedirect } from "../../hooks/useLobbySocketRedirect";
 import { useInitSound } from "../../hooks/useInitSound";
 import { IoClose, IoSettingsOutline } from "react-icons/io5";
 import { playClickSound } from "../../utils/soundManager";
@@ -12,6 +11,8 @@ import "../../styles/game.css";
 import { setError } from "../../redux/errorSlice";
 import { motion } from "framer-motion";
 import CurrencyBar from "./subcomponents/CurrencyBar";
+import LobbyNotFound from "./gamelobby/LobbyNotFound";
+import { api } from "../../utils/api";
 
 const JoinLobbyHandler: React.FC = () => {
   useInitSound("Lobby");
@@ -26,36 +27,25 @@ const JoinLobbyHandler: React.FC = () => {
   const dispatch = useDispatch();
   const { lobbyId } = useParams();
 
-  useLobbySocketRedirect();
-
+  // Approval is handled app-wide by `useLobbySocketRedirect`.
   useEffect(() => {
     if (!lobbyId) return;
 
     const requestJoin = async () => {
       try {
-        const res = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/lobby/requestjoin/${lobbyId}`,
+        const data = await api<{ message?: string }>(
+          `/api/lobby/requestjoin/${lobbyId}`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include"
+            fallback: "There was an error. Please try again later."
           }
         );
-        const data = await res.json();
 
-        if (!res.ok) {
-          throw new Error(
-            data.message || "There was an error. Please try again later."
-          );
-        }
-
-        if (res.status === 200 && data.message === "Already in lobby.") {
+        if (data.message === "Already in lobby.") {
           setStatus("approved");
-          navigate(`/lobby/${lobbyId}`);
-        } else if (res.status === 200) {
-          setStatus("pending");
+          navigate(`/play/${lobbyId}`);
         } else {
-          setStatus("error");
+          setStatus("pending");
         }
       } catch (err) {
         console.error(err);
@@ -66,14 +56,32 @@ const JoinLobbyHandler: React.FC = () => {
 
     requestJoin();
 
-    socket.on("kickUser", () => navigate("/play"));
-    socket.on("rejectUser", () => navigate("/play"));
+    const backToPlay = () => navigate("/play");
+    socket?.on("kickUser", backToPlay);
+    socket?.on("rejectUser", backToPlay);
 
     return () => {
-      socket.off("kickUser");
-      socket.off("rejectUser");
+      socket?.off("kickUser", backToPlay);
+      socket?.off("rejectUser", backToPlay);
     };
   }, [lobbyId]);
+
+  // An approval sent while the socket was down is lost: on reconnect, ask where the player is.
+  useEffect(() => {
+    if (!socket || status !== "pending") return;
+    const findLobby = async () => {
+      try {
+        const data = await api<{ lobbyId?: string }>("/api/lobby/check");
+        if (data.lobbyId) navigate(`/play/${data.lobbyId}`);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    socket.on("connect", findLobby);
+    return () => {
+      socket.off("connect", findLobby);
+    };
+  }, [socket, status, navigate]);
 
   useEffect(() => {
     if (status === "rejected") {
@@ -85,6 +93,8 @@ const JoinLobbyHandler: React.FC = () => {
       );
     }
   }, [status]);
+
+  if (status === "error") return <LobbyNotFound />;
 
   if (status === "pending") {
     return (

@@ -26,7 +26,12 @@ import {
   resolveSession,
   sessionCookieName
 } from "../utils/session.js";
-import { schemas, validate } from "../utils/validate.js";
+import {
+  pictureUrl,
+  respondInvalid,
+  schemas,
+  validate
+} from "../utils/validate.js";
 
 const router = express.Router();
 
@@ -67,18 +72,24 @@ router.post("/update-profile-picture", async (req, res) => {
   if (req.user.username !== username)
     return res.status(403).json({ message: "Request Unauthorised." });
 
+  const picture = pictureUrl.safeParse(profilePictureUrl);
+  if (!picture.success) return respondInvalid(res, picture.error);
+
   try {
     const user = await Profile.findOneAndUpdate(
       { username },
-      { $set: { profilePicture: profilePictureUrl } },
-      { new: true }
+      { $set: { profilePicture: picture.data } },
+      { returnDocument: "after" }
     );
 
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
 
-    res.json({ message: "Profile picture updated successfully", user });
+    res.json({
+      message: "Profile picture updated successfully",
+      profilePicture: user.profilePicture
+    });
   } catch (err) {
     serverError(res, err);
   }
@@ -276,15 +287,18 @@ router.post(
         })
       });
       if (!inquirySent)
-        return res
-          .status(500)
-          .json({ message: "Failed to send message. Please try again later." });
+        return serverError(
+          res,
+          new Error("inquiry mail not sent"),
+          "Failed to send message. Please try again later."
+        );
 
       // Only a verified user's own address gets a copy: the body names no recipient, and the
       // address of an unverified account is whatever its owner typed.
       const mailSent = account?.verified
         ? await mailer.sendMail({
             to: account.email,
+            optional: true,
             ...contactReceipt({ name, subject, text: message })
           })
         : true;

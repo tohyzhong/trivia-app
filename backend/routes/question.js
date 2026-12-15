@@ -6,535 +6,273 @@ import {
   questionEdited,
   questionRejected
 } from "../utils/questionMailTemplates.js";
-import mongoose from "mongoose";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
-import { staff } from "./authMiddleware.js";
-import { escapeRegex, schemas, validate } from "../utils/validate.js";
+import { adjustAnswerName } from "../models/AnswerName.js";
+import { MODELS, isPlayable, removeQuestion } from "../game/questionBank.js";
+import User from "../models/User.js";
+import { requireVerified, staff } from "./authMiddleware.js";
+import {
+  queuePage,
+  respondInvalid,
+  schemas,
+  validate
+} from "../utils/validate.js";
+import {
+  checkUpdate,
+  questionSchemas,
+  validateBodyByType
+} from "../utils/questionSchemas.js";
+import {
+  queuePageOf,
+  saveSubmission,
+  searchPageOf
+} from "../utils/questionQueue.js";
 
 const router = express.Router();
 
 // Mails the contributor; true when there is nobody to tell or the mail went out.
 const notify = async (user, build) =>
-  user ? mailer.sendMail({ to: user.email, ...build(user.username) }) : true;
+  user
+    ? mailer.sendMail({
+        to: user.email,
+        optional: true,
+        ...build(user.username)
+      })
+    : true;
 
-const searchGuards = [staff, validate({ query: schemas.adminSearch })];
+const contributorOf = (question) =>
+  question.createdBy
+    ? User.findOne({ username: question.createdBy }).lean()
+    : null;
 
-const getModelByType = (type) => {
-  if (type === "classic") return ClassicQuestion;
-  if (type === "knowledge") return KnowledgeQuestion;
-  throw new Error("Invalid type");
+// Mails the contributor of a stored question and answers 200 with the outcome. The write is
+// done, so a failed lookup or mail only turns `mailSent` false.
+const respondModerated = async (res, question, message, build) => {
+  let mailSent = false;
+  try {
+    mailSent = await notify(await contributorOf(question), build);
+  } catch (error) {
+    console.error("Error mailing the contributor of a question:", error);
+  }
+  res.status(200).json({ message, mailSent });
 };
 
-router.get("/fetch-classic", staff, async (req, res) => {
+// Keeps the searchable answer names in step with the live knowledge questions: `moves` lists
+// `[answer, delta]`. The names are derived data, so a failure here must not undo or fail a
+// moderation that is already stored; a rebuild of the names repairs them.
+async function keepAnswerNames(type, moves) {
+  if (type !== "knowledge") return;
   try {
-    const result = await ClassicQuestion.aggregate([
-      {
-        $facet: {
-          questions: [{ $match: { approved: false } }],
-          categories: [{ $group: { _id: "$category" } }]
-        }
-      }
-    ]);
-
-    const data = result[0];
-    const questions = data.questions.map((q) => ({
-      ...q,
-      type: "classic"
-    }));
-    const categories = data.categories.map((c) => c._id);
-    res.status(200).json({ questions, categories });
+    for (const [answer, delta] of moves) await adjustAnswerName(answer, delta);
   } catch (error) {
-    console.error("Error fetching initial questions and categories:", error);
-    res.status(500).send("An error occurred while fetching questions.");
+    console.error("Error updating the answer names:", error);
   }
-});
+}
 
-router.get("/fetch-knowledge", staff, async (req, res) => {
-  try {
-    const result = await KnowledgeQuestion.aggregate([
-      {
-        $facet: {
-          questions: [{ $match: { approved: false } }]
-        }
-      }
-    ]);
-
-    const data = result[0];
-    const questions = data.questions.map((q) => ({
-      ...q,
-      type: "knowledge"
-    }));
-    res.status(200).json({ questions });
-  } catch (error) {
-    console.error("Error fetching initial questions and categories:", error);
-    res.status(500).send("An error occurred while fetching questions.");
-  }
-});
-
-router.get("/search-classic", searchGuards, async (req, res) => {
-  const { searchQuery } = req.query;
-
-  try {
-    const regex = new RegExp(escapeRegex(searchQuery), "i");
-
-    const questions = await ClassicQuestion.find({
-      $and: [
-        {
-          $or: [
-            { question: { $regex: regex } },
-            { options: { $elemMatch: { $regex: regex } } },
-            { createdBy: { $regex: regex } }
-          ]
-        },
-        {
-          $or: [
-            { approved: true },
-            { approved: { $exists: false } },
-            { approved: null }
-          ]
-        }
-      ]
-    }).limit(10);
-    res.json(questions.map((q) => ({ ...q._doc, type: "classic" })));
-  } catch (error) {
-    console.error("Error searching questions:", error);
-    res.status(500).send("An error occurred while searching for questions.");
-  }
-});
-
-router.get("/search-knowledge", searchGuards, async (req, res) => {
-  const { searchQuery } = req.query;
-
-  try {
-    const regex = new RegExp(escapeRegex(searchQuery), "i");
-
-    const questions = await KnowledgeQuestion.find({
-      $and: [
-        {
-          $or: [
-            { correctOption: { $regex: regex } },
-            { createdBy: { $regex: regex } }
-          ]
-        },
-        {
-          $or: [
-            { approved: true },
-            { approved: { $exists: false } },
-            { approved: null }
-          ]
-        }
-      ]
-    }).limit(10);
-
-    res.json(questions.map((q) => ({ ...q._doc, type: "knowledge" })));
-  } catch (error) {
-    console.error("Error searching questions:", error);
-    res.status(500).send("An error occurred while searching for questions.");
-  }
-});
-
-router.put("/approve-classic/:questionId", staff, async (req, res) => {
-  const { questionId } = req.params;
-  const { category, difficulty } = req.body;
-  const { username } = req.user;
-
-  try {
-    if (typeof difficulty !== "number" || difficulty < 1 || difficulty > 5) {
-      return res
-        .status(400)
-        .send("Please enter a valid difficulty between 1 and 5 (inclusive)");
-    }
-
-    const result = await ClassicQuestion.aggregate([
-      { $match: { _id: new mongoose.Types.ObjectId(questionId) } },
-      {
-        $lookup: {
-          from: "users",
-          localField: "createdBy",
-          foreignField: "username",
-          as: "userInfo"
-        }
-      },
-      { $unwind: { path: "$userInfo", preserveNullAndEmptyArrays: true } }
-    ]);
-
-    if (result.length === 0) {
-      return res.status(404).send("Question not found");
-    }
-
-    const question = result[0];
-    const user = question.userInfo || null;
-
-    const updated = await ClassicQuestion.findByIdAndUpdate(
-      questionId,
-      {
-        $set: {
-          approved: true,
-          approvedBy: username,
-          category,
-          difficulty
-        }
-      },
-      { new: true }
-    );
-
-    const mailSent = await notify(user, (username) =>
-      questionApproved({ type: "classic", username, q: updated })
-    );
-
-    res
-      .status(200)
-      .json({ message: "Question approved successfully", mailSent });
-  } catch (error) {
-    console.error("Error approving question:", error);
-    res.status(500).send("An error occurred while approving the question.");
-  }
-});
-
-router.put("/approve-knowledge/:questionId", staff, async (req, res) => {
-  const { questionId } = req.params;
-  const { difficulty } = req.body;
-  const { username } = req.user;
-
-  try {
-    if (typeof difficulty !== "number" || difficulty < 1 || difficulty > 5) {
-      return res
-        .status(400)
-        .send("Please enter a valid difficulty between 1 and 5 (inclusive)");
-    }
-
-    const result = await KnowledgeQuestion.aggregate([
-      { $match: { _id: new mongoose.Types.ObjectId(questionId) } },
-      {
-        $lookup: {
-          from: "users",
-          localField: "createdBy",
-          foreignField: "username",
-          as: "userInfo"
-        }
-      },
-      { $unwind: { path: "$userInfo", preserveNullAndEmptyArrays: true } }
-    ]);
-
-    if (result.length === 0) {
-      return res.status(404).send("Question not found");
-    }
-
-    const question = result[0];
-    const user = question.userInfo || null;
-
-    const updated = await KnowledgeQuestion.findByIdAndUpdate(
-      questionId,
-      {
-        $set: {
-          approved: true,
-          approvedBy: username,
-          difficulty
-        }
-      },
-      { new: true }
-    );
-
-    const mailSent = await notify(user, (username) =>
-      questionApproved({ type: "knowledge", username, q: updated })
-    );
-
-    res
-      .status(200)
-      .json({ message: "Question approved successfully", mailSent });
-  } catch (error) {
-    console.error("Error approving question:", error);
-    res.status(500).send("An error occurred while approving the question.");
-  }
-});
-
-router.delete("/reject-classic/:questionId", staff, async (req, res) => {
-  try {
-    const { questionId } = req.params;
-    const { reason } = req.body;
-
-    const result = await ClassicQuestion.aggregate([
-      { $match: { _id: new mongoose.Types.ObjectId(questionId) } },
-      {
-        $lookup: {
-          from: "users",
-          localField: "createdBy",
-          foreignField: "username",
-          as: "userInfo"
-        }
-      },
-      { $unwind: { path: "$userInfo", preserveNullAndEmptyArrays: true } }
-    ]);
-
-    if (result.length === 0) {
-      return res.status(404).json({ message: "Question not found." });
-    }
-
-    const question = result[0];
-    const user = question.userInfo || null;
-
-    await ClassicQuestion.findByIdAndDelete(questionId);
-    const mailSent = await notify(user, (username) =>
-      questionRejected({ type: "classic", username, q: question, reason })
-    );
-
-    res
-      .status(200)
-      .json({ message: "Question rejected and deleted.", mailSent });
-  } catch (error) {
-    console.error("Error deleting question:", error);
-    res.status(500).json({ message: "Failed to reject question." });
-  }
-});
-
-router.delete("/reject-knowledge/:questionId", staff, async (req, res) => {
-  try {
-    const { questionId } = req.params;
-    const { reason } = req.body;
-
-    const result = await KnowledgeQuestion.aggregate([
-      { $match: { _id: new mongoose.Types.ObjectId(questionId) } },
-      {
-        $lookup: {
-          from: "users",
-          localField: "createdBy",
-          foreignField: "username",
-          as: "userInfo"
-        }
-      },
-      { $unwind: { path: "$userInfo", preserveNullAndEmptyArrays: true } }
-    ]);
-
-    if (result.length === 0) {
-      return res.status(404).json({ message: "Question not found." });
-    }
-
-    const question = result[0];
-    const user = question.userInfo || null;
-
-    await KnowledgeQuestion.findByIdAndDelete(questionId);
-    const mailSent = await notify(user, (username) =>
-      questionRejected({ type: "knowledge", username, q: question, reason })
-    );
-
-    res
-      .status(200)
-      .json({ message: "Question rejected and deleted.", mailSent });
-  } catch (error) {
-    console.error("Error deleting question:", error);
-    res.status(500).json({ message: "Failed to reject question." });
-  }
-});
-
-router.delete("/delete-:type/:questionId", staff, async (req, res) => {
-  const { type, questionId } = req.params;
-  const { reason } = req.body;
-
-  try {
-    let Model;
-    if (type === "classic") {
-      Model = ClassicQuestion;
-    } else if (type === "knowledge") {
-      Model = KnowledgeQuestion;
-    } else {
-      return res.status(400).json({ message: "Invalid question type." });
-    }
-
-    const result = await Model.aggregate([
-      { $match: { _id: new mongoose.Types.ObjectId(questionId) } },
-      {
-        $lookup: {
-          from: "users",
-          localField: "createdBy",
-          foreignField: "username",
-          as: "userInfo"
-        }
-      },
-      { $unwind: { path: "$userInfo", preserveNullAndEmptyArrays: true } }
-    ]);
-
-    if (result.length === 0) {
-      return res.status(404).json({ message: "Question not found." });
-    }
-
-    const question = result[0];
-    const user = question.userInfo || null;
-
-    await Model.findByIdAndDelete(questionId);
-    const mailSent = await notify(user, (username) =>
-      questionDeleted({ type, username, q: question, reason })
-    );
-
-    res
-      .status(200)
-      .json({ message: "Question deleted successfully.", mailSent });
-  } catch (error) {
-    console.error("Error deleting question:", error);
-    res
-      .status(500)
-      .json({ message: "An error occurred while deleting the question." });
-  }
-});
-
-router.put("/update-:type/:questionId", staff, async (req, res) => {
-  const { type, questionId } = req.params;
-  const { question, correctOption, options, difficulty, category } = req.body;
-
-  if (typeof difficulty !== "number" || difficulty < 1 || difficulty > 5) {
+// A moderation that matched nothing: 404 when the question is gone (a retired one is deleted as far
+// as moderators are concerned), 409 when it was moderated already.
+async function refuseUnmatched(res, Model, _id) {
+  if (await Model.exists({ _id, retired: { $ne: true } }))
     return res
-      .status(400)
-      .send("Please enter a valid difficulty between 1 and 5 (inclusive)");
-  }
+      .status(409)
+      .json({ message: "This question was already moderated." });
+  return res.status(404).json({ message: "Question not found." });
+}
 
+const searchGuards = [staff, validate({ query: schemas.adminSearch })];
+const queueGuards = [staff, validate({ query: queuePage })];
+const idGuards = [staff, validate({ params: questionSchemas.params })];
+const approveGuards = [
+  ...idGuards,
+  validateBodyByType(questionSchemas.approve)
+];
+const reasonGuards = [...idGuards, validate({ body: questionSchemas.reason })];
+
+router.get("/fetch-classic", queueGuards, async (req, res) => {
   try {
-    let Model;
-    if (type === "classic") {
-      if (!category || typeof category !== "string") {
-        return res
-          .status(400)
-          .send("Category is required for classic questions.");
-      }
-      Model = ClassicQuestion;
-    } else if (type === "knowledge") {
-      Model = KnowledgeQuestion;
-    } else {
-      return res.status(400).send("Invalid question type.");
-    }
-
-    const result = await Model.aggregate([
-      { $match: { _id: new mongoose.Types.ObjectId(questionId) } },
-      {
-        $lookup: {
-          from: "users",
-          localField: "createdBy",
-          foreignField: "username",
-          as: "userInfo"
-        }
-      },
-      { $unwind: { path: "$userInfo", preserveNullAndEmptyArrays: true } }
+    const [queue, categories] = await Promise.all([
+      queuePageOf(ClassicQuestion, req.query, "classic"),
+      ClassicQuestion.distinct("category")
     ]);
-
-    if (result.length === 0) {
-      return res.status(404).send("Question not found.");
-    }
-
-    const questionDoc = result[0];
-    const user = questionDoc.userInfo || null;
-
-    const updateFields = {
-      question,
-      correctOption,
-      options,
-      difficulty
-    };
-
-    if (type === "classic") updateFields.category = category;
-
-    const updated = await Model.findByIdAndUpdate(
-      questionId,
-      { $set: updateFields },
-      { new: true }
-    );
-
-    const mailSent = await notify(user, (username) =>
-      questionEdited({ type, username, q: updated })
-    );
-
-    res
-      .status(200)
-      .json({ message: "Question updated successfully", mailSent });
+    res.status(200).json({ ...queue, categories });
   } catch (error) {
-    console.error("Error updating question:", error);
-    res.status(500).send("An error occurred while updating the question.");
+    console.error("Error fetching initial questions and categories:", error);
+    res.status(500).send("An error occurred while fetching questions.");
   }
 });
 
-router.post("/request", async (req, res) => {
-  const {
-    question,
-    options,
-    correctOption,
-    explanation,
-    category,
-    difficulty,
-    approved
-  } = req.body;
-  // The contributor is the signed-in user; a name in the body is ignored.
-  const createdBy = req.user.username;
-
-  if (
-    !question ||
-    !Array.isArray(options) ||
-    options.length !== 4 ||
-    options.some((opt) => typeof opt !== "string" || opt.trim() === "") ||
-    !Number.isInteger(correctOption) ||
-    correctOption < 1 ||
-    correctOption > 4 ||
-    !explanation ||
-    !category ||
-    typeof difficulty !== "number" ||
-    difficulty < 1 ||
-    difficulty > 5 ||
-    typeof approved !== "boolean"
-  ) {
-    return res.status(400).json({ message: "Invalid input data" });
-  }
-
+router.get("/fetch-knowledge", queueGuards, async (req, res) => {
   try {
-    const newQuestion = new ClassicQuestion({
-      question: `[Contributed by ${createdBy}] ${question.trim()}`,
-      options: options.map((opt) => opt.trim()),
+    res
+      .status(200)
+      .json(await queuePageOf(KnowledgeQuestion, req.query, "knowledge"));
+  } catch (error) {
+    console.error("Error fetching initial questions and categories:", error);
+    res.status(500).send("An error occurred while fetching questions.");
+  }
+});
+
+const SEARCH_FIELDS = {
+  classic: ["question", "options", "createdBy"],
+  knowledge: ["correctOption", "createdBy"]
+};
+
+for (const type of Object.keys(MODELS)) {
+  router.get(`/search-${type}`, searchGuards, async (req, res) => {
+    const found = await searchPageOf(
+      MODELS[type],
+      SEARCH_FIELDS[type],
+      req.query
+    );
+    res.json(found.map((q) => ({ ...q, type })));
+  });
+}
+
+router.put("/approve-:type/:questionId", approveGuards, async (req, res) => {
+  const { type, questionId } = req.params;
+  const Model = MODELS[type];
+
+  // Only a waiting question matches, so two approvals cannot both win and mail.
+  const approved = await Model.findOneAndUpdate(
+    { _id: questionId, approved: false, retired: { $ne: true } },
+    { $set: { ...req.body, approved: true, approvedBy: req.user.username } },
+    { returnDocument: "after" }
+  ).lean();
+  if (!approved) return refuseUnmatched(res, Model, questionId);
+  await keepAnswerNames(type, [[approved.correctOption, 1]]);
+
+  await respondModerated(
+    res,
+    approved,
+    "Question approved successfully",
+    (username) => questionApproved({ type, username, q: approved })
+  );
+});
+
+router.delete("/reject-:type/:questionId", reasonGuards, async (req, res) => {
+  const { type, questionId } = req.params;
+  const Model = MODELS[type];
+
+  const rejected = await removeQuestion(type, {
+    _id: questionId,
+    approved: false
+  });
+  if (!rejected) return refuseUnmatched(res, Model, questionId);
+
+  await respondModerated(
+    res,
+    rejected,
+    "Question rejected and deleted.",
+    (username) =>
+      questionRejected({
+        type,
+        username,
+        q: rejected,
+        reason: req.body.reason
+      })
+  );
+});
+
+router.delete("/delete-:type/:questionId", reasonGuards, async (req, res) => {
+  const { type, questionId } = req.params;
+
+  const deleted = await removeQuestion(type, { _id: questionId });
+  if (!deleted) return res.status(404).json({ message: "Question not found." });
+  if (isPlayable(deleted))
+    await keepAnswerNames(type, [[deleted.correctOption, -1]]);
+
+  await respondModerated(
+    res,
+    deleted,
+    "Question deleted successfully.",
+    (username) =>
+      questionDeleted({ type, username, q: deleted, reason: req.body.reason })
+  );
+});
+
+router.put("/update-:type/:questionId", idGuards, async (req, res) => {
+  const { type, questionId } = req.params;
+  const Model = MODELS[type];
+
+  // A retired question is gone for moderators: a running game may still read it, nobody edits it.
+  const live = { _id: questionId, retired: { $ne: true } };
+  const stored = await Model.findOne(live).lean();
+  if (!stored) return res.status(404).json({ message: "Question not found." });
+  const { data, error } = checkUpdate(type, req.body ?? {}, stored);
+  if (error) return respondInvalid(res, error);
+
+  // The document as it was at the moment of the write, so the old answer is the one this write
+  // replaced even when two edits or an approval land together.
+  const before = await Model.findOneAndUpdate(
+    live,
+    { $set: data },
+    { returnDocument: "before" }
+  ).lean();
+  if (!before) return res.status(404).json({ message: "Question not found." });
+  const updated = { ...before, ...data };
+  if (isPlayable(before) && before.correctOption !== updated.correctOption)
+    await keepAnswerNames(type, [
+      [before.correctOption, -1],
+      [updated.correctOption, 1]
+    ]);
+
+  await respondModerated(
+    res,
+    updated,
+    "Question updated successfully",
+    (username) => questionEdited({ type, username, q: updated })
+  );
+});
+
+router.post(
+  "/request",
+  requireVerified,
+  validate({ body: questionSchemas.requestClassic }),
+  async (req, res) => {
+    const {
+      question,
+      options,
       correctOption,
-      explanation: explanation.trim(),
-      category: category.trim(),
+      explanation,
+      category,
+      difficulty
+    } = req.body;
+    // The contributor is the signed-in user; a name in the body is ignored.
+    const createdBy = req.user.username;
+    const newQuestion = new ClassicQuestion({
+      question: `[Contributed by ${createdBy}] ${question}`,
+      options,
+      correctOption,
+      explanation,
+      category,
       difficulty,
       approved: false,
       createdBy
     });
 
-    await newQuestion.save();
-
-    res.status(201).json({ message: "Question submitted successfully." });
-  } catch (err) {
-    console.error("Error saving question:", err);
-    res
-      .status(500)
-      .json({ message: "Server error while submitting question." });
+    if (await saveSubmission(res, newQuestion, question))
+      res.status(201).json({ message: "Question submitted successfully." });
   }
-});
+);
 
-router.post("/requestknowledge", async (req, res) => {
-  const { question, answer, difficulty } = req.body;
-  const createdBy = req.user.username;
-
-  if (
-    !question ||
-    typeof difficulty !== "number" ||
-    difficulty < 1 ||
-    difficulty > 5
-  ) {
-    return res.status(400).json({ message: "Invalid input data" });
-  }
-
-  try {
+router.post(
+  "/requestknowledge",
+  requireVerified,
+  validate({ body: questionSchemas.requestKnowledge }),
+  async (req, res) => {
+    const { question, answer, difficulty } = req.body;
     const newQuestion = new KnowledgeQuestion({
       question,
       correctOption: answer,
       difficulty,
       approved: false,
-      createdBy
+      createdBy: req.user.username
     });
 
-    await newQuestion.save();
-
-    res.status(201).json({ message: "Question submitted successfully." });
-  } catch (err) {
-    console.error("Error saving question:", err);
-    res
-      .status(500)
-      .json({ message: "Server error while submitting question." });
+    if (await saveSubmission(res, newQuestion, question))
+      res.status(201).json({ message: "Question submitted successfully." });
   }
-});
+);
 
 export default router;

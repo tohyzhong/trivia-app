@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import "../../styles/manageuser.css";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -7,6 +7,7 @@ import { setError } from "../../redux/errorSlice";
 import defaultAvatar from "../../assets/default-avatar.jpg";
 import { motion } from "framer-motion";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
+import { api } from "../../utils/api";
 
 interface ManageUserProfile {
   username: string;
@@ -44,36 +45,34 @@ const ManageUser: React.FC = () => {
     navigate(`/profile/${paramUsername}`);
   }
 
-  // Fetch user info
-  const fetchUser = async () => {
+  // Fetch user info. Only the latest request may set the page; a failure after the first load
+  // is shown but keeps the admin on the page. Returns what the server holds, or null.
+  const latestFetch = useRef(0);
+  const fetchUser = async (firstLoad = false) => {
+    const turn = ++latestFetch.current;
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/profile/manage/${paramUsername}`,
-        {
-          credentials: "include"
-        }
+      const fresh = await api<ManageUserProfile>(
+        `/api/profile/manage/${paramUsername}`
       );
-      const data = await response.json();
-      if (response.ok) {
-        setUser(data);
-      } else {
-        throw new Error(data.message);
-      }
+      if (turn !== latestFetch.current) return null;
+      setUser(fresh);
+      return fresh;
     } catch (error) {
-      console.error(error);
+      if (turn !== latestFetch.current) return null;
       dispatch(
         setError({
-          errorMessage: `Error fetching user data: ${error.message}`,
+          errorMessage: `Error fetching user data: ${(error as Error).message}`,
           success: false
         })
       );
-      navigate("/profile");
+      if (firstLoad) navigate("/profile");
+      return null;
     }
   };
 
   useEffect(() => {
     if (paramUsername) {
-      fetchUser();
+      fetchUser(true);
     }
   }, [paramUsername]);
 
@@ -83,89 +82,82 @@ const ManageUser: React.FC = () => {
 
   const [chatBanSending, setChatBanSending] = useState<boolean>(false);
   const [gameBanSending, setGameBanSending] = useState<boolean>(false);
+  const [roleSending, setRoleSending] = useState<boolean>(false);
 
-  const handleChatBan = async () => {
+  // The server decides what the page shows: refetch after every attempt, whatever its outcome,
+  // because a ban can be saved even when the email about it fails.
+  const submitBan = async (
+    path: "chatban" | "ban",
+    flag: "chatBan" | "gameBan",
+    reason: string,
+    after: { clear: () => void; done: () => void; label: string }
+  ) => {
+    const banned = user[flag];
     try {
-      setChatBanSending(true);
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/profile/chatban`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            bannedUser: user.username,
-            reason: chatBanReason,
-            unban: user.chatBan
-          })
-        }
-      );
-      const data = await response.json();
-      if (response.ok) {
-        setChatBanReason("");
-        dispatch(
-          setError({
-            errorMessage: `User successfully ${user.chatBan ? "un" : ""}banned`,
-            success: true
-          })
-        );
-        fetchUser();
-      } else {
-        throw new Error(data.message);
-      }
-    } catch (err) {
-      console.error("Error chat banning user:", err);
+      await api(`/api/profile/${path}`, {
+        method: "POST",
+        body: { bannedUser: user.username, reason, unban: banned }
+      });
       dispatch(
         setError({
-          errorMessage: "Error chat banning user:" + String(err),
+          errorMessage: `User successfully ${banned ? "un" : ""}banned`,
+          success: true
+        })
+      );
+    } catch (err) {
+      dispatch(
+        setError({
+          errorMessage: `${after.label}: ${(err as Error).message}`,
           success: false
         })
       );
+    } finally {
+      const fresh = await fetchUser();
+      // The ban flipped (even if the request reported a failure): its reason is spent.
+      if (fresh && fresh[flag] !== banned) after.clear();
+      after.done();
     }
-
-    setChatBanSending(false);
   };
 
-  const handleGameBan = async () => {
+  const handleChatBan = () => {
+    setChatBanSending(true);
+    return submitBan("chatban", "chatBan", chatBanReason, {
+      clear: () => setChatBanReason(""),
+      done: () => setChatBanSending(false),
+      label: "Error chat banning user"
+    });
+  };
+
+  const handleGameBan = () => {
+    setGameBanSending(true);
+    return submitBan("ban", "gameBan", gameBanReason, {
+      clear: () => setGameBanReason(""),
+      done: () => setGameBanSending(false),
+      label: "Error banning user"
+    });
+  };
+
+  const handleRoleChange = async (newRole: string) => {
+    setRoleSending(true);
     try {
-      setGameBanSending(true);
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/profile/ban`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            bannedUser: user.username,
-            reason: gameBanReason,
-            unban: user.gameBan
-          })
-        }
+      const data = await api<{ message?: string } | null>(
+        `/api/profile/updaterole/${user.username}`,
+        { method: "PUT", body: { role: newRole } }
       );
-      const data = await response.json();
-      if (response.ok) {
-        setGameBanReason("");
-        dispatch(
-          setError({
-            errorMessage: `User successfully ${user.gameBan ? "un" : ""}banned`,
-            success: true
-          })
-        );
-        fetchUser();
-      } else {
-        throw new Error(data.message);
-      }
-    } catch (err) {
-      console.error("Error banning user:", err);
       dispatch(
         setError({
-          errorMessage: "Error banning user:" + String(err),
-          success: false
+          errorMessage: data?.message || `User role updated to ${newRole}`,
+          success: true
         })
       );
+    } catch (err) {
+      dispatch(
+        setError({ errorMessage: (err as Error).message, success: false })
+      );
+    } finally {
+      await fetchUser();
+      setRoleSending(false);
     }
-
-    setGameBanSending(false);
   };
 
   // Loading state
@@ -283,50 +275,8 @@ const ManageUser: React.FC = () => {
                 <button
                   key={label}
                   className={type === "promote" ? "unban-button" : "ban-button"}
-                  onClick={async () => {
-                    try {
-                      const response = await fetch(
-                        `${import.meta.env.VITE_API_URL}/api/profile/updaterole/${user.username}`,
-                        {
-                          method: "PUT",
-                          headers: {
-                            "Content-Type": "application/json"
-                          },
-                          credentials: "include",
-                          body: JSON.stringify({ role: newRole })
-                        }
-                      );
-
-                      const data = await response.json();
-
-                      if (response.ok) {
-                        dispatch(
-                          setError({
-                            errorMessage:
-                              data.message || `User role updated to ${newRole}`,
-                            success: true
-                          })
-                        );
-                        fetchUser();
-                      } else {
-                        dispatch(
-                          setError({
-                            errorMessage:
-                              data.message || "Failed to update role.",
-                            success: false
-                          })
-                        );
-                      }
-                    } catch (err) {
-                      console.error("Error updating user role:", err);
-                      dispatch(
-                        setError({
-                          errorMessage: "Server error while updating role.",
-                          success: false
-                        })
-                      );
-                    }
-                  }}
+                  onClick={() => handleRoleChange(newRole)}
+                  disabled={roleSending}
                 >
                   {label}
                 </button>

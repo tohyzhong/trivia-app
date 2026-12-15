@@ -53,11 +53,16 @@ beforeEach(() => {
 });
 
 describe("Confirm before anything is sent", () => {
-  it.each(["verify", "change-email", "delete-account"])(
-    "sends nothing for a %s link until Confirm is pressed",
-    (action) => {
+  it.each([
+    ["verify", /verify your email address/i],
+    ["change-email", /change your email address/i],
+    ["delete-account", /permanently delete your account/i]
+  ])(
+    "names the action and sends nothing for a %s link until Confirm is pressed",
+    (action, wording) => {
       renderWithRoute(action, "tok123");
 
+      expect(screen.getByText(wording)).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Confirm" })
       ).toBeInTheDocument();

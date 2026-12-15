@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { e2eDatabaseUri } from "../scripts/seed-e2e.js";
+import { buildAnswerNames } from "../game/answerNames.js";
+import { suggestAnswerNames } from "../game/answerSearch.js";
+import { e2eDatabaseUri, loadQuestions } from "../scripts/seed-e2e.js";
 
 // The backend builds its database URI as CONNECTION_STRING + NODE_ENV; the seed drops that database.
 const guard = (connectionString) =>
@@ -49,5 +51,16 @@ describe("e2eDatabaseUri", () => {
     } catch (error) {
       expect(error.message).not.toMatch(/admin|hunter2|\/db|27017/);
     }
+  });
+});
+
+describe("the seeded question bank", () => {
+  // The specs play community Knowledge matches whose answer is "Correct Answer" and pick it from
+  // the suggestions, which are made of the approved questions' answers only.
+  it("suggests the answer of the community test questions", async () => {
+    await loadQuestions();
+    await buildAnswerNames();
+
+    expect(await suggestAnswerNames("Corr")).toEqual(["Correct Answer"]);
   });
 });
