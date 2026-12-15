@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    // longer than the 5 s a test may wait for a screen (tests/setup.js)
+    testTimeout: 15000,
     setupFiles: ["./tests/setup.js"],
     sequence: { shuffle: true },
     // the host is shared with other work
