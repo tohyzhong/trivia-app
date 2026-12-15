@@ -104,6 +104,18 @@ export const isAnswer = (option) =>
   (typeof option === "string" && option.trim() !== "");
 
 /**
+ * The answers of a round's players, in roster order: those who answered, each by their own final
+ * answer. A name the answers do not hold (or only the object prototype does) has none.
+ * @param {string[]} roster every player of the round
+ * @param {Record<string, { option?: unknown }>} answers by username
+ * @returns {Option[]}
+ */
+export const answersOf = (roster, answers) =>
+  roster
+    .map((name) => (Object.hasOwn(answers, name) ? answers[name].option : null))
+    .filter(isAnswer);
+
+/**
  * @param {Format} format
  * @param {unknown} selected
  * @param {Question | null | undefined} question
@@ -153,22 +165,6 @@ const scoredElapsedMs = (answeredAt, round, hasExtraTime) => {
   const elapsed = Number(answeredAt) - Number(round.openedAt);
   return hasExtraTime ? Math.min(elapsed, round.limitMs) : elapsed;
 };
-
-/**
- * A copy of `items` in uniformly random order (Fisher-Yates).
- * @template T
- * @param {readonly T[]} items
- * @param {() => number} [random] a number in [0, 1)
- * @returns {T[]}
- */
-export function shuffle(items, random = Math.random) {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
 
 /**
  * Bonus for the correct rounds in a row just before `round`: STREAK_POINTS each, up to

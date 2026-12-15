@@ -1,6 +1,7 @@
 import express from "express";
 import Friend from "../models/Friend.js";
 import Profile from "../models/Profile.js";
+import { isDuplicateKey } from "../utils/http.js";
 import { schemas, validate } from "../utils/validate.js";
 import { requireNotGameBanned } from "./authMiddleware.js";
 
@@ -143,7 +144,7 @@ router.put(
           : "Friend request sent. Waiting for the other user to add you back."
       });
     } catch (error) {
-      if (error.code === 11000) {
+      if (isDuplicateKey(error)) {
         return res
           .status(409)
           .json({ message: "Friend request already sent." });

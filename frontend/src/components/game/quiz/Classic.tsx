@@ -9,6 +9,7 @@ import { resetHintRevealed } from "../../../redux/lobbySlice";
 import type { OwnSelection } from "./QuizDisplay";
 import { useReportError } from "../../../hooks/useReportError";
 import { submitAnswer } from "./submitAnswer";
+import { useVisibleText } from "../../../hooks/useVisibleText";
 
 // The answer key and explanation are only sent once the round is revealed.
 interface ClassicQuestion {
@@ -55,6 +56,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
   renderActions
 }) => {
   const loggedInUser = useSelector((state: RootState) => state.user.username);
+  const visibleText = useVisibleText();
   const answerHistory = teamStates
     ? teamStates["teamAnswerHistory"]
     : playerStates[loggedInUser]?.answerHistory || [];
@@ -183,7 +185,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
       </p>
 
       <div className="question-question">
-        {classicQuestion.question}
+        {visibleText(classicQuestion.question)}
         {answerRevealed && (
           <IoIosInformationCircle
             className="question-explanation-icon"
@@ -203,7 +205,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
                 inputsDisabled || hintRevealedOptions.includes(index + 1)
               }
             >
-              {option}
+              {visibleText(option)}
             </button>
             {renderVoteAvatars(index)}
           </div>

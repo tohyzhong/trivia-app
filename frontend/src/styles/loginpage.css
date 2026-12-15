@@ -96,3 +96,40 @@
   font-size: 14px;
   color: #555;
 }
+
+/* Staff second factor: the code step and the enrolment page */
+.login-page .notice {
+  color: #333;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.login-page .mfa-secret,
+.login-page .mfa-codes code {
+  display: block;
+  padding: 8px;
+  margin-bottom: 6px;
+  background: #f4f4f4;
+  border-radius: 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.login-page .mfa-codes {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+}
+
+.login-page .copy-button {
+  margin-bottom: 14px;
+  padding: 4px 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+}
+
+.login-page .mfa-panel .submit-button {
+  margin-top: 10px;
+}

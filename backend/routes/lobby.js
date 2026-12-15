@@ -11,17 +11,17 @@ import { schemas, validate } from "../utils/validate.js";
 import { answerCutoff, usePowerup } from "../game/powerups.js";
 import { ownSelection, publicGameState } from "../game/publicState.js";
 import { arm, emitState, tryTick } from "../game/clock.js";
-import { tryFinishEarly } from "../game/earlyFinish.js";
-import { joinLobbyRoom, memberOf } from "../game/membership.js";
+import { leaveLobby } from "../game/leave.js";
+import { joinLobbyRoom } from "../game/membership.js";
 import {
   MAX_PLAYERS,
   PHASE,
-  isDuplicateKey,
   newPlayerState,
   openedRound,
   transitionLobby,
   writeLobby
 } from "../game/transition.js";
+import { isDuplicateKey } from "../utils/http.js";
 import { requireVerified } from "./authMiddleware.js";
 import { listPublicLobbies } from "../game/publicLobbies.js";
 import { NOT_SOLO, formatOf, modeOf } from "../game/rules.js";
@@ -563,94 +563,15 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
   }
 });
 
-const playerCount = { $size: { $objectToArray: "$players" } };
-
-// Removes `username` from the lobby and returns the lobby after, or "deleted" when they were the
-// last player and the lobby went with them in one delete. During a match the player's results
-// stay and the player is marked absent; in a waiting lobby the player's state goes too. A
-// concurrent leave moves the count between the two writes, so the pair is tried twice.
-async function removePlayer(lobbyId, username) {
-  const message = systemLine(`${username} has left.`);
-  const stateKey = `gameState.playerStates.${username}`;
-  const others = {
-    $filter: {
-      input: { $objectToArray: "$players" },
-      as: "item",
-      cond: { $ne: ["$$item.k", username] }
-    }
-  };
-  const leave = [
-    {
-      $set: {
-        [`players.${username}`]: "$$REMOVE",
-        [`connectAnnounced.${username}`]: "$$REMOVE",
-        [stateKey]: {
-          $cond: [
-            { $eq: ["$gameState.phase", PHASE.LOBBY] },
-            "$$REMOVE",
-            { $mergeObjects: [`$${stateKey}`, { absent: true }] }
-          ]
-        },
-        chatMessages: boundedChatPipeline(message),
-        // Randomly assign another host if the host is leaving
-        host: {
-          $cond: [
-            { $eq: ["$host", username] },
-            {
-              $arrayElemAt: [
-                { $map: { input: others, as: "item", in: "$$item.k" } },
-                { $floor: { $multiply: [{ $rand: {} }, { $size: others }] } }
-              ]
-            },
-            "$host"
-          ]
-        },
-        lastActivity: new Date()
-      }
-    }
-  ];
-
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const last = await Lobby.findOneAndDelete({
-      lobbyId,
-      ...memberOf(username),
-      $expr: { $eq: [playerCount, 1] }
-    });
-    if (last) return "deleted";
-    const left = await writeLobby(
-      { lobbyId, ...memberOf(username), $expr: { $gt: [playerCount, 1] } },
-      leave
-    );
-    if (left) return left;
-  }
-  return null;
-}
-
 router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { username } = req.user;
 
-    const lobby = await removePlayer(lobbyId, username);
-    if (!lobby) {
+    if (!(await leaveLobby(lobbyId, username))) {
       return res
         .status(404)
         .json({ message: "Lobby not found or player not in lobby." });
-    }
-
-    const socketIO = getSocketIO();
-    socketIO.in(`user:${username}`).socketsLeave(lobbyId);
-    if (lobby !== "deleted") {
-      socketIO
-        .to(lobbyId)
-        .emit("updateChat", { chatMessages: lobby.chatMessages });
-      socketIO.to(lobbyId).emit("updateUsers", {
-        players: lobby.players,
-        host: lobby.host
-      });
-      emitState(lobbyId, lobby);
-      // The player who left may have been the only one the others were waiting for.
-      await tryFinishEarly(lobby);
     }
 
     return res.status(200).json({ message: "Successfully left lobby." });

@@ -10,7 +10,15 @@ const classicQuestionSchema = new mongoose.Schema({
   difficulty: { type: Number, required: true, default: 1 },
   approved: { type: Boolean },
   createdBy: { type: String, ref: "User" },
-  approvedBy: { type: String, ref: "User" }
+  approvedBy: { type: String, ref: "User" },
+  // Play statistics, added to at every round close (`$inc` creates them on older questions);
+  // `picks` counts how often each option, "1" to "4", was chosen.
+  stats: {
+    answered: { type: Number, default: 0 },
+    correct: { type: Number, default: 0 },
+    lastShownAt: { type: Date },
+    picks: { type: Map, of: Number }
+  }
 });
 addModerationFields(classicQuestionSchema);
 

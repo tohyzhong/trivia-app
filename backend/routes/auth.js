@@ -1,32 +1,35 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
+import { CASE_INSENSITIVE } from "../models/collation.js";
 import Profile from "../models/Profile.js";
 import { mailer } from "../utils/mail.js";
 import { passwordReset, verifyEmail } from "../utils/mailTemplates.js";
 import {
   LINK_USED,
-  passwordTail,
-  replacePassword,
+  signBoundLink,
   signLink,
   userOfPasswordLink,
   verifyLink
 } from "../utils/links.js";
-import { serverError } from "../utils/http.js";
-import { clearSession, issueSession } from "../utils/session.js";
-import { schemas, validate } from "../utils/validate.js";
+import { isDuplicateKey, serverError } from "../utils/http.js";
 import {
-  RegExpMatcher,
-  englishDataset,
-  englishRecommendedTransformers
-} from "obscenity";
-
-const matcher = new RegExpMatcher({
-  ...englishDataset.build(),
-  ...englishRecommendedTransformers
-});
-
+  hashPassword,
+  isOutdated,
+  spendCheckTime
+} from "../utils/passwordHash.js";
+import { breachFailure, replacePassword } from "../utils/password.js";
+import { secondFactorStep } from "../utils/mfa.js";
+import { isStaff } from "../utils/roles.js";
+import {
+  accountSummary,
+  clearSession,
+  issueSession
+} from "../utils/session.js";
+import { schemas, validate } from "../utils/validate.js";
 const router = express.Router();
+
+const BAD_CREDENTIALS = { error: "Invalid username or password" };
 
 // Authentication
 router.get("/verify-token", (req, res) => {
@@ -51,15 +54,13 @@ router.post(
   validate({ body: schemas.register }),
   async (req, res) => {
     const { email, username, password } = req.body;
-    if (matcher.hasMatch(username)) {
-      return res
-        .status(400)
-        .json({ errors: [{ msg: "Username contains profanities." }] });
-    }
 
     try {
-      const hashedPassword = await bcrypt.hash(password, 10);
-      await User.create({
+      const breached = await breachFailure(password);
+      if (breached) return res.status(breached.status).json(breached.body);
+
+      const hashedPassword = await hashPassword(password);
+      const user = await User.create({
         email,
         username,
         password: hashedPassword,
@@ -70,39 +71,44 @@ router.post(
         role: "user"
       });
 
-      await Profile.create({
-        username,
-        profilePicture: "",
-        currency: 0,
-        matchHistory: [],
-        powerups: {
-          hintBoosts: 0,
-          addTimes: 0,
-          doublePoints: 0
-        },
-        leaderboardStats: {
-          classic: {
-            solo: {},
-            coop: {},
-            versus: {},
-            overall: {}
+      try {
+        await Profile.create({
+          username,
+          profilePicture: "",
+          currency: 0,
+          matchHistory: [],
+          powerups: {
+            hintBoosts: 0,
+            addTimes: 0,
+            doublePoints: 0
           },
-          knowledge: {
-            solo: {},
-            coop: {},
-            versus: {},
-            overall: {}
-          }
-        },
-        reports: {}
-      });
+          leaderboardStats: {
+            classic: {
+              solo: {},
+              coop: {},
+              versus: {},
+              overall: {}
+            },
+            knowledge: {
+              solo: {},
+              coop: {},
+              versus: {},
+              overall: {}
+            }
+          },
+          reports: {}
+        });
+      } catch (err) {
+        // An account without a profile could never sign in to the game, nor register again.
+        await User.deleteOne({ _id: user._id });
+        throw err;
+      }
 
-      const mailSent = await sendVerificationMail(username);
+      const mailSent = await sendVerificationMail(user);
 
       res.status(201).json({ message: "User registered", mailSent });
     } catch (err) {
-      // MongoDB error 11000 is for duplicate keys
-      if (err.code === 11000) {
+      if (isDuplicateKey(err)) {
         const dupField = Object.keys(err.keyPattern)[0];
         return res.status(400).json({
           errors: [
@@ -124,11 +130,24 @@ router.post(
 router.post("/login", validate({ body: schemas.login }), async (req, res) => {
   const { username, password } = req.body;
   try {
-    const user = await User.findOne({ username });
-    if (!user) return res.status(401).json({ error: "No User Found" });
+    const user = await User.findOne({ username: { $eq: username } }).select(
+      "+mfa"
+    );
+    // One answer, and the same hashing work, whether the account is missing or the password wrong.
+    const isMatch = user
+      ? await bcrypt.compare(password, user.password)
+      : await spendCheckTime(password);
+    if (!user || !isMatch) return res.status(401).json(BAD_CREDENTIALS);
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(401).json({ error: "Wrong Password" });
+    if (isOutdated(user.password)) {
+      const upgraded = await hashPassword(password);
+      await User.updateOne(
+        { _id: user._id, password: user.password },
+        { $set: { password: upgraded } }
+      );
+      // A mailed link is bound to the stored hash, so it must be made from the new one.
+      user.password = upgraded;
+    }
 
     // await Profile.updateOne(
     //   { username },
@@ -187,15 +206,12 @@ router.post("/login", validate({ body: schemas.login }), async (req, res) => {
     //   ]
     // );
 
+    // Staff get no session from a password alone: they go on to the second factor.
+    if (isStaff(user.role)) return secondFactorStep(res, user);
+
     issueSession(res, user);
 
-    res.json({
-      email: user.email,
-      verified: user.verified,
-      role: user.role || "user",
-      chatBan: user.chatBan,
-      gameBan: user.gameBan
-    });
+    res.json(accountSummary(user));
   } catch (err) {
     serverError(res, err);
   }
@@ -214,32 +230,26 @@ router.post(
   async (req, res) => {
     const { email } = req.body;
     try {
-      const user = await User.findOne({ email });
-      if (!user) {
-        return res
-          .status(404)
-          .json({ error: "No user found with that email address." });
-      } else {
-        const token = signLink(
-          "reset",
-          { sub: String(user._id), ph: passwordTail(user), email: user.email },
-          "10m"
-        );
-        const link = `${process.env.FRONTEND_URL}/auth/forgotpassword#token=${token}`;
+      // Mixed-case addresses stored before emails were lower-cased still match.
+      const user = await User.findOne({ email: { $eq: email } }).collation(
+        CASE_INSENSITIVE
+      );
+      // The same answer for every address, sent before any mail, so neither the body nor the timing tells which accounts exist.
+      res.status(200).json({
+        message: "If an account uses that address, a reset link was sent."
+      });
+      if (!user) return;
 
-        // Nothing was written: a mail that cannot go out is the failure itself.
-        const sent = await mailer.sendMail({
-          to: user.email,
-          ...passwordReset({ username: user.username, link })
-        });
-        if (!sent) return serverError(res, new Error("reset mail not sent"));
-
-        return res
-          .status(200)
-          .json({ message: "Password reset link sent to your email." });
-      }
+      const token = signBoundLink("reset", user, "10m");
+      const link = `${process.env.FRONTEND_URL}/auth/forgotpassword#token=${token}`;
+      // The mailer logs a mail it could not send; the page was already answered.
+      await mailer.sendMail({
+        to: user.email,
+        ...passwordReset({ username: user.username, link })
+      });
     } catch (err) {
-      return serverError(res, err);
+      if (res.headersSent) console.error(err);
+      else serverError(res, err);
     }
   }
 );
@@ -294,12 +304,16 @@ router.post(
     const { username } = req.body;
 
     try {
-      // Nothing was written: a mail that cannot go out is the failure itself.
-      if (!(await sendVerificationMail(username)))
-        throw new Error("verification mail not sent");
-      res.status(200).json({ message: "Verification email sent successfully" });
+      const user = await User.findOne({ username: { $eq: username } });
+      // One answer for an unknown, a verified and an unverified account, sent before any mail.
+      res.status(200).json({
+        message:
+          "If the account exists and is not verified, a verification email was sent."
+      });
+      if (user && !user.verified) await sendVerificationMail(user);
     } catch (err) {
-      serverError(res, err, "Error sending verification email");
+      if (res.headersSent) console.error(err);
+      else serverError(res, err);
     }
   }
 );
@@ -330,18 +344,8 @@ router.post(
   }
 );
 
-// Mails the verification link; true when it was delivered. Throws when the user is missing or already verified.
-const sendVerificationMail = async (username) => {
-  const user = await User.findOne({ username });
-
-  if (!user) {
-    throw new Error("User not found");
-  }
-
-  if (user.verified) {
-    throw new Error("User is already verified");
-  }
-
+// Mails the verification link to a user; true when it was delivered.
+const sendVerificationMail = async (user) => {
   const token = signLink(
     "verify",
     { sub: String(user._id), email: user.email },

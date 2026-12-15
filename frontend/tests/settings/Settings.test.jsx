@@ -43,6 +43,25 @@ const renderComponent = () => {
   );
 };
 
+const profileReply = () => ({
+  ok: true,
+  json: () =>
+    Promise.resolve({
+      username: "testuser",
+      email: "test@example.com",
+      verified: true,
+      chatBan: false,
+      gameBan: false,
+      profilePicture: ""
+    })
+});
+
+// The account buttons stay disabled until the current password is typed.
+const typePassword = () =>
+  fireEvent.change(screen.getByLabelText(/Current Password/i), {
+    target: { value: "Hunter2hunter2" }
+  });
+
 describe("Settings Component", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -144,23 +163,10 @@ describe("Settings Component", () => {
         }
       };
 
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              username: "testuser",
-              email: "test@example.com",
-              verified: true,
-              chatBan: false,
-              gameBan: false,
-              profilePicture: ""
-            })
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({})
-        });
+      global.fetch.mockResolvedValueOnce(profileReply()).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({})
+      });
 
       renderComponent();
 
@@ -252,23 +258,10 @@ describe("Settings Component", () => {
         }
       };
 
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              username: "testuser",
-              email: "test@example.com",
-              verified: true,
-              chatBan: false,
-              gameBan: false,
-              profilePicture: ""
-            })
-        })
-        .mockResolvedValueOnce({
-          ok: false,
-          json: () => Promise.resolve({ error: "Update failed on server" })
-        });
+      global.fetch.mockResolvedValueOnce(profileReply()).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({ error: "Update failed on server" })
+      });
 
       renderComponent();
 
@@ -305,23 +298,10 @@ describe("Settings Component", () => {
   // Password Reset
   describe("Password Reset", () => {
     it("submits reset request successfully", async () => {
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              username: "testuser",
-              email: "test@example.com",
-              verified: true,
-              chatBan: false,
-              gameBan: false,
-              profilePicture: ""
-            })
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({})
-        });
+      global.fetch.mockResolvedValueOnce(profileReply()).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({})
+      });
 
       renderComponent();
 
@@ -329,6 +309,7 @@ describe("Settings Component", () => {
         expect(screen.getByText(/Request Password Reset/i)).toBeInTheDocument();
       });
 
+      typePassword();
       fireEvent.click(screen.getByText(/Request Password Reset/i));
 
       await waitFor(() => {
@@ -346,23 +327,10 @@ describe("Settings Component", () => {
     });
 
     it("handles failed password reset", async () => {
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              username: "testuser",
-              email: "test@example.com",
-              verified: true,
-              chatBan: false,
-              gameBan: false,
-              profilePicture: ""
-            })
-        })
-        .mockResolvedValueOnce({
-          ok: false,
-          json: () => Promise.resolve({})
-        });
+      global.fetch.mockResolvedValueOnce(profileReply()).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({})
+      });
 
       renderComponent();
 
@@ -370,6 +338,7 @@ describe("Settings Component", () => {
         expect(screen.getByText(/Request Password Reset/i)).toBeInTheDocument();
       });
 
+      typePassword();
       fireEvent.click(screen.getByText(/Request Password Reset/i));
 
       await waitFor(() => {
@@ -410,7 +379,7 @@ describe("Settings Component", () => {
         ).toBeInTheDocument();
       });
 
-      const button = screen.getByText(/Password/i);
+      const button = screen.getByRole("button", { name: /Password/i });
       expect(button).toBeDisabled();
     });
   });
@@ -418,23 +387,10 @@ describe("Settings Component", () => {
   // Change Email
   describe("Email Change", () => {
     it("handles successful email change", async () => {
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              username: "testuser",
-              email: "test@example.com",
-              verified: true,
-              chatBan: false,
-              gameBan: false,
-              profilePicture: ""
-            })
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({})
-        });
+      global.fetch.mockResolvedValueOnce(profileReply()).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({})
+      });
 
       renderComponent();
 
@@ -445,6 +401,7 @@ describe("Settings Component", () => {
       fireEvent.change(screen.getByPlaceholderText(/Enter new email/i), {
         target: { value: "new@example.com" }
       });
+      typePassword();
       fireEvent.click(screen.getByText(/Email Change/i));
 
       await waitFor(() => {
@@ -462,23 +419,10 @@ describe("Settings Component", () => {
     });
 
     it("handles failed email change", async () => {
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              username: "testuser",
-              email: "test@example.com",
-              verified: true,
-              chatBan: false,
-              gameBan: false,
-              profilePicture: ""
-            })
-        })
-        .mockResolvedValueOnce({
-          ok: false,
-          json: () => Promise.resolve({})
-        });
+      global.fetch.mockResolvedValueOnce(profileReply()).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({})
+      });
 
       renderComponent();
 
@@ -489,6 +433,7 @@ describe("Settings Component", () => {
       fireEvent.change(screen.getByPlaceholderText(/Enter new email/i), {
         target: { value: "bad@fail.com" }
       });
+      typePassword();
       fireEvent.click(screen.getByText(/Email Change/i));
 
       await waitFor(() => {
@@ -537,23 +482,10 @@ describe("Settings Component", () => {
   // Delete Account
   describe("Delete Account", () => {
     it("handles failed delete account request", async () => {
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              username: "testuser",
-              email: "test@example.com",
-              verified: true,
-              chatBan: false,
-              gameBan: false,
-              profilePicture: ""
-            })
-        })
-        .mockResolvedValueOnce({
-          ok: false,
-          json: () => Promise.resolve({})
-        });
+      global.fetch.mockResolvedValueOnce(profileReply()).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({})
+      });
 
       renderComponent();
 
@@ -561,6 +493,7 @@ describe("Settings Component", () => {
         expect(screen.getByText(/Delete Account/i)).toBeInTheDocument();
       });
 
+      typePassword();
       fireEvent.click(screen.getByText(/Delete Account/i));
 
       await waitFor(() => {
@@ -575,23 +508,10 @@ describe("Settings Component", () => {
     });
 
     it("handles successful delete account request", async () => {
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              username: "testuser",
-              email: "test@example.com",
-              verified: true,
-              chatBan: false,
-              gameBan: false,
-              profilePicture: ""
-            })
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({})
-        });
+      global.fetch.mockResolvedValueOnce(profileReply()).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({})
+      });
 
       renderComponent();
 
@@ -599,6 +519,7 @@ describe("Settings Component", () => {
         expect(screen.getByText(/Delete Account/i)).toBeInTheDocument();
       });
 
+      typePassword();
       fireEvent.click(screen.getByText(/Delete Account/i));
 
       await waitFor(() => {

@@ -1,12 +1,21 @@
 import "./testEnv.js";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
+import { generateSync } from "otplib";
 import Profile from "../../models/Profile.js";
 import User from "../../models/User.js";
 import { clearCategoryCache } from "../../utils/categories.js";
-import { sessionCookieName, signSession } from "../../utils/session.js";
+import { encryptSecret } from "../../utils/mfaCrypto.js";
+import {
+  mfaCookieName,
+  sessionCookieName,
+  signSession
+} from "../../utils/session.js";
 
-export const DEFAULT_PASSWORD = "Password1";
+export const DEFAULT_PASSWORD = "Password1234";
+/** The authenticator secret every staff test account holds: the key RFC 6238 uses, in Base32. */
+export const STAFF_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"; // gitleaks:allow (RFC 6238 test key)
+const STEP_SECONDS = 30;
 // Cost 4 is bcryptjs' minimum: login still verifies the hash, the suite just stays fast.
 const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 4);
 
@@ -17,9 +26,39 @@ const emptyStats = () => ({
   knowledge: { solo: {}, coop: {}, versus: {}, overall: {} }
 });
 
-/** A session cookie for a stored user: the token the login route would issue for them. */
-export function cookieFor({ _id, tokenVersion = 0 }) {
-  return `${sessionCookieName()}=${signSession({ _id, tokenVersion })}`;
+/** A session cookie for a stored user: the token the login route would issue for them, second factor included for staff. */
+export function cookieFor({ _id, tokenVersion = 0, role = "user" }) {
+  const token = signSession({ _id, tokenVersion }, undefined, role !== "user");
+  return `${sessionCookieName()}=${token}`;
+}
+
+/**
+ * A code of the next time step the server accepts for the account: after the step it took last,
+ * and within one step of now, so a 30 s window holds three codes per account. A fourth call throws
+ * instead of handing out a code the server would refuse. The last second of a step is waited out,
+ * so the window cannot move between this call and the request.
+ */
+export async function staffCode({ id }) {
+  const stepMs = STEP_SECONDS * 1000;
+  const left = stepMs - (Date.now() % stepMs);
+  if (left < 1000)
+    await new Promise((resolve) => setTimeout(resolve, left + 50));
+
+  const { mfa } = await User.findById(id).select("+mfa").lean();
+  const now = Math.floor(Date.now() / stepMs);
+  const step = Math.max((mfa?.lastStep ?? -1) + 1, now - 1);
+  if (step > now + 1)
+    throw new Error("staffCode: a 30 s window holds three codes per account");
+  return generateSync({ secret: STAFF_SECRET, epoch: step * STEP_SECONDS });
+}
+
+/** The response of `send(code)`, called with a fresh staff code of the account. */
+export async function sendWithStaffCode(account, send) {
+  const res = await send(await staffCode(account));
+  // A window's first code is the previous step's, so a step ending before the check expires it.
+  const expired =
+    res.status === 400 && res.body.message === "That code is not valid.";
+  return expired ? send(await staffCode(account)) : res;
 }
 
 /**
@@ -44,6 +83,10 @@ export async function createUser({
     verified: true,
     chatBan: false,
     gameBan: false,
+    // A staff account holds a confirmed second factor; pass `mfa: undefined` for one that has none.
+    ...(role !== "user" && {
+      mfa: { secret: encryptSecret(STAFF_SECRET), enabled: true }
+    }),
     ...userFields
   });
   const profileDoc = await Profile.create({
@@ -82,7 +125,7 @@ export const fixtures = Object.fromEntries(
         username,
         role,
         email,
-        cookie: cookieFor({ _id: id })
+        cookie: cookieFor({ _id: id, role })
       }
     ];
   })
@@ -136,7 +179,13 @@ export async function seedRoleUsers() {
   });
 }
 
-/** Logs in through the real route and returns the session cookie it sets. */
+/** The `name=value` pair of the cookie a response sets under `name`, or undefined. */
+export const cookieNamed = (res, name) =>
+  res.headers["set-cookie"]
+    ?.find((cookie) => cookie.startsWith(`${name}=`))
+    ?.split(";")[0];
+
+/** Logs in through the real routes, the code step included for staff, and returns the session cookie. */
 export async function loginAs(
   request,
   { username, password = DEFAULT_PASSWORD }
@@ -146,7 +195,16 @@ export async function loginAs(
     .send({ username, password });
   if (res.status !== 200)
     throw new Error(`login ${username} failed: ${res.status}`);
-  return res.headers["set-cookie"][0].split(";")[0];
+  if (res.body.mfa !== "code") return cookieNamed(res, sessionCookieName());
+
+  const { _id } = await User.findOne({ username }).lean();
+  const pending = cookieNamed(res, mfaCookieName());
+  const verified = await sendWithStaffCode({ id: _id }, (code) =>
+    request.post("/api/mfa/verify").set("Cookie", pending).send({ code })
+  );
+  if (verified.status !== 200)
+    throw new Error(`second factor of ${username} failed: ${verified.status}`);
+  return cookieNamed(verified, sessionCookieName());
 }
 
 /** Empties every collection (indexes stay) and stores the fixture users again. */

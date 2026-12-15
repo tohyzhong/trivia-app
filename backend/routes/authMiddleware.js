@@ -1,3 +1,4 @@
+import { STAFF_ROLES } from "../utils/roles.js";
 import {
   renewSession,
   resolveSession,
@@ -39,9 +40,7 @@ export const requireRole =
       ? next()
       : res.status(403).json({ message: "You are not authorised to do this." });
 
-export const STAFF_ROLES = ["admin", "superadmin"];
-
-/** Admins and superadmins. */
+/** Admins and superadmins: the roles `isStaff` names. */
 export const staff = requireRole(...STAFF_ROLES);
 
 /** Accounts whose email address is confirmed: the game and its content need a reachable owner. */

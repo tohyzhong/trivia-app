@@ -97,6 +97,8 @@ const SettingsActions: React.FC = () => {
       if (!response.ok && !REFUSED_LINK.includes(response.status))
         setSent(false);
       if (action === "delete-account" && response.ok) await signOutTo("/");
+      // The server ended every session of the account with the new address: this browser's too.
+      if (action === "change-email" && response.ok) dispatch(logout());
     } catch (err) {
       report(err.message || "Error verifying action", true);
       setSent(false);
