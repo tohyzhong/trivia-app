@@ -138,6 +138,24 @@ describe("changes to a lobby that has started", () => {
     expect((await lobby.document()).gameSettings).toEqual(before);
   });
 
+  it("refuses to kick a player after the final reveal and keeps their result", async () => {
+    const lobby = await createLobby({ members: 2 });
+    const [host, guest] = lobby.players;
+    await playToTheLastAdvance(lobby, lobby.players, {});
+    expect((await stateOf(lobby)).phase).toBe("CLOSED");
+
+    const res = await act("post", lobby, "kick", host, {
+      usernameToKick: guest.username
+    });
+
+    expect(res.status).toBe(409);
+    const stored = await lobby.document();
+    expect(stored.players).toHaveProperty(guest.username);
+    expect(stored.gameState.playerStates[guest.username].score).toBeGreaterThan(
+      0
+    );
+  });
+
   it("refuses to approve a request after the start and adds nobody", async () => {
     const lobby = await createLobby({ members: 2 });
     const late = await outsider();
@@ -173,6 +191,19 @@ describe("joining a lobby", () => {
 
     expect(res.body.message).toBe("Already in lobby.");
     expect((await lobby.document()).joinRequests ?? {}).toEqual({});
+  });
+
+  it("holds at most 10 players", async () => {
+    const lobby = await createLobby({ members: 10 });
+    const extra = await outsider();
+    await act("post", lobby, "requestjoin", extra);
+
+    const res = await act("post", lobby, "approve", lobby.host, {
+      usernameToApprove: extra.username
+    });
+
+    expect(res.status).toBe(409);
+    expect(Object.keys((await lobby.document()).players)).toHaveLength(10);
   });
 });
 
@@ -210,6 +241,23 @@ describe("leaving a lobby", () => {
 });
 
 describe("players during a match", () => {
+  it("marks the player absent in a match and keeps their results", async () => {
+    const lobby = await createLobby({ members: 3, type: "coop-classic" });
+    const [host, guest] = lobby.players;
+    await lobby.start();
+    await lobby.submit(host, await lobby.correctOption());
+
+    await act("post", lobby, "leave", guest);
+
+    const stored = await lobby.document();
+    expect(stored.players).not.toHaveProperty(guest.username);
+    expect(stored.gameState.playerStates[guest.username]).toMatchObject({
+      absent: true,
+      score: 0
+    });
+    expect(stored.gameState.roster).toContain(guest.username);
+  });
+
   it("takes a player who left a match out of the game, with no power-up spent", async () => {
     const lobby = await createLobby({ members: 3, type: "coop-classic" });
     const [, guest] = lobby.players;
@@ -227,6 +275,32 @@ describe("players during a match", () => {
     expect(res.status).toBe(400);
     const profile = await Profile.findOne({ username: guest.username });
     expect(profile.powerups.addTimes).toBe(1);
+  });
+
+  it("answers 409 to a power-up whose round ended before it was applied", async () => {
+    const lobby = await createLobby({ members: 2 });
+    const [player] = lobby.players;
+    await lobby.start();
+    await Profile.updateOne(
+      { username: player.username },
+      { $set: { "powerups.doublePoints": 1 } }
+    );
+    interleave("findOneAndUpdate", {
+      matches: (filter) => filter.lobbyId === lobby.lobbyId,
+      during: () =>
+        Lobby.collection.updateOne(
+          { lobbyId: lobby.lobbyId },
+          { $set: { "gameState.phase": "CLOSED" } }
+        )
+    });
+
+    const res = await act("post", lobby, "use-powerup", player, {
+      powerupName: "Double Points"
+    });
+
+    expect(res.status).toBe(409);
+    const { playerStates } = await stateOf(lobby);
+    expect(playerStates[player.username].powerups["Double Points"]).toBe(false);
   });
 });
 

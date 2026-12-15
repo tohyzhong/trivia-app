@@ -59,7 +59,6 @@ function createSocketFake() {
   return {
     io,
     // A real Socket.IO server a test points the routes at; null sends them to the recording fake.
-    userSocketMap: new Map(),
     live: null,
     emitted,
     disconnected,

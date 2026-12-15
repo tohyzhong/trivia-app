@@ -47,6 +47,24 @@ describe("sockets of a user the server removes", () => {
     expect(bystander.connected).toBe(true);
   });
 
+  it("keeps the sockets of a user who is unbanned", async () => {
+    await request
+      .post("/api/profile/ban")
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ bannedUser: target.username, reason: "Cheating", unban: false });
+    const tab = await open(target.cookie);
+
+    const res = await request
+      .post("/api/profile/ban")
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ bannedUser: target.username, reason: "Appeal", unban: true });
+
+    expect(res.status).toBe(200);
+    // A round trip after the ban route answered: a close would have arrived by now.
+    await new Promise((resolve) => tab.emit("time", resolve));
+    expect(tab.connected).toBe(true);
+  });
+
   it("closes every tab of a user whose account is deleted", async () => {
     const tabs = [await open(target.cookie), await open(target.cookie)];
     const closed = tabs.map((tab) => waitFor(tab, "disconnect"));

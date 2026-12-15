@@ -212,7 +212,8 @@ export const schemas = {
       .refine(noNul, "Text cannot contain null characters."),
     page: pageNumber
   }),
-  textSearch: z.strictObject({ query: z.string().max(100).optional() }),
+  // A username is at most 32 characters, so a longer prefix can match nothing.
+  profileSearch: z.strictObject({ query: z.string().max(32).optional() }),
   // The route checks the category against the question bank; here it only has to be a safe field name.
   leaderboardStats: z.strictObject({
     gameFormat: z.enum(["classic", "knowledge"], "Invalid game format."),
@@ -227,8 +228,6 @@ export const schemas = {
       .enum(["correct", "total", "wonMatches", "totalMatches", "score"])
       .optional()
   }),
-  // A username is at most 32 characters, so a longer prefix can match nothing.
-  profileSearch: z.strictObject({ query: z.string().max(32).optional() }),
   friendsList: z.strictObject({ mutual: z.boolean(), incoming: z.boolean() }),
   friendTarget: z.strictObject({ friendUsername: existingUsername }),
   // Query values arrive as text; the route reads them with Number() once they pass.
