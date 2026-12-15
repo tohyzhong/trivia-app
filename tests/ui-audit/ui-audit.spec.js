@@ -97,6 +97,20 @@ test.describe("auditPage", { tag: "@core" }, () => {
 
     expect(await auditPage(page, "clean")).toEqual([]);
   });
+
+  test("does not measure elements nobody can see", async ({ page }) => {
+    await page.goto(fixture("unseen.html"));
+
+    // the visible off-scale paragraph is the control: the page is not clean, only its unseen parts are skipped
+    expect(await auditPage(page, "unseen")).toEqual([
+      finding(
+        "unseen",
+        "off-scale",
+        '[data-testid="page"] > p.seen:nth-of-type(1)[margin-top]',
+        13
+      )
+    ]);
+  });
 });
 
 const TEXT_GAP = finding("home", "text-gap", "main > span", 8);
