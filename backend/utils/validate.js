@@ -32,6 +32,19 @@ const RESERVED_USERNAMES = new Set(
 export const escapeRegex = (text) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** A text MongoDB can search for and store: it refuses a null character inside a pattern. */
+export const noNul = (text) => !text.includes("\0");
+
+// A category becomes a field name in a counter path, so one that would split the path or read as
+// an operator cannot be stored as a statistic.
+/** @param {unknown} name */
+export const isPathSafe = (name) =>
+  typeof name === "string" &&
+  name !== "" &&
+  !name.includes(".") &&
+  !name.includes("\u0000") &&
+  !name.startsWith("$");
+
 /** Sends the 400 every invalid request gets: `message` for new clients, `errors[].msg` for existing ones. */
 export function respondInvalid(res, error) {
   const errors = error.issues.map((issue) => ({ msg: issue.message }));
@@ -58,7 +71,7 @@ export function validate({ body, params, query }) {
 }
 
 // A field older clients still send that the server now takes from the session or the lobby.
-const retired = z.unknown().optional();
+export const ignoredLegacy = z.unknown().optional();
 
 // A username that arrives in a body and becomes part of a MongoDB field path. Legacy accounts may
 // predate the signup charset, so only the characters that break a path are refused.
@@ -88,8 +101,14 @@ const email = (message) =>
 
 const token = z.string().min(1).max(2048);
 
-const intBetween = (min, max, message) =>
+export const intBetween = (min, max, message) =>
   z.int(message).min(min, message).max(max, message);
+
+// `?page` of a list, 1-based.
+const pageNumber = z
+  .string()
+  .regex(/^[1-9]\d{0,5}$/, "Invalid page.")
+  .optional();
 
 const nameError = "Lobby name must be between 5 and 30 characters (inclusive).";
 
@@ -126,15 +145,15 @@ const classicCategories = z
 export const schemas = {
   classicLobbyCreate: z.strictObject({
     gameType: z.enum(CLASSIC_GAME_TYPES, "Invalid game type."),
-    player: retired
+    player: ignoredLegacy
   }),
   knowledgeLobbyCreate: z.strictObject({
     gameType: z.enum(KNOWLEDGE_GAME_TYPES, "Invalid game type."),
-    player: retired
+    player: ignoredLegacy
   }),
   approve: z.strictObject({
     usernameToApprove: existingUsername,
-    gameType: retired
+    gameType: ignoredLegacy
   }),
   kick: z.strictObject({
     usernameToKick: existingUsername,
@@ -160,16 +179,25 @@ export const schemas = {
       [z.int().min(1).max(4), z.string().trim().min(1).max(100)],
       "Invalid answer."
     ),
-    user: retired
+    user: ignoredLegacy
   }),
-  sessionPlayer: z.strictObject({ player: retired }),
+  // The round the client advances from; without it the lobby advances from the round it is in.
+  advance: z.strictObject({
+    round: z.int("Invalid round.").min(1, "Invalid round.").optional()
+  }),
+  // Locking in (or unlocking) the answer of one round.
+  lock: z.strictObject({
+    round: z.int("Invalid round.").min(1, "Invalid round."),
+    locked: z.boolean("Invalid lock flag.")
+  }),
+  sessionPlayer: z.strictObject({ player: ignoredLegacy }),
   chat: z.strictObject({
     message: z
       .string("Message must be text.")
       .trim()
       .min(1, "Message cannot be empty.")
       .max(300, "Message must be at most 300 characters long."),
-    player: retired
+    player: ignoredLegacy
   }),
   powerup: z.strictObject({
     powerupName: z.enum(POWERUP_NAMES, "Invalid power-up.")
@@ -177,8 +205,42 @@ export const schemas = {
   checkout: z.strictObject({
     amount: z.literal([...TOP_UP_PRICES.keys()], "Invalid top-up amount.")
   }),
-  adminSearch: z.strictObject({ searchQuery: z.string().max(100) }),
-  textSearch: z.strictObject({ query: z.string().max(100).optional() }),
+  adminSearch: z.strictObject({
+    searchQuery: z
+      .string()
+      .max(100)
+      .refine(noNul, "Text cannot contain null characters."),
+    page: pageNumber
+  }),
+  // A username is at most 32 characters, so a longer prefix can match nothing.
+  profileSearch: z.strictObject({ query: z.string().max(32).optional() }),
+  // The route checks the category against the question bank; here it only has to be a safe field name.
+  leaderboardStats: z.strictObject({
+    gameFormat: z.enum(["classic", "knowledge"], "Invalid game format."),
+    mode: z.enum(["solo", "coop", "versus", "overall"], "Invalid mode."),
+    category: z
+      .string("Unknown category.")
+      .min(1, "Unknown category.")
+      .max(100, "Unknown category.")
+      .refine(isPathSafe, "Unknown category."),
+    // The stored statistic a board is ranked by; the route defaults it to the correct answers.
+    sort: z
+      .enum(["correct", "total", "wonMatches", "totalMatches", "score"])
+      .optional()
+  }),
+  friendsList: z.strictObject({ mutual: z.boolean(), incoming: z.boolean() }),
+  friendTarget: z.strictObject({ friendUsername: existingUsername }),
+  // Query values arrive as text; the route reads them with Number() once they pass.
+  publicLobbies: z.strictObject({
+    page: z
+      .string()
+      .regex(/^[1-9]\d{0,5}$/)
+      .optional(),
+    limit: z
+      .string()
+      .regex(/^([1-9]\d?|100)$/)
+      .optional()
+  }),
   register: z.strictObject({
     email: email("Please provide a valid email address."),
     username: z
@@ -259,3 +321,34 @@ export const moderationSchemas = {
     role: z.enum(["user", "admin", "superadmin"], "Invalid role")
   })
 };
+
+// Hosts a profile picture may be loaded from: every viewer's browser fetches the address.
+const PICTURE_HOSTS = new Set([
+  "i.imgur.com",
+  "avatars.githubusercontent.com",
+  "lh3.googleusercontent.com",
+  "upload.wikimedia.org",
+  "cdn.discordapp.com",
+  "media.discordapp.net",
+  "images.unsplash.com"
+]);
+
+// An https address without a login in it.
+export function isHttpsUrl(value) {
+  try {
+    const { protocol, username, password } = new URL(value);
+    return protocol === "https:" && !username && !password;
+  } catch {
+    return false;
+  }
+}
+
+const isAllowedPicture = (value) =>
+  isHttpsUrl(value) && PICTURE_HOSTS.has(new URL(value).hostname);
+
+export const pictureUrl = z
+  .string("Invalid profile picture.")
+  .max(300, "Profile picture address is too long.")
+  .refine(isAllowedPicture, "Profile picture must be an https image address.");
+
+export const queuePage = z.strictObject({ page: pageNumber });

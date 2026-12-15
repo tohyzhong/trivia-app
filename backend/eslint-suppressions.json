@@ -9,35 +9,19 @@
       "count": 1
     }
   },
-  "routes/leaderboard.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "routes/lobby.js": {
     "complexity": {
-      "count": 6
-    },
-    "max-depth": {
-      "count": 38
+      "count": 2
     },
     "max-lines-per-function": {
-      "count": 9
+      "count": 2
     }
   },
   "routes/profile.js": {
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "routes/question.js": {
-    "complexity": {
-      "count": 2
-    },
-    "no-unused-vars": {
       "count": 1
     }
   },

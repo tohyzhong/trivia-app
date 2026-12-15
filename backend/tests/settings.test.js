@@ -24,7 +24,7 @@ async function emailedChangePasswordToken() {
 describe("Settings", () => {
   describe("Update Profile Picture", () => {
     it("should successfully update profile picture", async () => {
-      const newUrl = "testimage.png";
+      const newUrl = "https://i.imgur.com/testimage.png";
 
       const response = await request
         .post("/api/settings/update-profile-picture")
@@ -35,7 +35,7 @@ describe("Settings", () => {
       expect(response.body.message).toBe(
         "Profile picture updated successfully"
       );
-      expect(response.body.user.profilePicture).toBe(newUrl);
+      expect(response.body.profilePicture).toBe(newUrl);
 
       const updated = await Profile.findOne({ username: user.username });
       expect(updated.profilePicture).toBe(newUrl);

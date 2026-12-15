@@ -7,6 +7,7 @@ import { useCooldown } from "../../hooks/useCooldown";
 import { motion } from "motion/react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { setError } from "../../redux/errorSlice";
+import ProfilePictureChange from "./ProfilePictureChange";
 
 interface UserProfile {
   username: string;
@@ -26,7 +27,6 @@ const Settings: React.FC = () => {
   const [user, setUserLocal] = useState<UserProfile | null>(null);
   const count = useRef(0);
 
-  const [isValidImage, setIsValidImage] = useState<boolean | null>(null);
   const [sendingVerification, setSendingVerification] =
     useState<boolean>(false);
   const [sendingPassword, setSendingPassword] = useState<boolean>(false);
@@ -74,72 +74,7 @@ const Settings: React.FC = () => {
     }
   }, [username]);
 
-  const [newProfilePictureUrl, setNewProfilePictureUrl] = useState<string>("");
   const [newEmail, setNewEmail] = useState<string>("");
-
-  useEffect(() => {
-    if (!newProfilePictureUrl.trim()) {
-      setIsValidImage(null);
-      return;
-    }
-
-    const img = new Image();
-    img.onload = () => setIsValidImage(true);
-    img.onerror = () => setIsValidImage(false);
-    img.src = newProfilePictureUrl;
-  }, [newProfilePictureUrl]);
-
-  // Handle profile picture change
-  const handleProfilePictureChange = async () => {
-    if (!isValidImage) {
-      dispatch(
-        setError({
-          errorMessage: "Please enter a valid image URL",
-          success: false
-        })
-      );
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/settings/update-profile-picture`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          credentials: "include",
-          body: JSON.stringify({
-            username,
-            profilePictureUrl: newProfilePictureUrl
-          })
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Error updating profile picture");
-      }
-
-      await response.json();
-
-      setUserLocal({ ...user, profilePicture: newProfilePictureUrl });
-      dispatch(
-        setError({
-          errorMessage: "Profile picture updated successfully!",
-          success: true
-        })
-      );
-      setNewProfilePictureUrl("");
-    } catch (err) {
-      dispatch(
-        setError({
-          errorMessage: err.message || "Error updating profile picture",
-          success: false
-        })
-      );
-    }
-  };
 
   // Handle password reset request
   const handlePasswordResetRequest = async () => {
@@ -407,31 +342,12 @@ const Settings: React.FC = () => {
         </div>
 
         <div className="settings-actions">
-          <div className="profile-picture-change">
-            <label>New Profile Picture URL:</label>
-            <input
-              type="text"
-              value={newProfilePictureUrl}
-              onChange={(e) => setNewProfilePictureUrl(e.target.value)}
-              placeholder="Enter new profile picture URL"
-            />
-            <button onClick={handleProfilePictureChange}>
-              Update Profile Picture
-            </button>
-            {newProfilePictureUrl && isValidImage ? (
-              <div className="image-preview">
-                <img
-                  src={newProfilePictureUrl}
-                  alt="Preview"
-                  style={{ maxWidth: "300px", marginTop: "10px" }}
-                />
-              </div>
-            ) : newProfilePictureUrl && isValidImage === false ? (
-              <p style={{ color: "red" }}>
-                ⚠️ Could not load image from provided URL.
-              </p>
-            ) : null}
-          </div>
+          <ProfilePictureChange
+            username={username}
+            onChanged={(profilePicture) =>
+              setUserLocal({ ...user, profilePicture })
+            }
+          />
 
           <div className="email-change">
             <label>New Email:</label>

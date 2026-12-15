@@ -1,10 +1,13 @@
 // @ts-check
 import Profile from "../models/Profile.js";
+import { isPathSafe } from "../utils/validate.js";
+import { coinsFor, formatOf, modeOf, versusPlacing } from "./rules.js";
 
 /**
  * @typedef {object} PlayerState
  * @property {number} [score]
  * @property {Record<string, string>} [answerHistory]
+ * @property {boolean} [absent] true once the player has left a running match
  */
 /**
  * The part of a stored lobby a finished match is settled from.
@@ -58,16 +61,6 @@ export const settlementKey = (lobbyId, startedAt) =>
 const rankLabel = (rank) =>
   ({ 1: "1st", 2: "2nd", 3: "3rd" })[rank] ?? `${rank}th`;
 
-// A category becomes a field name in a counter path, so one that would split the path or read as
-// an operator is left out of its own bucket (it still counts toward the overall one).
-/** @param {unknown} name */
-const isPathSafe = (name) =>
-  typeof name === "string" &&
-  name !== "" &&
-  !name.includes(".") &&
-  !name.includes("\u0000") &&
-  !name.startsWith("$");
-
 /**
  * @param {Record<string, number>} counters
  * @param {string} path
@@ -103,21 +96,6 @@ function summarise(roster, playerStates) {
     summary[username] = { correct, score };
   }
   return summary;
-}
-
-/**
- * Competition ranking: a player ranks one above the number of players with a higher score.
- * @param {Summary} summary
- * @returns {Record<string, number>}
- */
-function rankPlayers(summary) {
-  const scores = Object.values(summary).map((s) => s.score);
-  return Object.fromEntries(
-    Object.entries(summary).map(([name, { score }]) => [
-      name,
-      1 + scores.filter((other) => other > score).length
-    ])
-  );
 }
 
 // The buckets a question feeds: its own category and the overall bucket (classic), the overall
@@ -163,6 +141,7 @@ function answerCounters(shape, categories, numQuestions, answerHistory) {
       entry.total += 1;
       entry.correct += correct;
     }
+    // A category that cannot be a field name has no bucket of its own; it still counts toward the overall one.
     for (const bucket of bucketsFor(shape, category).filter(isPathSafe)) {
       for (const scope of scopes) {
         add(inc, `${scope}.${bucket}.total`, 1);
@@ -181,9 +160,9 @@ function answerCounters(shape, categories, numQuestions, answerHistory) {
  * @param {number | null} teamShare null for a player who left
  */
 const payout = (mode, score, teamShare) => {
-  if (mode !== "coop") return { coins: Math.floor(score / 100), points: score };
+  if (mode !== "coop") return { coins: coinsFor(score), points: score };
   if (teamShare === null) return { coins: 0, points: 0 };
-  return { coins: Math.floor(teamShare / 100), points: Math.round(teamShare) };
+  return { coins: coinsFor(teamShare), points: Math.round(teamShare) };
 };
 
 /**
@@ -209,7 +188,8 @@ function addScoreCounters(inc, scopes, { bucket, points, versus, won }) {
  */
 export function computeSettlements(lobby, now) {
   const { gameType, gameSettings, gameState } = lobby;
-  const [mode, format] = gameType.split("-");
+  const mode = modeOf(gameType);
+  const format = formatOf(gameType);
   const roster = gameState.roster ?? Object.keys(gameState.playerStates);
   const categories = gameState.questionCategories ?? [];
   const teamScore = gameState.team?.teamScore ?? 0;
@@ -218,10 +198,15 @@ export function computeSettlements(lobby, now) {
       ? categories.includes("Community")
       : Boolean(gameSettings.community);
   const summary = summarise(roster, gameState.playerStates);
-  const ranks = rankPlayers(summary);
+  const placing = versusPlacing(
+    Object.fromEntries(Object.entries(summary).map(([u, s]) => [u, s.score]))
+  );
   const versus = mode === "versus";
-  const stayers = roster.filter((u) =>
-    Object.hasOwn(gameState.playerStates, u)
+  // A player who left a running match keeps a state marked absent: they get no team share.
+  const stayers = roster.filter(
+    (u) =>
+      Object.hasOwn(gameState.playerStates, u) &&
+      gameState.playerStates[u].absent !== true
   );
 
   return roster.map((username) => {
@@ -232,7 +217,7 @@ export function computeSettlements(lobby, now) {
       gameSettings.numQuestions,
       answerHistory
     );
-    const won = ranks[username] <= roster.length / 2;
+    const { rank, won } = placing[username];
     const { coins, points } = payout(
       mode,
       summary[username].score,
@@ -246,7 +231,7 @@ export function computeSettlements(lobby, now) {
       inc,
       entry: {
         type: gameType,
-        state: versus ? rankLabel(ranks[username]) : mode,
+        state: versus ? rankLabel(rank) : mode,
         totalPlayed: gameSettings.numQuestions,
         correctNumber: summary[username].correct,
         date: now,

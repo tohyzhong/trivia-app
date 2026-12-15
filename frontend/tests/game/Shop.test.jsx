@@ -7,9 +7,11 @@ import { MemoryRouter } from "react-router-dom";
 import CurrencyBar from "../../src/components/game/subcomponents/CurrencyBar.tsx";
 import store from "../../src/redux/store";
 import { setLobby } from "../../src/redux/lobbySlice";
+import { pendingCheckoutBalance } from "../../src/utils/pendingCheckout";
 
 // Mock fetch
 beforeEach(() => {
+  sessionStorage.clear();
   vi.resetAllMocks();
   global.fetch = vi.fn();
   store.dispatch(
@@ -42,8 +44,9 @@ describe("Currency Bar + Shop", () => {
     });
   });
 
-  it("initiates top-up and opens checkout URL", async () => {
-    global.open = vi.fn();
+  it("initiates top-up and sends the player to checkout in the same tab", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
     global.fetch.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ url: "https://checkout.com" })
@@ -57,11 +60,10 @@ describe("Currency Bar + Shop", () => {
     fireEvent.click(screen.getByText(/\$1.49/));
 
     await waitFor(() => {
-      expect(global.open).toHaveBeenCalledWith(
-        "https://checkout.com",
-        "_blank"
-      );
+      expect(assign).toHaveBeenCalledWith("https://checkout.com");
     });
+    expect(pendingCheckoutBalance()).toBe(100);
+    vi.unstubAllGlobals();
   });
 
   it("shows error when checkout fails", async () => {

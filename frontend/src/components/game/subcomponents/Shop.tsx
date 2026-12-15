@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { FaCoins } from "react-icons/fa";
 import { GiShoppingCart } from "react-icons/gi";
 import "../../../styles/Shop.css";
@@ -7,16 +7,25 @@ import { HiOutlineLightBulb } from "react-icons/hi2";
 import { MdOutlineTimer } from "react-icons/md";
 import { TbMultiplier2X } from "react-icons/tb";
 import { setCurrency, setPowerups } from "../../../redux/lobbySlice";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import { RootState } from "../../../redux/store";
 import { setError } from "../../../redux/errorSlice";
 import { motion } from "framer-motion";
+import { api, ApiError } from "../../../utils/api";
+import { useBusy } from "../../../hooks/useBusy";
+import { markCheckoutStarted } from "../../../utils/pendingCheckout";
 
 const Shop = ({ onClose }: { onClose: () => void }) => {
   const dispatch = useDispatch();
+  const currency = useSelector((state: RootState) => state.lobby.currency);
+  const { busy: requesting, run } = useBusy();
+  // Once sent to checkout the page is leaving: a second click must not open a second session.
+  const [leaving, setLeaving] = useState(false);
+  const busy = requesting || leaving;
   const topups = [
-    { amount: 100, price: "$1.49" },
-    { amount: 500, price: "$4.99" },
-    { amount: 1000, price: "$7.99" }
+    { amount: 100, price: "S$1.49" },
+    { amount: 500, price: "S$4.99" },
+    { amount: 1000, price: "S$7.99" }
   ];
 
   const powerups = [
@@ -50,57 +59,48 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
     }
   ];
 
-  const handleTopUp = async (item: (typeof topups)[number]) => {
-    try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/shop/create-checkout-session`,
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: item.amount })
-        }
-      );
+  const handleTopUp = (item: (typeof topups)[number]) =>
+    run(async () => {
+      try {
+        const data = await api<{ url?: string }>(
+          "/api/shop/create-checkout-session",
+          {
+            method: "POST",
+            body: { amount: item.amount },
+            fallback: "Failed to start checkout."
+          }
+        );
+        if (!data.url) throw new ApiError(200, "Failed to start checkout.");
 
-      const data = await res.json();
-      if (data.url) {
-        window.open(data.url, "_blank");
-      } else {
+        // Same tab: a window opened after an await is blocked on some browsers, and the return page needs the old balance.
+        markCheckoutStarted(currency);
+        setLeaving(true);
+        window.location.assign(data.url);
+      } catch (err) {
         dispatch(
           setError({
-            errorMessage: "Failed to start checkout.",
+            errorMessage:
+              err instanceof ApiError
+                ? err.message
+                : "Error creating checkout session.",
             success: false
           })
         );
       }
-    } catch (err) {
-      console.error(err);
-      dispatch(
-        setError({
-          errorMessage: "Error creating checkout session.",
-          success: false
-        })
-      );
-    }
-  };
+    });
 
-  const handlePurchase = async (item: (typeof powerups)[number]) => {
-    try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/shop/buy-powerup`,
-        {
+  const handlePurchase = (item: (typeof powerups)[number]) =>
+    run(async () => {
+      try {
+        const data = await api<{
+          currency: number;
+          powerups: Parameters<typeof setPowerups>[0];
+        }>("/api/shop/buy-powerup", {
           method: "POST",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ powerupName: item.name })
-        }
-      );
+          body: { powerupName: item.name },
+          fallback: "Purchase failed."
+        });
 
-      const data = await res.json();
-
-      if (res.ok) {
         dispatch(setCurrency(data.currency));
         dispatch(setPowerups(data.powerups));
         dispatch(
@@ -109,21 +109,18 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
             success: true
           })
         );
-      } else {
+      } catch (error) {
         dispatch(
           setError({
-            errorMessage: data.message || "Purchase failed.",
+            errorMessage:
+              error instanceof ApiError
+                ? error.message
+                : "Error purchasing powerup.",
             success: false
           })
         );
       }
-    } catch (error) {
-      console.error("Error purchasing powerup:", error);
-      dispatch(
-        setError({ errorMessage: "Error purchasing powerup.", success: false })
-      );
-    }
-  };
+    });
 
   return (
     <motion.div
@@ -146,6 +143,7 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
               <button
                 key={item.amount}
                 className="shop-item topup"
+                disabled={busy}
                 onClick={() => handleTopUp(item)}
               >
                 <span className="topup-amount">
@@ -167,6 +165,7 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
                 </div>
                 <button
                   className="powerup-button"
+                  disabled={busy}
                   onClick={() => handlePurchase(item)}
                 >
                   {item.cost} <FaCoins className="coin-icon" />

@@ -6,7 +6,7 @@ import { useDispatch } from "react-redux";
 import { setError } from "../../../redux/errorSlice";
 import { motion } from "framer-motion";
 import { useLinkToken } from "../../../hooks/useLinkToken";
-import { messageOf } from "../../../utils/messageOf";
+import { api, ApiError } from "../../../utils/api";
 
 const PasswordReset: React.FC = () => {
   const navigate = useNavigate();
@@ -29,24 +29,23 @@ const PasswordReset: React.FC = () => {
   // Verification of unique token
   const verifyToken = async (token) => {
     if (token) {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/verifyreset`,
-        {
+      try {
+        const data = await api<{ email: string }>("/api/auth/verifyreset", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ token })
-        }
-      );
-
-      const data = await res.json();
-
-      if (res.ok) {
+          body: { token }
+        });
         setVerified(true);
         setEmail(data.email);
-      } else {
+      } catch (error) {
+        // Status 0: no answer came, so the link was never judged.
+        const unchecked = error instanceof ApiError && error.status === 0;
         dispatch(
-          setError({ errorMessage: "Invalid or expired token", success: false })
+          setError({
+            errorMessage: unchecked
+              ? "Could not check your reset link. Check your connection and try again."
+              : "Invalid or expired token",
+            success: false
+          })
         );
       }
     }
@@ -60,25 +59,19 @@ const PasswordReset: React.FC = () => {
   const handleSendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const res = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/auth/forgotpassword`,
-      {
+    try {
+      await api("/api/auth/forgotpassword", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email: messageEmail })
-      }
-    );
-
-    const data = await res.json();
-
-    if (res.ok) {
+        body: { email: messageEmail },
+        fallback: "Failed to send OTP"
+      });
       setEmailSent(true);
       setCountdown(60);
-    } else {
+    } catch (error) {
       dispatch(
         setError({
-          errorMessage: messageOf(data, "Failed to send OTP"),
+          errorMessage:
+            error instanceof ApiError ? error.message : "Failed to send OTP",
           success: false
         })
       );
@@ -123,31 +116,19 @@ const PasswordReset: React.FC = () => {
     }
 
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/resetpassword`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ token, password: newPassword })
-        }
+      await api("/api/auth/resetpassword", {
+        method: "POST",
+        body: { token, password: newPassword },
+        fallback: "Password reset failed"
+      });
+      alert("Password reset successfully. Redirecting to Login Page...");
+      navigate("/auth/login");
+    } catch (error) {
+      setErrorMessages(
+        error instanceof ApiError && error.status !== 0
+          ? error.message.split("\n")
+          : ["Password reset failed"]
       );
-
-      // A failure page (a gateway error, say) may not be JSON.
-      const data = await res.json().catch(() => ({}));
-
-      if (res.ok) {
-        alert("Password reset successfully. Redirecting to Login Page...");
-        navigate("/auth/login");
-      } else {
-        setErrorMessages(
-          data.errors?.map((error: { msg: string }) => error.msg) ?? [
-            data.error || "Password reset failed"
-          ]
-        );
-      }
-    } catch {
-      setErrorMessages(["Password reset failed"]);
     }
   };
 

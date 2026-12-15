@@ -5,43 +5,50 @@ import soundSettingsReducer from "./soundSettingsSlice";
 import errorReducer from "./errorSlice";
 import { Middleware } from "redux";
 
-const loadUserState = () => {
-  const user = localStorage.getItem("user");
-  const soundSettings = localStorage.getItem("soundSettings");
-
-  return {
-    user: user
-      ? JSON.parse(user)
-      : {
-          username: undefined,
-          email: undefined,
-          verified: false,
-          chatBan: undefined,
-          gameBan: undefined,
-          isAuthenticated: false,
-          role: undefined
-        },
-    soundSettings: soundSettings
-      ? JSON.parse(soundSettings)
-      : {
-          overallSound: 100,
-          bgmVolume: 100,
-          sfxVolume: 100,
-          profanityEnabled: false
-        }
-  };
+// Stored values can be corrupt, "null", a list, partial, or unreadable (blocked storage): fall back instead of failing at start-up.
+const readStored = <T extends object>(key: string, fallback: T): T => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key));
+    const isObject =
+      parsed && typeof parsed === "object" && !Array.isArray(parsed);
+    return isObject ? { ...fallback, ...parsed } : fallback;
+  } catch {
+    return fallback;
+  }
 };
+
+const loadUserState = () => ({
+  user: readStored("user", {
+    username: undefined,
+    email: undefined,
+    verified: false,
+    chatBan: undefined,
+    gameBan: undefined,
+    isAuthenticated: false,
+    role: undefined
+  }),
+  soundSettings: readStored("soundSettings", {
+    overallSound: 100,
+    bgmVolume: 100,
+    sfxVolume: 100,
+    profanityEnabled: false
+  })
+});
 
 const saveUserState: Middleware = (storeAPI) => (next) => (action) => {
   const result = next(action);
   const state = storeAPI.getState();
 
-  // The email is personal data: the server sends it again on load, so it stays out of the browser's storage.
-  localStorage.setItem(
-    "user",
-    JSON.stringify({ ...state.user, email: undefined })
-  );
-  localStorage.setItem("soundSettings", JSON.stringify(state.soundSettings));
+  try {
+    // The email is personal data: the server sends it again on load, so it stays out of the browser's storage.
+    localStorage.setItem(
+      "user",
+      JSON.stringify({ ...state.user, email: undefined })
+    );
+    localStorage.setItem("soundSettings", JSON.stringify(state.soundSettings));
+  } catch {
+    // Storage is full or blocked: the session still works, it is just not remembered.
+  }
 
   return result;
 };

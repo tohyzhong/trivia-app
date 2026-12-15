@@ -10,6 +10,8 @@ import { setHintRevealed, setPowerups } from "../../../redux/lobbySlice";
 import "../../../styles/CurrencyBar.css";
 import { useLocation } from "react-router-dom";
 import { setError } from "../../../redux/errorSlice";
+import { api } from "../../../utils/api";
+import { useBusy } from "../../../hooks/useBusy";
 
 const CurrencyBar: React.FC = () => {
   const currency = useSelector((state: RootState) => state.lobby.currency);
@@ -19,6 +21,7 @@ const CurrencyBar: React.FC = () => {
   const location = useLocation();
   const dispatch = useDispatch();
   const [showShop, setShowShop] = useState(false);
+  const { run } = useBusy();
 
   const handleUsePowerup = async (
     powerupName: "Hint Boost" | "Add Time" | "Double Points"
@@ -36,25 +39,25 @@ const CurrencyBar: React.FC = () => {
       return;
     }
 
-    const res = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/lobby/use-powerup/${lobbyId}`,
-      {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ powerupName })
+    await run(async () => {
+      try {
+        const data = await api<{
+          message: string;
+          powerups: Parameters<typeof setPowerups>[0];
+          hintBoost?: number[];
+        }>(`/api/lobby/use-powerup/${lobbyId}`, {
+          method: "POST",
+          body: { powerupName }
+        });
+        dispatch(setError({ errorMessage: data.message, success: true }));
+        dispatch(setPowerups(data.powerups));
+        if (powerupName === "Hint Boost") {
+          dispatch(setHintRevealed(data.hintBoost));
+        }
+      } catch (error) {
+        dispatch(setError({ errorMessage: error.message, success: false }));
       }
-    );
-    const data = await res.json();
-    if (res.ok) {
-      dispatch(setError({ errorMessage: data.message, success: true }));
-      dispatch(setPowerups(data.powerups));
-      if (powerupName === "Hint Boost") {
-        dispatch(setHintRevealed(data.hintBoost));
-      }
-    } else {
-      dispatch(setError({ errorMessage: data.message, success: false }));
-    }
+    });
   };
 
   return (

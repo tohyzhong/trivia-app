@@ -17,9 +17,13 @@ const lobbySchema = new mongoose.Schema(
       ],
       required: true
     },
+    // Pending join requests, { username: { profilePicture } }.
+    joinRequests: { type: mongoose.Schema.Types.Mixed },
+    // Derived from gameState.phase (LOBBY is "waiting", every other phase "in-progress") for the
+    // screens and the lobby list that read it.
     status: {
       type: String,
-      enum: ["waiting", "in-progress", "finished"],
+      enum: ["waiting", "in-progress"],
       default: "waiting",
       required: true
     },
@@ -35,15 +39,24 @@ const lobbySchema = new mongoose.Schema(
       },
       required: true
     },
+    // phase (LOBBY | OPEN | CLOSED) and round decide what a request may do; v counts the writes.
+    // An open round opened at lastUpdate, takes answers until deadlineAt (plus a grace) and is
+    // closed by the server at closeAt; a closed round opens the next one at intermissionEnd.
+    // answers is { username: { option, at } } for the open round; roster is the usernames that
+    // were in the lobby at the start. locked is { username: boolean } for the open round: a locked
+    // answer cannot change until it is unlocked, and the round closes once every player present is
+    // locked in. currentQuestion and answerRevealed are derived from phase
+    // and round for the screens that read them. playerStates is { username: { score, correctScore,
+    // streakBonus, answerHistory, powerups, ready, absent } }.
     gameState: {
       type: mongoose.Schema.Types.Mixed,
       default: {
-        currentQuestion: 0, // Waiting state
-        questionIds: [], // Array of question ObjectIds
-        question: null, // Question collection ObjectId
-        playerStates: {}, // { playerId: { username: string, selectedOption: number, submitted: boolean, answerHistory: {[questionId]: "correct" | "wrong" | "missed"} } }
-        answerRevealed: false,
-        lastUpdate: Date.now()
+        phase: "LOBBY",
+        round: 0,
+        v: 0,
+        currentQuestion: 0,
+        playerStates: {},
+        answerRevealed: false
       },
       required: true
     },
@@ -60,6 +73,13 @@ const lobbySchema = new mongoose.Schema(
     timestamps: true
   }
 );
+
+// Finds the lobby a player is in by the player's name, which is a key of `players`.
+lobbySchema.index({ "players.$**": 1 });
+
+// The sweep that closes due rounds and opens the next ones reads these.
+lobbySchema.index({ "gameState.phase": 1, "gameState.closeAt": 1 });
+lobbySchema.index({ "gameState.phase": 1, "gameState.intermissionEnd": 1 });
 
 const Lobby = mongoose.model("Lobby", lobbySchema);
 

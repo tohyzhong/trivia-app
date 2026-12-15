@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { resetLimits } from "../utils/limits.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import User from "../models/User.js";
 import Profile from "../models/Profile.js";
@@ -221,10 +222,13 @@ describe("links: bound to the password", () => {
   });
 
   it("refuses the last three passwords again and frees the one before them", async () => {
-    const resetTo = async (password) =>
-      request
+    const resetTo = async (password) => {
+      // Seven resets in a row would meet the reset rate limit; this test is about the history.
+      resetLimits();
+      return request
         .post("/api/auth/resetpassword")
         .send({ token: await issue.reset(), password });
+    };
     for (const password of [
       "Second1pass",
       "Third1pass",

@@ -1,9 +1,10 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import GameMainpage from "./GameMainpage";
 import LobbyHandler from "./LobbyHandler";
 import JoinLobbyHandler from "./JoinLobbyHandler";
 import LobbyNotFound from "./gamelobby/LobbyNotFound";
+import GameLoading from "./gamelobby/GameLoading";
 import LobbyBrowser from "./LobbyBrowser";
 import { setLobby } from "../../redux/lobbySlice";
 import { useDispatch, useSelector } from "react-redux";
@@ -27,9 +28,14 @@ const GameRoutes: React.FC = () => {
   const dispatch = useDispatch();
   const location = useLocation();
   const lobby = useSelector((state: RootState) => state.lobby);
+  // The path the player's lobby was last looked up for: until the answer, a lobby link is not "not found".
+  const [checkedPath, setCheckedPath] = useState<string | null>(null);
+  const checking = !lobby.lobbyId && checkedPath !== location.pathname;
 
+  // Runs again when the path changes, so an approval that lands on a lobby path finds the lobby.
   useEffect(() => {
     if (!lobby.lobbyId) {
+      let cancelled = false;
       const checkLobby = async () => {
         try {
           const res = await fetch(
@@ -41,6 +47,7 @@ const GameRoutes: React.FC = () => {
           );
 
           const data: UserLobby = await res.json();
+          if (cancelled) return;
 
           if (!res.ok) {
             navigate("/settings");
@@ -67,12 +74,17 @@ const GameRoutes: React.FC = () => {
         } catch (error) {
           // A cancelled or dropped request leaves the lobby as it was; the next visit asks again.
           console.warn("Error fetching lobby:", error);
+        } finally {
+          if (!cancelled) setCheckedPath(location.pathname);
         }
       };
 
       checkLobby();
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [dispatch, navigate, location.state]);
+  }, [dispatch, navigate, location.state, location.pathname, lobby.lobbyId]);
 
   return (
     <>
@@ -80,7 +92,10 @@ const GameRoutes: React.FC = () => {
         {lobby.lobbyId && <Route path="/:lobbyId" element={<LobbyHandler />} />}
         <Route path="/join/:lobbyId" element={<JoinLobbyHandler />} />
         <Route path="/lobbies" element={<LobbyBrowser />} />
-        <Route path="/:lobbyId" element={<LobbyNotFound />} />
+        <Route
+          path="/:lobbyId"
+          element={checking ? <GameLoading /> : <LobbyNotFound />}
+        />
         <Route path="/*" element={<GameMainpage />} />
       </Routes>
     </>

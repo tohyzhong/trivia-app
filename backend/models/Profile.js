@@ -24,6 +24,9 @@ const profileSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// A leaderboard filters and sorts on one stat path; the categories are not known up front.
+profileSchema.index({ "leaderboardStats.$**": 1 });
+
 const Profile = mongoose.model("Profile", profileSchema);
 
 export default Profile;

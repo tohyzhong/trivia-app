@@ -1,0 +1,110 @@
+import { messageOf } from "./messageOf";
+
+/** A call that failed: the server answered a failure status, or (status 0) no answer came. `message` reads well to a player. */
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+interface ApiOptions {
+  method?: string;
+  body?: unknown;
+  /** Wording for a failure the server gave no message for. */
+  fallback?: string;
+  /** Lets the caller cancel the call; the time limit still applies. */
+  signal?: AbortSignal;
+}
+
+const REQUEST_TIMEOUT_MS = 15000;
+const MAX_FAILURE_TEXT = 200;
+
+/** One signal that aborts when the time limit passes or the caller's signal aborts. */
+const limitedBy = (callerSignal?: AbortSignal) => {
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  if (!callerSignal) return timeout;
+
+  const combined = new AbortController();
+  for (const source of [timeout, callerSignal]) {
+    if (source.aborted) combined.abort(source.reason);
+    else {
+      source.addEventListener("abort", () => combined.abort(source.reason), {
+        once: true
+      });
+    }
+  }
+  return combined.signal;
+};
+
+const noAnswer = (error: unknown) =>
+  new ApiError(
+    0,
+    (error as Error)?.name === "TimeoutError"
+      ? "The server took too long to respond. Try again."
+      : "Could not reach the server. Check your connection and try again."
+  );
+
+/** The reply body as text; a short plain-text failure (a gateway's "Bad Gateway") can be shown as it is. */
+const bodyText = async (copy: Response | undefined) => {
+  try {
+    return ((await copy?.text()) ?? "").trim();
+  } catch {
+    return "";
+  }
+};
+
+/** Reads the reply once; a failure status or an unreadable success throws an ApiError. */
+const readReply = async <T>(res: Response, fallback: string): Promise<T> => {
+  // The body can be read once; keep a copy to describe a reply that is not JSON.
+  const copy = res.clone?.();
+  const data = await res.json().catch(() => undefined);
+
+  if (data !== undefined) {
+    if (res.ok) return data as T;
+    throw new ApiError(
+      res.status,
+      messageOf(data && typeof data === "object" ? data : {}, fallback)
+    );
+  }
+
+  const text = await bodyText(copy);
+  if (res.ok) {
+    if (text === "") return null as T;
+    throw new ApiError(res.status, fallback);
+  }
+  throw new ApiError(
+    res.status,
+    text !== "" && text.length <= MAX_FAILURE_TEXT ? text : fallback
+  );
+};
+
+/**
+ * Calls the API with the session cookie and returns the parsed body (null for an empty success).
+ * A failure throws an ApiError.
+ */
+export const api = async <T = unknown>(
+  path: string,
+  { method = "GET", body, fallback = "Request failed", signal }: ApiOptions = {}
+): Promise<T> => {
+  let res: Response;
+  try {
+    res = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+      method,
+      credentials: "include",
+      // A hung request must not keep a busy guard locked for ever.
+      signal: limitedBy(signal),
+      ...(body !== undefined && {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      })
+    });
+  } catch (error) {
+    throw noAnswer(error);
+  }
+
+  return readReply<T>(res, fallback);
+};
