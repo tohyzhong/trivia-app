@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
-import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
@@ -29,6 +28,7 @@ async function playToTheEnd(lobby) {
   const [player] = lobby.players;
   for (let round = 0; round < 3; round++) {
     await lobby.submit(player, await lobby.correctOption());
+    await lobby.lock(player);
     await lobby.advance(player);
   }
 }
@@ -36,8 +36,9 @@ async function playToTheEnd(lobby) {
 async function revealsForAnUnrelatedPlayer() {
   const lobby = await createLobby({ type: "solo-classic", members: 1 });
   await lobby.start();
-  const res = await lobby.submit(lobby.players[0], await lobby.correctOption());
-  return res.body.message;
+  const [player] = lobby.players;
+  await lobby.submit(player, await lobby.correctOption());
+  return (await lobby.lock(player)).body.message;
 }
 
 describe("a lobby type that is a prototype key", () => {
@@ -49,7 +50,7 @@ describe("a lobby type that is a prototype key", () => {
 
     expect(attempt.status).toBe(400);
     expect(await revealsForAnUnrelatedPlayer()).toBe(
-      "All players submitted. Answer revealed."
+      "All players locked in. Answer revealed."
     );
     expect(Object.prototype).not.toHaveProperty("total");
   });
@@ -75,7 +76,7 @@ describe("a category that is a prototype key", () => {
     });
     expect(profile.leaderboardStats.classic.solo.overall.total).toBe(3);
     expect(await revealsForAnUnrelatedPlayer()).toBe(
-      "All players submitted. Answer revealed."
+      "All players locked in. Answer revealed."
     );
   });
 });
@@ -108,8 +109,7 @@ describe("membership by own property", () => {
   it("refuses such a user advancing another lobby", async () => {
     const { lobby, outsider } = await victimLobby();
     await lobby.submit(lobby.players[0], await lobby.correctOption());
-    // A non-member is answered as if the lobby did not exist.
-    expect((await lobby.advance(outsider)).status).toBe(404);
+    expect((await lobby.advance(outsider)).status).toBe(400);
   });
 
   it("rejects an unknown power-up name", async () => {
@@ -132,10 +132,13 @@ describe("co-op votes keyed by answer text", () => {
       const [first, second] = lobby.players;
 
       const a = await lobby.submit(first, answer);
-      const b = await lobby.submit(second, "x");
+      await lobby.submit(second, "x");
+      await lobby.lock(first);
+      const closing = await lobby.lock(second);
 
       expect(a.status).toBe(200);
-      expect(b.body.message).toBe("Answer revealed (co-op).");
+      expect(closing.status).toBe(200);
+      expect((await lobby.document()).gameState.phase).toBe("CLOSED");
     }
   );
 
@@ -143,11 +146,10 @@ describe("co-op votes keyed by answer text", () => {
     const lobby = await createLobby({ type: "coop-knowledge", members: 2 });
     await lobby.start();
     await lobby.submit(lobby.players[0], "constructor");
-    await Lobby.collection.updateOne(
-      { lobbyId: lobby.lobbyId },
-      { $set: { "gameState.lastUpdate": new Date(Date.now() - 120000) } }
-    );
+    await lobby.openedSecondsAgo(120);
 
-    expect((await lobby.reveal(lobby.players[1])).status).toBe(200);
+    await lobby.closeDue();
+
+    expect((await lobby.document()).gameState.answerRevealed).toBe(true);
   });
 });

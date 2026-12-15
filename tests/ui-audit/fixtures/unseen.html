@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>
+      Audit fixture whose off-scale elements are not rendered visibly
+    </title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/24px Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 320px;
+        margin: 0 auto;
+      }
+      p {
+        margin: 0 0 16px;
+      }
+      .seen {
+        margin-top: 13px;
+      }
+      .transparent {
+        opacity: 0;
+        margin-top: 13px;
+      }
+      .invisible {
+        visibility: hidden;
+        margin-top: 13px;
+      }
+      .gone {
+        display: none;
+        margin-top: 13px;
+      }
+      .transparent-parent {
+        opacity: 0;
+      }
+      .transparent-parent p {
+        margin-top: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main data-testid="page">
+      <p class="seen">Seen</p>
+      <p class="transparent">Transparent</p>
+      <p class="invisible">Invisible</p>
+      <p class="gone">Gone</p>
+      <div class="transparent-parent"><p>Inside a transparent parent</p></div>
+    </main>
+  </body>
+</html>

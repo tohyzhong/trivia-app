@@ -39,8 +39,16 @@ export const requireRole =
       ? next()
       : res.status(403).json({ message: "You are not authorised to do this." });
 
+export const STAFF_ROLES = ["admin", "superadmin"];
+
 /** Admins and superadmins. */
-export const staff = requireRole("admin", "superadmin");
+export const staff = requireRole(...STAFF_ROLES);
+
+/** Accounts whose email address is confirmed: the game and its content need a reachable owner. */
+export const requireVerified = (req, res, next) =>
+  req.user?.verified === true
+    ? next()
+    : res.status(403).json({ message: "Verify your email address first." });
 
 const denied = (message) => Object.assign(new Error(message), { status: 403 });
 const REFUSED = "Unauthorised attempt.";

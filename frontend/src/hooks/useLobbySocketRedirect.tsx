@@ -13,7 +13,7 @@ export function useLobbySocketRedirect() {
     if (!socket) return;
 
     const handleApprove = (lobbyId: string) => {
-      navigate(`/play/lobby/${lobbyId}`);
+      navigate(`/play/${lobbyId}`);
       dispatch(
         setError({
           errorMessage: "Your lobby join request was approved.",
@@ -49,5 +49,5 @@ export function useLobbySocketRedirect() {
       socket.off("kickUser", handleKick);
       socket.off("rejectUser", handleReject);
     };
-  }, [socket, navigate]);
+  }, [socket, navigate, dispatch]);
 }

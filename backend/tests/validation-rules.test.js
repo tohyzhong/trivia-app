@@ -260,8 +260,16 @@ describe("profile search", () => {
     await createUser({ username: "playerxdot" });
     expect((await search("(")).status).toBe(200);
     expect((await search("(")).body).toEqual([]);
-    expect((await search("r.d")).body).toEqual([]);
-    expect((await search("rxd")).body).toHaveLength(1);
+    expect((await search("player.dot")).body).toEqual([]);
+    expect((await search("playerxd")).body).toHaveLength(1);
+  });
+
+  it("matches the start of a username only", async () => {
+    await createUser({ username: "playerxdot" });
+
+    expect((await search("xdot")).body).toEqual([]);
+    expect((await search("layer")).body).toEqual([]);
+    expect((await search("PLAYER")).body).toHaveLength(1);
   });
 
   it("rejects an oversized query", async () => {

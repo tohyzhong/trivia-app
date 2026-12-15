@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import "../../styles/adminapprovaldashboard.css";
 import { AgGridReact } from "ag-grid-react";
 import { ColDef } from "ag-grid-community";
@@ -8,31 +8,14 @@ import NoAccess from "../noaccess/NoAccess";
 import { motion } from "framer-motion";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { setError } from "../../redux/errorSlice";
+import { useQuestionQueue } from "../../hooks/useQuestionQueue";
+import { api, ApiError } from "../../utils/api";
 
-interface ClassicQuestion {
-  type: "classic";
-  _id: string;
-  question: string;
-  options?: string[];
-  correctOption: number;
-  explanation?: string;
-  category?: string;
-  difficulty: number;
-  approved?: boolean;
-  createdBy?: string;
-  approvedBy?: string;
-}
+import type { ClassicQuestion, KnowledgeQuestion } from "./questionTypes";
 
-interface KnowledgeQuestion {
-  type: "knowledge";
-  _id: string;
-  question: string;
-  correctOption: string;
-  difficulty: number;
-  approved?: boolean;
-  createdBy?: string;
-  approvedBy?: string;
-}
+// What the server said about a refused call; `fallback` for a failure that is not the API's.
+const failureOf = (error: unknown, fallback: string) =>
+  error instanceof ApiError ? error.message : fallback;
 
 const AdminApprovalDashboard: React.FC = () => {
   const dispatch = useDispatch();
@@ -43,13 +26,18 @@ const AdminApprovalDashboard: React.FC = () => {
   const [currentMode, setCurrentMode] = useState<string>("Classic");
   const [searchMode, setSearchMode] = useState<string>("Classic");
 
-  const [classicQuestions, setClassicQuestions] = useState<ClassicQuestion[]>(
-    []
-  );
-  const [knowledgeQuestions, setKnowledgeQuestions] = useState<
-    KnowledgeQuestion[]
-  >([]);
-  const [categories, setCategories] = useState<string[]>([]);
+  const {
+    classicQuestions,
+    setClassicQuestions,
+    knowledgeQuestions,
+    setKnowledgeQuestions,
+    removeQuestion,
+    categories,
+    isLoading,
+    loadError,
+    retry,
+    waitingTotal
+  } = useQuestionQueue<ClassicQuestion, KnowledgeQuestion>(currentMode);
   const [manualCategories, setManualCategories] = useState<{
     [key: string]: string;
   }>({});
@@ -82,10 +70,11 @@ const AdminApprovalDashboard: React.FC = () => {
     [key: string]: string;
   }>({});
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
+  const latestSearch = useRef(0);
   const [searchResults, setSearchResults] = useState<
     ClassicQuestion[] | KnowledgeQuestion[]
   >([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [selectedQuestion, setSelectedQuestion] = useState<
     ClassicQuestion | KnowledgeQuestion | null
   >(null);
@@ -114,84 +103,38 @@ const AdminApprovalDashboard: React.FC = () => {
     img.src = editedQuestionData.question;
   }, [editedQuestionData.question]);
 
-  // Fetching questions that are not approved, and categories for admin to select
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!currentMode) return;
-      setIsLoading(true);
-      try {
-        const response = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/questions/fetch-${currentMode.toLowerCase()}`,
-          {
-            method: "GET",
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          }
-        );
-        if (!response.ok) {
-          throw new Error("Failed to fetch initial questions and categories");
-        }
-        const data = await response.json();
-        if (currentMode === "Classic") {
-          setClassicQuestions(data.questions);
-          setCategories(
-            data.categories.filter((cat: string) => cat !== "Community")
-          );
-        } else setKnowledgeQuestions(data.questions);
-      } catch (error) {
-        console.error("Error fetching initial data:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [currentMode]);
-
   // Searchbar for admin to search through preexisting questions and options
   const handleSearch = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setSelectedQuestion(null);
     const query = e.target.value;
     setSearchQuery(query);
+    // Only the answer to the latest keystroke may change what the screen shows.
+    const turn = ++latestSearch.current;
 
     if (query.trim() === "") {
       setSearchResults([]);
+      setIsSearching(false);
       return;
     }
 
-    setIsLoading(true);
+    setIsSearching(true);
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/questions/search-${searchMode.toLowerCase()}?searchQuery=${encodeURIComponent(query)}`,
-        {
-          method: "GET",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        }
+      const results = await api<ClassicQuestion[] | KnowledgeQuestion[]>(
+        `/api/questions/search-${searchMode.toLowerCase()}?searchQuery=${encodeURIComponent(query)}`,
+        { fallback: "Failed to search questions." }
       );
-      if (!response.ok) {
-        throw new Error("Failed to search questions");
-      }
-      const data = await response.json();
-      setSearchResults(
-        data.map((q) =>
-          q.createdBy
-            ? {
-                ...q,
-                correctOption:
-                  `[Contributed by ${q.createdBy}] ` + q.correctOption
-              }
-            : { ...q }
-        )
-      );
+      if (turn === latestSearch.current) setSearchResults(results);
     } catch (error) {
-      console.error("Error searching for questions:", error);
+      if (turn !== latestSearch.current) return;
+      setSearchResults([]);
+      dispatch(
+        setError({
+          errorMessage: failureOf(error, "Failed to search questions."),
+          success: false
+        })
+      );
     } finally {
-      setIsLoading(false);
+      if (turn === latestSearch.current) setIsSearching(false);
     }
   };
 
@@ -266,23 +209,6 @@ const AdminApprovalDashboard: React.FC = () => {
         );
         return;
       }
-
-      if (
-        editedQuestionData.question.match(
-          /^\[Contributed by [^\]]+\]\s*(.*)/
-        ) &&
-        !editedQuestionData.question.match(
-          /^\[Contributed by [^\]]+\]\s*(.*)/
-        )?.[1]
-      ) {
-        dispatch(
-          setError({
-            errorMessage: "Question is required.",
-            success: false
-          })
-        );
-        return;
-      }
     }
 
     if (mode === "knowledge") {
@@ -332,26 +258,15 @@ const AdminApprovalDashboard: React.FC = () => {
 
     try {
       setUpdatingIds((prev) => ({ ...prev, [questionId]: true }));
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/questions/update-${mode}/${questionId}`,
-        {
-          method: "PUT",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            ...selectedQuestion,
-            ...editedQuestionData,
-            ...(mode === "classic" ? { category } : {})
-          })
-        }
-      );
-      if (!res.ok) {
-        const err = await res.json();
-        console.error("Update failed:", err);
-        dispatch(setError({ errorMessage: String(err), success: false }));
-      }
+      await api(`/api/questions/update-${mode}/${questionId}`, {
+        method: "PUT",
+        body: {
+          ...selectedQuestion,
+          ...editedQuestionData,
+          ...(mode === "classic" ? { category } : {})
+        },
+        fallback: "Failed to save."
+      });
 
       if (
         selectedQuestion.approved === undefined ||
@@ -398,11 +313,15 @@ const AdminApprovalDashboard: React.FC = () => {
       }
 
       // Modify in Preview
-      setSelectedQuestion({
-        ...selectedQuestion,
-        ...editedQuestionData,
-        ...(mode === "classic" ? { category } : {})
-      } as ClassicQuestion | KnowledgeQuestion);
+      setSelectedQuestion((current) =>
+        current?._id === questionId
+          ? ({
+              ...selectedQuestion,
+              ...editedQuestionData,
+              ...(mode === "classic" ? { category } : {})
+            } as ClassicQuestion | KnowledgeQuestion)
+          : current
+      );
 
       dispatch(
         setError({ errorMessage: "Saved successfully!", success: true })
@@ -410,8 +329,12 @@ const AdminApprovalDashboard: React.FC = () => {
       setEditModeQuestionId(null);
       setEditedQuestionData({});
     } catch (err) {
-      console.error(err);
-      dispatch(setError({ errorMessage: "Failed to save.", success: false }));
+      dispatch(
+        setError({
+          errorMessage: failureOf(err, "Failed to save."),
+          success: false
+        })
+      );
     } finally {
       setUpdatingIds((prev) => {
         const updated = { ...prev };
@@ -433,19 +356,11 @@ const AdminApprovalDashboard: React.FC = () => {
     const mode = selectedQuestion?.type === "classic" ? "classic" : "knowledge";
 
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/questions/delete-${mode.toLowerCase()}/${questionId}`,
-        {
-          method: "DELETE",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reason: deleteReason })
-        }
-      );
-      if (!res.ok) {
-        const err = await res.json();
-        console.error("Update failed:", err);
-      }
+      await api(`/api/questions/delete-${mode}/${questionId}`, {
+        method: "DELETE",
+        body: { reason: deleteReason },
+        fallback: "Delete failed."
+      });
 
       if (
         selectedQuestion.approved === undefined ||
@@ -457,26 +372,25 @@ const AdminApprovalDashboard: React.FC = () => {
               KnowledgeQuestion[] | ClassicQuestion[]
         );
       } else {
-        {
-          if (selectedQuestion.type === "classic") {
-            setClassicQuestions((prev) =>
-              prev.filter((q) => q._id !== questionId)
-            );
-          } else {
-            setKnowledgeQuestions((prev) =>
-              prev.filter((q) => q._id !== questionId)
-            );
-          }
-        }
+        removeQuestion(
+          questionId,
+          selectedQuestion.type === "classic" ? "Classic" : "Knowledge"
+        );
       }
 
       dispatch(
         setError({ errorMessage: "Deleted successfully!", success: true })
       );
-      setSelectedQuestion(null);
+      setSelectedQuestion((current) =>
+        current?._id === questionId ? null : current
+      );
     } catch (err) {
-      console.error(err);
-      dispatch(setError({ errorMessage: "Delete failed.", success: false }));
+      dispatch(
+        setError({
+          errorMessage: failureOf(err, "Delete failed."),
+          success: false
+        })
+      );
     } finally {
       setDeletingIds((prev) => {
         const updated = { ...prev };
@@ -731,7 +645,7 @@ const AdminApprovalDashboard: React.FC = () => {
                     setEditedQuestionData({ ...q });
                     setSelectedCategories((prev) => ({
                       ...prev,
-                      [q._id]: q.category || ""
+                      [q._id]: categoryOption(q.category)
                     }));
                   }}
                 >
@@ -938,6 +852,20 @@ const AdminApprovalDashboard: React.FC = () => {
     }
   };
 
+  // The placeholder "Community" is not a category an admin can approve into.
+  const categoryOption = (category?: string) =>
+    category && categories.includes(category) ? category : "";
+
+  // After a decision the question is gone: its detail panel must not stay open with Edit/Delete.
+  const closeDetailOf = (questionId: string) => {
+    setSelectedQuestion((current) =>
+      current?._id === questionId ? null : current
+    );
+    setEditModeQuestionId((current) =>
+      current === questionId ? null : current
+    );
+  };
+
   const handleCategoryChange = (questionId: string, selectedValue: string) => {
     setSelectedCategories((prev) => ({
       ...prev,
@@ -947,7 +875,12 @@ const AdminApprovalDashboard: React.FC = () => {
 
   const handleApprove = async (questionId: string) => {
     if (currentMode === "Classic") {
-      const selectedCat = selectedCategories[questionId];
+      // What the dropdown shows: the moderator's pick, else the question's own listed category.
+      const selectedCat =
+        selectedCategories[questionId] ??
+        categoryOption(
+          classicQuestions.find((q) => q._id === questionId)?.category
+        );
 
       if (selectedCat === "Other") {
         setPendingApprovalId(questionId);
@@ -997,26 +930,18 @@ const AdminApprovalDashboard: React.FC = () => {
     setApprovingIds((prev) => ({ ...prev, [questionId]: true }));
 
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/questions/approve-${currentMode.toLowerCase()}/${questionId}`,
+      await api(
+        `/api/questions/approve-${currentMode.toLowerCase()}/${questionId}`,
         {
           method: "PUT",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            category: categoryToUse,
-            difficulty: difficultyToUse
-          })
+          body: { category: categoryToUse, difficulty: difficultyToUse },
+          fallback: "Failed to approve question. Please try again."
         }
       );
 
-      if (!response.ok) {
-        throw new Error(`Approval failed: ${response.status}`);
-      }
-
+      removeQuestion(questionId);
+      closeDetailOf(questionId);
       if (currentMode === "Classic") {
-        setClassicQuestions((prev) => prev.filter((q) => q._id !== questionId));
-
         setManualCategories((prev) => {
           const updated = { ...prev };
           delete updated[questionId];
@@ -1027,10 +952,6 @@ const AdminApprovalDashboard: React.FC = () => {
           delete updated[questionId];
           return updated;
         });
-      } else {
-        setKnowledgeQuestions((prev) =>
-          prev.filter((q) => q._id !== questionId)
-        );
       }
 
       setShowManualPopup(false);
@@ -1042,10 +963,12 @@ const AdminApprovalDashboard: React.FC = () => {
         })
       );
     } catch (error) {
-      console.error("Error approving:", error);
       dispatch(
         setError({
-          errorMessage: "Failed to approve question. Please try again.",
+          errorMessage: failureOf(
+            error,
+            "Failed to approve question. Please try again."
+          ),
           success: false
         })
       );
@@ -1068,28 +991,17 @@ const AdminApprovalDashboard: React.FC = () => {
     setRejectingIds((prev) => ({ ...prev, [questionId]: true }));
 
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/questions/reject-${currentMode.toLowerCase()}/${questionId}`,
+      await api(
+        `/api/questions/reject-${currentMode.toLowerCase()}/${questionId}`,
         {
           method: "DELETE",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ reason })
+          body: { reason },
+          fallback: "Failed to reject question. Please try again."
         }
       );
 
-      if (!response.ok) {
-        throw new Error("Failed to reject question");
-      }
-
-      if (currentMode === "Classic")
-        setClassicQuestions((prev) => prev.filter((q) => q._id !== questionId));
-      else
-        setKnowledgeQuestions((prev) =>
-          prev.filter((q) => q._id !== questionId)
-        );
+      removeQuestion(questionId);
+      closeDetailOf(questionId);
       dispatch(
         setError({
           errorMessage: "Question rejected successfully.",
@@ -1097,10 +1009,12 @@ const AdminApprovalDashboard: React.FC = () => {
         })
       );
     } catch (error) {
-      console.error("Error rejecting question:", error);
       dispatch(
         setError({
-          errorMessage: "Failed to reject question. Please try again.",
+          errorMessage: failureOf(
+            error,
+            "Failed to reject question. Please try again."
+          ),
           success: false
         })
       );
@@ -1148,7 +1062,10 @@ const AdminApprovalDashboard: React.FC = () => {
               <div>
                 <select
                   className="category-select"
-                  value={selectedCategories[id] || params.data.category}
+                  value={
+                    selectedCategories[id] ??
+                    categoryOption(params.data.category)
+                  }
                   onChange={(e) => handleCategoryChange(id, e.target.value)}
                 >
                   <option value="">Select Category</option>
@@ -1306,6 +1223,8 @@ const AdminApprovalDashboard: React.FC = () => {
                 setSearchMode(mode);
                 setSearchQuery("");
                 setSearchResults([]);
+                latestSearch.current++;
+                setIsSearching(false);
               }}
             >
               {mode}
@@ -1323,7 +1242,7 @@ const AdminApprovalDashboard: React.FC = () => {
         />
 
         <div className="search-results">
-          {isLoading && <h1 style={{ color: "black" }}>Loading...</h1>}
+          {isSearching && <h1 style={{ color: "black" }}>Searching...</h1>}
           <ul className="search-results-list">
             {searchResults.map((result) => (
               <li
@@ -1456,9 +1375,9 @@ const AdminApprovalDashboard: React.FC = () => {
                       setPendingDeleteId(null);
                     }}
                     className="reject-button"
-                    data-testid="reject-button"
+                    data-testid="delete-button"
                   >
-                    Reject
+                    Delete
                   </button>
                   <button
                     onClick={() => {
@@ -1487,6 +1406,13 @@ const AdminApprovalDashboard: React.FC = () => {
           </div>
           {isLoading ? (
             <p>Loading...</p>
+          ) : loadError ? (
+            <div role="alert">
+              <p style={{ color: "black", textShadow: "none" }}>{loadError}</p>
+              <button className="approve-button" onClick={retry}>
+                Retry
+              </button>
+            </div>
           ) : (currentMode === "Classic"
               ? classicQuestions.length
               : knowledgeQuestions.length) === 0 ? (
@@ -1495,6 +1421,7 @@ const AdminApprovalDashboard: React.FC = () => {
             </p>
           ) : (
             <div className="ag-theme-alpine unapproved-questions-grid">
+              <p>{waitingTotal} waiting for review</p>
               <AgGridReact
                 rowData={
                   currentMode === "Classic"

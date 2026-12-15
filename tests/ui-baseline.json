@@ -33,13 +33,8 @@
       "axe:color-contrast",
       "axe:label",
       "axe:list",
-      "console:Error: At least 50% must be ready to start.",
-      "console:Error: Only host can start the game.",
-      "console:Failed to load resource: the server responded with a status of 400 (Bad Request)",
       "console:Failed to load resource: the server responded with a status of 403 (Forbidden)",
-      "console:TypeError: Failed to fetch",
-      "http:400 POST /api/lobby/use-powerup/:id",
-      "http:403 GET /api/lobby/startlobby/:id"
+      "console:TypeError: Failed to fetch"
     ],
     "/play/lobbies": ["axe:button-name", "axe:color-contrast"],
     "/profile/qaplayer1": ["axe:color-contrast"],
@@ -95,7 +90,6 @@
       "axe:link-name",
       "axe:scrollable-region-focusable"
     ],
-    "/play/:id": ["console:TypeError: Failed to fetch"],
     "/play/lobbies": ["axe:button-name", "axe:color-contrast"],
     "/profile/qaplayer1": ["axe:color-contrast"],
     "/profile/qaplayer1/friends": ["axe:color-contrast"],
@@ -127,16 +121,16 @@
       "text-gap": 1
     },
     "desktop-1080:leaderboard": {
-      "card-padding": 76,
+      "card-padding": 30,
       "column-start": 10,
       "near-edge": 1,
-      "off-scale": 476,
+      "off-scale": 272,
       "text-gap": 1
     },
     "desktop-1080:lobby-browser": {
-      "card-padding": 6,
-      "column-start": 4,
-      "off-scale": 51,
+      "card-padding": 5,
+      "column-start": 3,
+      "off-scale": 47,
       "text-gap": 1
     },
     "desktop-1080:match-history": {
@@ -146,15 +140,15 @@
       "text-gap": 1
     },
     "desktop-1080:mode-select": {
-      "card-padding": 17,
-      "column-start": 7,
-      "off-scale": 177,
+      "card-padding": 14,
+      "column-start": 6,
+      "off-scale": 165,
       "text-gap": 1
     },
     "desktop-1080:play": {
-      "card-padding": 11,
-      "column-start": 7,
-      "off-scale": 109,
+      "card-padding": 8,
+      "column-start": 6,
+      "off-scale": 97,
       "text-gap": 1
     },
     "desktop-1080:profile": {
@@ -171,9 +165,9 @@
       "text-gap": 1
     },
     "desktop-1080:quiz": {
-      "card-padding": 12,
-      "column-start": 9,
-      "off-scale": 110,
+      "card-padding": 11,
+      "column-start": 8,
+      "off-scale": 106,
       "text-gap": 1
     },
     "desktop-1080:settings": {
@@ -183,15 +177,15 @@
       "text-gap": 1
     },
     "desktop-1080:shop": {
-      "card-padding": 14,
-      "column-start": 7,
-      "off-scale": 149,
+      "card-padding": 11,
+      "column-start": 6,
+      "off-scale": 137,
       "text-gap": 1
     },
     "desktop-1080:waiting-lobby": {
-      "card-padding": 12,
-      "column-start": 8,
-      "off-scale": 164,
+      "card-padding": 11,
+      "column-start": 7,
+      "off-scale": 160,
       "text-gap": 1
     },
     "phone-390:admin-dashboard": {
@@ -208,16 +202,16 @@
       "text-gap": 1
     },
     "phone-390:leaderboard": {
-      "card-padding": 76,
+      "card-padding": 30,
       "column-start": 12,
       "near-edge": 1,
-      "off-scale": 474,
+      "off-scale": 270,
       "text-gap": 10
     },
     "phone-390:lobby-browser": {
-      "card-padding": 6,
-      "column-start": 6,
-      "off-scale": 51,
+      "card-padding": 5,
+      "column-start": 5,
+      "off-scale": 47,
       "text-gap": 1
     },
     "phone-390:match-history": {
@@ -227,15 +221,15 @@
       "text-gap": 1
     },
     "phone-390:mode-select": {
-      "card-padding": 17,
-      "column-start": 6,
-      "off-scale": 177,
+      "card-padding": 14,
+      "column-start": 5,
+      "off-scale": 165,
       "text-gap": 1
     },
     "phone-390:play": {
-      "card-padding": 11,
-      "column-start": 6,
-      "off-scale": 109,
+      "card-padding": 8,
+      "column-start": 5,
+      "off-scale": 97,
       "text-gap": 1
     },
     "phone-390:profile": {
@@ -257,9 +251,9 @@
       "text-gap": 1
     },
     "phone-390:shop": {
-      "card-padding": 14,
-      "column-start": 6,
-      "off-scale": 149,
+      "card-padding": 11,
+      "column-start": 5,
+      "off-scale": 137,
       "text-gap": 1
     }
   }
