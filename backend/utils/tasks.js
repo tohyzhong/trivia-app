@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
+import { purgeRetiredQuestions } from "../game/questionBank.js";
 import { getSocketIO } from "../socket.js";
 
 const runSchedulers = () => {
@@ -35,6 +36,15 @@ const runSchedulers = () => {
       }
     } catch (error) {
       console.error("Error deleting inactive lobbies:", error);
+    }
+  });
+
+  cron.schedule("*/30 * * * *", async () => {
+    try {
+      const purged = await purgeRetiredQuestions();
+      if (purged > 0) console.log(`Purged ${purged} retired question(s).`);
+    } catch (error) {
+      console.error("Error purging retired questions:", error);
     }
   });
 

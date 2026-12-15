@@ -8,6 +8,8 @@ import { RootState } from "../../../redux/store";
 import { setLobby } from "../../../redux/lobbySlice";
 import { playClickSound } from "../../../utils/soundManager";
 import { setError } from "../../../redux/errorSlice";
+import { api, ApiError } from "../../../utils/api";
+import { useBusy } from "../../../hooks/useBusy";
 
 interface SubMode {
   name: string;
@@ -22,7 +24,7 @@ interface ModeSelectProps {
   setActive: (active: boolean) => void;
 }
 
-const submodeSelect: React.FC<ModeSelectProps> = (props) => {
+const SubmodeSelect: React.FC<ModeSelectProps> = (props) => {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -69,6 +71,7 @@ const submodeSelect: React.FC<ModeSelectProps> = (props) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const loggedInUser = useSelector((state: RootState) => state.user.username);
+  const { run } = useBusy();
 
   const handleSubmodeClick = async (lobbyMode: string) => {
     playClickSound();
@@ -81,19 +84,20 @@ const submodeSelect: React.FC<ModeSelectProps> = (props) => {
 
     // Create a lobby
     const gameMode = lobbyMode.split("-")[1];
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/${gameMode === "classic" ? "" : gameMode}lobby/create`,
-        {
+    await run(async () => {
+      try {
+        const data = await api<{
+          lobbyId: string;
+          categories: string[];
+          currency: number;
+          powerups: object;
+          status: string;
+        }>(`/api/${gameMode === "classic" ? "" : gameMode}lobby/create`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ gameType: lobbyMode, player: loggedInUser })
-        }
-      );
-      const data = await response.json();
+          body: { gameType: lobbyMode, player: loggedInUser },
+          fallback: "Failed to create lobby."
+        });
 
-      if (response.ok) {
         dispatch(
           setLobby({
             lobbyId: data.lobbyId,
@@ -104,23 +108,18 @@ const submodeSelect: React.FC<ModeSelectProps> = (props) => {
           })
         );
         navigate(`/play/${data.lobbyId}`);
-      } else {
+      } catch (error) {
         dispatch(
           setError({
-            errorMessage: data.message || "Failed to create lobby.",
+            errorMessage:
+              error instanceof ApiError
+                ? error.message
+                : "An error occured while creating the lobby",
             success: false
           })
         );
       }
-    } catch (error) {
-      dispatch(
-        setError({
-          errorMessage: "An error occured while creating the lobby",
-          success: false
-        })
-      );
-      console.error(error);
-    }
+    });
   };
 
   return (
@@ -160,4 +159,4 @@ const submodeSelect: React.FC<ModeSelectProps> = (props) => {
   );
 };
 
-export default submodeSelect;
+export default SubmodeSelect;

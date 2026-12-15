@@ -14,6 +14,7 @@ import { RootState } from "../../../redux/store";
 import LeaderboardPodium from "./LeaderboardPodium";
 import { setError } from "../../../redux/errorSlice";
 import { Link } from "react-router-dom";
+import { api } from "../../../utils/api";
 
 interface Props {
   gameFormat: string;
@@ -34,9 +35,19 @@ interface RowData {
   score: number;
 }
 
+// The columns the server can rank by, and the statistic each one shows. The ratio columns are
+// derived from two of them and are not sortable.
+const SERVER_SORT: Record<string, string> = {
+  correctAnswer: "correct",
+  totalAnswer: "total",
+  wonMatches: "wonMatches",
+  totalMatches: "totalMatches",
+  score: "score"
+};
+
+// The parent mounts the table again for another board, so the ranking starts from the correct answers.
 const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
   const [loading, setLoading] = useState(true);
-  const [rawData, setRawData] = useState<RowData[]>([]);
   const [rowData, setRowData] = useState<RowData[]>([]);
   const [sortField, setSortField] = useState<string>("correctAnswer");
   const loggedInUser = useSelector((state: RootState) => state.user.username);
@@ -44,30 +55,32 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
   const [gridApi, setGridApi] = useState<GridApi<RowData> | null>(null);
   const dispatch = useDispatch();
 
+  // The grid is built again after every load, so it shows the column the rows are ranked by.
   useEffect(() => {
-    if (gridApi) {
-      const sortModel = gridApi.getColumnState();
-      sortModel[3].sort = "desc";
-      gridApi.applyColumnState({
-        state: sortModel,
-        applyOrder: true
-      });
-    }
+    gridApi?.applyColumnState({
+      state: [{ colId: sortField, sort: "desc" }],
+      defaultState: { sort: null }
+    });
   }, [gridApi]);
 
   useEffect(() => {
+    // A reply for an earlier selection must not replace the current one.
+    let stale = false;
     const fetchData = async () => {
       setLoading(true);
+      setRowData([]);
       try {
-        const res = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/leaderboard/stats?gameFormat=${gameFormat}&mode=${mode.toLowerCase().replace("-", "")}&category=${category === "Overall" ? "overall" : category}`,
-          {
-            method: "GET",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include"
-          }
-        );
-        const data = await res.json();
+        const query = new URLSearchParams({
+          gameFormat,
+          mode: mode.toLowerCase().replace("-", ""),
+          category: category === "Overall" ? "overall" : category,
+          sort: SERVER_SORT[sortField]
+        });
+        const data = await api<RowData[]>(`/api/leaderboard/stats?${query}`);
+        if (stale) return;
+        if (!Array.isArray(data)) {
+          throw new Error("Unexpected response from the server");
+        }
         const withRate = data.map((entry: RowData) => {
           const correct = entry.correctAnswer;
           const total = entry.totalAnswer;
@@ -91,38 +104,23 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
           return { ...entry, correctRate, winRate };
         });
 
-        setRawData(withRate);
-        updateRanks(withRate);
+        setRowData(withRate);
       } catch (err) {
+        if (stale) return;
         dispatch(setError({ errorMessage: err.message, success: false }));
-      } finally {
-        setLoading(false);
       }
+      if (!stale) setLoading(false);
     };
     fetchData();
-  }, [gameFormat, mode, category]);
+    return () => {
+      stale = true;
+    };
+  }, [gameFormat, mode, category, sortField]);
 
-  const updateRanks = (data: RowData[], field: string = "correctAnswer") => {
-    const sortedDesc = [...data].sort((a, b) => {
-      return b[field] - a[field];
-    });
-
-    sortedDesc.forEach((entry, idx) => (entry.rank = idx + 1));
-
-    const sortedByRank = [...sortedDesc].sort((a, b) => a.rank - b.rank);
-
-    setRowData(sortedByRank);
-    setSortField(field);
-  };
-
+  // The server ranks the rows (equal values share a rank); a click on a statistic asks it again.
   const onSortChanged = (event: SortChangedEvent<RowData>) => {
-    const api = event.api;
-    const sortModel = api.getColumnState().find((col) => col.sort);
-    if (!sortModel) return updateRanks(rowData);
-
-    const colId = sortModel.colId;
-
-    updateRanks(rawData, colId);
+    const sorted = event.api.getColumnState().find((col) => col.sort);
+    if (sorted && sorted.colId !== sortField) setSortField(sorted.colId);
   };
 
   const columnDefs: ColDef<RowData>[] = [
@@ -230,9 +228,8 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
       headerName: "Correct %",
       field: "correctRate",
       flex: 0.6,
-      sortable: true,
+      sortable: false,
       resizable: false,
-      sortingOrder: ["desc"],
       valueFormatter: (params) =>
         params.value === -1 || params.value === undefined
           ? "N.A."
@@ -261,9 +258,8 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
             headerName: "Win %",
             field: "winRate",
             flex: 0.6,
-            sortable: true,
+            sortable: false,
             resizable: false,
-            sortingOrder: ["desc"] as SortDirection[],
             valueFormatter: (params) =>
               params.value === -1 || params.value === undefined
                 ? "N.A."
@@ -304,9 +300,7 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
     <div className="leaderboard-container">
       {!loading && rowData && (
         <LeaderboardPodium
-          podiumData={rowData
-            .filter((entry) => entry.rank <= 3)
-            .sort((a, b) => a.rank - b.rank)}
+          podiumData={rowData.filter((entry) => entry.rank <= 3)}
           sortField={sortField}
         />
       )}

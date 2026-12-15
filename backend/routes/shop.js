@@ -8,6 +8,7 @@ import {
   schemas,
   validate
 } from "../utils/validate.js";
+import { requireVerified } from "./authMiddleware.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -51,8 +52,8 @@ async function creditCoins(filter, sessionId, coins) {
 
 const router = express.Router();
 
-const checkoutGuards = [validate({ body: schemas.checkout })];
-const powerupGuards = [validate({ body: schemas.powerup })];
+const checkoutGuards = [requireVerified, validate({ body: schemas.checkout })];
+const powerupGuards = [requireVerified, validate({ body: schemas.powerup })];
 
 router.post("/create-checkout-session", checkoutGuards, async (req, res) => {
   const { amount } = req.body;
@@ -156,7 +157,7 @@ router.post("/buy-powerup", powerupGuards, async (req, res) => {
           [`powerups.${powerupField}`]: 1
         }
       },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!updatedProfile)

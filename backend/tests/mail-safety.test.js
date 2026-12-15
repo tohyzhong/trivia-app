@@ -39,7 +39,7 @@ describe("copies to an account's own address", () => {
     expect(mail.sent.map((message) => message.to)).toEqual([ADMIN]);
   });
 
-  it("sends a report confirmation only when the reporter is verified", async () => {
+  it("sends no report mail for an unverified reporter", async () => {
     await createUser({ username: "someone" });
     const unverified = await createUser({
       email: "typed@example.com",
@@ -48,8 +48,8 @@ describe("copies to an account's own address", () => {
 
     const res = await report(unverified.cookie, {});
 
-    expect(res.status).toBe(200);
-    expect(mail.sent.map((message) => message.to)).toEqual([ADMIN]);
+    expect(res.status).toBe(403);
+    expect(mail.sent).toEqual([]);
   });
 
   it("sends the report confirmation to a verified reporter", async () => {

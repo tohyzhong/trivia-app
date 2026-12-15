@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { RootState } from "../../redux/store";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useParams } from "react-router-dom";
@@ -7,6 +7,17 @@ import "../../styles/Profile.css";
 import { setError } from "../../redux/errorSlice";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { motion } from "framer-motion";
+import { api, ApiError } from "../../utils/api";
+
+const LOAD_FAILED = "Could not load this profile";
+
+// A banned profile is answered with 403 and its own wording; everything else is a missing or a failed load.
+const noticeFor = (error: unknown) => {
+  if (!(error instanceof ApiError)) return LOAD_FAILED;
+  if (error.status === 403) return error.message;
+  if (error.status === 401 || error.status === 404) return "Profile not found";
+  return LOAD_FAILED;
+};
 
 interface Friend {
   username: string;
@@ -17,13 +28,14 @@ interface UserProfile {
   username: string;
   currency: number;
   profilePicture: string;
-  role: string;
-  gameBan: boolean;
-  chatBan: boolean;
+  // Only the owner and staff are sent the role and the ban flags.
+  role?: string;
+  gameBan?: boolean;
+  chatBan?: boolean;
   friends: Friend[];
-  message?: string;
-  addedFriend: boolean;
-  receivedFriendRequest: boolean;
+  isFriend: boolean;
+  requestSent: boolean;
+  requestReceived: boolean;
   classicStats: { [key: string]: number };
   knowledgeStats: { [key: string]: number };
 }
@@ -39,162 +51,92 @@ const Profile: React.FC<ProfileProps> = ({ user1 }) => {
   const currUserRole = userFromRedux.role;
   const username = paramUsername || user1 || usernameFromRedux;
   const [user, setUserProfile] = useState<UserProfile | null>(null);
-  const [friends, setFriends] = useState<Friend[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   const dispatch = useDispatch();
+
+  // Only the newest request may update the page: a slower reply for an earlier profile is dropped.
+  const latestRequest = useRef(0);
 
   // Retrieve profile details
   const fetchProfile = async () => {
+    const request = ++latestRequest.current;
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/profile/${username}`,
-        {
-          credentials: "include"
-        }
-      );
-      const data: UserProfile = await response.json();
-
-      setUserProfile(data);
-      setFriends(data.friends || []);
+      const profile = await api<UserProfile>(`/api/profile/${username}`);
+      if (request !== latestRequest.current) return;
+      setUserProfile(profile);
+      setNotice(null);
     } catch (error) {
-      console.error("Error fetching profile data", error);
+      if (request !== latestRequest.current) return;
+      setUserProfile(null);
+      setNotice(noticeFor(error));
     }
   };
 
   useEffect(() => {
-    if (username) {
-      fetchProfile();
-    }
+    if (!username) return;
+    // The previous profile must not stay shown, or acted on, under the new address.
+    setUserProfile(null);
+    setNotice(null);
+    fetchProfile();
+    return () => {
+      latestRequest.current += 1;
+    };
   }, [username]);
 
-  const isFriend =
-    friends?.map((friend) => friend.username).includes(usernameFromRedux) ||
-    false;
-
-  const handleAddFriend = async () => {
+  const changeFriend = async (action: "add" | "remove") => {
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/friends/${usernameFromRedux}/add`,
+      const data = await api<{ message: string }>(
+        `/api/friends/${usernameFromRedux}/${action}`,
         {
           method: "PUT",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          credentials: "include",
-          body: JSON.stringify({
-            friendUsername: user.username
-          })
+          body: { friendUsername: user.username },
+          fallback: "Unknown error."
         }
       );
-
-      const data = await response.json();
-
-      if (response.ok) {
-        dispatch(setError({ errorMessage: data.message, success: true }));
-        fetchProfile();
-      } else {
-        dispatch(
-          setError({
-            errorMessage:
-              "Failed to add friend: " + (data.message || "Unknown error."),
-            success: false
-          })
-        );
-      }
+      dispatch(setError({ errorMessage: data.message, success: true }));
+      fetchProfile();
     } catch (error) {
       dispatch(
         setError({
-          errorMessage: "An error occurred while adding the friend.",
-          success: false
-        })
-      );
-      console.error(error);
-    }
-  };
-
-  const handleDeleteFriend = async () => {
-    try {
-      const response = await fetch(
-        `${
-          import.meta.env.VITE_API_URL
-        }/api/friends/${usernameFromRedux}/remove`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          credentials: "include",
-          body: JSON.stringify({
-            friendUsername: user.username
-          })
-        }
-      );
-
-      const data = await response.json();
-
-      if (response.ok) {
-        dispatch(setError({ errorMessage: data.message, success: true }));
-        fetchProfile();
-      } else {
-        dispatch(
-          setError({
-            errorMessage:
-              "Failed to remove friend: " + (data.message || "Unknown error."),
-            success: false
-          })
-        );
-      }
-    } catch (error) {
-      console.error("Error removing friend:", error);
-      dispatch(
-        setError({
-          errorMessage: "An error occurred while removing the friend.",
+          errorMessage:
+            error instanceof ApiError
+              ? `Failed to ${action} friend: ${error.message}`
+              : `An error occurred while ${action === "add" ? "adding" : "removing"} the friend.`,
           success: false
         })
       );
     }
   };
+  const handleAddFriend = () => changeFriend("add");
+  const handleDeleteFriend = () => changeFriend("remove");
 
   // User reporting handlers
   const [reportSending, setReportSending] = useState<boolean>(false);
   const handleReport = async (usernameToReport: string) => {
     setReportSending(true);
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/profile/report`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            reported: usernameToReport,
-            source: "profile",
-            lobbyId: null,
-            reasons: ["Inappropriate Username"]
-          })
+      await api("/api/profile/report", {
+        method: "POST",
+        body: {
+          reported: usernameToReport,
+          source: "profile",
+          lobbyId: null,
+          reasons: ["Inappropriate Username"]
         }
-      );
-
-      const data = await response.json();
-      if (response.ok) {
-        dispatch(
-          setError({
-            errorMessage: "User reported successfully.",
-            success: true
-          })
-        );
-      } else {
-        dispatch(
-          setError({
-            errorMessage: "Failed to report user: " + data.message,
-            success: false
-          })
-        );
-      }
-    } catch (err) {
-      console.error("Error reporting user:", err);
+      });
       dispatch(
         setError({
-          errorMessage: "Error reporting user:" + String(err),
+          errorMessage: "User reported successfully.",
+          success: true
+        })
+      );
+    } catch (error) {
+      dispatch(
+        setError({
+          errorMessage:
+            error instanceof ApiError
+              ? "Failed to report user: " + error.message
+              : "Error reporting user:" + String(error),
           success: false
         })
       );
@@ -202,16 +144,10 @@ const Profile: React.FC<ProfileProps> = ({ user1 }) => {
     setReportSending(false);
   };
 
-  if (
-    !user ||
-    user.message === "Profile not found" ||
-    user.message === "Not authenticated"
-  ) {
-    return <div className="not-found">Profile not found</div>;
-  }
-
-  if (user.gameBan && currUserRole !== "superadmin") {
-    return <div className="not-found">User is banned</div>;
+  if (!user) {
+    // A profile that is still loading shows nothing; a missing username has nothing to load.
+    if (username && !notice) return null;
+    return <div className="not-found">{notice ?? "Profile not found"}</div>;
   }
 
   return (
@@ -235,13 +171,15 @@ const Profile: React.FC<ProfileProps> = ({ user1 }) => {
           </div>
 
           <div className="role-container">
-            <p className="profile-role">
-              {user.role === "superadmin"
-                ? "👑 Superadmin"
-                : user.role === "admin"
-                  ? "🛡️ Admin"
-                  : "👤 User"}
-            </p>
+            {user.role && (
+              <p className="profile-role">
+                {user.role === "superadmin"
+                  ? "👑 Superadmin"
+                  : user.role === "admin"
+                    ? "🛡️ Admin"
+                    : "👤 User"}
+              </p>
+            )}
 
             {user.username !== usernameFromRedux && (
               <>
@@ -289,7 +227,7 @@ const Profile: React.FC<ProfileProps> = ({ user1 }) => {
           <div className="friend-buttons-container">
             {user.username !== usernameFromRedux && (
               <>
-                {isFriend && (
+                {user.isFriend && (
                   <button
                     className="remove-friend-button"
                     onClick={handleDeleteFriend}
@@ -298,7 +236,7 @@ const Profile: React.FC<ProfileProps> = ({ user1 }) => {
                   </button>
                 )}
 
-                {!isFriend && user.receivedFriendRequest && (
+                {!user.isFriend && user.requestReceived && (
                   <button
                     className="add-friend-button"
                     onClick={handleAddFriend}
@@ -307,27 +245,23 @@ const Profile: React.FC<ProfileProps> = ({ user1 }) => {
                   </button>
                 )}
 
-                {!isFriend &&
-                  !user.receivedFriendRequest &&
-                  !user.addedFriend && (
-                    <button
-                      className="add-friend-button"
-                      onClick={handleAddFriend}
-                    >
-                      Add Friend
-                    </button>
-                  )}
+                {!user.requestReceived && !user.requestSent && (
+                  <button
+                    className="add-friend-button"
+                    onClick={handleAddFriend}
+                  >
+                    Add Friend
+                  </button>
+                )}
 
-                {!isFriend &&
-                  !user.receivedFriendRequest &&
-                  user.addedFriend && (
-                    <button
-                      className="remove-friend-button"
-                      onClick={handleDeleteFriend}
-                    >
-                      Delete Friend Request
-                    </button>
-                  )}
+                {!user.requestReceived && user.requestSent && (
+                  <button
+                    className="remove-friend-button"
+                    onClick={handleDeleteFriend}
+                  >
+                    Delete Friend Request
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -399,7 +333,7 @@ const Profile: React.FC<ProfileProps> = ({ user1 }) => {
                 <Link to={`/profile/${user.username}/friends`}>Friends:</Link>
               </h3>
               <ul>
-                {friends.map((friend, index) => (
+                {user.friends.map((friend, index) => (
                   <li key={friend.username}>
                     <Link to={`/profile/${friend.username}`}>
                       <span>{index + 1}. </span>

@@ -57,6 +57,7 @@ STRIPE_SECRET_KEY = <Stripe Sandbox/Business Secret Key>
 STRIPE_WEBHOOK_SECRET = <Stripe Sandbox/Business Webhook Secret>
 NODE_ENV = "development"
 PORT = 8080
+TRUST_PROXY_HOPS = <Optional: number of reverse proxies in front of the server, default 1; 0 when none. Set it to the real count: too low lets clients spoof their IP past the rate limits, too high makes every player share one limit>
 ```
 
 ---
@@ -131,6 +132,9 @@ them locally with the same commands.
 | Lint                  | `npm run lint` (root runs both packages)                            |
 | Unit tests + coverage | `npm run test:coverage` in `frontend` and `backend`                 |
 | Ratchets              | `node scripts/ratchet-check.mjs main` (needs `origin/main` fetched) |
+
+**End to end.** The core end-to-end journeys run in CI on pull requests into `main` and on
+pushes to `main`, and locally with `npm run e2e:core`.
 
 **Lint.** ESLint runs with `--max-warnings` set to today's count, so a new warning fails the
 build. Known violations of the size, complexity and depth rules are recorded in

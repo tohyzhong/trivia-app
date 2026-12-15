@@ -1,0 +1,96 @@
+import ClassicQuestion from "../models/ClassicQuestion.js";
+import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import Lobby from "../models/Lobby.js";
+
+export const MODELS = {
+  classic: ClassicQuestion,
+  knowledge: KnowledgeQuestion
+};
+
+/**
+ * The one rule for a question a player may be shown: not rejected (`approved: false`) and not
+ * retired. Questions stored before moderation have no `approved` field and count as approved.
+ */
+export const PLAYABLE = { approved: { $ne: false }, retired: { $ne: true } };
+
+/** Whether a stored question is playable; the document form of {@link PLAYABLE}. */
+export const isPlayable = (question) =>
+  question.approved !== false && question.retired !== true;
+
+// Community mode is the separate bank of player contributions that no moderator has approved yet.
+const COMMUNITY = { approved: false, retired: { $ne: true } };
+
+/**
+ * Draws `count` distinct questions at random, uniformly, from the questions a match may use. A
+ * classic draw takes `categories` (Community alone draws the contributions) and a knowledge draw
+ * takes `community`; `difficulty` is the highest allowed.
+ * @param {{type: "classic" | "knowledge", count: number, difficulty: number,
+ *   categories?: string[], community?: boolean}} options
+ */
+export async function draw({
+  type,
+  count,
+  difficulty,
+  categories,
+  community = false
+}) {
+  // shortcut: a moderator can delete a drawn question before the match start is stored; the start
+  // then keeps a deleted id, so close it with a check in the start transition if that shows.
+  const isClassic = type === "classic";
+  // A classic lobby is in Community mode when Community is its category (settings allow it alone).
+  const inCommunityMode = isClassic
+    ? categories.includes("Community")
+    : community;
+  const match = {
+    ...(inCommunityMode ? COMMUNITY : PLAYABLE),
+    difficulty: { $lte: difficulty },
+    ...(isClassic && { category: { $in: categories } })
+  };
+  const picked = await MODELS[type].aggregate([
+    { $match: match },
+    { $sample: { size: count } }
+  ]);
+  return {
+    questionIds: picked.map((q) => q._id),
+    ...(isClassic && { questionCategories: picked.map((q) => q.category) }),
+    question: picked[0] ?? null
+  };
+}
+
+// A running or finished match (any phase but the waiting lobby) still reads its questions.
+const IN_A_MATCH = { "gameState.phase": { $ne: "LOBBY" } };
+
+/**
+ * Takes a question out of the bank: it is retired at once, so no new match draws it, and deleted
+ * when no match uses it (otherwise the purge deletes it when the match is gone). `filter` says
+ * which question may be taken; answers the document as it was, or null when none matched.
+ */
+export async function removeQuestion(type, filter) {
+  const Model = MODELS[type];
+  const before = await Model.findOneAndUpdate(
+    { ...filter, retired: { $ne: true } },
+    { $set: { retired: true } },
+    { returnDocument: "before" }
+  ).lean();
+  if (!before) return null;
+  const inUse = await Lobby.exists({
+    ...IN_A_MATCH,
+    "gameState.questionIds": before._id
+  });
+  if (!inUse) await Model.deleteOne({ _id: before._id, retired: true });
+  return before;
+}
+
+/** Deletes the retired questions that no match uses; answers how many went. */
+export async function purgeRetiredQuestions() {
+  const inUse = await Lobby.distinct("gameState.questionIds", IN_A_MATCH);
+  let purged = 0;
+  for (const Model of Object.values(MODELS)) {
+    const { deletedCount } = await Model.deleteMany({
+      retired: true,
+      _id: { $nin: inUse }
+    });
+    purged += deletedCount;
+  }
+  return purged;
+}

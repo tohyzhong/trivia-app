@@ -1,21 +1,20 @@
+import { api } from "../../../utils/api";
 import type { OwnSelection } from "./QuizDisplay";
 
-/** Sends one answer for a round and hands the stored pick back, so a missed socket message does not hide it. */
+/** Sends one answer for a round and hands the stored pick back, so a missed socket message does not hide it. A refusal throws an ApiError carrying the server's message. */
 export async function submitAnswer(
   lobbyId: string,
   round: number,
   option: number | string,
   onOwnSelection: (selection: OwnSelection) => void
 ): Promise<void> {
-  const res = await fetch(
-    `${import.meta.env.VITE_API_URL}/api/lobby/submit/${lobbyId}`,
+  const body = await api<{ ownSelection?: OwnSelection } | null>(
+    `/api/lobby/submit/${lobbyId}`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ round, option })
+      body: { round, option },
+      fallback: "Could not send your answer."
     }
   );
-  const body = res.ok ? await res.json() : null;
   if (body?.ownSelection) onOwnSelection(body.ownSelection);
 }
