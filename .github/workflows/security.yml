@@ -1,0 +1,85 @@
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job for every scan: each takes seconds, so separate jobs would mostly set up machines.
+  # A scan runs even when an earlier one failed, so one run shows every finding.
+  security:
+    name: Security checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Shipped packages have no high or critical advisory (npm audit)
+        run: |
+          status=0
+          for dir in . frontend backend; do
+            echo "== $dir"
+            (cd "$dir" && npm audit --omit=dev --json) | jq -e '
+              [.vulnerabilities[].via[] | objects
+               | select(.severity == "high" or .severity == "critical")]
+              | length == 0' || status=1
+          done
+          exit $status
+
+      # Development-only packages are not scanned: they never ship, and Dependabot proposes their
+      # updates weekly. npm audit already skips them (--omit=dev).
+      - name: Shipped packages have no known vulnerability (osv-scanner)
+        if: ${{ !cancelled() }}
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          cat > "$RUNNER_TEMP/osv.toml" <<'EOF'
+          [[PackageOverrides]]
+          ecosystem = "npm"
+          group = "dev"
+          ignore = true
+          reason = "development-only packages never ship; Dependabot updates them weekly"
+          EOF
+          "$RUNNER_TEMP/osv-scanner" scan source --config="$RUNNER_TEMP/osv.toml" \
+            -L package-lock.json -L backend/package-lock.json -L frontend/package-lock.json
+
+      # The binary, not gitleaks/gitleaks-action: that action needs a licence key for organisation repositories.
+      - name: The history holds no secret (gitleaks)
+        if: ${{ !cancelled() }}
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose
+
+      - name: Code analysis, start (CodeQL)
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: javascript-typescript
+          config-file: ./.github/codeql/codeql-config.yml
+      - name: Code analysis, results (CodeQL)
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:javascript-typescript

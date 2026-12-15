@@ -6,8 +6,9 @@
 #   --full (default)  every spec        --core  only tests tagged @core
 #   --grep <pattern>  narrow either mode to titles matching the pattern
 #   --project <name>  run one of desktop-1080 and phone-390 (default: both)
-# Needs: MongoDB reachable (E2E_MONGO_URL, default mongodb://127.0.0.1:27018/, local host only,
-#        ending in "/"), E2E_PASSWORD (password of every seeded account).
+# Needs: MongoDB reachable and running as a replica set (E2E_MONGO_URL, default
+#        mongodb://127.0.0.1:27018/, local host only, ending in "/"), E2E_PASSWORD (password of
+#        every seeded account).
 # Optional: E2E_OUT_DIR (logs, mail outbox and Playwright output);
 #           UI_BASELINE_MODE=generate|update (see tests/fixtures.js;
 #           update needs a run without --grep, because it prunes what the run did not exercise);
@@ -58,6 +59,24 @@ MONGO_PORT="${HOSTPORT##*:}"
 [ "$MONGO_PORT" = "$HOSTPORT" ] && MONGO_PORT=27017
 if ! (exec 3<>"/dev/tcp/$MONGO_HOST/$MONGO_PORT") 2>/dev/null; then
   echo "MongoDB is not reachable on host $MONGO_HOST port $MONGO_PORT. Start it, or set E2E_MONGO_URL." >&2
+  exit 1
+fi
+
+# Audited writes run in transactions, which only a replica set allows. The URL is read from the
+# environment so that it never shows in the process list.
+# Only the error's name is printed: its message may quote the URL. Ten seconds covers the election
+# after a restart.
+if ! REASON="$(cd "$ROOT/backend" && PROBE_URL="$MONGO_URL" node -e '
+  const fail = (error) => {
+    if (error) process.stdout.write(error.name);
+    process.exit(1);
+  };
+  require("mongoose")
+    .connect(process.env.PROBE_URL, { serverSelectionTimeoutMS: 10000 })
+    .then((m) => m.connection.db.admin().command({ hello: 1 }))
+    .then((hello) => (hello.setName ? process.exit(0) : fail()), fail);
+')"; then
+  echo "MongoDB on port $MONGO_PORT is not a replica-set member, or could not be reached as one${REASON:+ ($REASON)}: start mongod with --replSet rs0, then run once in mongosh: rs.initiate({_id:\"rs0\",members:[{_id:0,host:\"127.0.0.1:$MONGO_PORT\"}]})" >&2
   exit 1
 fi
 
@@ -114,7 +133,7 @@ file_url() { # preload path as a file URL; Windows paths need the drive form
 
 BACKEND_ENV=(
   "CONNECTION_STRING=$MONGO_URL" NODE_ENV=e2e FRONTEND_URL=http://localhost:5173 PORT=8080
-  JWT_SECRET=e2e-jwt-secret STRIPE_SECRET_KEY=sk_test_dummy STRIPE_WEBHOOK_SECRET=whsec_dummy
+  JWT_SECRET=e2e-only-secret-not-for-real-use-0123456789 STRICT_CONFIG=1 STRIPE_SECRET_KEY=sk_test_dummy STRIPE_WEBHOOK_SECRET=whsec_dummy
   EMAIL_USER=e2e@example.test EMAIL_PASS=dummy RATE_LIMIT_FACTOR=100 "E2E_OUT_DIR=$OUT"
   "NODE_OPTIONS=--import=$(file_url "$ROOT/scripts/e2e/offline-guard.mjs") --import=$(file_url "$ROOT/scripts/e2e/mail-outbox.mjs")"
 )

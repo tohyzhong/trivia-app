@@ -61,6 +61,10 @@ const open = async (...replies) => {
     </Provider>
   );
   await screen.findByText(/Chat Ban testuser/);
+  // Bans and role changes carry a fresh authenticator code.
+  fireEvent.change(screen.getByLabelText("Authenticator code"), {
+    target: { value: "287082" }
+  });
 };
 
 describe("Manage User shows what the server holds", () => {

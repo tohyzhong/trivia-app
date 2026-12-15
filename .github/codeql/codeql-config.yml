@@ -1,0 +1,14 @@
+name: CodeQL config
+
+query-filters:
+  # The project's limiter is backend/utils/limits.js, mounted by path in backend/server.js, which
+  # this rule does not recognise. backend/tests/rate-limit-routes.test.js checks the limited routes;
+  # a new route that needs its own limit is not flagged, so add the limit and its test together.
+  - exclude:
+      id: js/missing-rate-limiting
+
+# Test code and its helpers are not shipped.
+paths-ignore:
+  - backend/tests
+  - frontend/tests
+  - tests

@@ -1,3 +1,4 @@
+import "./bootCheck.js";
 import app, { connectMongo } from "./server.js";
 import http from "http";
 import { initSocket } from "./socket.js";
@@ -6,9 +7,6 @@ import generateQuestions from "./utils/questionbank.js";
 import { migrateLegacyLobbies } from "./game/transition.js";
 import { backfillAnswerNames } from "./game/answerNames.js";
 import { startClock } from "./game/clock.js";
-import dotenv from "dotenv";
-
-dotenv.config();
 
 const server = http.createServer(app);
 initSocket(server);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDuplicateKey } from "../game/transition.js";
+import { isDuplicateKey } from "../utils/http.js";
 
 describe("isDuplicateKey", () => {
   it("is true for the unique-index error code only", () => {

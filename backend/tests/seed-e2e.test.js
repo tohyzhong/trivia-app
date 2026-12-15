@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { buildAnswerNames } from "../game/answerNames.js";
 import { suggestAnswerNames } from "../game/answerSearch.js";
-import { e2eDatabaseUri, loadQuestions } from "../scripts/seed-e2e.js";
+import { E2E_STAFF_MFA_SECRET } from "../scripts/e2eStaffSecret.js";
+import {
+  e2eDatabaseUri,
+  loadQuestions,
+  secondFactorOf
+} from "../scripts/seed-e2e.js";
+import { decryptSecret } from "../utils/mfaCrypto.js";
+
+describe("secondFactorOf", () => {
+  it.each(["admin", "superadmin"])(
+    "gives a %s account the shared test secret, encrypted and in force",
+    (role) => {
+      const { mfa } = secondFactorOf(role);
+
+      expect(mfa.enabled).toBe(true);
+      expect(mfa.secret).not.toContain(E2E_STAFF_MFA_SECRET);
+      expect(decryptSecret(mfa.secret)).toBe(E2E_STAFF_MFA_SECRET);
+    }
+  );
+
+  it("gives a user account none", () => {
+    expect(secondFactorOf("user")).toEqual({});
+  });
+});
 
 // The backend builds its database URI as CONNECTION_STRING + NODE_ENV; the seed drops that database.
 const guard = (connectionString) =>

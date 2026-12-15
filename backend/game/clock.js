@@ -1,12 +1,16 @@
+import ClassicQuestion from "../models/ClassicQuestion.js";
+import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
 import { getSocketIO } from "../socket.js";
 import {
   getKnowledgeQuestionById,
   getQuestionById
 } from "../utils/generatequestions.js";
+import { tallyWrongAnswers } from "./answerTally.js";
 import { publicGameState } from "./publicState.js";
+import { roundStats } from "./roundStats.js";
+import { answersOf, formatOf } from "./rules.js";
 import { isCoop, roundScores } from "./roundScores.js";
-import { formatOf } from "./rules.js";
 import { settleMatch } from "./settlement.js";
 import {
   INTERMISSION_MS,
@@ -88,8 +92,37 @@ export async function closeRound(
   );
   if (!closed) return null;
   emitState(lobbyId, closed);
+  const options = answersOf(
+    Object.keys(lobby.players),
+    gameState.answers ?? {}
+  );
+  recordPlay(lobby, options, now);
+  if (formatOf(lobby.gameType) === "knowledge")
+    tallyWrongAnswers(options, gameState.question, now);
   arm(closed);
   return closed;
+}
+
+// Adds the closed round to its question's play statistics. The caller does not await it, and one
+// guard covers a throw while building the update as well as a failed write: neither holds up or
+// undoes a close that is already stored. Only the close that moved the round gets here.
+async function recordPlay({ gameType, gameState }, options, now) {
+  try {
+    const { question } = gameState;
+    const format = formatOf(gameType);
+    const { answered, correct, picks } = roundStats(options, question, format);
+    const inc = { "stats.answered": answered, "stats.correct": correct };
+    for (const [option, n] of Object.entries(picks)) {
+      inc[`stats.picks.${option}`] = n;
+    }
+    const Model = format === "classic" ? ClassicQuestion : KnowledgeQuestion;
+    await Model.updateOne(
+      { _id: question._id },
+      { $inc: inc, $set: { "stats.lastShownAt": now } }
+    );
+  } catch (error) {
+    console.error("Question statistics failed", error);
+  }
 }
 
 // Tells each credited player's open sockets the new balance.
