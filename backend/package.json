@@ -36,6 +36,7 @@
     "node-cron": "^4.0.7",
     "nodemailer": "^10.6.5",
     "obscenity": "^0.4.4",
+    "otplib": "^13.6.0",
     "socket.io": "^4.8.4",
     "stripe": "^18.5.0",
     "zod": "^4.6.7"

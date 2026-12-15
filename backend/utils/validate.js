@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validatePassword } from "./passwordPolicy.js";
 import { BLOCKED_MESSAGE, hasProfanity, isAllowed } from "./textSafety.js";
 
 const CLASSIC_GAME_TYPES = ["solo-classic", "coop-classic", "versus-classic"];
@@ -85,20 +86,27 @@ const existingUsername = z
     "Invalid username."
   );
 
-export const passwordRules = z
-  .string("Password must be at least 8 characters long.")
-  .min(8, "Password must be at least 8 characters long.")
-  .max(128, "Password must be at most 128 characters long.")
-  .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
-  .regex(/[a-z]/, "Password must contain at least one lowercase letter.")
-  .regex(/[0-9]/, "Password must contain at least one number.");
+// A value that is not text gets the message of the first rule.
+const passwordRules = z
+  .string(validatePassword(""))
+  .superRefine((value, ctx) => {
+    const message = validatePassword(value);
+    if (message) ctx.addIssue({ code: "custom", message });
+  });
 
 // HTML5 address grammar, plus a dot in the domain: "a@b" and "user@localhost" are refused.
+// Addresses are stored trimmed and in lower case, so one inbox is one account.
 const email = (message) =>
   z
-    .email({ pattern: z.regexes.html5Email, error: message })
-    .max(254, message)
-    .refine((value) => value.includes(".", value.indexOf("@")), message);
+    .string(message)
+    .trim()
+    .toLowerCase()
+    .pipe(
+      z
+        .email({ pattern: z.regexes.html5Email, error: message })
+        .max(254, message)
+        .refine((value) => value.includes(".", value.indexOf("@")), message)
+    );
 
 const token = z.string().min(1).max(2048);
 
@@ -281,7 +289,9 @@ export const schemas = {
     password: z.string().min(1).max(128)
   }),
   // One address per request: a list or object would reach the lookup as a MongoDB operator and mail many people.
-  forgotPassword: z.strictObject({ email: z.string().min(1).max(254) }),
+  forgotPassword: z.strictObject({
+    email: z.string().trim().min(1).max(254)
+  }),
   sendVerification: z.strictObject({ username: z.string().min(1).max(32) }),
   resetPassword: z.strictObject({ token, password: passwordRules }),
   linkToken: z.strictObject({ token }),

@@ -39,6 +39,8 @@ describe("socket transport and connection", () => {
 
   it("lets a browser on the frontend origin read the polling answer with its cookie", async () => {
     server = await startSocketServer();
+    // The set-up lets only the breached-password lookup call out; this test calls its own server.
+    vi.unstubAllGlobals();
 
     const res = await fetch(
       `${server.url}/socket.io/?EIO=4&transport=polling`,

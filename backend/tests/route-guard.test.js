@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import app, { apiRouters } from "../server.js";
 import { request } from "./helpers/testApp.js";
 
-// The anonymous endpoints: sign-in, account recovery and verification links, the contact form, the Stripe webhook.
+// The anonymous endpoints: sign-in, the second-factor steps (each checks its own step token),
+// account recovery and verification links, the contact form, the Stripe webhook.
 const PUBLIC = [
   "POST /api/auth/register",
   "POST /api/auth/login",
@@ -12,6 +13,10 @@ const PUBLIC = [
   "POST /api/auth/resetpassword",
   "POST /api/auth/send-verification-email",
   "POST /api/auth/verify",
+  "POST /api/mfa/verify",
+  "POST /api/mfa/enrol/link",
+  "POST /api/mfa/enrol",
+  "POST /api/mfa/enrol/confirm",
   "POST /api/settings/contact",
   "POST /api/settings/verify-action",
   "POST /api/shop/webhook"
@@ -36,7 +41,7 @@ describe("deny by default", () => {
 
   it("lists the anonymous endpoints exactly", () => {
     expect(PUBLIC.filter((route) => !routes.includes(route))).toEqual([]);
-    expect(PUBLIC).toHaveLength(11);
+    expect(PUBLIC).toHaveLength(15);
   });
 
   it("reads a route table large enough to mean something", () => {
@@ -71,6 +76,7 @@ describe("deny by default", () => {
       "helmetMiddleware",
       "noStore",
       "corsMiddleware",
+      "securityEvents",
       "requireAllowedOrigin",
       "rawParser",
       "rateLimit",

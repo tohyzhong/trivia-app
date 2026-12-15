@@ -310,7 +310,7 @@ describe("Change Password Flow", () => {
       ok: false,
       json: () =>
         Promise.resolve({
-          errors: [{ msg: "Password must be at least 8 characters long." }]
+          errors: [{ msg: "Password must be at least 12 characters long." }]
         })
     });
 
@@ -320,7 +320,7 @@ describe("Change Password Flow", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("Password must be at least 8 characters long.")
+        screen.getByText("Password must be at least 12 characters long.")
       ).toBeInTheDocument();
     });
   });

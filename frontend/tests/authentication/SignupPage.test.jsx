@@ -153,7 +153,7 @@ describe("SignupPage", () => {
 
     const mockErrors = [
       { msg: "Username must be between 5 to 16 characters long" },
-      { msg: "Password must be at least 8 characters long." }
+      { msg: "Password must be at least 12 characters long." }
     ];
 
     const mockFetch = vi.fn(() =>

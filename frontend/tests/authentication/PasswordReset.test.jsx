@@ -309,10 +309,10 @@ describe("PasswordReset", () => {
       await waitFor(() => screen.getByPlaceholderText("New Password"));
 
       fireEvent.change(screen.getByPlaceholderText("New Password"), {
-        target: { value: "Password1" }
+        target: { value: "Password1234" }
       });
       fireEvent.change(screen.getByPlaceholderText(/Confirm New Password/i), {
-        target: { value: "Password1" }
+        target: { value: "Password1234" }
       });
 
       fireEvent.click(screen.getByRole("button", { name: /Reset Password/i }));
@@ -341,10 +341,7 @@ describe("PasswordReset", () => {
               json: () =>
                 Promise.resolve({
                   errors: [
-                    { msg: "Password must be at least 8 characters long." },
-                    {
-                      msg: "Password must contain at least one uppercase letter."
-                    }
+                    { msg: "Password must be at least 12 characters long." }
                   ]
                 })
             });
@@ -378,12 +375,7 @@ describe("PasswordReset", () => {
       fireEvent.click(screen.getByRole("button", { name: /Reset Password/i }));
 
       expect(
-        await screen.findByText("Password must be at least 8 characters long.")
-      ).toBeInTheDocument();
-      expect(
-        await screen.getByText(
-          "Password must contain at least one uppercase letter."
-        )
+        await screen.findByText("Password must be at least 12 characters long.")
       ).toBeInTheDocument();
     });
   });
