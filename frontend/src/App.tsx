@@ -1,5 +1,12 @@
 import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
-import React, { useCallback, useEffect, useRef, lazy, Suspense } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  lazy,
+  Suspense
+} from "react";
 import "./styles/App.css";
 
 import useAuth from "./hooks/useAuth";
@@ -12,7 +19,8 @@ import { RootState } from "./redux/store";
 import { useLobbySocketRedirect } from "./hooks/useLobbySocketRedirect";
 import { setError } from "./redux/errorSlice";
 import { logout } from "./redux/userSlice";
-import socket from "./socket";
+import { useSocket } from "./context/SocketContext";
+import { OUTDATED_EVENT, OUTDATED_MESSAGE } from "./utils/clientVersion";
 
 // Wait before connecting again after the server could not check the session.
 const SESSION_CHECK_RETRY = 5000;
@@ -104,6 +112,15 @@ function App() {
   }, [dispatch]);
 
   const signedIn = Boolean(username);
+  const socket = useSocket();
+
+  // The server answers 426 to a build that predates its protocol: the player must reload.
+  const [outdated, setOutdated] = useState(false);
+  useEffect(() => {
+    const show = () => setOutdated(true);
+    window.addEventListener(OUTDATED_EVENT, show);
+    return () => window.removeEventListener(OUTDATED_EVENT, show);
+  }, []);
 
   // Every 2 minutes, check that the session is still alive: a 401 means it ended (password change,
   // ban or expiry), and the player is signed out here as well.
@@ -130,10 +147,11 @@ function App() {
   // The socket refuses a session the server no longer accepts and then stops retrying. A session
   // check that failed on the server says nothing about the session, so it is tried again.
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !socket) return;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const handleConnectError = (err: Error) => {
       if (err.message === "Authentication error") endSession();
+      if (err.message === OUTDATED_MESSAGE) setOutdated(true);
       if (err.message === "Session check failed") {
         clearTimeout(retry);
         retry = setTimeout(() => socket.connect(), SESSION_CHECK_RETRY);
@@ -144,7 +162,7 @@ function App() {
       clearTimeout(retry);
       socket.off("connect_error", handleConnectError);
     };
-  }, [signedIn, endSession]);
+  }, [signedIn, socket, endSession]);
 
   useLobbySocketRedirect();
 
@@ -168,6 +186,14 @@ function App() {
 
   return (
     <>
+      {outdated && (
+        <div role="alert" className="update-banner">
+          <span>{OUTDATED_MESSAGE}.</span>
+          <button type="button" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      )}
       {error && (
         <ErrorPopup key={timestampKey} message={error} success={isSuccess} />
       )}

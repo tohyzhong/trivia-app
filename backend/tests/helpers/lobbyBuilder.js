@@ -1,5 +1,6 @@
 import ClassicQuestion from "../../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../../models/KnowledgeQuestion.js";
+import { tryTick } from "../../game/clock.js";
 import Lobby from "../../models/Lobby.js";
 import { request } from "./testApp.js";
 import { createUser, loginAs } from "./users.js";
@@ -125,13 +126,33 @@ export async function createLobby({
     players,
     host,
     document: () => Lobby.collection.findOne({ lobbyId }),
+    // Moves the open round's whole clock (open time, deadline, close) as if it opened at `date`.
+    async openedAt(date) {
+      const { gameSettings } = await Lobby.collection.findOne({ lobbyId });
+      const deadlineAt = new Date(
+        date.getTime() + gameSettings.timePerQuestion * 1000
+      );
+      return Lobby.collection.updateOne(
+        { lobbyId },
+        {
+          $set: {
+            "gameState.lastUpdate": date,
+            "gameState.deadlineAt": deadlineAt,
+            "gameState.closeAt": new Date(deadlineAt.getTime() + 500)
+          }
+        }
+      );
+    },
+    openedSecondsAgo(seconds) {
+      return this.openedAt(new Date(Date.now() - seconds * 1000));
+    },
     async correctOption() {
       return (await Lobby.collection.findOne({ lobbyId })).gameState.question
         .correctOption;
     },
     async start() {
       return expectOk(
-        await request.get(`/api/lobby/startlobby/${lobbyId}`).set(as(host)),
+        await request.post(`/api/lobby/startlobby/${lobbyId}`).set(as(host)),
         "startlobby"
       );
     },
@@ -140,12 +161,33 @@ export async function createLobby({
         .post(`/api/lobby/submit/${lobbyId}`)
         .set(as(player))
         .send({ user: player.username, option }),
-    reveal: (player) =>
-      request.get(`/api/lobby/revealanswer/${lobbyId}`).set(as(player)),
-    advance: (player, body = {}) =>
-      request
-        .post(`/api/lobby/advancelobby/${lobbyId}`)
+    // Locks the answer in (or unlocks it) for the round that is open unless `round` names one.
+    async lock(player, { locked = true, round } = {}) {
+      const open =
+        round ?? (await Lobby.collection.findOne({ lobbyId })).gameState.round;
+      return request
+        .post(`/api/lobby/lock/${lobbyId}`)
         .set(as(player))
-        .send(body)
+        .send({ round: open, locked });
+    },
+    leave: (player) =>
+      request.post(`/api/lobby/leave/${lobbyId}`).set(as(player)).send({}),
+    // Locks in every player's answer, so the round closes if all of them have answered.
+    async lockAll() {
+      for (const player of players) await this.lock(player);
+    },
+    // Marks the player ready for the next round (the Ready button).
+    advance: (player) =>
+      request
+        .post(`/api/lobby/intermission-ready/${lobbyId}`)
+        .set(as(player))
+        .send({}),
+    // Answers correctly and locks in: the round closes once every player present has done so.
+    async answerAndLock(player) {
+      const answered = await this.submit(player, await this.correctOption());
+      return { answered, locked: await this.lock(player) };
+    },
+    // Runs what the server's clock does when the lobby is due, closing a round whose time is up.
+    closeDue: () => tryTick(lobbyId)
   };
 }

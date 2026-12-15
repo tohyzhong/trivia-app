@@ -1,11 +1,13 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
+import { lockIn } from "./utils/round";
 import dotenv from "dotenv";
 dotenv.config();
 
 test.describe("Coop Classic", { tag: "@core" }, () => {
   test("renders score display, answer history, and double points powerup", async ({
-    browser
+    browser,
+    expectRefusal
   }) => {
     const contextHost = await browser.newContext({
       viewport: { width: 1920, height: 1080 },
@@ -36,8 +38,7 @@ test.describe("Coop Classic", { tag: "@core" }, () => {
     await hostPage.click("text=Play Multiplayer!");
     await hostPage.click("text=Co-op - Classic");
     await hostPage.fill('input[name="numQuestions"]', "3");
-    // Long enough for a slow runner to render the question and click inside the round.
-    await hostPage.fill('input[name="timePerQuestion"]', "15");
+    await hostPage.fill('input[name="timePerQuestion"]', "5");
     await hostPage.uncheck('input[name="categories"][value="General"]');
     await hostPage.check('input[name="categories"][value="Testing"]');
     await hostPage.click("button.save-settings-button");
@@ -70,13 +71,11 @@ test.describe("Coop Classic", { tag: "@core" }, () => {
     // Round 1
     // 2 Correct 1 Missing
     await hostPage.getByText("Correct Answer").click();
+    await lockIn(hostPage);
     await guestPage.getByText("Correct Answer").click();
-    // The third player never answers: the round ends when its time is up.
-    for (const page of [hostPage, guestPage, guest2Page]) {
-      await expect(page.locator("button.advance-lobby-button")).toBeVisible({
-        timeout: 30_000
-      });
-    }
+    await lockIn(guestPage);
+    // the third player never locks in: the server closes the round when the time is up
+    await guest2Page.waitForTimeout(6000);
 
     // Check Correct Score and Answer History
     let summaryHost = await hostPage.locator(".score-display").innerText();
@@ -133,13 +132,20 @@ test.describe("Coop Classic", { tag: "@core" }, () => {
     // Round 2
     // Guest uses double points
     await hostPage.locator(".powerup-double").click();
-    await guestPage.locator(".powerup-double").click();
+    await expectRefusal(
+      guestPage,
+      { method: "POST", path: /^\/api\/lobby\/use-powerup\//, status: 409 },
+      () => guestPage.locator(".powerup-double").click()
+    );
     await expect(
       guestPage.locator("text=One of your teammates already used this powerup.")
     ).toBeVisible();
     await guestPage.getByText("Correct Answer").click();
+    await lockIn(guestPage);
     await guest2Page.getByText("Correct Answer").click();
+    await lockIn(guest2Page);
     await hostPage.getByText("Correct Answer").click();
+    await lockIn(hostPage);
 
     // Check Correct Score Summary
     await expect(hostPage.locator(".dot-grey")).toHaveCount(1);
@@ -197,10 +203,13 @@ test.describe("Coop Classic", { tag: "@core" }, () => {
     );
 
     // Round 3
-    // 3-Way Draw
+    // 3-Way Draw that includes the right answer: the team is right
     await guestPage.getByText("Correct Answer").click();
+    await lockIn(guestPage);
     await guest2Page.getByText("Wrong Answer 1").click();
+    await lockIn(guest2Page);
     await hostPage.getByText("Wrong Answer 2").click();
+    await lockIn(hostPage);
 
     // Check Correct Score Summary
     await expect(hostPage.locator(".dot-grey")).toHaveCount(1);
@@ -210,10 +219,10 @@ test.describe("Coop Classic", { tag: "@core" }, () => {
     // Check Answer History Bar
     await expect(
       hostPage.locator(".answer-history-bar .answer-history-item.red")
-    ).toHaveCount(1);
+    ).toHaveCount(0);
     await expect(
       hostPage.locator(".answer-history-bar .answer-history-item.green")
-    ).toHaveCount(2);
+    ).toHaveCount(3);
     await expect(
       hostPage.locator(".answer-history-bar .answer-history-item.grey")
     ).toHaveCount(0);
@@ -232,13 +241,13 @@ test.describe("Coop Classic", { tag: "@core" }, () => {
 
     scoreMatchHost = summaryHost.match(/\+(\d+) \(Correct Score\)/);
     scoreValueHost = parseInt(scoreMatchHost[1], 10);
-    expect(scoreValueHost).toBe(0);
+    expect(scoreValueHost).toBeGreaterThanOrEqual(40);
     scoreMatchGuest = summaryGuest.match(/\+(\d+) \(Correct Score\)/);
     scoreValueGuest = parseInt(scoreMatchGuest[1], 10);
-    expect(scoreValueGuest).toBe(0);
+    expect(scoreValueGuest).toBeGreaterThanOrEqual(40);
     scoreMatchGuest2 = summaryGuest2.match(/\+(\d+) \(Correct Score\)/);
     scoreValueGuest2 = parseInt(scoreMatchGuest2[1], 10);
-    expect(scoreValueGuest2).toBe(0);
+    expect(scoreValueGuest2).toBeGreaterThanOrEqual(40);
 
     await contextHost.close();
     await contextGuest.close();

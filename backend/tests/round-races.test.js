@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Lobby from "../models/Lobby.js";
+import { tick } from "../game/clock.js";
 import { interleave } from "./helpers/interleave.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
@@ -15,14 +16,10 @@ const answer = async (lobby, player, body) =>
 
 const startLobby = (lobby) =>
   request
-    .get(`/api/lobby/startlobby/${lobby.lobbyId}`)
+    .post(`/api/lobby/startlobby/${lobby.lobbyId}`)
     .set("Cookie", lobby.host.cookie);
 
-const startedSecondsAgo = (lobby, seconds) =>
-  Lobby.collection.updateOne(
-    { lobbyId: lobby.lobbyId },
-    { $set: { "gameState.lastUpdate": new Date(Date.now() - seconds * 1000) } }
-  );
+const startedSecondsAgo = (lobby, seconds) => lobby.openedSecondsAgo(seconds);
 
 // Waits until the database holds `option` as the player's answer.
 async function storedAnswer(lobby, player, option) {
@@ -38,22 +35,24 @@ const writesReveal = (_filter, update) =>
 
 describe("an answer that lands while the round is being revealed", () => {
   it.each(["versus-classic", "coop-classic"])(
-    "is kept by a timeout reveal of a %s round",
+    "is kept by the timer close of a %s round",
     async (type) => {
       const lobby = await createLobby({ type, members: 2 });
       await lobby.start();
       const [a, b] = lobby.players;
       const correct = await lobby.correctOption();
-      await startedSecondsAgo(lobby, 60);
+      // The round opened 30 s ago: its close is 30 s away and an answer counts; the close is
+      // run for that moment.
+      await startedSecondsAgo(lobby, 30);
+      const { closeAt } = (await lobby.document()).gameState;
       interleave("findOne", {
         matches: () => true,
         after: true,
         during: () => answer(lobby, b, { round: 1, option: correct })
       });
 
-      const res = await lobby.reveal(a);
+      await tick(lobby.lobbyId, closeAt);
 
-      expect(res.status).toBe(200);
       const { gameState } = await lobby.document();
       expect(gameState.answerRevealed).toBe(true);
       expect(gameState.answers[b.username].option).toBe(correct);
@@ -66,37 +65,29 @@ describe("an answer that lands while the round is being revealed", () => {
     }
   );
 
-  it("is the one scored when it replaces another player's answer just before the scoring write", async () => {
+  it("is the one scored when it replaces another answer just before the scoring write", async () => {
     const lobby = await createLobby({ type: "versus-classic", members: 2 });
     await lobby.start();
-    const [a, b] = lobby.players;
+    const [a] = lobby.players;
     const correct = await lobby.correctOption();
     await answer(lobby, a, { round: 1, option: correct === 1 ? 2 : 1 });
+    await startedSecondsAgo(lobby, 30);
+    const { closeAt } = (await lobby.document()).gameState;
     const real = Lobby.collection.findOneAndUpdate.bind(Lobby.collection);
-    let bScoring = true;
-    let bWritten;
-    const bDone = new Promise((resolve) => (bWritten = resolve));
+    let first = true;
     let changedByA;
     vi.spyOn(Lobby.collection, "findOneAndUpdate").mockImplementation(
       async (...args) => {
-        if (!writesReveal(...args)) return real(...args);
-        if (!bScoring) {
-          await bDone; // A's own scoring write comes after B's
-          return real(...args);
-        }
-        bScoring = false;
+        if (!writesReveal(...args) || !first) return real(...args);
+        first = false;
         changedByA = answer(lobby, a, { round: 1, option: correct });
         await storedAnswer(lobby, a, correct);
-        try {
-          return await real(...args);
-        } finally {
-          bWritten();
-        }
+        return real(...args);
       }
     );
 
-    const res = await answer(lobby, b, { round: 1, option: correct });
-    await changedByA;
+    await tick(lobby.lobbyId, closeAt);
+    const res = await changedByA;
 
     expect(res.status).toBe(200);
     const { gameState } = await lobby.document();
@@ -184,11 +175,13 @@ describe.each([
         await answer(lobby, player, { round: 1, option: correct })
       );
     }
+    const [, closing] = await Promise.all([
+      lobby.lock(lobby.players[0]),
+      lobby.lock(lobby.players[1])
+    ]);
 
     expect(responses.map((res) => res.status)).toEqual([200, 200]);
-    expect(responses[1].body.message).toBe(
-      "All players submitted. Answer revealed."
-    );
+    expect(closing.status).toBe(200);
     expect((await lobby.document()).gameState.answerRevealed).toBe(true);
   });
 
@@ -203,11 +196,10 @@ describe.each([
     const [one, two, silent] = lobby.players;
     await answer(lobby, one, { round: 1, option: correct });
     await answer(lobby, two, { round: 1, option: correct });
-    await startedSecondsAgo(lobby, 60);
+    await startedSecondsAgo(lobby, 61);
 
-    const res = await lobby.reveal(silent);
+    await lobby.closeDue();
 
-    expect(res.status).toBe(200);
     const { gameState } = await lobby.document();
     expect(gameState.answerRevealed).toBe(true);
     expect(gameState.playerStates[silent.username].answerHistory[1]).toBe(
@@ -216,37 +208,5 @@ describe.each([
     expect(gameState.playerStates[one.username].answerHistory[1]).toBe(
       "correct"
     );
-  });
-});
-
-describe("a round stored without an answer count", () => {
-  async function legacyRound() {
-    const lobby = await createLobby({ type: "versus-classic", members: 2 });
-    await lobby.start();
-    await Lobby.collection.updateOne(
-      { lobbyId: lobby.lobbyId },
-      { $unset: { "gameState.answerSeq": "" } }
-    );
-    return lobby;
-  }
-
-  it("is revealed by the last answer", async () => {
-    const lobby = await legacyRound();
-    const correct = await lobby.correctOption();
-
-    for (const player of lobby.players) {
-      await answer(lobby, player, { round: 1, option: correct });
-    }
-
-    expect((await lobby.document()).gameState.answerRevealed).toBe(true);
-  });
-
-  it("is revealed when the time is up with no answer at all", async () => {
-    const lobby = await legacyRound();
-    await startedSecondsAgo(lobby, 60);
-
-    const res = await lobby.reveal(lobby.players[0]);
-
-    expect(res.status).toBe(200);
   });
 });

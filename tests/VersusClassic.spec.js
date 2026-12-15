@@ -1,11 +1,13 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
+import { lockIn } from "./utils/round";
 import dotenv from "dotenv";
 dotenv.config();
 
 test.describe("Versus Classic Game Flow", { tag: "@core" }, () => {
   test("Full game flow with powerups, scores, score summary, answer history, and advancing lobby", async ({
-    browser
+    browser,
+    expectRefusal
   }) => {
     const hostContext = await browser.newContext({
       viewport: { width: 1920, height: 1080 },
@@ -45,7 +47,11 @@ test.describe("Versus Classic Game Flow", { tag: "@core" }, () => {
     await hostPage.click("button.approve-join");
 
     // Not enough ready players
-    await hostPage.click("button.start-button");
+    await expectRefusal(
+      hostPage,
+      { method: "POST", path: /^\/api\/lobby\/startlobby\//, status: 403 },
+      () => hostPage.click("button.start-button")
+    );
     await expect(
       hostPage.locator("text=At least 50% must be ready to start.")
     ).toBeVisible();
@@ -64,12 +70,9 @@ test.describe("Versus Classic Game Flow", { tag: "@core" }, () => {
       expect(parseInt(value, 10)).toBeGreaterThanOrEqual(5);
     }
 
-    // Only guest tries to start
+    // Only the host is offered the Start button
     await guestPage.click("button.ready-button");
-    await guestPage.click("button.start-button");
-    await expect(
-      guestPage.locator("text=Only host can start the game.")
-    ).toBeVisible();
+    await expect(guestPage.locator("button.start-button")).toHaveCount(0);
 
     // Host ready and start
     await hostPage.click("button.ready-button");
@@ -98,31 +101,44 @@ test.describe("Versus Classic Game Flow", { tag: "@core" }, () => {
         await guestPage.click(".powerup-double");
         // Answer correctly
         await hostPage.click("text=Correct Answer");
+        await lockIn(hostPage);
         await guestPage.click("text=Correct Answer");
+        await lockIn(guestPage);
       }
 
       if (round === 3) {
-        // Use hint, freeze
+        // Use hint, freeze (Add Time): in versus it moves only the buyer's own cutoff
         await guestPage.click(".powerup-freeze");
         await guestPage.waitForTimeout(2000);
-        const timerText = await hostPage.locator(".numeric-timer").innerText();
-        expect(
-          parseFloat(timerText.replace(/"/g, "").replace("s", ""))
-        ).toBeGreaterThanOrEqual(
-          parseFloat(timeBefore.replace(/"/g, "").replace("s", "")) + 2
+        const seconds = (text) =>
+          parseFloat(text.replace(/"/g, "").replace("s", ""));
+        const guestTimer = await guestPage
+          .locator(".numeric-timer")
+          .innerText();
+        expect(seconds(guestTimer)).toBeGreaterThanOrEqual(
+          seconds(timeBefore) + 2
         );
+        const hostTimer = await hostPage.locator(".numeric-timer").innerText();
+        expect(seconds(hostTimer)).toBeLessThan(seconds(timeBefore));
 
         await hostPage.click(".powerup-hint");
         await expect(hostPage.locator(".hint-wrong")).toHaveCount(2);
         await expect(guestPage.locator(".hint-wrong")).toHaveCount(0);
 
-        await guestPage.click(".powerup-freeze");
+        // a second Add Time in the same round is refused
+        await expectRefusal(
+          guestPage,
+          { method: "POST", path: /^\/api\/lobby\/use-powerup\//, status: 409 },
+          () => guestPage.click(".powerup-freeze")
+        );
         await expect(
           guestPage.locator("text=Powerup already used this round.")
-        ).toHaveCount(0);
+        ).toBeVisible();
 
         await hostPage.click("text=Correct Answer");
+        await lockIn(hostPage);
         await guestPage.click("text=Wrong Answer 1");
+        await lockIn(guestPage);
       }
 
       // Verify correct answer display

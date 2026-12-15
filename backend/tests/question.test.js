@@ -244,7 +244,7 @@ describe("PUT /approve-classic/:questionId", () => {
       .send({ category: "Math", difficulty: 6 });
 
     expect(res.status).toBe(400);
-    expect(res.text).toBe(
+    expect(res.body.message).toBe(
       "Please enter a valid difficulty between 1 and 5 (inclusive)"
     );
 
@@ -254,7 +254,7 @@ describe("PUT /approve-classic/:questionId", () => {
       .send({ category: "Math", difficulty: 0 });
 
     expect(res2.status).toBe(400);
-    expect(res2.text).toBe(
+    expect(res2.body.message).toBe(
       "Please enter a valid difficulty between 1 and 5 (inclusive)"
     );
   });
@@ -267,7 +267,7 @@ describe("PUT /approve-classic/:questionId", () => {
       .send({ category: "Math", difficulty: 3 });
 
     expect(res.status).toBe(404);
-    expect(res.text).toBe("Question not found");
+    expect(res.body.message).toBe("Question not found.");
   });
 
   it("should approve the question and update fields correctly (admin) and email", async () => {
@@ -371,7 +371,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
       .send({ difficulty: 6 });
 
     expect(res.status).toBe(400);
-    expect(res.text).toBe(
+    expect(res.body.message).toBe(
       "Please enter a valid difficulty between 1 and 5 (inclusive)"
     );
 
@@ -381,7 +381,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
       .send({ difficulty: 0 });
 
     expect(res2.status).toBe(400);
-    expect(res2.text).toBe(
+    expect(res2.body.message).toBe(
       "Please enter a valid difficulty between 1 and 5 (inclusive)"
     );
   });
@@ -394,7 +394,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
       .send({ difficulty: 2 });
 
     expect(res.status).toBe(404);
-    expect(res.text).toBe("Question not found");
+    expect(res.body.message).toBe("Question not found.");
   });
 
   it("should approve the knowledge question correctly (admin) and email", async () => {

@@ -5,6 +5,15 @@ import "../../styles/navbar.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
+import { api } from "../../utils/api";
+
+interface ProfileHit {
+  username: string;
+}
+
+const SEARCH_PAUSE_MS = 200;
+// A username has at most 32 characters.
+const MAX_SEARCH_LENGTH = 32;
 
 export const NavigationBar = () => {
   const isLoggedIn = useSelector(
@@ -13,7 +22,7 @@ export const NavigationBar = () => {
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [matchingProfiles, setMatchingProfiles] = useState([]);
+  const [matchingProfiles, setMatchingProfiles] = useState<ProfileHit[]>([]);
 
   const [navBar, updateNavBar] = useState([
     { name: "Home", path: "/" },
@@ -55,44 +64,46 @@ export const NavigationBar = () => {
   // Search Bar
   const handleSearch = (e) => {
     e.preventDefault();
-    const topProfile = matchingProfiles[0]?.username ?? searchQuery.trim();
+    // Enter opens the name that was typed, not an entry of a list that may be out of date.
+    const typedName = searchQuery.trim();
     setSearchQuery("");
     setMatchingProfiles([]);
 
-    if (topProfile) {
-      navigate(`/profile/${topProfile}`);
+    if (typedName) {
+      navigate(`/profile/${encodeURIComponent(typedName)}`);
       window.location.reload();
     }
   };
 
-  const filterProfiles = async (query) => {
-    if (!query) {
-      setMatchingProfiles([]);
-      return;
-    }
+  // Suggestions follow the text after a pause; a newer search cancels the one still running.
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (!query) return;
 
-    try {
-      const response = await fetch(
-        `${
-          import.meta.env.VITE_API_URL
-        }/api/profile/search-profiles?query=${encodeURIComponent(query)}`,
-        {
-          credentials: "include"
-        }
-      );
-      if (!response.ok) throw new Error("Failed to fetch profiles");
-      const data = await response.json();
-      setMatchingProfiles(data);
-    } catch (err) {
-      console.error(err);
-      setMatchingProfiles([]);
-    }
-  };
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const found = await api<ProfileHit[]>(
+          `/api/profile/search-profiles?${new URLSearchParams({ query })}`,
+          { signal: controller.signal }
+        );
+        if (!controller.signal.aborted) setMatchingProfiles(found);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.error(err);
+        setMatchingProfiles([]);
+      }
+    }, SEARCH_PAUSE_MS);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
 
   const handleInputChange = (e) => {
-    const query = e.target.value;
-    setSearchQuery(query);
-    filterProfiles(query);
+    setSearchQuery(e.target.value);
+    if (!e.target.value.trim()) setMatchingProfiles([]);
   };
 
   const onAuthPage =
@@ -117,6 +128,7 @@ export const NavigationBar = () => {
                 type="text"
                 value={searchQuery}
                 onChange={handleInputChange}
+                maxLength={MAX_SEARCH_LENGTH}
                 placeholder="Search for a profile"
               />
               <button type="submit">Search</button>
