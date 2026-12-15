@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import Profile from "../../models/Profile.js";
 import User from "../../models/User.js";
+import { clearCategoryCache } from "../../utils/categories.js";
 import { sessionCookieName, signSession } from "../../utils/session.js";
 
 export const DEFAULT_PASSWORD = "Password1";
@@ -150,6 +151,7 @@ export async function loginAs(
 
 /** Empties every collection (indexes stay) and stores the fixture users again. */
 export async function resetDb() {
+  clearCategoryCache();
   await Promise.all(
     Object.values(mongoose.connection.collections).map((c) => c.deleteMany({}))
   );

@@ -81,3 +81,25 @@ nav a:hover {
     flex-direction: column;
   }
 }
+
+/* Shown when the server asks an outdated build to reload; above the error popup (9999). */
+.update-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 16px;
+  background: #1a1a1a;
+  color: #fff;
+  font-size: 16px;
+}
+
+.update-banner button {
+  padding: 4px 16px;
+  cursor: pointer;
+}

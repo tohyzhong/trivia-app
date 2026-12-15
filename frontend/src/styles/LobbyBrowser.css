@@ -318,3 +318,23 @@
   flex-direction: row;
   gap: 10px;
 }
+
+.lobby-refresh-button {
+  padding: 8px 16px;
+  margin-bottom: 16px;
+  font-size: 16px;
+  cursor: pointer;
+  background-color: #007bff;
+  color: white;
+  border: none;
+  border-radius: 5px;
+}
+
+.lobby-refresh-button:hover:not(:disabled) {
+  background-color: #0056b3;
+}
+
+.lobby-refresh-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

@@ -14,6 +14,7 @@ describe("useCooldown", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("has nothing remaining when the action was never triggered", () => {
@@ -45,5 +46,34 @@ describe("useCooldown", () => {
 
     act(() => vi.advanceTimersByTime(2000));
     expect(result.current.remaining).toBe(0);
+  });
+
+  it("has no cooldown when the stored value is not a time", () => {
+    localStorage.setItem(KEY, "soon");
+
+    const { result } = renderHook(() => useCooldown(KEY, 60000));
+
+    expect(result.current.remaining).toBe(0);
+  });
+
+  it("has no cooldown when the browser blocks storage", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+
+    const { result } = renderHook(() => useCooldown(KEY, 60000));
+
+    expect(result.current.remaining).toBe(0);
+  });
+
+  it("still starts the cooldown when the time cannot be stored", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const { result } = renderHook(() => useCooldown(KEY, 60000));
+
+    act(() => result.current.triggerCooldown());
+
+    expect(result.current.remaining).toBe(60000);
   });
 });

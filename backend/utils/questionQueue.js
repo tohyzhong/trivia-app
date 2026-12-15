@@ -1,0 +1,124 @@
+import { createHash } from "node:crypto";
+import { PLAYABLE } from "../game/questionBank.js";
+import { escapeRegex } from "./validate.js";
+
+const QUEUE_PAGE_SIZE = 50;
+// Questions a player may have waiting for review at once.
+const MAX_PENDING_PER_PLAYER = 20;
+
+/**
+ * One page of the unapproved questions, oldest first, each marked with `type`, with the page
+ * number and the counts.
+ */
+export async function queuePageOf(Model, query, type) {
+  const page = Number(query.page ?? 1);
+  // A retired question is deleted as far as moderators are concerned.
+  const filter = { approved: false, retired: { $ne: true } };
+  const [questions, total] = await Promise.all([
+    Model.find(filter)
+      .sort({ _id: 1 })
+      .skip((page - 1) * QUEUE_PAGE_SIZE)
+      .limit(QUEUE_PAGE_SIZE)
+      .lean(),
+    Model.countDocuments(filter)
+  ]);
+  return {
+    questions: questions.map((q) => ({ ...q, type })),
+    page,
+    pages: Math.ceil(total / QUEUE_PAGE_SIZE),
+    total
+  };
+}
+
+/**
+ * One page of the playable questions whose `fields` contain `searchQuery` as plain text, oldest
+ * first.
+ */
+export function searchPageOf(Model, fields, { searchQuery, page = "1" }) {
+  const regex = new RegExp(escapeRegex(searchQuery), "i");
+  return Model.find({
+    ...PLAYABLE,
+    $or: fields.map((field) => ({ [field]: { $regex: regex } }))
+  })
+    .sort({ _id: 1 })
+    .skip((Number(page) - 1) * QUEUE_PAGE_SIZE)
+    .limit(QUEUE_PAGE_SIZE)
+    .lean();
+}
+
+// Case folded, compatibility characters (such as a non-breaking space) mapped to their plain form,
+// and every run of spacing reduced to one space.
+const normalised = (text) =>
+  String(text).normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
+// What a regular expression engine without Unicode classes reads as a gap between words.
+const GAP = String.raw`[\s\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+`;
+
+// Matches the stored text of a question with the same words: a stored classic text carries a
+// "[Contributed by name]" tag, and may be spaced or cased differently.
+const sameWords = (text) => {
+  const words = String(text)
+    .normalize("NFKC")
+    .trim()
+    .split(/\s+/)
+    .map(escapeRegex)
+    .join(GAP);
+  return {
+    $regex: String.raw`^(\[Contributed by [^\]]*\]${GAP})?${words}$`,
+    $options: "i"
+  };
+};
+
+const submissionKeyOf = (createdBy, text) =>
+  createHash("sha256")
+    .update(`${createdBy}\n${normalised(text)}`)
+    .digest("hex");
+
+const refuse = (res, status, message) => {
+  res.status(status).json({ message });
+  return false;
+};
+
+/**
+ * Stores a player's new question, or answers 429 (too many waiting) or 409 (the same text was
+ * already submitted by them, or is approved) and returns false. `text` is the question as typed.
+ * Parallel submissions are settled by the database: a unique key per player and text, and a unique
+ * waiting slot per player (see the question models), so neither cap nor repeat check can be raced.
+ * A waiting question from before the slots existed counts towards the cap only when it is checked,
+ * not afterwards.
+ */
+export async function saveSubmission(res, doc, text) {
+  const Model = doc.constructor;
+  const { createdBy } = doc;
+  const waiting = { createdBy, approved: false };
+  const tooMany = () =>
+    refuse(res, 429, "You have too many questions waiting for review.");
+  const repeated = () =>
+    refuse(res, 409, "This question was already submitted.");
+
+  if ((await Model.countDocuments(waiting)) >= MAX_PENDING_PER_PLAYER)
+    return tooMany();
+  if (
+    await Model.exists({
+      question: sameWords(text),
+      $or: [{ approved: { $ne: false } }, { createdBy }]
+    })
+  )
+    return repeated();
+
+  doc.submissionKey = submissionKeyOf(createdBy, text);
+  const taken = new Set(await Model.distinct("submissionSlot", waiting));
+  for (let slot = 0; slot < MAX_PENDING_PER_PLAYER; slot++) {
+    if (taken.has(slot)) continue;
+    doc.submissionSlot = slot;
+    try {
+      await doc.save();
+      return true;
+    } catch (err) {
+      if (err.code !== 11000) throw err;
+      if (err.keyPattern?.submissionKey) return repeated();
+      // Another submission took this slot first: try the next one.
+    }
+  }
+  return tooMany();
+}

@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import "../../styles/matchhistory.css";
 import { motion } from "framer-motion";
+import { useDispatch } from "react-redux";
+import { api } from "../../utils/api";
+import { setError } from "../../redux/errorSlice";
 
 interface MatchDetails {
   type: string;
@@ -18,7 +21,54 @@ interface MatchDetails {
   teamAnswerHistory: { [key: number]: string[] };
 }
 
+// Entries saved by older versions of the game lack some of these fields, or hold null.
+const DEFAULTS = {
+  type: "",
+  state: "",
+  totalPlayed: 0,
+  correctNumber: 0,
+  categoryStats: {},
+  answerHistory: {},
+  playerScoreSummary: {},
+  color: "",
+  teamScore: 0,
+  teamAnswerHistory: {}
+};
+
+const withDefaults = (raw: Partial<MatchDetails> | null): MatchDetails => {
+  const entry = raw ?? {};
+  const filled = Object.fromEntries(
+    Object.entries(DEFAULTS).map(([key, fallback]) => [
+      key,
+      entry[key] ?? fallback
+    ])
+  );
+  return { ...entry, ...filled } as MatchDetails;
+};
+
+const formatDate = (value: Date | null | undefined) => {
+  // new Date(null) is the 1970 epoch, not an invalid date.
+  const date = new Date(value ?? NaN);
+  if (Number.isNaN(date.getTime())) return "Unknown date";
+
+  const parts = date
+    .toLocaleString("en-GB", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true
+    })
+    .replace(/,/g, "")
+    .split(" ");
+
+  return `${parts[0]}, ${parts[1]} ${parts[2]} ${parts[3]}, ${parts[4]} ${parts[5].toUpperCase()}`;
+};
+
 const MatchHistory: React.FC = () => {
+  const dispatch = useDispatch();
   // Loading state
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -43,31 +93,46 @@ const MatchHistory: React.FC = () => {
     });
   };
 
+  // Only the newest request may update the page: a slower reply for an earlier player is dropped.
+  const latestRequest = useRef(0);
+
   const getMatchHistory = async () => {
+    const request = ++latestRequest.current;
+    const isStale = () => request !== latestRequest.current;
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/profile/matchhistory/${username}`,
-        {
-          method: "GET",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include"
-        }
+      const data = await api<{ matchHistory?: unknown }>(
+        `/api/profile/matchhistory/${username}`
       );
+      if (isStale()) return;
 
-      const data = await response.json();
-
-      if (!response.ok) throw new Error(data.message);
-
-      setMatchHistory(data.matchHistory);
+      if (!Array.isArray(data?.matchHistory)) {
+        setMatchHistory([]);
+        dispatch(
+          setError({
+            errorMessage: "The match history could not be read.",
+            success: false
+          })
+        );
+      } else {
+        setMatchHistory(data.matchHistory.map(withDefaults));
+      }
     } catch (error) {
-      console.error("Error fetching match history:", error);
-    } finally {
-      setLoading(false);
+      if (isStale()) return;
+      setMatchHistory([]);
+      dispatch(setError({ errorMessage: error.message, success: false }));
     }
+    setLoading(false);
   };
 
   useEffect(() => {
-    if (username) getMatchHistory();
+    if (!username) return;
+    setLoading(true);
+    setMatchHistory([]);
+    setExpandedIndexes(new Set());
+    getMatchHistory();
+    return () => {
+      latestRequest.current += 1;
+    };
   }, [username]);
 
   return loading ? (
@@ -90,21 +155,7 @@ const MatchHistory: React.FC = () => {
         </div>
         <div className="match-history-container">
           {matchHistory.map((match, index) => {
-            const date = new Date(match.date);
-            const parts = date
-              .toLocaleString("en-GB", {
-                weekday: "short",
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-                hour12: true
-              })
-              .replace(/,/g, "")
-              .split(" ");
-
-            const formatted = `${parts[0]}, ${parts[1]} ${parts[2]} ${parts[3]}, ${parts[4]} ${parts[5].toUpperCase()}`;
+            const formatted = formatDate(match.date);
 
             const isExpanded = expandedIndexes.has(index);
 

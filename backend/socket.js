@@ -1,5 +1,12 @@
 import { Server } from "socket.io";
 import cookie from "cookie";
+import Lobby from "./models/Lobby.js";
+import { boundedChatPush } from "./game/chat.js";
+import { joinLobbyRoom, lobbyOf } from "./game/membership.js";
+import { ownSelection, publicGameState } from "./game/publicState.js";
+import { OUTDATED_MESSAGE, isCurrentClient } from "./utils/clientVersion.js";
+import { hit } from "./utils/limits.js";
+import { ALLOWED_ORIGINS } from "./utils/origin.js";
 import { resolveSession, sessionCookieName } from "./utils/session.js";
 
 // A rejected promise must not stop live games; an uncaught exception still crashes so the host restarts the process.
@@ -8,22 +15,127 @@ process.on("unhandledRejection", (reason) => {
 });
 
 let io;
-const userSocketMap = new Map();
 
-// The create routes name every lobby with crypto.randomUUID(). A client may only ask for a room of
-// that shape, so it can never reach another room such as a user's own.
-const LOBBY_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const isLobbyId = (value) => typeof value === "string" && LOBBY_ID.test(value);
+// A browser always sends its Origin, so a foreign page cannot open a socket with a visitor's cookie.
+// A client that sends none is not a browser, and it still needs a valid session.
+const originAllowed = (req, callback) => {
+  const { origin } = req.headers;
+  callback(null, !origin || ALLOWED_ORIGINS.has(origin));
+};
+
+export const DISCONNECT_GRACE_MS = 2000;
+
+// One pending announcement per account, however many of its sockets drop: the last drop starts the
+// grace and any connection of the account within it cancels it.
+const pendingDepartures = new Map();
+
+function scheduleDeparture(username) {
+  clearTimeout(pendingDepartures.get(username));
+  pendingDepartures.set(
+    username,
+    // unref so a pending check never holds the process open.
+    setTimeout(() => {
+      pendingDepartures.delete(username);
+      announceDeparture(username);
+    }, DISCONNECT_GRACE_MS).unref()
+  );
+}
+
+function cancelDeparture(username) {
+  clearTimeout(pendingDepartures.get(username));
+  pendingDepartures.delete(username);
+}
+
+// Tells the player's lobby that the account has gone, once its last tab has closed: no socket of the
+// account is left in its room after the grace.
+async function announceDeparture(username) {
+  try {
+    if ((await io.in(`user:${username}`).fetchSockets()).length) return;
+    const lobby = await Lobby.collection.findOneAndUpdate(
+      { [`players.${username}`]: { $exists: true } },
+      {
+        $push: {
+          chatMessages: boundedChatPush({
+            sender: "System",
+            message: `${username} has disconnected.`,
+            timestamp: new Date()
+          })
+        },
+        $set: { lastActivity: new Date() }
+      },
+      { returnDocument: "after" }
+    );
+    if (lobby) {
+      io.to(lobby.lobbyId).emit("updateChat", {
+        chatMessages: lobby.chatMessages
+      });
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+// What a client that missed a broadcast needs: the lobby it is in now and the public state a
+// broadcast carries, or nothing when it is in none.
+function resyncReply(lobby, username) {
+  return {
+    // Names the lobby the answer is for: null when the player is in none.
+    lobbyId: lobby?.lobbyId ?? null,
+    // Whether it is waiting or in a match: a client that missed the change learns it here.
+    status: lobby?.status ?? null,
+    gameState: lobby?.gameState ? publicGameState(lobby) : null,
+    ownSelection: lobby?.gameState ? ownSelection(lobby, username) : null,
+    serverNow: new Date()
+  };
+}
+
+async function answerResync(username, ack) {
+  if (typeof ack !== "function") return;
+  const { allowed, retryAfter } = hit(`resync:${username}`, 10, 10_000);
+  if (!allowed) return ack({ retryAfter });
+  try {
+    const lobby = await lobbyOf(username, {
+      lobbyId: 1,
+      status: 1,
+      gameType: 1,
+      gameState: 1
+    });
+    ack(resyncReply(lobby, username));
+  } catch (err) {
+    console.error(err);
+    ack({ error: "resync failed" });
+  }
+}
+
+async function joinOwnLobby(socket, username) {
+  try {
+    const lobby = await lobbyOf(username, { lobbyId: 1 });
+    if (!lobby || !socket.connected) return;
+    await joinLobbyRoom(io, username, lobby.lobbyId);
+  } catch (err) {
+    console.error(err);
+  }
+}
 
 export function initSocket(server) {
   io = new Server(server, {
     cors: {
-      origin: process.env.FRONTEND_URL,
+      origin: [...ALLOWED_ORIGINS],
       methods: ["GET", "POST"],
       credentials: true
-    }
+    },
+    allowRequest: originAllowed,
+    // Polling is the fallback for networks that block WebSockets.
+    transports: ["websocket", "polling"],
+    maxHttpBufferSize: 1e4,
+    connectTimeout: 10000
   });
+
+  io.use((socket, next) =>
+    isCurrentClient(socket.handshake.auth?.clientVersion)
+      ? next()
+      : next(new Error(OUTDATED_MESSAGE))
+  );
 
   io.use(async (socket, next) => {
     const cookies = socket.handshake.headers.cookie;
@@ -41,54 +153,30 @@ export function initSocket(server) {
     }
   });
 
-  io.on("connection", (socket) => {
-    const username = socket.user?.username;
-    if (username) {
-      // Events meant for one player (their own pick) go to this room, whichever lobby they are in.
-      socket.join(`user:${username}`);
-      let socketIds = userSocketMap.get(username) || [];
-
-      socketIds.push(socket.id);
-
-      if (socketIds.length > 3) {
-        const toDisconnect = socketIds.shift();
-        const oldSocket = io.sockets.sockets.get(toDisconnect);
-        if (oldSocket) {
-          oldSocket.emit(
-            "forceDisconnect",
-            "This session has been disconnected and will be closed in 3 seconds. Please do not open more than 3 active sessions."
-          );
-          oldSocket.disconnect(true);
-        }
-      }
-
-      userSocketMap.set(username, socketIds);
-      console.log(`User ${username} connected with socket ${socket.id}`);
-    }
+  io.on("connection", async (socket) => {
+    const { username, gameBan } = socket.user;
+    // Every tab of an account is in this room; events meant for one player go to it. It is joined
+    // before the lobby is read, so an approval that lands during the read still reaches this socket.
+    socket.join(`user:${username}`);
+    cancelDeparture(username);
+    console.log(`User ${username} connected with socket ${socket.id}`);
 
     socket.on("disconnect", () => {
-      const socketIds = userSocketMap.get(username);
-      if (socketIds) {
-        userSocketMap.set(
-          username,
-          socketIds.filter((id) => id !== socket.id)
-        );
-      }
       console.log(`User ${username} (${socket.id}) disconnected`);
+      // A reload or a network blip reconnects within the grace.
+      scheduleDeparture(username);
     });
 
-    socket.on("joinLobby", (lobbyId) => {
-      if (!isLobbyId(lobbyId)) return;
-      socket.join(lobbyId);
-      io.to(lobbyId).emit("lobbyJoined", lobbyId);
-      console.log(`User ${socket.id} joined lobby ${lobbyId}`);
+    // A client samples this to learn how far its clock is from the server's.
+    socket.on("time", (ack) => {
+      if (typeof ack === "function") ack({ serverNow: new Date() });
     });
 
-    socket.on("leaveLobby", (lobbyId) => {
-      if (!isLobbyId(lobbyId)) return;
-      socket.leave(lobbyId);
-      console.log(`User ${socket.id} left lobby ${lobbyId}`);
-    });
+    // Heals a client that missed a broadcast: the same public state a broadcast carries, for the lobby
+    // the database says the player is in now (the client names none), or null when there is none.
+    socket.on("resync", (ack) => answerResync(username, ack));
+
+    if (!gameBan) await joinOwnLobby(socket, username);
   });
 
   return io;
@@ -99,8 +187,4 @@ export function getSocketIO() {
     throw new Error("Socket.IO not initialized. Call initSocket first.");
   }
   return io;
-}
-
-export function getUserSocketMap() {
-  return userSocketMap;
 }

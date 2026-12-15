@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import Friend from "../models/Friend.js";
 import Profile from "../models/Profile.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures, seedRoleUsers } from "./helpers/users.js";
@@ -31,7 +32,19 @@ describe("PUT /api/friends/:username/add", () => {
     expect(res.body.message).toBe("You cannot add yourself as a friend.");
   });
 
+  test("Add friend: unknown user is refused and nothing is stored", async () => {
+    const res = await request
+      .put(`/api/friends/${user.username}/add`)
+      .set("Cookie", user.cookie)
+      .send({ friendUsername: "nobody_here" });
+
+    expect(res.status).toBe(404);
+    expect(res.body.message).toBe("User not found.");
+    expect(await Friend.countDocuments({ to: "nobody_here" })).toBe(0);
+  });
+
   test("Add friend: duplicate request", async () => {
+    await createUser({ username: "duplicate" });
     await request
       .put(`/api/friends/${user.username}/add`)
       .set("Cookie", user.cookie)
@@ -49,6 +62,7 @@ describe("PUT /api/friends/:username/add", () => {
 
 describe("PUT /api/friends/:username/remove", () => {
   test("Remove friend: success", async () => {
+    await createUser({ username: "duplicate" });
     await request
       .put(`/api/friends/${user.username}/add`)
       .set("Cookie", user.cookie)

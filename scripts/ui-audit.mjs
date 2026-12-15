@@ -15,6 +15,9 @@
 //   list        the rows of one parent (a ul, ol, grid, flex column or plain block). The
 //               left edge of a row is its leftmost item; centred text is not compared.
 //
+// An element nobody can see (display none, visibility hidden or opacity 0, or inside one that is)
+// is not measured: it cannot be misaligned.
+//
 // Rules (GUD-003); every measured value is rounded to whole px, off-scale to 0.01 px:
 //   text-gap      gap under 16 between two text items in a row (a control or card is not
 //                 text); detail = the gap, selector = the right-hand item.
@@ -130,7 +133,8 @@ function isHidden(el, cs) {
     PAGE.skip.includes(el.tagName) ||
     el instanceof SVGElement ||
     cs.display === "none" ||
-    cs.visibility === "hidden"
+    cs.visibility === "hidden" ||
+    cs.opacity === "0"
   );
 }
 

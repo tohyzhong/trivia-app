@@ -82,7 +82,7 @@ describe("AdminApprovalDashboard", () => {
               categories: ["General", "Meme God"]
             })
         })
-        .mockResolvedValueOnce({ ok: true });
+        .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
 
       await renderWithProviders();
 
@@ -126,7 +126,7 @@ describe("AdminApprovalDashboard", () => {
               categories: ["General", "Meme God"]
             })
         })
-        .mockResolvedValueOnce({ ok: true });
+        .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
 
       await renderWithProviders();
 
@@ -179,7 +179,7 @@ describe("AdminApprovalDashboard", () => {
               categories: ["General", "Meme God"]
             })
         })
-        .mockResolvedValueOnce({ ok: true });
+        .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
 
       await renderWithProviders();
 
@@ -208,7 +208,7 @@ describe("AdminApprovalDashboard", () => {
               categories: ["General", "Meme God"]
             })
         })
-        .mockResolvedValueOnce({ ok: true });
+        .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
 
       await renderWithProviders();
 
@@ -286,20 +286,14 @@ describe("AdminApprovalDashboard", () => {
             })
         })
         // Approve knowledge
-        .mockResolvedValueOnce({ ok: true });
+        .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
 
       await renderWithProviders();
 
       await waitFor(() => {
         expect(global.fetch).toHaveBeenLastCalledWith(
           expect.stringContaining("/api/questions/fetch-classic"),
-          expect.objectContaining({
-            method: "GET",
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          })
+          expect.objectContaining({ method: "GET", credentials: "include" })
         );
       });
 
@@ -317,13 +311,7 @@ describe("AdminApprovalDashboard", () => {
       await waitFor(() => {
         expect(global.fetch).toHaveBeenLastCalledWith(
           expect.stringContaining("/api/questions/fetch-knowledge"),
-          expect.objectContaining({
-            method: "GET",
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          })
+          expect.objectContaining({ method: "GET", credentials: "include" })
         );
       });
 
@@ -342,13 +330,7 @@ describe("AdminApprovalDashboard", () => {
       await waitFor(() => {
         expect(global.fetch).toHaveBeenLastCalledWith(
           expect.stringContaining("/api/questions/fetch-classic"),
-          expect.objectContaining({
-            method: "GET",
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          })
+          expect.objectContaining({ method: "GET", credentials: "include" })
         );
       });
 
@@ -408,7 +390,7 @@ describe("AdminApprovalDashboard", () => {
             })
         })
         // Reject knowledge question
-        .mockResolvedValueOnce({ ok: true });
+        .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
 
       await renderWithProviders();
 
@@ -586,13 +568,7 @@ describe("AdminApprovalDashboard", () => {
     await waitFor(() => {
       expect(global.fetch).toHaveBeenLastCalledWith(
         expect.stringContaining("/api/questions/search-classic?searchQuery=5"),
-        expect.objectContaining({
-          method: "GET",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        })
+        expect.objectContaining({ method: "GET", credentials: "include" })
       );
     });
 
@@ -631,28 +607,21 @@ describe("AdminApprovalDashboard", () => {
         expect.stringContaining(
           "/api/questions/search-knowledge?searchQuery=s"
         ),
-        expect.objectContaining({
-          method: "GET",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        })
+        expect.objectContaining({ method: "GET", credentials: "include" })
       );
     });
 
     await waitFor(() => {
-      expect(
-        screen.getByText("[Contributed by user4] Mars")
-      ).toBeInTheDocument();
+      expect(screen.getByText("Mars")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText("[Contributed by user4] Mars"));
+    fireEvent.click(screen.getByText("Mars"));
     await waitFor(() => {
       expect(screen.getByText("Image:")).toBeInTheDocument();
       expect(screen.getByText("Difficulty:")).toBeInTheDocument();
       expect(screen.getByText("Answer:")).toBeInTheDocument();
       expect(screen.getByText("Contributor:")).toBeInTheDocument();
     });
+    expect(screen.queryByText(/Contributed by/)).not.toBeInTheDocument();
   });
 });

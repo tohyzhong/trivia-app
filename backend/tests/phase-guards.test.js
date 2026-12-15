@@ -19,14 +19,16 @@ const longAgo = (lobby) =>
   );
 
 describe("a lobby that is not in a match", () => {
-  it("refuses to reveal an answer and starts the next match unrevealed", async () => {
+  it("is not closed by the server clock, however long it has been idle", async () => {
     const lobby = await createLobby({ members: 2 });
     await longAgo(lobby);
 
-    const reveal = await call("get", lobby, "revealanswer", lobby.players[1]);
+    await lobby.closeDue();
 
-    expect(reveal.status).toBe(409);
-    expect((await lobby.document()).gameState.answerRevealed).toBe(false);
+    expect((await lobby.document()).gameState).toMatchObject({
+      phase: "LOBBY",
+      answerRevealed: false
+    });
   });
 
   it("clears a stale reveal when the match starts", async () => {
