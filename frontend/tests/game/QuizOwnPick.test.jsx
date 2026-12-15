@@ -52,13 +52,12 @@ const classicProps = (overrides = {}) => ({
   classicQuestion,
   optionSelected: 0,
   onOwnSelection: () => {},
-  submitted: false,
+  inputsDisabled: false,
   answerRevealed: false,
   playerStates: { tester: { score: 0, answerHistory: {} } },
   teamStates: undefined,
   profilePictures: {},
-  serverTimeNow: new Date(),
-  readyCountdown: {},
+  renderActions: () => null,
   ...overrides
 });
 
@@ -69,13 +68,12 @@ const knowledgeProps = (overrides = {}) => ({
   knowledgeQuestion,
   optionSelected: "",
   onOwnSelection: () => {},
-  submitted: false,
+  inputsDisabled: false,
   answerRevealed: false,
   playerStates: { tester: { score: 0, answerHistory: {} } },
   teamStates: undefined,
   profilePictures: {},
-  serverTimeNow: new Date(),
-  readyCountdown: {},
+  renderActions: () => null,
   ...overrides
 });
 
@@ -89,6 +87,36 @@ const renderWithStore = (ui) =>
 const sentBody = () => JSON.parse(fetch.mock.calls.at(-1)[1].body);
 
 describe("Classic answers", () => {
+  const clickC = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "C" }));
+    });
+
+  it("shows the server's refusal message when an answer is refused", async () => {
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ message: "Time is up." }),
+      text: async () => ""
+    });
+    renderWithStore(<Classic {...classicProps()} />);
+
+    await clickC();
+
+    expect(store.getState().error.errorMessage).toBe("Time is up.");
+  });
+
+  it("tells the player when the server cannot be reached", async () => {
+    fetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderWithStore(<Classic {...classicProps()} />);
+
+    await clickC();
+
+    expect(store.getState().error.errorMessage).toBe(
+      "Could not reach the server. Check your connection and try again."
+    );
+  });
+
   it("sends the round and the chosen option, and no player name", () => {
     renderWithStore(<Classic {...classicProps()} />);
 
@@ -120,7 +148,7 @@ describe("Classic answers", () => {
           classicQuestion: revealed,
           optionSelected: 2,
           answerRevealed: true,
-          submitted: true
+          inputsDisabled: true
         })}
       />
     );
@@ -162,7 +190,7 @@ describe("Knowledge answers", () => {
           knowledgeQuestion: { ...knowledgeQuestion, correctOption: "Doge" },
           optionSelected: "Doge",
           answerRevealed: true,
-          submitted: true,
+          inputsDisabled: true,
           playerStates: {
             tester: { score: 100, answerHistory: {}, selectedOption: "Doge" },
             rival: { score: 0, answerHistory: {}, selectedOption: "" }
@@ -193,7 +221,7 @@ const renderQuiz = (state, gameType = "solo-classic") =>
       profilePictures={{}}
       gameType={gameType}
       gameState={state}
-      serverTimeNow={new Date()}
+      serverNow={new Date()}
       timeLimit={30}
       totalQuestions={3}
       handleLeave={() => {}}
@@ -201,12 +229,12 @@ const renderQuiz = (state, gameType = "solo-classic") =>
     />
   );
 
-const ownSelection = (round, option, seq = null) => ({
+const ownSelection = (round, option, seq) => ({
   round,
   option,
   at: null,
-  seq,
-  locked: false
+  locked: false,
+  seq
 });
 
 describe("QuizDisplay own pick", () => {
@@ -316,7 +344,7 @@ describe("QuizDisplay with picks confirmed out of order", () => {
         profilePictures={{}}
         gameType="solo-classic"
         gameState={state}
-        serverTimeNow={new Date()}
+        serverNow={new Date()}
         timeLimit={30}
         totalQuestions={3}
         handleLeave={() => {}}

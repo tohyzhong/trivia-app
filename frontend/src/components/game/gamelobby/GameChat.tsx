@@ -29,6 +29,7 @@ interface GameChatProps {
       score: number;
       answerHistory: { [questionNum: number]: string };
       ready?: boolean;
+      absent?: boolean;
     };
   };
   gameType?: string;
@@ -167,7 +168,7 @@ const GameChat: React.FC<GameChatProps> = (props) => {
                     key={username}
                     className="player-stat-row"
                     initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
+                    animate={{ opacity: state?.absent ? 0.5 : 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.3 }}
                   >
@@ -196,6 +197,7 @@ const GameChat: React.FC<GameChatProps> = (props) => {
                         }
                       >
                         {username}
+                        {state?.absent && " (left)"}
                         {username !== loggedInUser && (
                           <span
                             className="report-button"

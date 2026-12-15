@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import Lobby from "../models/Lobby.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { socketFake } from "./helpers/fakes.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
@@ -15,35 +14,25 @@ function pointsOf({ playerStates, team }, player) {
 }
 
 // A round in which the first player answered correctly and the second did not, with the time up
-// but still inside the grace that lets an answer score.
+// and the server's close due.
 async function timedOutRound(type) {
   const lobby = await createLobby({ type, members: 2 });
   await lobby.start();
   await lobby.submit(lobby.players[0], await lobby.correctOption());
   const { timePerQuestion } = (await lobby.document()).gameSettings;
-  await Lobby.collection.updateOne(
-    { lobbyId: lobby.lobbyId },
-    {
-      $set: {
-        "gameState.lastUpdate": new Date(Date.now() - timePerQuestion * 1000)
-      }
-    }
-  );
+  await lobby.openedSecondsAgo(timePerQuestion + 1);
   socketFake.emitted.length = 0;
   return lobby;
 }
 
 describe.each(["versus-classic", "coop-classic"])(
-  "a reveal of a timed-out %s round",
+  "the close of a timed-out %s round",
   (type) => {
-    it("answers 200 to every client that reveals at the same moment, and scores and announces once", async () => {
+    it("scores and announces once when two ticks run at the same moment", async () => {
       const lobby = await timedOutRound(type);
 
-      const responses = await concurrently(2, async (i) =>
-        lobby.reveal(lobby.players[i])
-      );
+      await concurrently(2, () => lobby.closeDue());
 
-      expect(responses.map((res) => res.status)).toEqual([200, 200]);
       const { gameState } = await lobby.document();
       expect(gameState.answerRevealed).toBe(true);
       expect(stateFrames()).toHaveLength(1);
@@ -53,30 +42,28 @@ describe.each(["versus-classic", "coop-classic"])(
       expect(total).toBe(round);
     });
 
-    it("answers 200 and changes nothing when the round is already revealed", async () => {
+    it("changes nothing when the round is already closed", async () => {
       const lobby = await timedOutRound(type);
-      const first = await lobby.reveal(lobby.players[0]);
-      const revealed = await lobby.document();
+      await lobby.closeDue();
+      const closed = await lobby.document();
       socketFake.emitted.length = 0;
 
-      const again = await lobby.reveal(lobby.players[1]);
+      await lobby.closeDue();
 
-      expect(again.status).toBe(200);
-      expect(again.body).toEqual(first.body);
-      expect(await lobby.document()).toEqual(revealed);
+      expect(await lobby.document()).toEqual(closed);
       expect(stateFrames()).toHaveLength(0);
     });
   }
 );
 
-describe("a reveal of a round that is not open for it", () => {
-  it("is still refused as too early while the time of the round runs", async () => {
+describe("a tick of a round that is not due", () => {
+  it("leaves the round to the server clock while its time runs", async () => {
     const lobby = await createLobby({ type: "versus-classic", members: 2 });
     await lobby.start();
+    const before = await lobby.document();
 
-    const res = await lobby.reveal(lobby.players[0]);
+    await lobby.closeDue();
 
-    expect(res.status).toBe(403);
-    expect((await lobby.document()).gameState.answerRevealed).toBe(false);
+    expect(await lobby.document()).toEqual(before);
   });
 });
