@@ -7,6 +7,8 @@ import { playClickSound } from "../../../utils/soundManager";
 import { setError } from "../../../redux/errorSlice";
 import { FaExclamation } from "react-icons/fa";
 import ReportUser from "./ReportUser";
+import { api, ApiError } from "../../../utils/api";
+import { useBusy } from "../../../hooks/useBusy";
 
 interface GameUsersProps {
   lobbyId: string;
@@ -35,87 +37,96 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
   // Render all users and avatars
   const dispatch = useDispatch();
 
-  // Ready button
-  const handleReady = async () => {
-    playClickSound();
+  // One request at a time across every lobby button: a double click must not send twice.
+  const { busy, run } = useBusy();
 
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/lobby/ready/${lobbyId}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include"
-        }
-      );
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message);
+  const failWith = (error: unknown, fallback: string) =>
+    dispatch(
+      setError({
+        errorMessage: error instanceof ApiError ? error.message : fallback,
+        success: false
+      })
+    );
+
+  // Ready button
+  const handleReady = () => {
+    playClickSound();
+    return run(async () => {
+      try {
+        await api(`/api/lobby/ready/${lobbyId}`, { method: "POST" });
+      } catch {
+        dispatch(
+          setError({
+            errorMessage: "Unable to change ready status",
+            success: false
+          })
+        );
       }
-    } catch (error) {
-      console.error(error);
-      dispatch(
-        setError({
-          errorMessage: "Unable to change ready status",
-          success: false
-        })
-      );
-    }
+    });
   };
 
   // Start button
-  const handleStart = async () => {
+  const handleStart = () => {
     playClickSound();
-
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/lobby/startlobby/${lobbyId}`,
-        {
-          method: "GET",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include"
-        }
-      );
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message);
+    return run(async () => {
+      try {
+        await api(`/api/lobby/startlobby/${lobbyId}`, { method: "POST" });
+      } catch (error) {
+        failWith(error, "Unable to start lobby.");
       }
-    } catch (error) {
-      console.error(error);
-      dispatch(
-        setError({
-          errorMessage: error.message || "Unable to start lobby.",
-          success: false
-        })
-      );
-    }
+    });
   };
 
   // Leaving Lobby
-  const handleLeaveLocal = async () => {
+  const handleLeaveLocal = () => {
     playClickSound();
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/lobby/leave/${lobbyId}`,
-        {
+    return run(async () => {
+      try {
+        await api(`/api/lobby/leave/${lobbyId}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ player: loggedInUser })
+          body: { player: loggedInUser }
+        });
+      } catch (error) {
+        // 404: the player is already out (a lost reply, a kick, a deleted lobby), which is what leaving asked for.
+        if (!(error instanceof ApiError && error.status === 404)) {
+          dispatch(
+            setError({ errorMessage: "Error leaving lobby.", success: false })
+          );
+          return;
         }
-      );
-      await response.json();
-      if (response.ok) {
-        handleLeave();
-      } else {
-        throw new Error();
       }
-    } catch (error) {
-      console.error(error);
-      dispatch(
-        setError({ errorMessage: "Error leaving lobby.", success: false })
-      );
+      handleLeave();
+    });
+  };
+
+  const handleApprove = (username: string) =>
+    run(async () => {
+      try {
+        await api(`/api/lobby/approve/${lobbyId}`, {
+          method: "POST",
+          body: { usernameToApprove: username, gameType }
+        });
+        dispatch(setError({ errorMessage: "User approved.", success: true }));
+      } catch (error) {
+        failWith(error, "Error approving user.");
+      }
+    });
+
+  // Rejecting a join request and kicking a player share one route.
+  const removePlayer = (username: string, isRejection: boolean) => {
+    if (!isRejection && !window.confirm(`Kick ${username} from the lobby?`)) {
+      return;
     }
+    return run(async () => {
+      try {
+        await api(`/api/lobby/kick/${lobbyId}`, {
+          method: "POST",
+          body: { usernameToKick: username, isRejection }
+        });
+      } catch (error) {
+        failWith(error, "Error removing user.");
+      }
+    });
   };
 
   // User report handlers
@@ -210,59 +221,15 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
                 <>
                   <button
                     className="approve-join"
-                    onClick={async () => {
-                      try {
-                        const res = await fetch(
-                          `${import.meta.env.VITE_API_URL}/api/lobby/approve/${lobbyId}`,
-                          {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            credentials: "include",
-                            body: JSON.stringify({
-                              usernameToApprove: username,
-                              gameType: gameType
-                            })
-                          }
-                        );
-                        const data = await res.json();
-                        if (!res.ok) {
-                          throw new Error(data.message);
-                        } else {
-                          dispatch(
-                            setError({
-                              errorMessage: "User approved.",
-                              success: true
-                            })
-                          );
-                        }
-                      } catch (err) {
-                        dispatch(
-                          setError({
-                            errorMessage: `Error approving user: ${String(err) ?? "Unknown"}`,
-                            success: false
-                          })
-                        );
-                      }
-                    }}
+                    disabled={busy}
+                    onClick={() => handleApprove(username)}
                   >
                     Approve
                   </button>
                   <button
                     className="kick-user"
-                    onClick={async () => {
-                      await fetch(
-                        `${import.meta.env.VITE_API_URL}/api/lobby/kick/${lobbyId}`,
-                        {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          credentials: "include",
-                          body: JSON.stringify({
-                            usernameToKick: username,
-                            isRejection: true
-                          })
-                        }
-                      );
-                    }}
+                    disabled={busy}
+                    onClick={() => removePlayer(username, true)}
                   >
                     Reject
                   </button>
@@ -272,20 +239,8 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
               {loggedInUser === host && username !== host && !isPending && (
                 <button
                   className="kick-user"
-                  onClick={async () => {
-                    await fetch(
-                      `${import.meta.env.VITE_API_URL}/api/lobby/kick/${lobbyId}`,
-                      {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        credentials: "include",
-                        body: JSON.stringify({
-                          usernameToKick: username,
-                          isRejection: false
-                        })
-                      }
-                    );
-                  }}
+                  disabled={busy}
+                  onClick={() => removePlayer(username, false)}
                 >
                   Kick
                 </button>
@@ -295,15 +250,25 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
         })}
       </div>
       <div className="game-lobby-buttons">
-        <button className="leave-button" onClick={handleLeaveLocal}>
+        <button
+          className="leave-button"
+          disabled={busy}
+          onClick={handleLeaveLocal}
+        >
           Leave
         </button>
-        <button className="ready-button" onClick={handleReady}>
+        <button className="ready-button" disabled={busy} onClick={handleReady}>
           Ready
         </button>
-        <button className="start-button" onClick={handleStart}>
-          Start
-        </button>
+        {loggedInUser === host && (
+          <button
+            className="start-button"
+            disabled={busy}
+            onClick={handleStart}
+          >
+            Start
+          </button>
+        )}
       </div>
     </div>
   );
