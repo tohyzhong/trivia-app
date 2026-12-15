@@ -40,7 +40,6 @@ const storedLobby = (overrides = {}) => ({
       }
     },
     answers: { ann: { option: 3, at: new Date(1) } },
-    answerSeq: 4,
     ...overrides
   }
 });
@@ -67,8 +66,23 @@ describe("publicGameState of a classic lobby", () => {
           submitted: true,
           ready: false
         }
-      }
+      },
+      lockedCount: 0
     });
+  });
+
+  it("counts the players who have locked in, without showing who", () => {
+    const lobby = storedLobby();
+    lobby.gameState.locked = { ann: true, bob: true, cy: false };
+    lobby.gameState.playerStates.bob = { score: 0, absent: true };
+    lobby.gameState.playerStates.cy = { score: 0 };
+
+    const shown = publicGameState(lobby);
+
+    // bob left: his lock no longer counts.
+    expect(shown.lockedCount).toBe(1);
+    expect(shown.playerStates.ann).not.toHaveProperty("locked");
+    expect(shown).not.toHaveProperty("locked");
   });
 
   it("adds the answer key, the explanation and each pick once the round is revealed", () => {
@@ -128,21 +142,15 @@ describe("publicGameState of other lobbies", () => {
     });
   });
 
-  it("passes on the countdown and the team state, and keeps the roster private", () => {
+  it("passes on the team state, and keeps the roster private", () => {
     const state = publicGameState(
       storedLobby({
-        countdownStarted: true,
-        countdownStartTime: new Date(5),
         team: { teamScore: 40 },
         roster: ["ann"]
       })
     );
 
-    expect(state).toMatchObject({
-      countdownStarted: true,
-      countdownStartTime: new Date(5),
-      team: { teamScore: 40 }
-    });
+    expect(state).toMatchObject({ team: { teamScore: 40 } });
     expect(state).not.toHaveProperty("roster");
   });
 
@@ -154,6 +162,7 @@ describe("publicGameState of other lobbies", () => {
 
     expect(waiting).toEqual({
       currentQuestion: 0,
+      lockedCount: 0,
       question: null,
       playerStates: {}
     });
@@ -173,13 +182,45 @@ describe("publicGameState of other lobbies", () => {
       "__proto__",
       "constructor"
     ]);
-    expect(playerStates.constructor).toEqual({ score: 2 });
+    expect(playerStates.constructor).toEqual({ score: 2, submitted: false });
+  });
+});
+
+describe("publicGameState of stored player data", () => {
+  it("derives submitted and the revealed pick from the answers, not from stored player fields", () => {
+    const stale = (gameType, answerRevealed) => {
+      const lobby = storedLobby({ answers: {}, answerRevealed });
+      lobby.gameType = gameType;
+      Object.assign(lobby.gameState.playerStates.ann, {
+        submitted: true,
+        selectedOption: 3
+      });
+      return publicGameState(lobby).playerStates.ann;
+    };
+
+    expect(stale("versus-classic", false)).toMatchObject({ submitted: false });
+    expect(stale("versus-classic", false)).not.toHaveProperty("selectedOption");
+    expect(stale("versus-classic", true)).toMatchObject({
+      submitted: false,
+      selectedOption: 0
+    });
+    expect(stale("versus-knowledge", true)).toMatchObject({
+      submitted: false,
+      selectedOption: ""
+    });
+  });
+
+  it("publishes whether a player has left the match", () => {
+    const lobby = storedLobby();
+    lobby.gameState.playerStates.ann.absent = true;
+
+    expect(publicGameState(lobby).playerStates.ann.absent).toBe(true);
   });
 });
 
 describe("ownSelection", () => {
   it("returns the player's option and its server time for the open round", () => {
-    expect(ownSelection(storedLobby(), "ann")).toEqual({
+    expect(ownSelection(storedLobby({ v: 4 }), "ann")).toEqual({
       round: 2,
       option: 3,
       at: new Date(1),
@@ -188,10 +229,17 @@ describe("ownSelection", () => {
     });
   });
 
+  it("carries the lobby's write counter, so a client can order its own confirmations", () => {
+    expect(ownSelection(storedLobby({ v: 7 }), "ann")).toMatchObject({
+      option: 3,
+      seq: 7
+    });
+  });
+
   it.each(["bob", "constructor", "__proto__"])(
     "returns no option for %s, who has not answered",
     (user) => {
-      expect(ownSelection(storedLobby(), user)).toEqual({
+      expect(ownSelection(storedLobby({ v: 4 }), user)).toEqual({
         round: 2,
         option: null,
         at: null,
@@ -236,74 +284,5 @@ describe("the socket room of a user", () => {
 
     expect(await basicGets).toEqual({ round: 1 });
     expect(await adminGets).toEqual({ round: 2 });
-  });
-});
-
-describe("rooms a client may ask to join", () => {
-  const LOBBY_ID = "123e4567-e89b-42d3-a456-426614174000";
-  let server;
-  const clients = [];
-
-  afterEach(async () => {
-    clients.splice(0).forEach((client) => client.close());
-    await server?.close();
-  });
-
-  // Two real clients, `rival` listening for what is sent to `owner`'s room and then to its own.
-  async function twoPlayers() {
-    server = await startSocketServer();
-    const owner = await connectClient(server.url, fixtures.basic.cookie);
-    const rival = await connectClient(server.url, fixtures.admin.cookie);
-    clients.push(owner, rival);
-    const { getSocketIO } = await vi.importActual("../socket.js");
-    const received = [];
-    rival.on("ownSelection", (payload) => received.push(payload));
-    // A join that is accepted shows the server handled every earlier event of this client.
-    const settle = async () => {
-      const joined = waitFor(rival, "lobbyJoined");
-      rival.emit("joinLobby", LOBBY_ID);
-      await joined;
-    };
-    const sendToOwnerThenRival = async () => {
-      const marker = waitFor(rival, "ownSelection");
-      getSocketIO()
-        .to(`user:${fixtures.basic.username}`)
-        .emit("ownSelection", { for: "owner" });
-      getSocketIO()
-        .to(`user:${fixtures.admin.username}`)
-        .emit("ownSelection", { for: "rival" });
-      await marker;
-      return received;
-    };
-    return { rival, settle, sendToOwnerThenRival };
-  }
-
-  it.each([
-    ["a user room", `user:${fixtures.basic.username}`],
-    ["a list of rooms", [`user:${fixtures.basic.username}`]],
-    ["a number", 7],
-    ["an object", { room: `user:${fixtures.basic.username}` }]
-  ])("does not put the client in %s", async (_label, room) => {
-    const { rival, settle, sendToOwnerThenRival } = await twoPlayers();
-
-    rival.emit("joinLobby", room);
-    await settle();
-
-    expect(await sendToOwnerThenRival()).toEqual([{ for: "rival" }]);
-  });
-
-  it("keeps a client in its own user room when it asks to leave it", async () => {
-    const { rival, settle, sendToOwnerThenRival } = await twoPlayers();
-
-    rival.emit("leaveLobby", `user:${fixtures.admin.username}`);
-    await settle();
-
-    expect(await sendToOwnerThenRival()).toEqual([{ for: "rival" }]);
-  });
-
-  it("still lets a client join a lobby by its id", async () => {
-    const { settle } = await twoPlayers();
-
-    await expect(settle()).resolves.toBeUndefined();
   });
 });

@@ -1,0 +1,374 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import type { Socket } from "socket.io-client";
+import { RootState } from "../redux/store";
+import { clearLobby, setCurrency, setStatusRedux } from "../redux/lobbySlice";
+import { useSocket } from "../context/SocketContext";
+import { useConnection, useResync } from "./useLobbyConnection";
+import type {
+  OwnSelection,
+  PlayerState
+} from "../components/game/quiz/QuizDisplay";
+
+export interface GameSetting {
+  numQuestions: number;
+  timePerQuestion: number;
+  difficulty: number;
+  categories: string[];
+  name: string;
+  publicVisible: boolean;
+}
+
+export interface ChatMessage {
+  sender: string;
+  message: string;
+}
+
+interface ClassicQuestion {
+  question: string;
+  options: string[];
+  correctOption: number;
+  explanation: string;
+  difficulty: number;
+  category: string;
+}
+
+interface KnowledgeQuestion {
+  question: string;
+  correctOption: string;
+  difficulty: number;
+}
+
+export interface GameState {
+  // Only grows: a frame whose counter is not newer than the applied one is old news.
+  v?: number;
+  currentQuestion: number;
+  questionIds: string[];
+  question: ClassicQuestion | KnowledgeQuestion;
+  playerStates: Record<string, PlayerState>;
+  answerRevealed: boolean;
+  lastUpdate: Date;
+  ownSelection?: OwnSelection;
+}
+
+type Players = Record<string, Record<string, boolean | string>>;
+// Arrives as an ISO string; the quiz screen wraps it in `new Date(...)`.
+type ServerTime = Date;
+
+interface ResyncReply {
+  // The lobby the answer is for: null when the player is in none.
+  lobbyId?: string | null;
+  // "waiting" or "in-progress": null when the player is in no lobby.
+  status?: string | null;
+  gameState?: GameState | null;
+  ownSelection?: OwnSelection | null;
+  serverNow?: ServerTime;
+  retryAfter?: number;
+  error?: string;
+}
+
+interface LobbyData {
+  // The lobby the details belong to: the screen is not ready for any other.
+  loadedFor: string | null;
+  users: Players;
+  host: string;
+  gameType: string;
+  gameSettings: GameSetting;
+  chat: ChatMessage[];
+  joinRequests: Players;
+  gameState: GameState;
+  ownSelection: OwnSelection | null;
+  serverNow: ServerTime;
+  status: string;
+}
+
+const emptyLobby: LobbyData = {
+  loadedFor: null,
+  users: null,
+  host: "",
+  gameType: "",
+  gameSettings: null,
+  chat: null,
+  joinRequests: null,
+  gameState: null,
+  ownSelection: null,
+  serverNow: null,
+  status: ""
+};
+
+type Change = Partial<LobbyData> | ((lobby: LobbyData) => Partial<LobbyData>);
+
+/** The lobby's details, and the one way to change them: a state is applied only if it is newer. */
+function useLobbyData() {
+  const dispatch = useDispatch();
+  const [lobby, setLobby] = useState(emptyLobby);
+  const appliedV = useRef(-Infinity);
+  // The lobby on screen, readable from a socket callback.
+  const shown = useRef<string | null>(null);
+
+  const change = useCallback((next: Change) => {
+    if (typeof next !== "function" && "loadedFor" in next) {
+      shown.current = next.loadedFor;
+    }
+    setLobby((current) => ({
+      ...current,
+      ...(typeof next === "function" ? next(current) : next)
+    }));
+  }, []);
+
+  /** Applies a state unless its counter is not newer than the applied one. */
+  const applyState = useCallback(
+    (next?: GameState | null) => {
+      if (!next) return false;
+      if (typeof next.v === "number") {
+        if (next.v <= appliedV.current) return false;
+        appliedV.current = next.v;
+      }
+      change({ gameState: next });
+      return true;
+    },
+    [change]
+  );
+
+  /** Shows whether the lobby is waiting or in a match, here and in the store. */
+  const applyStatus = useCallback(
+    (status: string) => {
+      change({ status });
+      dispatch(setStatusRedux(status));
+      // A lobby back in waiting starts the next game with no pick.
+      if (status === "waiting") change({ ownSelection: null });
+    },
+    [change, dispatch]
+  );
+
+  /** Applies a snapshot unless it is older than what is on screen; the same state is current. */
+  const applySnapshot = useCallback(
+    (reply: ResyncReply) => {
+      const { v } = reply.gameState ?? {};
+      if (typeof v === "number" && v < appliedV.current) return;
+      applyState(reply.gameState);
+      change({ ownSelection: reply.ownSelection ?? null });
+      if (reply.serverNow) change({ serverNow: reply.serverNow });
+      // The change of status may be the one the player missed while the connection was down.
+      if (reply.status) applyStatus(reply.status);
+    },
+    [applyState, applyStatus, change]
+  );
+
+  const forgetStates = useCallback(() => {
+    appliedV.current = -Infinity;
+    shown.current = null;
+  }, []);
+
+  return {
+    lobby,
+    shown,
+    change,
+    applyState,
+    applyStatus,
+    applySnapshot,
+    forgetStates
+  };
+}
+
+type LobbyStore = ReturnType<typeof useLobbyData>;
+
+/** The socket events that keep the lobby's details current. */
+function useLobbyEvents(
+  socket: Socket | null,
+  { change, applyState, applyStatus }: LobbyStore
+) {
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const loggedInUser = useSelector((state: RootState) => state.user.username);
+
+  useEffect(() => {
+    if (!socket) return;
+    const listeners: [string, (data: never) => void][] = [
+      [
+        "updateState",
+        (data: { gameState?: GameState; serverNow?: ServerTime }) => {
+          if (data.gameState && !applyState(data.gameState)) return;
+          if (data.serverNow) change({ serverNow: data.serverNow });
+        }
+      ],
+      ["updateStatus", (data: { status: string }) => applyStatus(data.status)],
+      [
+        "updateChat",
+        (data: { chatMessage?: ChatMessage; chatMessages?: ChatMessage[] }) =>
+          // A chat line arrives alone; other lobby events still carry the full history.
+          change((current) => ({
+            chat: data.chatMessage
+              ? [...(current.chat ?? []), data.chatMessage]
+              : data.chatMessages
+          }))
+      ],
+      [
+        "updateSettings",
+        (data: { gameSettings: GameSetting }) =>
+          change({ gameSettings: data.gameSettings })
+      ],
+      [
+        "updateUsers",
+        (data: { players: Players; host: string }) =>
+          change({ users: data.players, host: data.host })
+      ],
+      [
+        "updateKick",
+        (kicked: string) => {
+          if (loggedInUser !== kicked) return;
+          dispatch(clearLobby());
+          navigate("/play");
+        }
+      ],
+      ["updateJoinRequests", (data: Players) => change({ joinRequests: data })],
+      ["updateCurrency", (data: number) => dispatch(setCurrency(data))]
+    ];
+    listeners.forEach(([event, handler]) => socket.on(event, handler));
+    return () => {
+      listeners.forEach(([event, handler]) => socket.off(event, handler));
+    };
+  }, [
+    socket,
+    change,
+    applyState,
+    applyStatus,
+    dispatch,
+    navigate,
+    loggedInUser
+  ]);
+}
+
+/** Fetches the lobby's details once the lobby and the player are known. */
+function useLobbyDetails(
+  lobbyId: string | undefined,
+  { change, applyState, forgetStates }: LobbyStore
+) {
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const loggedInUser = useSelector((state: RootState) => state.user.username);
+
+  useEffect(() => {
+    if (!lobbyId || !loggedInUser) return;
+    let cancelled = false;
+    forgetStates();
+
+    const leave = (message: string) => {
+      dispatch(clearLobby());
+      navigate("/", { state: { errorMessage: message } });
+    };
+    (async () => {
+      try {
+        const response = await fetch(
+          `${import.meta.env.VITE_API_URL}/api/lobby/connect/${lobbyId}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ player: loggedInUser })
+          }
+        );
+        const data = await response.json();
+        if (cancelled) return;
+        if (!response.ok) return leave(data.message || "");
+
+        const details = data.lobbyDetails;
+        dispatch(setStatusRedux(details.status));
+        // The pick belongs to the state it arrived with: only a state that is applied brings it.
+        const applied = applyState(details.gameState);
+        change({
+          status: details.status,
+          users: details.players,
+          host: details.host,
+          joinRequests: details.joinRequests,
+          gameType: details.gameType,
+          gameSettings: details.gameSettings,
+          chat: details.chatMessages,
+          serverNow: data.serverNow,
+          ...(applied && {
+            ownSelection: details.gameState.ownSelection ?? null
+          }),
+          loadedFor: lobbyId
+        });
+      } catch (error) {
+        if (cancelled) return;
+        console.error(error);
+        leave(
+          "Error fetching lobby details. Contact support if you believe this is an error."
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    lobbyId,
+    loggedInUser,
+    change,
+    applyState,
+    forgetStates,
+    dispatch,
+    navigate
+  ]);
+}
+
+/**
+ * The player's live view of one lobby: the lobby details, the socket events that keep them
+ * current, and the connection that carries them. `ready` is true once the lobby has loaded and the
+ * server has answered for the current connection.
+ */
+export function useLobbySession(lobbyId: string | undefined) {
+  const socket = useSocket();
+  const { connection, retry } = useConnection(socket);
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const store = useLobbyData();
+  const { shown, applySnapshot } = store;
+  // An answer naming no lobby, or another one, means the player is no longer in the one on screen
+  // (kicked, or the lobby is gone, while the connection was down).
+  const onSnapshot = useCallback(
+    (reply: ResyncReply) => {
+      if (shown.current && reply.lobbyId !== shown.current) {
+        dispatch(clearLobby());
+        navigate("/play");
+        return;
+      }
+      applySnapshot(reply);
+    },
+    [shown, applySnapshot, dispatch, navigate]
+  );
+  const synced = useResync(socket, onSnapshot);
+  useLobbyEvents(socket, store);
+  useLobbyDetails(lobbyId, store);
+  const { lobby } = store;
+
+  const profilePictures = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(lobby.users ?? {}).map(([name, player]) => [
+          name,
+          String(player.profilePicture || "")
+        ])
+      ),
+    [lobby.users]
+  );
+  // The player's own pick rides with the state the quiz screen is given.
+  const gameState = useMemo(
+    () =>
+      lobby.gameState && {
+        ...lobby.gameState,
+        ownSelection: lobby.ownSelection ?? undefined
+      },
+    [lobby.gameState, lobby.ownSelection]
+  );
+
+  return {
+    ...lobby,
+    gameState,
+    profilePictures,
+    connection,
+    retry,
+    ready: lobby.loadedFor === lobbyId && synced && connection === "connected"
+  };
+}

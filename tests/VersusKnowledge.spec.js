@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
+import { lockIn } from "./utils/round";
 
 test.describe("Versus Knowledge", { tag: "@core" }, () => {
   test("Score rendering, answer reveal, hint and double score powerup, score summary", async ({
@@ -89,10 +90,12 @@ test.describe("Versus Knowledge", { tag: "@core" }, () => {
       .locator('input[placeholder="Co..."]')
       .fill("Correct Answer")
       .then(() => hostPage.locator("button.confirm-button").click());
+    await lockIn(hostPage);
     await guestPage
       .locator('input[placeholder="Meme Name"]')
       .fill("Correct Answer")
       .then(() => guestPage.locator("button.confirm-button").click());
+    await lockIn(guestPage);
 
     // Check that correct answer revealed
     await expect(
@@ -128,10 +131,12 @@ test.describe("Versus Knowledge", { tag: "@core" }, () => {
       .locator('input[placeholder="Meme Name"]')
       .fill("Correct Answer")
       .then(() => hostPage.locator("button.confirm-button").click());
+    await lockIn(hostPage);
     await guestPage
       .locator('input[placeholder="Meme Name"]')
       .fill("Correct Answer")
       .then(() => guestPage.locator("button.confirm-button").click());
+    await lockIn(guestPage);
 
     // Check that correct answer revealed
     await expect(

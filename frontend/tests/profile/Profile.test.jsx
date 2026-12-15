@@ -25,8 +25,9 @@ const mockProfileData = {
   gameBan: false,
   chatBan: false,
   friends: [{ username: "friend1", profilePicture: "f1.jpg" }],
-  addedFriend: false,
-  receivedFriendRequest: false,
+  isFriend: false,
+  requestSent: false,
+  requestReceived: false,
   classicStats: {
     score: 50,
     winRate: 0.5,
@@ -265,9 +266,10 @@ describe("Profile component", () => {
       const testProfile = {
         ...mockProfileData,
         username: "userA",
-        friends: [{ username: "currentUser", profilePicture: "pic.jpg" }],
-        addedFriend: false,
-        receivedFriendRequest: false
+        friends: [{ username: "other", profilePicture: "pic.jpg" }],
+        isFriend: true,
+        requestSent: true,
+        requestReceived: true
       };
 
       global.fetch.mockResolvedValueOnce({
@@ -299,8 +301,7 @@ describe("Profile component", () => {
         ...mockProfileData,
         username: "userB",
         friends: [],
-        addedFriend: false,
-        receivedFriendRequest: true
+        requestReceived: true
       };
 
       global.fetch.mockResolvedValueOnce({
@@ -331,9 +332,7 @@ describe("Profile component", () => {
       const testProfile = {
         ...mockProfileData,
         username: "userC",
-        friends: [],
-        addedFriend: false,
-        receivedFriendRequest: false
+        friends: []
       };
 
       global.fetch.mockResolvedValueOnce({
@@ -365,8 +364,7 @@ describe("Profile component", () => {
         ...mockProfileData,
         username: "userD",
         friends: [],
-        addedFriend: true,
-        receivedFriendRequest: false
+        requestSent: true
       };
 
       global.fetch.mockResolvedValueOnce({

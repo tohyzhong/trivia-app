@@ -24,7 +24,10 @@ const LeaderboardPodium: React.FC<LeaderboardPodiumProps> = ({
   podiumData,
   sortField
 }) => {
-  const podiumDisplayData = [podiumData[1], podiumData[0], podiumData[2]];
+  // Silver, gold, bronze from left to right; players tied for a place all stand on it.
+  const podiumDisplayData = [2, 1, 3].flatMap((rank) =>
+    podiumData.filter((data) => data.rank === rank)
+  );
 
   const getUserDetail = (data: RowData) => {
     if (sortField === "correctAnswer")
@@ -52,32 +55,28 @@ const LeaderboardPodium: React.FC<LeaderboardPodiumProps> = ({
 
   return (
     <div className="leaderboard-podium-container">
-      {podiumDisplayData.map((data) =>
-        data ? (
-          <div className={`podium-item podium-${data.rank}`} key={data.rank}>
-            <div className="podium-user-detail">
-              <strong>{getUserDetail(data)}</strong>
-            </div>
-            <div className="podium-user-detail podium-username">
-              <Link to={`/profile/${data.username}`} style={{ all: "unset" }}>
-                <strong>{data.username}</strong>
-              </Link>
-            </div>
-            <div className="podium-stand">
-              <Link to={`/profile/${data.username}`} style={{ all: "unset" }}>
-                <img
-                  src={data.profilePicture || defaultAvatar}
-                  alt={data.username}
-                  onError={(e) => (e.currentTarget.src = defaultAvatar)}
-                  style={{ backgroundColor: "#0000008c" }}
-                />
-              </Link>
-            </div>
+      {podiumDisplayData.map((data) => (
+        <div className={`podium-item podium-${data.rank}`} key={data.username}>
+          <div className="podium-user-detail">
+            <strong>{getUserDetail(data)}</strong>
           </div>
-        ) : (
-          <></>
-        )
-      )}
+          <div className="podium-user-detail podium-username">
+            <Link to={`/profile/${data.username}`} style={{ all: "unset" }}>
+              <strong>{data.username}</strong>
+            </Link>
+          </div>
+          <div className="podium-stand">
+            <Link to={`/profile/${data.username}`} style={{ all: "unset" }}>
+              <img
+                src={data.profilePicture || defaultAvatar}
+                alt={data.username}
+                onError={(e) => (e.currentTarget.src = defaultAvatar)}
+                style={{ backgroundColor: "#0000008c" }}
+              />
+            </Link>
+          </div>
+        </div>
+      ))}
     </div>
   );
 };

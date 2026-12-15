@@ -21,6 +21,12 @@ const UserSchema = new mongoose.Schema({
   tokenVersion: { type: Number, default: 0 }
 });
 
+// The leaderboard asks for the banned players on every request; few users are banned.
+UserSchema.index(
+  { gameBan: 1 },
+  { partialFilterExpression: { gameBan: true } }
+);
+
 const User = mongoose.model("User", UserSchema);
 
 export default User;

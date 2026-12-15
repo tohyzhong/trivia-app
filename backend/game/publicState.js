@@ -1,5 +1,7 @@
 // @ts-check
 
+import { formatOf } from "./rules.js";
+
 /** @typedef {Record<string, unknown>} Doc */
 /** @typedef {{ option?: number | string, at?: Date }} StoredAnswer */
 /**
@@ -7,12 +9,13 @@
  * @typedef {object} GameLobby
  * @property {string} gameType
  * @property {{
+ *   v?: number,
  *   currentQuestion?: number,
- *   answerSeq?: number,
  *   answerRevealed?: boolean,
  *   question?: Doc | null,
  *   playerStates?: Record<string, Doc>,
- *   answers?: Record<string, StoredAnswer>
+ *   answers?: Record<string, StoredAnswer>,
+ *   locked?: Record<string, boolean>
  * } & Doc} gameState
  */
 /**
@@ -20,18 +23,20 @@
  * @property {number | undefined} round
  * @property {number | string | null} option
  * @property {Date | null} at
- * @property {number | null} seq the answers stored so far this round: the commit order of picks
+ * @property {number | null} seq the lobby write counter after this pick: the commit order of picks
  * @property {boolean} locked
  */
 
 // Only the keys listed here ever leave the server, so a field added to the stored game state
 // stays private until it is added to a list on purpose.
 const GAME_KEYS = [
+  "v",
   "currentQuestion",
   "answerRevealed",
   "lastUpdate",
-  "countdownStarted",
-  "countdownStartTime",
+  "deadlineAt",
+  "closeAt",
+  "intermissionEnd",
   "team"
 ];
 const PLAYER_KEYS = [
@@ -39,8 +44,9 @@ const PLAYER_KEYS = [
   "correctScore",
   "streakBonus",
   "answerHistory",
-  "submitted",
-  "ready"
+  "ready",
+  "absent",
+  "extraMs"
 ];
 const QUESTION_KEYS = {
   classic: {
@@ -66,28 +72,46 @@ const pick = (source, keys) =>
 
 /**
  * The game state every player in the lobby may see. Before the round is revealed it holds no
- * answer key, explanation or pick; the revealed round adds the key and each player's pick.
+ * answer key, explanation or pick, only whether each player has answered; the revealed round adds
+ * the key and each player's pick (the first option, or an empty answer, for a player who did not
+ * answer). Who has locked an answer in stays private: only how many have, and each player's own
+ * flag in `ownSelection`.
  * @param {GameLobby} lobby
  * @returns {Doc}
  */
 export function publicGameState({ gameType, gameState }) {
   const revealed = gameState.answerRevealed === true;
-  const kind =
-    QUESTION_KEYS[gameType.includes("classic") ? "classic" : "knowledge"];
+  const classic = formatOf(gameType) === "classic";
+  const kind = QUESTION_KEYS[classic ? "classic" : "knowledge"];
   const questionKeys = revealed ? [...kind.open, ...kind.revealed] : kind.open;
-  const playerKeys = revealed
-    ? [...PLAYER_KEYS, "selectedOption"]
-    : PLAYER_KEYS;
+  const answers = gameState.answers ?? {};
+  /**
+   * @param {string} name
+   * @param {Doc} state
+   */
+  const playerState = (name, state) => ({
+    ...pick(state, PLAYER_KEYS),
+    submitted: Object.hasOwn(answers, name),
+    ...(revealed && {
+      selectedOption: answers[name]?.option ?? (classic ? 0 : "")
+    })
+  });
+
+  const playerStates = gameState.playerStates ?? {};
+  const lockedCount = Object.entries(gameState.locked ?? {}).filter(
+    ([name, locked]) => locked === true && playerStates[name]?.absent !== true
+  ).length;
 
   return {
     ...pick(gameState, GAME_KEYS),
+    lockedCount,
     question: gameState.question
       ? pick(gameState.question, questionKeys)
       : null,
     playerStates: Object.fromEntries(
-      Object.entries(gameState.playerStates ?? {}).map(([name, state]) => [
+      Object.entries(playerStates).map(([name, state]) => [
         name,
-        pick(state, playerKeys)
+        playerState(name, state)
       ])
     )
   };
@@ -107,7 +131,9 @@ export function ownSelection({ gameState }, user) {
     round: gameState.currentQuestion,
     option: answer?.option ?? null,
     at: answer?.at ?? null,
-    seq: gameState.answerSeq ?? null,
-    locked: false // no lock-in action exists yet
+    locked: gameState.locked?.[user] === true,
+    // The lobby's write counter in the document this was read from: of two confirmations the
+    // higher one is the newer, which the answer time cannot tell for a lock and an unlock.
+    seq: gameState.v ?? null
   };
 }

@@ -40,16 +40,32 @@
 }
 
 .settings-actions {
-  margin-top: 30px;
+  margin-top: 32px;
   color: black;
   text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
 }
 
+.settings-actions label,
+.settings-actions small {
+  display: block;
+}
+
+.settings-actions small {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: normal;
+}
+
 .settings-actions input {
+  display: block;
   width: 100%;
   padding: 8px;
-  margin-bottom: 10px;
+  margin: 8px 0 0;
   font-size: 16px;
+}
+
+.settings-actions input + button {
+  margin-top: 12px;
 }
 
 .settings-actions button {
@@ -68,8 +84,7 @@
 .email-change,
 .password-reset,
 .delete-account {
-  margin-top: 20px;
-  margin-bottom: 40px;
+  margin: 0 0 32px;
 }
 
 .delete-account button {

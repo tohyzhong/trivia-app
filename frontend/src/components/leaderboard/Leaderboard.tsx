@@ -8,6 +8,7 @@ import { playClickSound } from "../../utils/soundManager";
 import { useNavigate, useParams } from "react-router-dom";
 import LeaderboardDropdown from "./subcomponents/LeaderboardDropdown";
 import { motion } from "framer-motion";
+import { api } from "../../utils/api";
 
 const Leaderboard: React.FC = () => {
   useInitSound("Lobby");
@@ -32,15 +33,7 @@ const Leaderboard: React.FC = () => {
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const response = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/leaderboard/categories`,
-          {
-            method: "GET",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include"
-          }
-        );
-        const data = await response.json();
+        const data = await api<string[]>("/api/leaderboard/categories");
         // Make sure Community only appears once. Community is needed in case all questions are approved.
         const categories = ["Overall", ...data];
         if (!categories.includes("Community")) {
@@ -87,6 +80,7 @@ const Leaderboard: React.FC = () => {
         />
 
         <LeaderboardTable
+          key={[format, selectedMode, selectedCategory].join("/")}
           gameFormat={format}
           mode={selectedMode}
           category={selectedCategory}
