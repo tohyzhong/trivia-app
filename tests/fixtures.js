@@ -3,6 +3,10 @@
 // violations, and fails on any entry not listed in tests/ui-baseline.json for its project and page.
 // It also applies the project's viewport and touch options to contexts the specs create with
 // browser.newContext, and expects tests listed in tests/phone-known.json to fail.
+// A test that provokes a refusal on purpose declares it with expectRefusal(page, { method, path,
+// status }, action): the fixture waits for that response, asserts its status, and the checks then
+// ignore exactly that request and its console line in that test only. A declared refusal that
+// never happens fails the test, and so does any refusal nobody declared.
 //
 // auditScreen(page, name) runs checkA11y and the spacing audit of scripts/ui-audit.mjs on one
 // screen; the number of findings of each rule is compared with the baseline's count. The spacing
@@ -98,7 +102,41 @@ const keepLocal = (context) =>
         : route.abort("blockedbyclient")
   );
 
-function watch(context, log) {
+// A refusal a test provokes on purpose: the test declares it (see expectRefusal) and the checks
+// then ignore exactly that request and its console line in that test, and fail if it never happens.
+const sameRequest = (refusal, method, url) =>
+  refusal.method === method && refusal.path.test(new URL(url).pathname);
+
+export const declareRefusal = (log, { method, path, status }) => {
+  const refusal = { method: method.toUpperCase(), path, status, hits: 0 };
+  log.refusals.push(refusal);
+  return refusal;
+};
+
+const declaredRefusal = (log, method, url, status) =>
+  log.refusals.find((r) => sameRequest(r, method, url) && r.status === status);
+
+// The browser's own console line for a refused request names the status, not the method.
+const isDeclaredConsoleLine = (log, text, url) => {
+  const status = Number(/status of (\d{3})/.exec(text)?.[1]);
+  return (
+    Boolean(url) &&
+    log.refusals.some(
+      (r) => r.status === status && r.path.test(new URL(url).pathname)
+    )
+  );
+};
+
+export const newUiLog = () => ({
+  seen: [],
+  visited: new Set(),
+  axePages: new Set(),
+  spacing: { screens: new Set(), findings: [] },
+  viewports: [],
+  refusals: []
+});
+
+export function watch(context, log) {
   const note = (kind, page, text) =>
     log.seen.push({ page: pageKey(page), kind, text: clean(text) });
 
@@ -111,6 +149,7 @@ function watch(context, log) {
   context.on("console", (msg) => {
     const { url } = msg.location();
     if (msg.type() === "error" && (!url || isLocal(url))) {
+      if (isDeclaredConsoleLine(log, msg.text(), url)) return;
       note("console", msg.page(), msg.text());
     }
   });
@@ -131,6 +170,16 @@ function watch(context, log) {
   context.on("response", (res) => {
     if (res.status() >= 400 && isLocal(res.url())) {
       const req = res.request();
+      const declared = declaredRefusal(
+        log,
+        req.method(),
+        res.url(),
+        res.status()
+      );
+      if (declared) {
+        declared.hits++;
+        return;
+      }
       note(
         "http",
         pageOf(req),
@@ -146,9 +195,10 @@ const describePair = ({ screen, rule, base, head, findings }) =>
     ...findings.map((f) => `    ${f.selector} (${f.detail})`)
   ].join("\n");
 
-function failOnNewEntries(testInfo, log, viewport) {
-  const all = readJson(BASELINE_FILE);
-  const baseline = all[testInfo.project.name] ?? {};
+// The lines the UI checks report for one test: entries missing from the baseline, new spacing
+// findings, a wrong viewport and declared refusals that never happened.
+export function uiProblems(log, all, project, viewport) {
+  const baseline = all[project] ?? {};
   const fresh = log.seen
     .filter((e) => !(baseline[e.page] ?? []).includes(`${e.kind}:${e.text}`))
     .map((e) => `  ${e.page}  ${e.kind}:${e.text}`);
@@ -162,9 +212,24 @@ function failOnNewEntries(testInfo, log, viewport) {
       `  viewport ${JSON.stringify(wrongSize[0])} is not ${viewport.width}x${viewport.height}`
     );
   }
+  for (const r of log.refusals.filter((declared) => declared.hits === 0)) {
+    problems.push(
+      `  expected refusal never happened: ${r.method} ${r.path} ${r.status}`
+    );
+  }
+  return problems;
+}
+
+function failOnNewEntries(testInfo, log, viewport) {
+  const problems = uiProblems(
+    log,
+    readJson(BASELINE_FILE),
+    testInfo.project.name,
+    viewport
+  );
   if (problems.length) {
     throw new Error(
-      `UI checks failed on ${testInfo.project.name}; not covered by tests/ui-baseline.json:\n${problems.join("\n")}`
+      `UI checks failed on ${testInfo.project.name}; not covered by tests/ui-baseline.json, or declared refusals that did not happen:\n${problems.join("\n")}`
     );
   }
 }
@@ -212,13 +277,7 @@ export const test = base.extend({
       use,
       testInfo
     ) => {
-      const log = {
-        seen: [],
-        visited: new Set(),
-        axePages: new Set(),
-        spacing: { screens: new Set(), findings: [] },
-        viewports: []
-      };
+      const log = newUiLog();
       const known = knownFailure(testInfo);
       // A known failure that only fails some of the time is skipped: an expected failure that
       // happens to pass would fail the run.
@@ -256,6 +315,22 @@ export const test = base.extend({
     },
     { auto: true }
   ],
+
+  // Runs `action` (which provokes the refusal), waits for the declared request's response, asserts
+  // its status and declares it to the UI checks (see declareRefusal). The test then asserts the
+  // message the player sees.
+  expectRefusal: async ({ uiLog }, use) => {
+    await use(async (page, { method, path, status }, action) => {
+      const refusal = declareRefusal(uiLog, { method, path, status });
+      const [response] = await Promise.all([
+        page.waitForResponse((res) =>
+          sameRequest(refusal, res.request().method(), res.url())
+        ),
+        action()
+      ]);
+      expect(response.status(), `${method} ${path} status`).toBe(status);
+    });
+  },
 
   checkA11y: async ({ uiLog }, use) => {
     await use(async (page) => {

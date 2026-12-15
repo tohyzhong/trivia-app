@@ -1,9 +1,12 @@
 import express from "express";
+import Friend from "../models/Friend.js";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import {
   assertCanChangeRole,
   assertCanModerate,
+  requireVerified,
+  STAFF_ROLES,
   staff
 } from "./authMiddleware.js";
 import User from "../models/User.js";
@@ -26,20 +29,21 @@ import {
 
 const router = express.Router();
 
+const reportGuards = [requireVerified, validate({ body: reportSchema })];
+
 // Get users from query
 router.get(
   "/search-profiles",
-  validate({ query: schemas.textSearch }),
+  validate({ query: schemas.profileSearch }),
   async (req, res) => {
-    const query = req.query.query?.toLowerCase() || "";
+    const query = req.query.query || "";
 
     try {
-      if (!query) {
-        return res.json([]);
-      }
+      if (!query) return res.json([]);
 
+      // shortcut: a case-insensitive prefix walks the username index range without a bound; switch to a lowercase key if the user table outgrows that.
       const matchingUsers = await User.find({
-        username: { $regex: escapeRegex(query), $options: "i" }
+        username: { $regex: `^${escapeRegex(query)}`, $options: "i" }
       })
         .select("username")
         .lean()
@@ -163,63 +167,6 @@ router.get("/:username", async (req, res) => {
       },
 
       {
-        $lookup: {
-          from: "friends",
-          let: { viewingUser: req.user.username, targetUser: "$username" },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $and: [
-                    { $eq: ["$from", "$$viewingUser"] },
-                    { $eq: ["$to", "$$targetUser"] }
-                  ]
-                }
-              }
-            }
-          ],
-          as: "sentFriendRequest"
-        }
-      },
-      {
-        $lookup: {
-          from: "friends",
-          let: { viewingUser: req.user.username, targetUser: "$username" },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $and: [
-                    { $eq: ["$from", "$$targetUser"] },
-                    { $eq: ["$to", "$$viewingUser"] }
-                  ]
-                }
-              }
-            }
-          ],
-          as: "receivedFriendRequest"
-        }
-      },
-      {
-        $addFields: {
-          addedFriend: {
-            $cond: {
-              if: { $eq: ["$username", req.user.username] },
-              then: true,
-              else: { $gt: [{ $size: "$sentFriendRequest" }, 0] }
-            }
-          },
-          receivedFriendRequest: {
-            $cond: {
-              if: { $eq: ["$username", req.user.username] },
-              then: true,
-              else: { $gt: [{ $size: "$receivedFriendRequest" }, 0] }
-            }
-          }
-        }
-      },
-
-      {
         $project: {
           _id: 1,
           username: 1,
@@ -231,9 +178,7 @@ router.get("/:username", async (req, res) => {
           profilePicture: 1,
           role: 1,
           leaderboardStats: 1,
-          friends: "$mutualProfiles",
-          addedFriend: 1,
-          receivedFriendRequest: 1
+          friends: "$mutualProfiles"
         }
       }
     ]);
@@ -249,19 +194,45 @@ router.get("/:username", async (req, res) => {
     const knowledgeStats =
       profile.leaderboardStats?.knowledge?.overall?.overall ?? {};
 
+    const viewer = req.user.username;
+    const seesPrivate =
+      viewer === username || STAFF_ROLES.includes(req.user.role);
+
+    // A banned player's profile is for the player and staff only.
+    if (profile.gameBan && !seesPrivate)
+      return res.status(403).json({ message: "User is banned" });
+
+    // Both directions at once, through the unique (from, to) index.
+    const requests = await Friend.find({
+      $or: [
+        { from: viewer, to: username },
+        { from: username, to: viewer }
+      ]
+    }).lean();
+    const requestSent = requests.some((r) => r.from === viewer);
+    const requestReceived = requests.some((r) => r.to === viewer);
+
+    // Account details and moderation state belong to the owner and to staff.
+    const privateFields = seesPrivate
+      ? {
+          email: profile.email,
+          verified: profile.verified,
+          role: profile.role,
+          chatBan: profile.chatBan,
+          gameBan: profile.gameBan
+        }
+      : {};
+
     return res.status(200).json({
       _id: profile._id,
       username: profile.username,
-      email: profile.email,
-      verified: profile.verified,
       currency: profile.currency,
       profilePicture: profile.profilePicture,
-      role: profile.role,
       friends: profile.friends,
-      addedFriend: profile.addedFriend,
-      receivedFriendRequest: profile.receivedFriendRequest,
-      chatBan: profile.chatBan,
-      gameBan: profile.gameBan,
+      isFriend: requestSent && requestReceived,
+      requestSent,
+      requestReceived,
+      ...privateFields,
       classicStats: extractStats(classicStats),
       knowledgeStats: extractStats(knowledgeStats)
     });
@@ -310,7 +281,7 @@ async function setBan(actor, username, field, unban) {
   return User.findOneAndUpdate(
     { _id: target._id, role: roleIs(target.role), [field]: unban },
     { $set: { [field]: !unban } },
-    { new: "true" }
+    { returnDocument: "after" }
   );
 }
 
@@ -370,39 +341,31 @@ router.get("/matchhistory/:username", async (req, res) => {
   }
 });
 
-router.post("/report", validate({ body: reportSchema }), async (req, res) => {
+router.post("/report", reportGuards, async (req, res) => {
   try {
     const { reported, source, lobbyId, reasons } = req.body;
-    const { username, email, verified } = req.user;
+    const { username, email } = req.user;
 
     if (reported === username) {
       return res.status(400).json({ message: "You cannot report yourself." });
     }
 
-    const profileDocument = await Profile.findOne({ username: reported });
-    if (!profileDocument) {
-      return res.status(404).json({ message: "User not found." });
-    }
-    const newReasons = new Set(profileDocument.reports?.[username] || []);
-    let newReport = false;
-    for (const reason of reasons) {
-      const prevSize = newReasons.size;
-      newReasons.add(reason);
-      if (newReasons.size !== prevSize) newReport = true;
-    }
-
-    if (!newReport) {
-      return res.status(400).json({
-        message:
-          "You have already reported this user for the selected reason(s)"
-      });
-    }
-
+    // One open report per reporter: the filter makes the check and the write a single atomic step.
+    const reportKey = `reports.${username}`;
     const updatedUser = await Profile.findOneAndUpdate(
-      { username: reported },
-      { $set: { [`reports.${username}`]: Array.from(newReasons) } },
+      { username: reported, [reportKey]: { $exists: false } },
+      { $set: { [reportKey]: [...new Set(reasons)] } },
       { returnDocument: "after" }
     );
+    if (!updatedUser) {
+      const exists = await Profile.exists({ username: reported });
+      return exists
+        ? res.status(409).json({
+            message:
+              "You already have an open report on this user. An admin will review it."
+          })
+        : res.status(404).json({ message: "User not found." });
+    }
 
     // The reported user's lobby messages (null when the report has no lobby to read)
     let chat = null;
@@ -418,15 +381,13 @@ router.post("/report", validate({ body: reportSchema }), async (req, res) => {
         `${reason}: ${reports.filter((report) => report.includes(reason)).length}`
     );
     const details = { reported, reporter: username, source, reasons, chat };
-    const messages = [
+    const mailSent = await mailer.sendAll([
       {
         to: ADMIN_ADDRESS,
         ...reportForAdmin({ ...details, counts: reportCount })
-      }
-    ];
-    // The address on an unverified account is whatever its owner typed, so no mail goes there.
-    if (verified) messages.push({ to: email, ...reportConfirmation(details) });
-    const mailSent = await mailer.sendAll(messages);
+      },
+      { to: email, ...reportConfirmation(details) }
+    ]);
 
     return res
       .status(200)
@@ -506,7 +467,7 @@ router.post(
           message: `User not found or user already ${unban && "un"}banned.`
         });
       }
-
+      if (!unban) closeUserSockets(bannedUser);
       const details = {
         kind: "game",
         unban,

@@ -4,6 +4,7 @@ import User from "../models/User.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import {
   connectClient,
+  newClient,
   startSocketServer,
   waitFor
 } from "./helpers/socketClient.js";
@@ -312,13 +313,7 @@ describe("the socket handshake", () => {
 
   const handshakeError = async (cookie) => {
     server = await startSocketServer();
-    const { io } = await import("socket.io-client");
-    client = io(server.url, {
-      extraHeaders: { Cookie: cookie },
-      transports: ["websocket"],
-      forceNew: true,
-      reconnection: false
-    });
+    client = await newClient(server.url, cookie);
     return (await waitFor(client, "connect_error")).message;
   };
 

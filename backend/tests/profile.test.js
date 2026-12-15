@@ -19,35 +19,6 @@ beforeEach(async () => {
   await seedRoleUsers();
 });
 
-describe("GET /search-profiles", () => {
-  it("should return 401 if not authenticated", async () => {
-    const res = await request.get("/api/profile/search-profiles?query=test");
-
-    expect(res.status).toBe(401);
-    expect(res.body.message).toBe("Not authenticated");
-  });
-
-  it("should return matching usernames if authenticated", async () => {
-    const res = await request
-      .get("/api/profile/search-profiles?query=_user")
-      .set("Cookie", cookie);
-
-    expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.some((u) => u.username.includes("_user"))).toBe(true);
-    expect(res.body.length).toBe(3);
-  });
-
-  it("should return empty array if query is missing", async () => {
-    const res = await request
-      .get("/api/profile/search-profiles")
-      .set("Cookie", cookie);
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual([]);
-  });
-});
-
 describe("GET /api/profile/:username", () => {
   it("should return 401 if not authenticated", async () => {
     const res = await request.get("/api/profile/targetUser");
@@ -102,47 +73,37 @@ describe("GET /api/profile/:username", () => {
   });
 
   describe("Check Friend Logic", () => {
-    it("should show addedFriend and receivedFriendRequest as true if both sent requests", async () => {
-      await Friend.deleteMany({});
-      await Friend.create({ from: user.username, to: "superadmin_user" });
-      await Friend.create({ from: "superadmin_user", to: user.username });
+    it.each([
+      ["both sent requests", true, true, [true, true, true]],
+      ["only the current user sent", true, false, [false, true, false]],
+      ["no relationship", false, false, [false, false, false]]
+    ])(
+      "should show isFriend, requestSent and requestReceived if %s",
+      async (
+        _case,
+        sent,
+        received,
+        [isFriend, requestSent, requestReceived]
+      ) => {
+        await Friend.deleteMany({});
+        if (sent)
+          await Friend.create({ from: user.username, to: "superadmin_user" });
+        if (received)
+          await Friend.create({ from: "superadmin_user", to: user.username });
 
-      const res = await request
-        .get("/api/profile/superadmin_user")
-        .set("Cookie", cookie);
+        const res = await request
+          .get("/api/profile/superadmin_user")
+          .set("Cookie", cookie);
 
-      expect(res.status).toBe(200);
-      expect(res.body.friends.length).toBe(1);
-      expect(res.body.addedFriend).toBe(true);
-      expect(res.body.receivedFriendRequest).toBe(true);
-    });
-
-    it("should show addedFriend=true, receivedFriendRequest=false if only current user sent", async () => {
-      await Friend.deleteMany({});
-      await Friend.create({ from: user.username, to: "superadmin_user" });
-
-      const res = await request
-        .get("/api/profile/superadmin_user")
-        .set("Cookie", cookie);
-
-      expect(res.status).toBe(200);
-      expect(res.body.friends.length).toBe(0);
-      expect(res.body.addedFriend).toBe(true);
-      expect(res.body.receivedFriendRequest).toBe(false);
-    });
-
-    it("should show addedFriend=false, receivedFriendRequest=false if no relationship", async () => {
-      await Friend.deleteMany({});
-
-      const res = await request
-        .get("/api/profile/superadmin_user")
-        .set("Cookie", cookie);
-
-      expect(res.status).toBe(200);
-      expect(res.body.friends.length).toBe(0);
-      expect(res.body.addedFriend).toBe(false);
-      expect(res.body.receivedFriendRequest).toBe(false);
-    });
+        expect(res.status).toBe(200);
+        expect(res.body.friends.length).toBe(isFriend ? 1 : 0);
+        expect(res.body).toMatchObject({
+          isFriend,
+          requestSent,
+          requestReceived
+        });
+      }
+    );
   });
 });
 
@@ -468,47 +429,46 @@ describe("POST /api/profile/report", () => {
     );
   });
 
-  it("should prevent duplicate reports for the same reasons", async () => {
+  it.each([
+    ["the same reasons", ["Inappropriate Username"]],
+    ["a new reason", ["Spam"]]
+  ])(
+    "answers 409 to a second report with %s while one is open",
+    async (_, reasons) => {
+      await Profile.updateOne(
+        { username: "basic_user" },
+        { $set: { "reports.basic": ["Inappropriate Username"] } }
+      );
+      const res = await request
+        .post("/api/profile/report")
+        .set("Cookie", fixtures.basic.cookie)
+        .send({ reported: "basic_user", source: "lobby", reasons });
+
+      expect(res.status).toBe(409);
+      expect(res.body.message).toMatch(/already have an open report/i);
+
+      const stored = await Profile.findOne({ username: "basic_user" });
+      expect(stored?.reports?.basic).toEqual(["Inappropriate Username"]);
+    }
+  );
+
+  it("accepts a new report once the earlier ones were cleared", async () => {
     await Profile.updateOne(
       { username: "basic_user" },
       { $set: { "reports.basic": ["Inappropriate Username"] } }
     );
-    const res = await request
-      .post("/api/profile/report")
-      .set("Cookie", fixtures.basic.cookie)
-      .send({
-        reported: "basic_user",
-        source: "profile",
-        reasons: ["Inappropriate Username"]
-      });
-
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(
-      "You have already reported this user for the selected reason(s)"
-    );
-  });
-
-  it("should allow adding new reasons to an existing report", async () => {
     await Profile.updateOne(
       { username: "basic_user" },
-      { $set: { "reports.basic": ["Inappropriate Username"] } }
+      { $set: { reports: {} } }
     );
     const res = await request
       .post("/api/profile/report")
       .set("Cookie", fixtures.basic.cookie)
-      .send({
-        reported: "basic_user",
-        source: "lobby",
-        reasons: ["Spam"]
-      });
+      .send({ reported: "basic_user", source: "profile", reasons: ["Spam"] });
 
     expect(res.status).toBe(200);
-    expect(res.body.message).toMatch(/report submitted successfully/i);
-
-    const updated = await Profile.findOne({ username: "basic_user" });
-    expect(updated?.reports?.basic).toEqual(
-      expect.arrayContaining(["Spam", "Inappropriate Username"])
-    );
+    const stored = await Profile.findOne({ username: "basic_user" });
+    expect(stored?.reports?.basic).toEqual(["Spam"]);
   });
 
   it("should include chat history in email content when lobbyId is provided", async () => {

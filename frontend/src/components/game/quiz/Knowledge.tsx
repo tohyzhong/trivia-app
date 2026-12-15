@@ -1,19 +1,15 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { setError } from "../../../redux/errorSlice";
 import { RootState } from "../../../redux/store";
 import defaultAvatar from "../../../assets/default-avatar.jpg";
 import { resetHintRevealed } from "../../../redux/lobbySlice";
 import { playClickSound } from "../../../utils/soundManager";
 import { IoIosInformationCircle } from "react-icons/io";
+import AnswerCombobox from "./AnswerCombobox";
 import Explanation from "./Explanation";
 import type { OwnSelection } from "./QuizDisplay";
+import { useReportError } from "../../../hooks/useReportError";
 import { submitAnswer } from "./submitAnswer";
-import { advanceLobby } from "./advanceLobby";
-
-interface SearchInput {
-  correctOption: string;
-}
 
 // The answer key is only sent once the round is revealed.
 interface KnowledgeQuestion {
@@ -30,7 +26,7 @@ interface KnowledgeQuestionProps {
   knowledgeQuestion: KnowledgeQuestion;
   optionSelected: string;
   onOwnSelection: (selection: OwnSelection) => void;
-  submitted: boolean;
+  inputsDisabled: boolean;
   answerRevealed: boolean;
   playerStates: object;
   teamStates: {
@@ -39,8 +35,8 @@ interface KnowledgeQuestionProps {
     };
   };
   profilePictures: { [username: string]: string };
-  serverTimeNow: Date;
-  readyCountdown: { [key: string]: boolean | Date };
+  // Lock in / Unlock during the round, Ready during the intermission; `unconfirmed` is text typed but not yet confirmed.
+  renderActions: (unconfirmed: boolean) => React.ReactNode;
 }
 
 const Knowledge: React.FC<KnowledgeQuestionProps> = ({
@@ -50,150 +46,50 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
   knowledgeQuestion,
   optionSelected,
   onOwnSelection,
-  submitted,
+  inputsDisabled,
   answerRevealed,
   playerStates,
   teamStates,
   profilePictures,
-  serverTimeNow,
-  readyCountdown
+  renderActions
 }) => {
   const loggedInUser = useSelector((state: RootState) => state.user.username);
-  const currentQuestionRef = useRef(currentQuestion);
   const dispatch = useDispatch();
+  const reportError = useReportError();
   const answerHistory = teamStates
     ? teamStates["teamAnswerHistory"]
     : playerStates[loggedInUser]?.answerHistory || [];
 
-  // Input handlers
   const [answerInput, setAnswerInput] = useState<string>(optionSelected);
-  const [matchingInputs, setMatchingInputs] = useState<SearchInput[]>([]);
-
-  const handleInputChange = async (e) => {
-    const query = e.target.value;
-    setAnswerInput(query);
-    setMatchingInputs([]);
-
-    if (query.length < 1) return; // Skip autocomplete
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/knowledgelobby/search-inputs?query=${encodeURIComponent(query)}`,
-        { method: "GET", credentials: "include" }
-      );
-      const data = await response.json();
-      setMatchingInputs(data);
-      setCurrentSelection(data.length - 1);
-    } catch (err) {
-      console.error(err);
-      dispatch(setError({ errorMessage: err, success: false }));
-    }
-  };
-
-  // Selected Input Change
-  const [currentSelection, setCurrentSelection] = useState<number>(0);
-
-  const handleKeyDown = (event) => {
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setCurrentSelection((selection) => Math.max(selection - 1, 0));
-    } else if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setCurrentSelection((selection) =>
-        Math.min(selection + 1, matchingInputs.length - 1)
-      );
-    } else if (event.key === "Enter") {
-      if (matchingInputs.length !== 0) {
-        setAnswerInput(matchingInputs[currentSelection].correctOption);
-        setMatchingInputs([]);
-        setCurrentSelection(0);
-      } else {
-        handleSendAnswer();
-      }
-    } else if (event.key === "Escape") {
-      setMatchingInputs([]);
-    }
-  };
 
   // Sending Answer
+  // The server stores the typed answer trimmed, so the comparisons use the trimmed text.
+  const typed = answerInput.trim();
   const handleSendAnswer = async () => {
-    if (
-      answerRevealed ||
-      optionSelected === answerInput ||
-      answerInput === ""
-    ) {
+    if (inputsDisabled || optionSelected === typed || typed === "") {
       return;
     }
 
-    await submitAnswer(lobbyId, currentQuestion, answerInput, onOwnSelection);
+    await submitAnswer(
+      lobbyId,
+      currentQuestion,
+      answerInput,
+      onOwnSelection
+    ).catch(reportError);
   };
 
-  // Update/Reset input states when answer is revealed
-  useEffect(() => {
-    if (answerRevealed) {
-      setMatchingInputs([]);
-    }
-  }, [answerRevealed]);
-
-  // Advance lobby
-  const handleNextQuestion = async () => {
-    if (currentQuestionRef.current !== currentQuestion) return;
-    try {
-      await advanceLobby(lobbyId, currentQuestion);
-      setAnswerInput("");
-    } catch (error) {
-      console.error("Failed to advance lobby", error);
-    }
-  };
-
-  // Next Question / Return to Lobby Countdown
-  const start =
-    readyCountdown.countdownStarted &&
-    typeof readyCountdown.countdownStartTime === "string"
-      ? new Date(readyCountdown.countdownStartTime).getTime()
-      : null;
-
-  const now = new Date(serverTimeNow).getTime();
-  const initialTimeLeft = start ? Math.max(0, 10 - (now - start) / 1000) : null;
-
-  const [countdownLeft, setCountdownLeft] = useState<number>(
-    Math.floor(initialTimeLeft ?? 10)
-  );
-
-  useEffect(() => {
-    if (initialTimeLeft === null) return;
-
-    const interval = setInterval(() => {
-      if (currentQuestionRef.current !== currentQuestion) {
-        clearInterval(interval);
-        return 0;
-      }
-
-      setCountdownLeft((prev) => {
-        if (prev <= 0) {
-          clearInterval(interval);
-          handleNextQuestion();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [start]);
-
-  // Reset countdown on new question
+  // A new round starts with the typed answer the server holds for it (none), and no hint.
   useEffect(() => {
     dispatch(resetHintRevealed());
     setPlaceholder("Meme Name");
-    currentQuestionRef.current = currentQuestion;
-    setCountdownLeft(Math.floor(initialTimeLeft ?? 10));
+    setAnswerInput(optionSelected);
   }, [currentQuestion]);
 
   // Hint revelation
   const [placeholder, setPlaceholder] = useState<string>("Meme Name");
   const hint = useSelector((state: RootState) => state.lobby.hintRevealed);
   useEffect(() => {
-    if (typeof hint === "string" && hint?.length !== 0 && !submitted) {
+    if (typeof hint === "string" && hint?.length !== 0 && !inputsDisabled) {
       setPlaceholder(hint + "...");
       setAnswerInput(String(hint));
     }
@@ -249,7 +145,7 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
                   style={
                     {
                       "--bg-color":
-                        state.selectedOption === knowledgeQuestion.correctOption
+                        state.answerHistory?.[currentQuestion] === "correct"
                           ? "#088b3fff"
                           : "#ff4d4dff",
                       color: "white"
@@ -310,19 +206,7 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
             )}
           </div>
           <div className="advance-lobby-button-container">
-            {answerRevealed && (
-              <button
-                className="advance-lobby-button"
-                onClick={handleNextQuestion}
-                disabled={playerStates[loggedInUser]?.ready}
-              >
-                {playerStates[loggedInUser]?.ready
-                  ? `Waiting... (${countdownLeft}s)`
-                  : currentQuestion === totalQuestions
-                    ? `Back to Lobby → ${readyCountdown.countdownStarted ? countdownLeft + "s" : ""}`
-                    : `Next Question → ${readyCountdown.countdownStarted ? countdownLeft + "s" : ""}`}
-              </button>
-            )}
+            {renderActions(typed !== optionSelected)}
           </div>
         </div>
 
@@ -331,46 +215,26 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
         </div>
 
         <div className="knowledge-question-input">
-          <div className="input-search">
-            <input
-              className={
-                answerRevealed
-                  ? optionSelected === knowledgeQuestion.correctOption
-                    ? "answer-correct"
-                    : "answer-wrong"
-                  : ""
-              }
-              type="text"
-              placeholder={placeholder}
-              value={answerRevealed ? optionSelected : answerInput}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              disabled={answerRevealed}
-            />
-            {matchingInputs.length > 0 && (
-              <div className="input-dropdown">
-                <ul>
-                  {matchingInputs.map((input, index) => (
-                    <li
-                      key={input.correctOption}
-                      className={
-                        index === currentSelection ? "input-selected" : ""
-                      }
-                      onClick={() => {
-                        setAnswerInput(input.correctOption);
-                        setMatchingInputs([]);
-                      }}
-                    >
-                      {input.correctOption}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
+          <AnswerCombobox
+            label="Your answer"
+            className={
+              answerRevealed
+                ? playerStates[loggedInUser]?.answerHistory?.[
+                    currentQuestion
+                  ] === "correct"
+                  ? "answer-correct"
+                  : "answer-wrong"
+                : ""
+            }
+            placeholder={placeholder}
+            value={inputsDisabled ? optionSelected : answerInput}
+            onChange={setAnswerInput}
+            onSubmit={handleSendAnswer}
+            disabled={inputsDisabled}
+          />
 
           <button
-            className={`confirm-button ${answerRevealed || optionSelected === answerInput || answerInput === "" ? "disabled" : ""}`}
+            className={`confirm-button ${inputsDisabled || optionSelected === typed || typed === "" ? "disabled" : ""}`}
             onClick={handleSendAnswer}
           >
             Confirm

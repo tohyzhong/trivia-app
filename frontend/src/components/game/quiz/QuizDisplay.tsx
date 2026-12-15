@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import GameChat from "../gamelobby/GameChat";
 import GameLoading from "../gamelobby/GameLoading";
 import Classic from "./Classic";
@@ -14,6 +14,9 @@ import { IoClose, IoSettingsOutline } from "react-icons/io5";
 import SoundSettings from "../subcomponents/SoundSettings";
 import CurrencyBar from "../subcomponents/CurrencyBar";
 import { useSocket } from "../../../context/SocketContext";
+import { useRoundClock } from "../../../hooks/useRoundClock";
+import RoundActions from "./RoundActions";
+import { ownCutoff, roundView } from "./roundView";
 
 interface ChatMessage {
   sender: string;
@@ -42,6 +45,9 @@ export interface PlayerState {
   score: number;
   answerHistory: { [questionNum: number]: string };
   ready?: boolean;
+  absent?: boolean;
+  // Add Time bought for this round, in ms (0 or 5000); it moves only this player's own cutoff.
+  extraMs?: number;
   selectedOption?: number;
   correctScore?: number;
   streakBonus?: number;
@@ -53,19 +59,20 @@ export interface OwnSelection {
   round: number;
   option: number | string | null;
   at: string | null;
-  seq: number | null;
   locked: boolean;
+  // The server's write counter when it stored this: a higher one is the newer, which `at` cannot tell for a lock and an unlock.
+  seq: number | null;
 }
 
-// The server's commit order of the picks; a pick without one counts as the oldest.
-const pickOrder = (selection: OwnSelection) => selection.seq ?? -Infinity;
+// A confirmation without a counter counts as the oldest.
+const sequence = (selection: OwnSelection) => selection.seq ?? -Infinity;
 
 // The confirmation of a pick can arrive by socket and by HTTP response in either order: within a
-// round the pick the server stored last wins, whichever arrived last.
+// round the one the server wrote last wins, whichever arrived last.
 const newestPick = (current: OwnSelection | null, next: OwnSelection) =>
   !current ||
   next.round !== current.round ||
-  pickOrder(next) >= pickOrder(current)
+  sequence(next) >= sequence(current)
     ? next
     : current;
 
@@ -77,8 +84,11 @@ interface GameState {
   answerRevealed: boolean;
   lastUpdate: Date;
   team?: React.ComponentProps<typeof Classic>["teamStates"];
-  countdownStarted?: boolean;
-  countdownStartTime?: Date;
+  // The server's schedule for the round: the base cutoff, the end of the intermission, and how
+  // many players have locked in.
+  deadlineAt?: string;
+  intermissionEnd?: string | null;
+  lockedCount?: number;
   ownSelection?: OwnSelection;
 }
 
@@ -88,7 +98,7 @@ interface QuizDisplayProps {
   profilePictures: { [username: string]: string };
   gameType: string;
   gameState: GameState;
-  serverTimeNow: Date;
+  serverNow: Date;
   timeLimit: number;
   totalQuestions: number;
   handleLeave: () => void;
@@ -101,7 +111,7 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
   profilePictures,
   gameType,
   gameState,
-  serverTimeNow,
+  serverNow,
   timeLimit,
   totalQuestions,
   handleLeave,
@@ -112,13 +122,8 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
 
   const loggedInUser = useSelector((state: RootState) => state.user.username);
   const [loading, setLoading] = useState<boolean>(true);
-  const timesUpCalledRef = useRef(false);
 
-  // Option selection states: the pick comes from the server's own-selection message, the
-  // submitted flag from the shared game state.
-  const username = useSelector((state: RootState) => state.user.username);
-  const playerState = username ? gameState.playerStates[username] : null;
-  const submitted = playerState?.submitted ?? false;
+  // The pick and whether it is locked in come from the server's own-selection message.
   const socket = useSocket();
   const [ownSelection, setOwnSelection] = useState<OwnSelection | null>(
     gameState.ownSelection ?? null
@@ -138,62 +143,35 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
     ownSelection?.round === gameState.currentQuestion
       ? ownSelection.option
       : null;
-  let answerRevealed = gameState.answerRevealed ?? false;
+  const answerRevealed = gameState.answerRevealed ?? false;
+  const locked =
+    ownSelection?.round === gameState.currentQuestion && ownSelection.locked;
 
-  // Question time states
-  const [timeLeft, setTimeLeft] = useState(timeLimit);
-  useEffect(() => {
-    if (!answerRevealed && gameState && serverTimeNow && gameState.lastUpdate) {
-      const getSecondsDifference = (date1: Date, date2: Date) => {
-        return (date1.getTime() - date2.getTime()) / 1000;
-      };
-
-      const calculatedTimeLeft = Math.max(
-        timeLimit -
-          getSecondsDifference(
-            new Date(serverTimeNow),
-            new Date(gameState.lastUpdate)
-          ),
-        0
-      );
-
-      setTimeLeft(calculatedTimeLeft);
-    }
-  }, [gameState.currentQuestion, answerRevealed, serverTimeNow]);
-
-  const [displayTime, setDisplayTime] = useState(timeLeft.toFixed(1));
-  const [barWidthPercent, setBarWidthPercent] = useState(100);
-
-  useEffect(() => {
-    let animationFrameId: number;
-    let startTimestamp: number | null = null;
-    const startTime = timeLeft;
-
-    if (answerRevealed) {
-      setDisplayTime("0");
-      setBarWidthPercent(0);
-      return;
-    }
-
-    const step = (timestamp: number) => {
-      if (!startTimestamp) startTimestamp = timestamp;
-      const elapsed = (timestamp - startTimestamp) / 1000;
-      const remainingTime = Math.max(startTime - elapsed, 0);
-
-      setDisplayTime(remainingTime.toFixed(1));
-      setBarWidthPercent((remainingTime / timeLimit) * 100);
-
-      if (remainingTime > 0) {
-        animationFrameId = requestAnimationFrame(step);
-      } else if (!timesUpCalledRef.current) {
-        handleTimesUp();
+  // The server closes and opens every round: the screen only shows the time it published.
+  const now = useRoundClock(
+    socket,
+    serverNow,
+    answerRevealed ? null : ownCutoff(gameState, loggedInUser, timeLimit)
+  );
+  const view = roundView(gameState, now, loggedInUser, timeLimit);
+  const inputsDisabled = answerRevealed || locked || view.timeUp;
+  // `unconfirmed`: the screen holds text the server has not stored, which Lock in would not lock.
+  const renderActions = (unconfirmed: boolean) => (
+    <RoundActions
+      lobbyId={lobbyId}
+      round={gameState.currentQuestion}
+      isLastRound={gameState.currentQuestion === totalQuestions}
+      view={view}
+      hasAnswer={
+        !unconfirmed &&
+        ownOption !== null &&
+        ownOption !== 0 &&
+        ownOption !== ""
       }
-    };
-
-    animationFrameId = requestAnimationFrame(step);
-
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [timeLeft, answerRevealed]);
+      locked={locked}
+      onOwnSelection={applyOwnSelection}
+    />
+  );
 
   // Leaving Lobby
   const navigate = useNavigate();
@@ -232,26 +210,6 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
     }
   }, [gameState]);
 
-  useEffect(() => {
-    timesUpCalledRef.current = false;
-  }, [gameState.currentQuestion]);
-
-  const handleTimesUp = async () => {
-    if (timesUpCalledRef.current || !gameState || gameState.answerRevealed)
-      return;
-
-    timesUpCalledRef.current = true;
-
-    await fetch(
-      `${import.meta.env.VITE_API_URL}/api/lobby/revealanswer/${lobbyId}`,
-      {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include"
-      }
-    );
-  };
-
   return loading ? (
     <GameLoading />
   ) : (
@@ -281,16 +239,12 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
                   classicQuestion={gameState.question as ClassicQuestion}
                   optionSelected={typeof ownOption === "number" ? ownOption : 0}
                   onOwnSelection={applyOwnSelection}
-                  submitted={submitted || answerRevealed}
+                  inputsDisabled={inputsDisabled}
                   answerRevealed={answerRevealed}
                   playerStates={gameState.playerStates}
                   teamStates={gameState.team}
                   profilePictures={profilePictures}
-                  serverTimeNow={serverTimeNow}
-                  readyCountdown={{
-                    countdownStarted: gameState.countdownStarted,
-                    countdownStartTime: gameState.countdownStartTime
-                  }}
+                  renderActions={renderActions}
                 />
               ) : (
                 <Knowledge
@@ -302,16 +256,12 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
                     typeof ownOption === "string" ? ownOption : ""
                   }
                   onOwnSelection={applyOwnSelection}
-                  submitted={submitted || answerRevealed}
+                  inputsDisabled={inputsDisabled}
                   answerRevealed={answerRevealed}
                   playerStates={gameState.playerStates}
                   teamStates={gameState.team}
                   profilePictures={profilePictures}
-                  serverTimeNow={serverTimeNow}
-                  readyCountdown={{
-                    countdownStarted: gameState.countdownStarted,
-                    countdownStartTime: gameState.countdownStartTime
-                  }}
+                  renderActions={renderActions}
                 />
               )
             ) : (
@@ -322,11 +272,22 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
                 <motion.div
                   key={`timer-${answerRevealed}`}
                   className="question-timer"
-                  style={{ width: `${barWidthPercent}%` }}
+                  style={{ width: `${view.barPercent}%` }}
                 />
-                <div className="numeric-timer">{displayTime}s</div>
+                <div className="numeric-timer">
+                  {(view.timeLeftMs / 1000).toFixed(1)}s
+                </div>
               </div>
             </div>
+            {view.waitingOn && (
+              <p className="round-waiting">
+                <span role="status">
+                  Time's up: waiting for {view.waitingOn.count} other player
+                  {view.waitingOn.count === 1 ? "" : "s"} using Add Time
+                </span>{" "}
+                <span>({view.waitingOn.secondsLeft}s)</span>
+              </p>
+            )}
           </div>
           <GameChat
             lobbyId={lobbyId}
