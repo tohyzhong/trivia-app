@@ -12,6 +12,7 @@ import User from "../models/User.js";
 import Profile from "../models/Profile.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { buildAnswerNames } from "../game/answerNames.js";
 
 const LOCAL_HOSTS = ["127.0.0.1", "localhost"];
 const QUESTION_DIR = path.join(
@@ -94,7 +95,7 @@ function finishedMatches(username, rank) {
   ];
 }
 
-async function loadQuestions() {
+export async function loadQuestions() {
   const files = fs.readdirSync(QUESTION_DIR).filter((f) => f.endsWith(".json"));
   for (const file of files) {
     const rows = JSON.parse(fs.readFileSync(path.join(QUESTION_DIR, file)));
@@ -102,6 +103,15 @@ async function loadQuestions() {
       file.startsWith("Classic") ? ClassicQuestion : KnowledgeQuestion
     ).insertMany(rows);
   }
+  // Suggestions are made of the approved questions' answers only, and the community test questions
+  // are unapproved: this one lets a spec pick the community answer "Correct Answer" from the list.
+  await KnowledgeQuestion.create({
+    question: "https://i.redd.it/vlflelx8hp6e1.jpg",
+    correctOption: "Correct Answer",
+    difficulty: 1,
+    approved: true,
+    createdBy: "tohyzhong"
+  });
 }
 
 async function seedAccounts(password) {
@@ -138,6 +148,7 @@ async function seed(env) {
     }
     await mongoose.connection.dropDatabase();
     await loadQuestions();
+    await buildAnswerNames();
     await seedAccounts(env.E2E_PASSWORD);
     console.log(`seeded ${ACCOUNTS.length} accounts into database e2e`);
   } finally {

@@ -133,6 +133,9 @@ them locally with the same commands.
 | Unit tests + coverage | `npm run test:coverage` in `frontend` and `backend`                 |
 | Ratchets              | `node scripts/ratchet-check.mjs main` (needs `origin/main` fetched) |
 
+**End to end.** The core end-to-end journeys run in CI on pull requests into `main` and on
+pushes to `main`, and locally with `npm run e2e:core`.
+
 **Lint.** ESLint runs with `--max-warnings` set to today's count, so a new warning fails the
 build. Known violations of the size, complexity and depth rules are recorded in
 `eslint-suppressions.json` of each package; new code gets no such allowance, and inline

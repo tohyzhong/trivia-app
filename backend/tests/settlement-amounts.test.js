@@ -7,24 +7,7 @@ import {
 import Profile from "../models/Profile.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { createUser } from "./helpers/users.js";
-
-const NOW = new Date("2026-01-01T00:00:00Z");
-
-const lobby = ({ gameType = "solo-classic", settings, ...state } = {}) => ({
-  lobbyId: "lobby-1",
-  gameType,
-  gameSettings: { numQuestions: 3, difficulty: 2, ...settings },
-  gameState: {
-    startedAt: new Date(1000),
-    roster: ["a"],
-    questionCategories: ["General", "Slang", "General"],
-    playerStates: {},
-    ...state
-  }
-});
-
-const settlementOf = (username, settlements) =>
-  settlements.find((s) => s.username === username);
+import { NOW, lobby, settlementOf } from "./helpers/settlementLobby.js";
 
 describe("settlementKey", () => {
   it("names a match by its lobby and start time", () => {
@@ -85,6 +68,23 @@ describe("computeSettlements", () => {
     expect(gone.inc["leaderboardStats.classic.coop.overall.score"]).toBe(0);
     expect(gone.inc["leaderboardStats.classic.coop.overall.total"]).toBe(3);
   });
+  it("gives no team share to a co-op player who left during the match and is kept as absent", () => {
+    const settlements = computeSettlements(
+      lobby({
+        gameType: "coop-classic",
+        roster: ["a", "b", "gone"],
+        team: { teamScore: 400 },
+        // Leaving a running match keeps the player's state, marked absent.
+        playerStates: { a: {}, b: {}, gone: { absent: true } }
+      }),
+      NOW
+    );
+
+    const [a, , gone] = settlements;
+    expect(a.currency).toBe(2);
+    expect(gone.currency).toBe(0);
+    expect(gone.inc["leaderboardStats.classic.coop.overall.score"]).toBe(0);
+  });
 });
 
 describe("computeSettlements ranking", () => {
@@ -118,70 +118,29 @@ describe("computeSettlements ranking", () => {
   });
 });
 
-describe("computeSettlements ranking beyond the podium", () => {
-  it("labels the fourth place 4th", () => {
-    const settlements = computeSettlements(
-      lobby({
-        gameType: "versus-knowledge",
-        roster: ["a", "b", "c", "d"],
-        playerStates: {
-          a: { score: 400 },
-          b: { score: 300 },
-          c: { score: 200 },
-          d: { score: 100 }
-        }
-      }),
-      NOW
-    );
+describe("computeSettlements ties at zero", () => {
+  it("credits no win to players who all scored nothing, and none to a zero behind a winner", () => {
+    const wonMatches = (settlements) =>
+      settlements.map(
+        (s) => s.inc["leaderboardStats.knowledge.versus.overall.wonMatches"]
+      );
+    const settle = (scores) =>
+      computeSettlements(
+        lobby({
+          gameType: "versus-knowledge",
+          roster: Object.keys(scores),
+          playerStates: Object.fromEntries(
+            Object.entries(scores).map(([name, score]) => [name, { score }])
+          )
+        }),
+        NOW
+      );
 
-    expect(settlements.map((s) => s.entry.state)).toEqual([
-      "1st",
-      "2nd",
-      "3rd",
-      "4th"
+    expect(wonMatches(settle({ a: 0, b: 0 }))).toEqual([0, 0]);
+    // Ranks 1, 2, 2, 2: only the player with points wins, though rank 2 is in the top half.
+    expect(wonMatches(settle({ a: 100, b: 0, c: 0, d: 0 }))).toEqual([
+      1, 0, 0, 0
     ]);
-  });
-});
-
-describe("computeSettlements match history", () => {
-  const tally = (answerHistory, settings) => {
-    const [a] = computeSettlements(
-      lobby({
-        gameType: "solo-knowledge",
-        settings,
-        questionCategories: [],
-        playerStates: { a: { answerHistory } }
-      }),
-      NOW
-    );
-    return { ...a.entry.categoryStats };
-  };
-
-  it("tallies a knowledge match under Overall", () => {
-    expect(tally({ 2: "correct" }, {})).toEqual({
-      Overall: { correct: 1, total: 3 }
-    });
-  });
-
-  it("tallies a community knowledge match under Community", () => {
-    expect(tally({ 2: "correct" }, { community: true })).toEqual({
-      Community: { correct: 1, total: 3 }
-    });
-  });
-
-  it("keeps the team answer history of a co-op match, and an empty one without a team", () => {
-    const [withTeam] = computeSettlements(
-      lobby({
-        gameType: "coop-classic",
-        team: { teamScore: 100, teamAnswerHistory: { 1: "correct" } },
-        playerStates: { a: {} }
-      }),
-      NOW
-    );
-    const [alone] = computeSettlements(lobby({ playerStates: { a: {} } }), NOW);
-
-    expect(withTeam.entry.teamAnswerHistory).toEqual({ 1: "correct" });
-    expect(alone.entry.teamAnswerHistory).toEqual({});
   });
 });
 

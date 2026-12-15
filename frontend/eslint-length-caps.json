@@ -1,11 +1,10 @@
 {
   "src/components/game/gamelobby/GameSettings.tsx": 511,
-  "src/components/game/quiz/Knowledge.tsx": 402,
   "src/components/profilepage/ManageUser.tsx": 395,
-  "src/components/questionrequest/AdminApprovalDashboard.tsx": 1525,
+  "src/components/questionrequest/AdminApprovalDashboard.tsx": 1452,
   "src/components/settingspage/Settings.tsx": 478,
   "tests/profile/ManageUsers.test.jsx": 771,
   "tests/profile/Profile.test.jsx": 464,
-  "tests/questionrequest/AdminApprovalDashboard.test.jsx": 658,
+  "tests/questionrequest/AdminApprovalDashboard.test.jsx": 627,
   "tests/settings/Settings.test.jsx": 770
 }

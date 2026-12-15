@@ -23,6 +23,7 @@ describe("game setup", () => {
     const [player] = lobby.players;
 
     await lobby.submit(player, await lobby.correctOption());
+    await lobby.lock(player);
 
     expect((await playerStates(lobby))[player.username].score).toBeGreaterThan(
       0
@@ -36,11 +37,9 @@ describe("game setup", () => {
 
     for (const player of lobby.players) await lobby.submit(player, correct);
 
-    const states = await playerStates(lobby);
-    expect(lobby.players.map((p) => states[p.username].submitted)).toEqual([
-      true,
-      true
-    ]);
+    expect(Object.keys(await answers(lobby)).sort()).toEqual(
+      lobby.players.map((p) => p.username).sort()
+    );
   });
 
   it("starts a knowledge lobby with a knowledge question", async () => {
@@ -63,6 +62,7 @@ describe("repeated answers", () => {
       (await playerStates(lobby))[player.username].score;
 
     await lobby.submit(player, correct);
+    await lobby.lock(player);
     const afterFirst = await scoreOf();
 
     for (let repeat = 0; repeat < 4; repeat++) {
@@ -86,6 +86,7 @@ describe("repeated answers", () => {
     expect(responses.map((res) => res.status)).toEqual([
       200, 200, 200, 200, 200
     ]);
+    await lobby.lock(player);
     const state = (await playerStates(lobby))[player.username];
     expect(state.score).toBe(state.correctScore);
     expect(state.correctScore).toBeGreaterThanOrEqual(40);
@@ -103,11 +104,9 @@ describe("simultaneous answers", () => {
     );
     expect(responses.map((res) => res.status)).toEqual([200, 200]);
 
-    const states = await playerStates(lobby);
-    expect(lobby.players.map((p) => states[p.username].submitted)).toEqual([
-      true,
-      true
-    ]);
+    expect(Object.keys(await answers(lobby)).sort()).toEqual(
+      lobby.players.map((p) => p.username).sort()
+    );
   });
 
   it("are all kept and the round is scored once when four players submit at once", async () => {
@@ -120,6 +119,7 @@ describe("simultaneous answers", () => {
     );
 
     expect(responses.map((res) => res.status)).toEqual([200, 200, 200, 200]);
+    await lobby.lockAll();
     const { gameState } = await lobby.document();
     expect(Object.keys(gameState.answers).sort()).toEqual(
       lobby.players.map((p) => p.username).sort()
@@ -149,6 +149,7 @@ describe("simultaneous answers", () => {
       } finally {
         vi.useRealTimers();
       }
+      await lobby.lock(player);
 
       const kept = (await answers(lobby))[player.username].option;
       const state = (await playerStates(lobby))[player.username];

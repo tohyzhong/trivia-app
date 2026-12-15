@@ -77,6 +77,7 @@ describe("deny by default", () => {
       "mailRefusalScope",
       "logger",
       "router",
+      "requireCurrentClient",
       "router"
     ]);
   });
