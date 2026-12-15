@@ -12,7 +12,7 @@ const { socket } = vi.hoisted(() => ({
   socket: { on: vi.fn(), off: vi.fn(), connect: vi.fn() }
 }));
 
-vi.mock("../src/socket", () => ({ default: socket }));
+vi.mock("../src/context/SocketContext", () => ({ useSocket: () => socket }));
 vi.mock("../src/hooks/useAuth", () => ({ default: () => true }));
 vi.mock("../src/hooks/useLobbySocketRedirect", () => ({
   useLobbySocketRedirect: () => {}

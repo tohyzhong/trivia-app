@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
 import { IoIosInformationCircle } from "react-icons/io";
@@ -7,8 +7,8 @@ import { playClickSound } from "../../../utils/soundManager";
 import defaultAvatar from "../../../assets/default-avatar.jpg";
 import { resetHintRevealed } from "../../../redux/lobbySlice";
 import type { OwnSelection } from "./QuizDisplay";
+import { useReportError } from "../../../hooks/useReportError";
 import { submitAnswer } from "./submitAnswer";
-import { advanceLobby } from "./advanceLobby";
 
 // The answer key and explanation are only sent once the round is revealed.
 interface ClassicQuestion {
@@ -27,7 +27,7 @@ interface ClassicQuestionProps {
   classicQuestion: ClassicQuestion;
   optionSelected: number;
   onOwnSelection: (selection: OwnSelection) => void;
-  submitted: boolean;
+  inputsDisabled: boolean;
   answerRevealed: boolean;
   playerStates: object;
   teamStates: {
@@ -36,8 +36,8 @@ interface ClassicQuestionProps {
     };
   };
   profilePictures: { [username: string]: string };
-  serverTimeNow: Date;
-  readyCountdown: { [key: string]: boolean | Date };
+  // Lock in / Unlock during the round, Ready during the intermission; a choice is always confirmed.
+  renderActions: (unconfirmed: boolean) => React.ReactNode;
 }
 
 const Classic: React.FC<ClassicQuestionProps> = ({
@@ -47,19 +47,17 @@ const Classic: React.FC<ClassicQuestionProps> = ({
   classicQuestion,
   optionSelected,
   onOwnSelection,
-  submitted,
+  inputsDisabled,
   answerRevealed,
   playerStates,
   teamStates,
   profilePictures,
-  serverTimeNow,
-  readyCountdown
+  renderActions
 }) => {
   const loggedInUser = useSelector((state: RootState) => state.user.username);
   const answerHistory = teamStates
     ? teamStates["teamAnswerHistory"]
     : playerStates[loggedInUser]?.answerHistory || [];
-  const currentQuestionRef = useRef(currentQuestion);
   const hintRevealedOptionsCheck = useSelector(
     (state: RootState) => state.lobby.hintRevealed
   );
@@ -67,88 +65,28 @@ const Classic: React.FC<ClassicQuestionProps> = ({
     ? hintRevealedOptionsCheck
     : [];
   const dispatch = useDispatch();
+  const reportError = useReportError();
 
-  // Next Question / Return to Lobby Countdown
-  const start =
-    readyCountdown.countdownStarted &&
-    typeof readyCountdown.countdownStartTime === "string"
-      ? new Date(readyCountdown.countdownStartTime).getTime()
-      : null;
-
-  const now = new Date(serverTimeNow).getTime();
-  const initialTimeLeft = start ? Math.max(0, 10 - (now - start) / 1000) : null;
-
-  const [countdownLeft, setCountdownLeft] = useState<number>(
-    Math.floor(initialTimeLeft ?? 10)
-  );
-
-  useEffect(() => {
-    if (initialTimeLeft === null) return;
-
-    const interval = setInterval(() => {
-      if (currentQuestionRef.current !== currentQuestion) {
-        clearInterval(interval);
-        return 0;
-      }
-
-      setCountdownLeft((prev) => {
-        if (prev <= 0) {
-          clearInterval(interval);
-          handleNextQuestion();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [start]);
-
-  // Reset countdown on new question
+  // A new round starts with no hint revealed.
   useEffect(() => {
     dispatch(resetHintRevealed());
-    currentQuestionRef.current = currentQuestion;
-    setCountdownLeft(Math.floor(initialTimeLeft ?? 10));
   }, [currentQuestion]);
 
   // Option submission
   const handleSubmit = async (option) => {
     playClickSound();
-    await submitAnswer(lobbyId, currentQuestion, option, onOwnSelection);
+    await submitAnswer(lobbyId, currentQuestion, option, onOwnSelection).catch(
+      reportError
+    );
   };
 
-  // Update option styles (correct, wrong, selected)
-  useEffect(() => {
-    const optionButtons = document.querySelectorAll(".option");
+  // Once revealed the key is correct and a different own pick is wrong; before, the own pick is selected.
+  const optionState = (option: number) => {
     if (answerRevealed) {
-      if (optionSelected !== 0)
-        optionButtons[optionSelected - 1].classList.remove("selected");
-
-      if (optionSelected === classicQuestion.correctOption) {
-        optionButtons[optionSelected - 1].classList.add("correct");
-      } else {
-        if (optionSelected !== 0)
-          optionButtons[optionSelected - 1].classList.add("wrong");
-
-        optionButtons[classicQuestion.correctOption - 1].classList.add(
-          "correct"
-        );
-      }
-    } else {
-      if (optionSelected !== 0)
-        optionButtons[optionSelected - 1].classList.add("selected");
+      if (option === classicQuestion.correctOption) return "correct";
+      return option === optionSelected ? "wrong" : "";
     }
-  }, [optionSelected, answerRevealed]);
-
-  // Next question
-  const handleNextQuestion = async () => {
-    if (currentQuestionRef.current !== currentQuestion) return;
-    playClickSound();
-    try {
-      await advanceLobby(lobbyId, currentQuestion);
-    } catch (error) {
-      console.error("Failed to advance lobby", error);
-    }
+    return option === optionSelected ? "selected" : "";
   };
 
   // Explanation popup
@@ -230,19 +168,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
           <div className="answer-history-bar">{renderAnswerHistory()}</div>
         </div>
 
-        {answerRevealed && (
-          <button
-            className="advance-lobby-button"
-            onClick={handleNextQuestion}
-            disabled={playerStates[loggedInUser]?.ready}
-          >
-            {playerStates[loggedInUser]?.ready
-              ? `Waiting... (${countdownLeft}s)`
-              : currentQuestion === totalQuestions
-                ? `Back to Lobby → ${readyCountdown.countdownStarted ? countdownLeft + "s" : ""}`
-                : `Next Question → ${readyCountdown.countdownStarted ? countdownLeft + "s" : ""}`}
-          </button>
-        )}
+        {renderActions(false)}
         <p>Category: {classicQuestion.category}</p>
       </div>
 
@@ -269,11 +195,13 @@ const Classic: React.FC<ClassicQuestionProps> = ({
         {classicQuestion.options.map((option, index) => (
           <div key={index} className="option-container">
             <button
-              className={`option option-${index + 1} ${submitted ? "disabled" : ""} ${
+              className={`option option-${index + 1} ${inputsDisabled ? "disabled" : ""} ${
                 hintRevealedOptions.includes(index + 1) ? "hint-wrong" : ""
-              }`}
-              onClick={!submitted ? () => handleSubmit(index + 1) : null}
-              disabled={hintRevealedOptions.includes(index + 1)}
+              } ${optionState(index + 1)}`}
+              onClick={() => handleSubmit(index + 1)}
+              disabled={
+                inputsDisabled || hintRevealedOptions.includes(index + 1)
+              }
             >
               {option}
             </button>
