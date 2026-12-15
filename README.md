@@ -60,6 +60,8 @@ PORT = 8080
 TRUST_PROXY_HOPS = <Optional: number of reverse proxies in front of the server, default 1; 0 when none. Set it to the real count: too low lets clients spoof their IP past the rate limits, too high makes every player share one limit>
 ```
 
+The Stripe webhook endpoint (`/api/shop/webhook`) must be subscribed to `checkout.session.completed`, `charge.refunded` and `charge.dispute.created`; without the last two, refunded and disputed coin purchases are never taken back.
+
 ---
 
 ## 4. Run the development server

@@ -66,6 +66,29 @@ describe("sockets of a user the server removes", () => {
     expect(tabs.map((tab) => tab.connected)).toEqual([false, false]);
   });
 
+  it("closes every tab of a user whose email address changed", async () => {
+    const tabs = [await open(target.cookie), await open(target.cookie)];
+    const closed = tabs.map((tab) => waitFor(tab, "disconnect", 10000));
+    const newEmail = "moved@example.test";
+    await request
+      .post("/api/settings/change-email")
+      .set("Cookie", target.cookie)
+      .send({
+        username: target.username,
+        newEmail,
+        currentPassword: target.password
+      });
+
+    const res = await request.post("/api/settings/verify-action").send({
+      token: tokenFromMail(mail.to(newEmail).at(-1)),
+      action: "change-email"
+    });
+
+    expect(res.status).toBe(200);
+    await Promise.all(closed);
+    expect(tabs.map((tab) => tab.connected)).toEqual([false, false]);
+  });
+
   it("keeps the sockets of a user who is unbanned", async () => {
     await staffRequest("post", "/api/profile/ban", fixtures.admin.cookie, {
       bannedUser: target.username,

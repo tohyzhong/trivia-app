@@ -84,17 +84,34 @@ export async function userOfPasswordLink(claims, select) {
 }
 
 /**
- * Moves the user a change-email link is bound to onto its new address. The write only applies to
- * the email and password hash the link was checked against, so a link outlives neither. Returns
- * `{ status, body }` for the failure to send, or null once the address is changed.
+ * The audit fields of a link's account: the link acts without a session, so the account is the actor
+ * and the target. Read before the action, because a deletion removes the account.
  */
-export async function replaceEmail(claims) {
+export async function linkActor(claims) {
+  const account = await User.findById(claims.sub, "username role").lean();
+  return {
+    actor: account?.username,
+    actorRole: account?.role ?? "user",
+    target: account?.username
+  };
+}
+
+/**
+ * Moves the user a change-email link is bound to onto its new address. The write only applies to
+ * the email and password hash the link was checked against, so a link outlives neither. The new
+ * address ends every session of the account, sockets included: the caller closes them once the
+ * transaction of its `session` has committed. Returns `{ status, body }` for the failure to send,
+ * or `{ username }` of the account once the address is changed.
+ */
+export async function replaceEmail(claims, session) {
   const user = await User.findById(claims.sub);
   if (!user || passwordTail(user) !== claims.ph) return LINK_USED;
 
   const changed = await User.findOneAndUpdate(
     { _id: user._id, email: claims.email, password: user.password },
-    { $set: { email: claims.newEmail } }
+    { $set: { email: claims.newEmail }, $inc: { tokenVersion: 1 } },
+    { session }
   );
-  return changed ? null : LINK_USED;
+  if (!changed) return LINK_USED;
+  return { username: user.username };
 }

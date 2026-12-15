@@ -6,7 +6,7 @@ import Profile from "../models/Profile.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
-import { createUser } from "./helpers/users.js";
+import { DEFAULT_PASSWORD, createUser } from "./helpers/users.js";
 
 const NEW_EMAIL = "fresh@example.test";
 const NEW_PASSWORD = "Fresh1password";
@@ -46,16 +46,23 @@ const issue = {
     tokenMailedTo(to, () =>
       signedIn("/api/settings/change-email", {
         username: user.username,
-        newEmail: to
+        newEmail: to,
+        currentPassword: DEFAULT_PASSWORD
       })
     ),
   "change-password": () =>
     tokenMailedTo(user.email, () =>
-      signedIn("/api/settings/change-password", { username: user.username })
+      signedIn("/api/settings/change-password", {
+        username: user.username,
+        currentPassword: DEFAULT_PASSWORD
+      })
     ),
   "delete-account": () =>
     tokenMailedTo(user.email, () =>
-      signedIn("/api/settings/delete-account", { username: user.username })
+      signedIn("/api/settings/delete-account", {
+        username: user.username,
+        currentPassword: DEFAULT_PASSWORD
+      })
     )
 };
 
@@ -335,17 +342,18 @@ describe("links: bound to the mailbox", () => {
 });
 
 describe("links: signing the browser out", () => {
-  it.each(["resetpassword", "verify-action change-password"])(
-    "%s clears the session cookie",
-    async (route) => {
-      const { purpose, send } = consumers[route];
+  it.each([
+    "resetpassword",
+    "verify-action change-password",
+    "verify-action change-email"
+  ])("%s clears the session cookie", async (route) => {
+    const { purpose, send } = consumers[route];
 
-      const res = await send(await issue[purpose]());
+    const res = await send(await issue[purpose]());
 
-      expect(res.status).toBe(200);
-      expect(res.headers["set-cookie"].join()).toMatch(/token=;/);
-    }
-  );
+    expect(res.status).toBe(200);
+    expect(res.headers["set-cookie"].join()).toMatch(/token=;/);
+  });
 });
 
 describe("links: change-email and the password", () => {

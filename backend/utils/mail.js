@@ -8,7 +8,7 @@ dotenv.config();
 export const ADMIN_ADDRESS = "therizzquiz@gmail.com";
 
 // A single mailbox: no list separators, no display-name or group syntax, nothing nodemailer would split into more recipients.
-const SINGLE_ADDRESS = /^[^\s,;<>"():\\[\]]+@[^\s,;<>"():\\[\]]+$/;
+const SINGLE_ADDRESS = /^[^\s,;<>"():\\[\]@]+@[^\s,;<>"():\\[\]@]+$/;
 
 // Mails per address per hour; the admin inbox takes the game's own reports, so it gets a wider cap.
 const MAILS_PER_RECIPIENT = 3;
@@ -21,15 +21,23 @@ const OPTIONAL_MAILS_PER_DAY = 400;
 
 const isMailbox = (to) => typeof to === "string" && SINGLE_ADDRESS.test(to);
 
-function capsOf({ to, optional = false }) {
+function capsOf({ to, optional = false, security = false }) {
   const address = to.toLowerCase();
+  const day = [
+    "mail-day",
+    optional ? OPTIONAL_MAILS_PER_DAY : MAILS_PER_DAY,
+    DAY
+  ];
+  // A security notice (the old address after an email change) must still reach its owner when
+  // other mail used up the address's hourly cap; only the daily ceiling can refuse it.
+  if (security) return [day];
   return [
     [
       `mail-to:${address}`,
       address === ADMIN_ADDRESS ? MAILS_PER_ADMIN : MAILS_PER_RECIPIENT,
       HOUR
     ],
-    ["mail-day", optional ? OPTIONAL_MAILS_PER_DAY : MAILS_PER_DAY, DAY]
+    day
   ];
 }
 
