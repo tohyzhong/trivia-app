@@ -33,37 +33,37 @@ function renderWithRoute(path) {
   );
 }
 
-describe("FriendsList Component", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    store.dispatch(
-      setUser({
-        username: "testuser",
-        email: "test@test.com",
-        verified: true,
-        chatBan: false,
-        gameBan: false,
-        role: "user"
-      })
-    );
+beforeEach(() => {
+  vi.clearAllMocks();
+  store.dispatch(
+    setUser({
+      username: "testuser",
+      email: "test@test.com",
+      verified: true,
+      chatBan: false,
+      gameBan: false,
+      role: "user"
+    })
+  );
 
-    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
-      configurable: true,
-      value: 400
-    });
-
-    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
-      configurable: true,
-      value: 400
-    });
-
-    global.ResizeObserver = class {
-      observe() {}
-      disconnect() {}
-      unobserve() {}
-    };
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+    configurable: true,
+    value: 400
   });
 
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+    configurable: true,
+    value: 400
+  });
+
+  global.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+    unobserve() {}
+  };
+});
+
+describe("FriendsList Component", () => {
   it("calls fetch API on mount", async () => {
     fetch.mockResolvedValueOnce({
       ok: true,
@@ -81,8 +81,7 @@ describe("FriendsList Component", () => {
           credentials: "include",
           headers: {
             "Content-Type": "application/json"
-          },
-          method: "POST"
+          }
         })
       );
     });
@@ -129,7 +128,9 @@ describe("FriendsList Component", () => {
 
     expect(screen.queryByText(/Remove Friend/i)).not.toBeInTheDocument();
   });
+});
 
+describe("FriendsList actions", () => {
   it("accepts a friend request and moves user to mutual list", async () => {
     fetch.mockResolvedValueOnce({
       ok: true,

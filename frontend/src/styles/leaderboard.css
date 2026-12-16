@@ -138,10 +138,6 @@
   color: black;
 }
 
-.table-gap {
-  margin: 50px 0;
-}
-
 .username-link {
   cursor: pointer;
   text-decoration: none;
@@ -365,18 +361,6 @@
   z-index: 1000;
 }
 
-.close-sound-popup-btn {
-  padding: 10px 20px;
-  font-size: 14px;
-  background-color: #f44336;
-  color: white;
-  border: none;
-  cursor: pointer;
-  border-radius: 5px;
-  margin-top: 10px;
-  transition: background-color 0.3s ease;
-}
-
 .submode-select-close {
   position: absolute;
   top: 10px;
@@ -390,27 +374,6 @@
   transition:
     color 0.3s ease,
     transform 0.3s ease;
-}
-
-.close-sound-popup-btn:hover {
-  background-color: #e41c1c;
-}
-
-.sound-settings-popup .save-settings {
-  padding: 12px 24px;
-  font-size: 16px;
-  background-color: #4caf50;
-  color: white;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  transition:
-    background-color 0.3s ease,
-    transform 0.2s ease;
-}
-
-.sound-settings-popup .save-settings:hover {
-  background-color: #45a049;
 }
 
 .sound-settings {

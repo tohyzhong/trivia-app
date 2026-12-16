@@ -9,8 +9,7 @@
     "dev": "nodemon index.js",
     "seed": "node scripts/seed.js",
     "typecheck": "tsc -p jsconfig.json --noEmit",
-    "lint": "eslint . --max-warnings 3",
-    "lint:prune": "eslint . --prune-suppressions && prettier --write eslint-suppressions.json",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "test:coverage": "vitest run --coverage"
   },
