@@ -24,8 +24,8 @@ const PlayersAnswers: React.FC<PlayersAnswersProps> = ({
             {
               "--bg-color":
                 state.answerHistory?.[round] === "correct"
-                  ? "#088b3fff"
-                  : "#ff4d4dff",
+                  ? "var(--color-green)"
+                  : "var(--color-red)",
               color: "white"
             } as React.CSSProperties
           }

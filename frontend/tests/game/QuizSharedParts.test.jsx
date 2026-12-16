@@ -219,9 +219,9 @@ describe("revealed answers of the players on a knowledge round", () => {
 
     const colour = (name) =>
       screen.getByText(name).style.getPropertyValue("--bg-color");
-    expect(colour("doge")).toBe("#088b3fff");
-    expect(colour("Pepe")).toBe("#ff4d4dff");
-    expect(colour("(no answer)")).toBe("#ff4d4dff");
+    expect(colour("doge")).toBe("var(--color-green)");
+    expect(colour("Pepe")).toBe("var(--color-red)");
+    expect(colour("(no answer)")).toBe("var(--color-red)");
     expect(screen.getByAltText("ann")).toBeInTheDocument();
   });
 });

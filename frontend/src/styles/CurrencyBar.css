@@ -52,32 +52,32 @@
 }
 
 .powerup-hint {
-  background-color: #fff7d6;
-  border-color: #ffe58f;
-  color: #92400e;
+  background-color: var(--color-hint-bg);
+  border-color: var(--color-hint-border);
+  color: var(--color-hint);
   padding: 4px 12px;
   min-width: 80px;
 }
 
 .powerup-freeze {
-  background-color: #e0f7ff;
-  border-color: #90e0ff;
-  color: #035388;
+  background-color: var(--color-time-bg);
+  border-color: var(--color-time-border);
+  color: var(--color-time);
   padding: 4px 12px;
   min-width: 80px;
 }
 
 .powerup-double {
-  background-color: #e6ffe6;
-  border-color: #8df78d;
-  color: #166534;
+  background-color: var(--color-double-bg);
+  border-color: var(--color-double-border);
+  color: var(--color-double);
   padding: 4px 12px;
   min-width: 80px;
 }
 
 .currency-bar {
-  background-color: #fef3c7;
-  border: 1px solid #fcd34d;
+  background-color: var(--color-coins-bg);
+  border: 1px solid var(--color-coins-border);
   border-radius: 9999px;
   padding: 4px 4px 4px 12px;
   display: flex;

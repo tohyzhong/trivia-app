@@ -84,7 +84,7 @@
   align-items: center;
   padding: 5px 10px;
   border: none;
-  background-color: #007bff;
+  background-color: var(--color-search);
   color: white;
   border-radius: 4px;
   cursor: pointer;
@@ -133,7 +133,7 @@
 }
 
 .play-button {
-  background-color: rgb(11, 139, 122);
+  background-color: var(--color-teal);
   color: rgb(255, 255, 255);
   margin-right: 20px;
 }

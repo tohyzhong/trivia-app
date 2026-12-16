@@ -58,7 +58,7 @@
 }
 
 .report-send-button {
-  background-color: #ff4d4d;
+  background-color: var(--color-red);
   color: white;
   padding: 10px 20px;
   margin: 20px 0;
@@ -68,7 +68,7 @@
 }
 
 .report-send-button:hover {
-  background-color: #e53935;
+  background-color: var(--color-red-hover);
   transition: background-color 0.3s ease;
 }
 
@@ -82,11 +82,11 @@
 }
 
 .report-send-button.disabled:hover {
-  background-color: #ff4d4d;
+  background-color: var(--color-red);
   cursor: not-allowed;
 }
 
 .report-send-button.disabled:active {
-  background-color: #ff4d4d;
+  background-color: var(--color-red);
   cursor: not-allowed;
 }

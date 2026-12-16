@@ -118,7 +118,7 @@ describe("Knowledge reveal colours", () => {
     const { container } = render(revealed("correct"));
 
     expect(container.querySelector(".speech-bubble").style.cssText).toContain(
-      "#088b3fff"
+      "var(--color-green)"
     );
     expect(answerBox()).toHaveClass("answer-correct");
   });
@@ -127,7 +127,7 @@ describe("Knowledge reveal colours", () => {
     const { container } = render(revealed("wrong"));
 
     expect(container.querySelector(".speech-bubble").style.cssText).toContain(
-      "#ff4d4dff"
+      "var(--color-red)"
     );
     expect(answerBox()).toHaveClass("answer-wrong");
   });
