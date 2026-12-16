@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
-    "@playwright/test": "^1.54.1",
+    "@playwright/test": "^1.66.0",
     "concurrently": "^9.1.2",
     "husky": "^9.1.7",
     "otplib": "^13.6.0",
