@@ -2,9 +2,6 @@ import js from "@eslint/js";
 import globals from "globals";
 import nodePlugin from "eslint-plugin-n";
 import security from "eslint-plugin-security";
-// Files whose max-lines is still suppressed may not grow while suppressed: eslint-length-caps.json
-// holds their current length (the ratchet check refuses a higher cap or a new file).
-import suppressedLengths from "./eslint-length-caps.json" with { type: "json" };
 
 export default [
   { linterOptions: { noInlineConfig: true } },
@@ -59,10 +56,5 @@ export default [
         { max: 150, skipComments: true, skipBlankLines: true }
       ]
     }
-  },
-
-  ...Object.entries(suppressedLengths).map(([file, max]) => ({
-    files: [file],
-    rules: { "max-lines": ["error", { max }] }
-  }))
+  }
 ];

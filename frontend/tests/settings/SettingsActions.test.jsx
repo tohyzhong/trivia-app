@@ -118,7 +118,7 @@ describe("Failed confirm", () => {
     renderWithRoute("verify", "123");
     confirm();
 
-    expect(await screen.findByText("Failed to fetch")).toBeInTheDocument();
+    expect(await screen.findByText(/Could not reach/)).toBeInTheDocument();
     confirm();
     expect(
       await screen.findByText("User verified successfully!")

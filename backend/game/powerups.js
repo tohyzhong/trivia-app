@@ -154,7 +154,10 @@ async function refundUnlessApplied(lobby, username, name) {
   } catch (error) {
     // Enough to reconcile the stock by hand: the item may be gone with no effect.
     console.error(
-      `Could not tell whether a power-up was applied (user ${username}, power-up ${name}, lobby ${lobby.lobbyId})`,
+      "Could not tell whether a power-up was applied (user %s, power-up %s, lobby %s)",
+      username,
+      name,
+      lobby.lobbyId,
       error
     );
   }
