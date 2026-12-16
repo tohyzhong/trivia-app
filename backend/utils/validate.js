@@ -350,4 +350,8 @@ export const moderationSchemas = {
   })
 };
 
-export const queuePage = z.strictObject({ page: pageNumber });
+// The review queue's page; `reported=1` asks for the reported questions too.
+export const queuePage = z.strictObject({
+  page: pageNumber,
+  reported: z.literal("1", "Invalid reported filter.").optional()
+});

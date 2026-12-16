@@ -2,7 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { MODELS } from "../game/questionBank.js";
-import QuestionReport from "../models/QuestionReport.js";
+import QuestionReport, { settleReports } from "../models/QuestionReport.js";
 import { audited } from "../utils/audit.js";
 import { isDuplicateKey } from "../utils/http.js";
 import { questionSchemas } from "../utils/questionSchemas.js";
@@ -72,11 +72,13 @@ router.put(
           { session: txn }
         )
         .lean();
-      if (stored)
+      if (stored) {
+        await settleReports(questionId, txn);
         await record({
           action: "question_keep",
           target: `${type}:${questionId}`
         });
+      }
       return stored;
     });
     if (!kept)

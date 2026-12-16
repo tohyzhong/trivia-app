@@ -55,6 +55,24 @@ const drawn = async (categories = ["Community"]) => {
 
 const ids = (...questions) => questions.map((q) => String(q._id)).sort();
 
+const reportedQueue = async () => {
+  const res = await request
+    .get("/api/questions/fetch-classic?reported=1")
+    .set("Cookie", fixtures.admin.cookie);
+  return res.body.questions;
+};
+
+const queued = async () => (await reportedQueue()).map((q) => q._id);
+
+const reasonsQueued = async () =>
+  (await reportedQueue()).map((q) => q.reportReasons);
+
+const approve = (question) =>
+  request
+    .put(`/api/questions/approve-classic/${question._id}`)
+    .set("Cookie", fixtures.admin.cookie)
+    .send({ category: "Math", difficulty: 1 });
+
 const keep = (question, account = fixtures.admin) =>
   request
     .put(`/api/question-reports/keep-classic/${question._id}`)
@@ -205,13 +223,76 @@ describe("a reported community question", () => {
     const question = await communityQuestion();
     await reportBy(3, question);
 
-    await request
-      .put(`/api/questions/approve-classic/${question._id}`)
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ category: "Math", difficulty: 1 });
+    await approve(question);
 
     expect(await drawn(["Math"])).toEqual(ids(question));
+    expect(await queued()).toEqual([]);
   });
+});
+
+describe("the reported view of the review queue", () => {
+  const approvedQuestion = () =>
+    communityQuestion({ category: "Math", approved: true });
+
+  it("lists an approved question at two reports, not at one", async () => {
+    const question = await approvedQuestion();
+
+    await report(players[0], question);
+    expect(await queued()).toEqual([]);
+
+    await report(players[1], question);
+    expect(await queued()).toEqual(ids(question));
+  });
+
+  it("says why, the most frequent reason first", async () => {
+    const question = await approvedQuestion();
+    await report(players[0], question, "Unclear");
+    await report(players[1], question, "Wrong answer");
+    await report(players[2], question, "Wrong answer");
+
+    expect(await reasonsQueued()).toEqual([
+      [
+        { reason: "Wrong answer", count: 2 },
+        { reason: "Unclear", count: 1 }
+      ]
+    ]);
+  });
+
+  it("gives each question its own reasons, also after a decision on another", async () => {
+    const first = await approvedQuestion();
+    const second = await approvedQuestion();
+    for (const player of players.slice(0, 2)) {
+      await report(player, first, "Unclear");
+      await report(player, second, "Wrong answer");
+    }
+    const ofSecond = [{ reason: "Wrong answer", count: 2 }];
+
+    expect(await reasonsQueued()).toEqual([
+      [{ reason: "Unclear", count: 2 }],
+      ofSecond
+    ]);
+    await keep(first);
+    expect(await reasonsQueued()).toEqual([ofSecond]);
+  });
+
+  it.each([
+    ["keeps", approvedQuestion, (question) => keep(question)],
+    ["approves", communityQuestion, approve]
+  ])(
+    "drops the reasons an admin decided on when one %s the question",
+    async (_, make, decide) => {
+      const question = await make();
+      await reportBy(2, question);
+      await decide(question);
+
+      await report(players[2], question, "Not suitable");
+      await report(players[3], question, "Not suitable");
+
+      expect(await reasonsQueued()).toEqual([
+        [{ reason: "Not suitable", count: 2 }]
+      ]);
+    }
+  );
 });
 
 describe("PUT /api/question-reports/keep-:type/:questionId", () => {
@@ -233,6 +314,19 @@ describe("PUT /api/question-reports/keep-:type/:questionId", () => {
         reqId: res.headers["x-request-id"]
       }
     ]);
+  });
+
+  it("takes a reported approved question out of the review queue", async () => {
+    const question = await communityQuestion({
+      category: "Math",
+      approved: true
+    });
+    await reportBy(2, question);
+    expect(await queued()).toEqual(ids(question));
+
+    await keep(question);
+
+    expect(await queued()).toEqual([]);
   });
 
   it("does not let an earlier reporter count again", async () => {

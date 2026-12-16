@@ -57,6 +57,75 @@ describe("the order of the moderation lists", () => {
     ]);
   });
 
+  // Unapproved and approved questions with and without reports, and a retired one.
+  const storeReported = async () => {
+    // Stored both ways: without the count field, and through the model.
+    await ClassicQuestion.collection.insertMany([
+      classicDoc(oldest, { approved: false }),
+      classicDoc(newest, { approved: false, reportCount: 2 })
+    ]);
+    await ClassicQuestion.create(classicDoc(middle, { approved: false }));
+    await ClassicQuestion.create(
+      classicDoc("000000000000000000000004", {
+        approved: false,
+        reportCount: 1
+      })
+    );
+
+    await ClassicQuestion.create([
+      classicDoc("000000000000000000000005", {
+        approved: true,
+        reportCount: 3
+      }),
+      classicDoc("000000000000000000000006", { approved: true }),
+      classicDoc("000000000000000000000007", {
+        approved: true,
+        reportCount: 5,
+        retired: true
+      }),
+      classicDoc("000000000000000000000008", {
+        approved: true,
+        reportCount: 1
+      })
+    ]);
+  };
+
+  it("lists reported questions first when asked, approved ones from two reports", async () => {
+    await storeReported();
+
+    const res = await admin("/api/questions/fetch-classic?reported=1");
+
+    expect(res.body.questions.map((q) => [q._id, q.reportCount])).toEqual([
+      ["000000000000000000000005", 3],
+      [newest, 2],
+      ["000000000000000000000004", 1],
+      [oldest, undefined],
+      [middle, undefined]
+    ]);
+    expect(res.body.total).toBe(5);
+  });
+
+  it("lists only the waiting questions, oldest first, when reports are not asked for", async () => {
+    await storeReported();
+
+    const res = await admin("/api/questions/fetch-classic");
+
+    expect(res.body.questions.map((q) => q._id)).toEqual([
+      oldest,
+      middle,
+      newest,
+      "000000000000000000000004"
+    ]);
+    expect(res.body.total).toBe(4);
+    expect(res.body.questions.filter((q) => "reportReasons" in q)).toEqual([]);
+  });
+
+  it("refuses a reported filter it does not know", async () => {
+    const res = await admin("/api/questions/fetch-classic?reported=yes");
+
+    expect(res.status).toBe(400);
+  });
+
   it("lists the matches of a search oldest first, whatever order they were stored in", async () => {
     await ClassicQuestion.collection.insertMany(
       [newest, oldest, middle].map((id) => classicDoc(id, { approved: true }))

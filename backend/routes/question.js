@@ -9,6 +9,7 @@ import {
 } from "../utils/questionMailTemplates.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { settleReports } from "../models/QuestionReport.js";
 import { adjustAnswerName } from "../models/AnswerName.js";
 import {
   isQuestionPicture,
@@ -172,14 +173,20 @@ router.put("/approve-:type/:questionId", approveGuards, async (req, res) => {
   const approved = await audited(req, async (txn, record) => {
     const stored = await Model.findOneAndUpdate(
       { _id: questionId, approved: false, retired: { $ne: true } },
-      { $set: { ...req.body, approved: true, approvedBy: req.user.username } },
+      {
+        $set: { ...req.body, approved: true, approvedBy: req.user.username },
+        // Approval is a decision on the reports too: the question leaves the review queue.
+        $unset: { reportCount: "" }
+      },
       { returnDocument: "after", session: txn }
     ).lean();
-    if (stored)
+    if (stored) {
+      await settleReports(questionId, txn);
       await record({
         action: "question_approve",
         target: `${type}:${questionId}`
       });
+    }
     return stored;
   });
   if (!approved) return refuseUnmatched(res, Model, questionId);

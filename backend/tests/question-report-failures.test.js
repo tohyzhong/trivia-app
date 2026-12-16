@@ -49,6 +49,11 @@ describe("a report or a decision that cannot be stored", () => {
 
   it("keeps the reports when the audit row of a keep cannot be written", async () => {
     const question = await storedQuestion({ reportCount: 2 });
+    await QuestionReport.create({
+      questionId: question._id,
+      reporter: "ann",
+      reason: "Unclear"
+    });
     vi.spyOn(AuditLog, "create").mockRejectedValueOnce(new Error("db down"));
 
     const res = await request
@@ -57,5 +62,11 @@ describe("a report or a decision that cannot be stored", () => {
 
     expect(res.status).toBe(500);
     expect(await countOf(question)).toBe(2);
+    const queue = await request
+      .get("/api/questions/fetch-classic?reported=1")
+      .set("Cookie", fixtures.admin.cookie);
+    expect(queue.body.questions.map((q) => q.reportReasons)).toEqual([
+      [{ reason: "Unclear", count: 1 }]
+    ]);
   });
 });
