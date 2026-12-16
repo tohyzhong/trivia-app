@@ -1,5 +1,6 @@
 import { test, expect } from "../fixtures";
 import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
+import { openMenu } from "../utils/phone";
 
 test.describe("Question submission", () => {
   test(
@@ -33,6 +34,7 @@ test.describe("Question submission", () => {
       const admin = await (await browser.newContext()).newPage();
       await loginAdminViaAPI(admin);
       // the signed-in state is stored once the app has verified the token
+      await openMenu(admin);
       await expect(admin.getByRole("button", { name: "Logout" })).toBeVisible();
       await admin.goto("/question-request/admin-dashboard");
       // the grid pages ten rows at a time and lists the newest request last

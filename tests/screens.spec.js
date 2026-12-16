@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI, loginAdminViaAPI } from "./utils/login";
+import { openMenu } from "./utils/phone";
 
 // settle in-flight requests, because one aborted by the next navigation logs a console error
 const open = async (page, url) => {
@@ -136,6 +137,7 @@ test.describe("Screens: accessibility, spacing and content", () => {
   test("admin dashboard", { tag: "@core" }, async ({ page, auditScreen }) => {
     await loginAdminViaAPI(page);
     // the signed-in state is stored once the app has verified the token
+    await openMenu(page);
     await expect(page.getByRole("button", { name: "Logout" })).toBeVisible();
     await open(page, "/question-request/admin-dashboard");
     await expect(

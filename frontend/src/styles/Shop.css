@@ -20,8 +20,15 @@
 
 .close-button {
   position: absolute;
-  top: 15px;
-  right: 15px;
+  /* The icon is drawn in the corner, in the middle of a target a finger can hit. */
+  top: 1px;
+  right: 1px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   color: #555;
   cursor: pointer;
 }

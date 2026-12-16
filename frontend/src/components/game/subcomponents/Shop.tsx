@@ -23,7 +23,13 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
     >
       <div className="shop-overlay">
         <div className="shop-window">
-          <IoClose className="close-button" onClick={onClose} />
+          <button
+            className="close-button"
+            aria-label="Close shop"
+            onClick={onClose}
+          >
+            <IoClose />
+          </button>
 
           <h2 className="shop-title">
             <GiShoppingCart /> Currency Shop

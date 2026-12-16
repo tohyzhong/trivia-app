@@ -7,6 +7,8 @@ import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import ProfileSearch from "./ProfileSearch";
 import { useProfileSearch } from "./useProfileSearch";
+import PhoneMenu from "./PhoneMenu";
+import { useIsPhone } from "../../hooks/useIsPhone";
 
 const SIGNED_OUT_LINKS = [
   { name: "Home", path: "/" },
@@ -31,6 +33,7 @@ export const NavigationBar = ({ authPending = false }: NavigationBarProps) => {
     (state: RootState) => state.user.isAuthenticated
   );
   const search = useProfileSearch();
+  const phone = useIsPhone();
 
   const links = isLoggedIn ? SIGNED_IN_LINKS : SIGNED_OUT_LINKS;
   const location = useLocation();
@@ -38,7 +41,23 @@ export const NavigationBar = ({ authPending = false }: NavigationBarProps) => {
   const onAuthPage =
     location.pathname.startsWith("/auth") || location.pathname === "/noaccess";
 
-  return !onAuthPage ? (
+  if (onAuthPage) return <></>;
+
+  if (phone) {
+    return (
+      <nav className="navbar">
+        {/* A new page starts with the menu closed. */}
+        <PhoneMenu
+          key={location.pathname}
+          links={links}
+          search={search}
+          authPending={authPending}
+        />
+      </nav>
+    );
+  }
+
+  return (
     <nav className="navbar">
       <PlayButton />
 
@@ -57,8 +76,6 @@ export const NavigationBar = ({ authPending = false }: NavigationBarProps) => {
 
       <LoginBar authPending={authPending} />
     </nav>
-  ) : (
-    <></>
   );
 };
 

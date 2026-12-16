@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import { generate } from "otplib";
 import { E2E_STAFF_MFA_SECRET } from "../../backend/scripts/e2eStaffSecret.js";
+import { openMenu } from "./phone";
 dotenv.config();
 
 const API = "http://localhost:8080/api";
@@ -100,6 +101,7 @@ export async function loginViaAPI(page, userIndex) {
   // a reload while the token check is in flight aborts it and logs a console error
   await page.waitForLoadState("networkidle");
   await page.reload();
+  await openMenu(page);
   await page.click("button.play-button");
   await page.waitForTimeout(2000);
   let leaveButton = await page.$(".leave-button");
