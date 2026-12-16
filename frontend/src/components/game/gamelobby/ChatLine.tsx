@@ -1,5 +1,5 @@
 import React from "react";
-import defaultAvatar from "../../../assets/default-avatar.jpg";
+import { pictureSrc } from "../../../utils/pictureSrc";
 import type { ChatMessage } from "../../../types/lobby";
 
 interface ChatLineProps {
@@ -23,7 +23,7 @@ const ChatLine: React.FC<ChatLineProps> = ({
     <div className={`chat-message ${isSystemMessage ? "system" : owner}`}>
       {!isOwnMessage && !isSystemMessage && (
         <img
-          src={picture || defaultAvatar}
+          src={pictureSrc(picture)}
           alt={msg.sender}
           className="chat-avatar"
         />

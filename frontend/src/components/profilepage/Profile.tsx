@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import { roleLabel } from "./roleLabel";
 import { sameUser } from "./sameUser";
 import { Link, useParams } from "react-router-dom";
-import defaultAvatar from "../../assets/default-avatar.jpg";
+import { pictureSrc } from "../../utils/pictureSrc";
 import "../../styles/Profile.css";
 import { motion } from "framer-motion";
 import FriendButtons from "./FriendButtons";
@@ -46,7 +46,7 @@ const Profile: React.FC = () => {
             <div className="profile-header">
               <h1 className="profile-name">{user.username}&apos;s Profile</h1>
               <img
-                src={user.profilePicture || defaultAvatar}
+                src={pictureSrc(user.profilePicture)}
                 alt={`${user.username}'s profile`}
                 className="profile-image"
               />

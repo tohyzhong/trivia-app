@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
-import defaultAvatar from "../../../assets/default-avatar.jpg";
+import { pictureSrc } from "../../../utils/pictureSrc";
 
 import ReportUser from "./ReportUser";
 import PlayersHeader from "./PlayersHeader";
@@ -120,10 +120,12 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
           <LobbyUserRow
             key={username + index}
             username={username}
-            picture={String(
-              profilePictures?.[username] ||
-                joinRequests?.[username]?.profilePicture ||
-                defaultAvatar
+            picture={pictureSrc(
+              String(
+                profilePictures?.[username] ||
+                  joinRequests?.[username]?.profilePicture ||
+                  ""
+              )
             )}
             isPending={!alreadyIn.includes(username)}
             isReady={usernames[username]?.ready || false}
