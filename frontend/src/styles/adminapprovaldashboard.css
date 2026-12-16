@@ -152,18 +152,6 @@ body {
   background-color: #d73833;
 }
 
-.question-details-request .disabled-prefix {
-  background-color: #f0f0f0;
-  color: #888;
-  padding: 4px 6px;
-  font-style: italic;
-  font-size: 14px;
-  border-radius: 4px;
-  margin-bottom: 4px;
-  pointer-events: none;
-  user-select: none;
-}
-
 .unapproved-questions h3 {
   margin-bottom: 16px;
   font-size: 20px;
@@ -182,16 +170,6 @@ body {
   max-width: 150px;
 }
 
-.manual-category-input {
-  display: block;
-  margin-top: 6px;
-  padding: 8px;
-  font-size: 14px;
-  border-radius: 6px;
-  border: 1px solid #bbb;
-  width: 100%;
-}
-
 .admin-approval-dashboard .approve-button {
   background-color: #28a745;
   color: white;
@@ -208,7 +186,8 @@ body {
 .admin-approval-dashboard .approve-button:hover {
   background-color: #218838;
 }
-.admin-approval-dashboard .approve-button:disabled {
+.admin-approval-dashboard .approve-button:disabled,
+.admin-approval-dashboard .approve-button.disabled {
   background-color: #a5d6b2;
   cursor: not-allowed;
   opacity: 0.7;
@@ -230,7 +209,8 @@ body {
 .admin-approval-dashboard .reject-button:hover {
   background-color: #c82333;
 }
-.admin-approval-dashboard .reject-button:disabled {
+.admin-approval-dashboard .reject-button:disabled,
+.admin-approval-dashboard .reject-button.disabled {
   background-color: #e0aeb2;
   cursor: not-allowed;
   opacity: 0.7;
@@ -243,23 +223,24 @@ body {
   font-size: 14px;
 }
 
-.admin-approval-dashboard .loading-icon-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* While busy the spinner sits over the label instead of beside it, so the button keeps its size. */
+.admin-approval-dashboard .loading-button {
+  position: relative;
 }
 
-.admin-approval-dashboard .loading-icon {
-  font-size: 14px;
+.admin-approval-dashboard .loading-button[aria-busy="true"] {
+  color: transparent;
 }
 
-.admin-approval-dashboard .clickable-row {
-  cursor: pointer;
-  transition: background-color 0.2s ease;
+.admin-approval-dashboard
+  .loading-button[aria-busy="true"]
+  .loading-icon-container {
+  position: absolute;
+  inset: 0;
 }
 
-.admin-approval-dashboard .clickable-row:hover {
-  background-color: #f5f5f5;
+.admin-approval-dashboard .loading-button[aria-busy="true"] .loading-icon {
+  color: white;
 }
 
 .unapproved-questions-grid {
@@ -274,13 +255,6 @@ body {
 .admin-approval-dashboard .ag-theme-alpine .ag-cell {
   justify-content: center;
   align-items: center;
-}
-
-.manual-category-input {
-  padding: 6px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  width: 100%;
 }
 
 .manual-category-popup-overlay {
@@ -313,6 +287,14 @@ body {
   border-radius: 5px;
 }
 
+.manual-category-popup .reason-popup-text {
+  width: 100%;
+  min-height: 100px;
+  padding: 8px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
 .admin-approval-dashboard .popup-actions {
   display: flex;
   justify-content: right;
@@ -333,21 +315,6 @@ body {
 
 .admin-approval-dashboard .popup-actions .approve-button:hover {
   background-color: #218838;
-}
-
-.admin-approval-dashboard .popup-actions .cancel-button {
-  background-color: #dc3545;
-  color: white;
-  border: none;
-  padding: 8px 14px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 14px;
-  transition: background-color 0.3s ease;
-}
-
-.admin-approval-dashboard .popup-actions .cancel-button:hover {
-  background-color: #c82333;
 }
 
 .buttons-container {

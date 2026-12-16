@@ -6,8 +6,8 @@ export default defineConfig({
   timeout: 90_000,
   workers: 1,
   forbidOnly: !!process.env.CI,
-  // tests/fixtures.js default export: rewrites tests/ui-baseline.json in its update modes
-  globalTeardown: "./tests/fixtures.js",
+  // tests/utils/ui-baseline.js default export: rewrites tests/ui-baseline.json in its update modes
+  globalTeardown: "./tests/utils/ui-baseline.js",
   use: {
     baseURL: "http://localhost:5173",
     headless: true,
