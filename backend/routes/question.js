@@ -10,6 +10,7 @@ import {
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { adjustAnswerName } from "../models/AnswerName.js";
+import { mailAttachments } from "../utils/pictures.js";
 import { MODELS, isPlayable, removeQuestion } from "../game/questionBank.js";
 import User from "../models/User.js";
 import { requireVerifiedPlayer, staff } from "./authMiddleware.js";
@@ -32,12 +33,13 @@ import {
 
 const router = express.Router();
 
-// Mails the contributor; true when there is nobody to tell or the mail went out.
-const notify = async (user, build) =>
+// Mails the contributor of `question`; true when there is nobody to tell or the mail went out.
+const notify = async (user, question, build) =>
   user
     ? mailer.sendMail({
         to: user.email,
         optional: true,
+        attachments: await mailAttachments(question.question),
         ...build(user.username)
       })
     : true;
@@ -52,7 +54,7 @@ const contributorOf = (question) =>
 const respondModerated = async (res, question, message, build) => {
   let mailSent = false;
   try {
-    mailSent = await notify(await contributorOf(question), build);
+    mailSent = await notify(await contributorOf(question), question, build);
   } catch (error) {
     console.error("Error mailing the contributor of a question:", error);
   }

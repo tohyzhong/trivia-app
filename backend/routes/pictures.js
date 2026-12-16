@@ -2,10 +2,10 @@ import express from "express";
 import Picture from "../models/Picture.js";
 import Profile from "../models/Profile.js";
 import { isPictureUpload, limits } from "../utils/limits.js";
+import { hashOf } from "../utils/picturePath.js";
 import {
   BUSY,
   PICTURE_TYPES,
-  hashOf,
   removeUnshown,
   savePicture
 } from "../utils/pictures.js";

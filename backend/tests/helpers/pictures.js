@@ -29,22 +29,28 @@ const pngChunk = (type, data) => {
   return Buffer.concat([frame.subarray(0, 4), body, frame.subarray(4)]);
 };
 
-/** A black 8-bit greyscale PNG. `rows` lets a file claim more pixels than its data holds. */
-export function png(width, height, rows = height) {
+// An 8-bit PNG of zero bytes. `rows` lets a file claim more pixels than its data holds.
+function zeroPng(width, height, rows, colourType, channels) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header[8] = 8;
+  header[9] = colourType;
+  const rowBytes = Math.min(width, 9000) * channels + 1;
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk("IHDR", header),
-    pngChunk(
-      "IDAT",
-      deflateSync(Buffer.alloc((Math.min(width, 9000) + 1) * rows))
-    ),
+    pngChunk("IDAT", deflateSync(Buffer.alloc(rowBytes * rows))),
     pngChunk("IEND", Buffer.alloc(0))
   ]);
 }
+
+/** A black greyscale PNG. */
+export const png = (width, height, rows = height) =>
+  zeroPng(width, height, rows, 0, 1);
+
+/** A PNG that is transparent all over. */
+export const clearPng = (width, height) => zeroPng(width, height, height, 6, 4);
 
 export const EXIF_MARKER = "SECRET-HOME-ADDRESS";
 
@@ -190,10 +196,10 @@ export const sha256 = (bytes) =>
   createHash("sha256").update(bytes).digest("hex");
 
 /** The path of the picture `storedPicture()` stores when it is given nothing. */
-export const SEEDED_PICTURE = `/api/pictures/${sha256(Buffer.from("seed"))}.webp`;
+export const SEEDED_PICTURE = `/api/pictures/${sha256(webp(1, 1))}.webp`;
 
 /** Stores a picture directly, as an earlier upload would have, and returns its path. */
-export async function storedPicture(seed = "seed", fields = {}) {
+export async function storedPicture(seed = webp(1, 1), fields = {}) {
   const bytes = Buffer.from(seed);
   await Picture.create({
     _id: sha256(bytes),
@@ -204,6 +210,29 @@ export async function storedPicture(seed = "seed", fields = {}) {
     ...fields
   });
   return `/api/pictures/${sha256(bytes)}.webp`;
+}
+
+// The canvas size a JPEG's first frame header states.
+function jpegSize(file) {
+  expect([...file.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+  for (let at = 2; at + 9 < file.length; at += 2 + file.readUInt16BE(at + 2))
+    if (file[at + 1] >= 0xc0 && file[at + 1] <= 0xc2)
+      return {
+        width: file.readUInt16BE(at + 7),
+        height: file.readUInt16BE(at + 5)
+      };
+  throw new Error("no frame header");
+}
+
+/** Checks that a mail shows one attached JPEG, and returns its size. */
+export function expectAttachedPicture({ attachments, html }) {
+  expect(attachments).toHaveLength(1);
+  const [{ cid, contentType, content, filename }] = attachments;
+  expect(contentType).toBe("image/jpeg");
+  // A mail client opens a saved attachment by its extension.
+  expect(filename).toMatch(/\.jpe?g$/);
+  expect(html).toContain(`src="cid:${cid}"`);
+  return jpegSize(content);
 }
 
 export const upload = (kind, account, bytes, type = "image/png") =>

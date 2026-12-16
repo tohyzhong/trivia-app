@@ -117,17 +117,19 @@ describe("meme image in moderation mail", () => {
     return mail.to("author@example.com")[0].html;
   };
 
-  it.each(["javascript:alert(1)", "data:text/html,x", "meme1.jpg"])(
-    "does not render %s as an image",
-    async (src) => {
-      expect(await approveMeme(src)).not.toContain("<img");
-    }
-  );
+  it.each([
+    "javascript:alert(1)",
+    "javascript:alert('https://cdn.example.test/m.jpg')",
+    "data:text/html,x",
+    "meme1.jpg"
+  ])("does not render %s as an image", async (src) => {
+    expect(await approveMeme(src)).not.toContain("<img");
+  });
 
-  it("renders an https image", async () => {
-    expect(await approveMeme("https://cdn.example.test/m.jpg")).toMatch(
-      /<img\s+src="https:\/\/cdn\.example\.test\/m\.jpg"/
-    );
+  it.each(["https", "http"])("renders an %s image", async (scheme) => {
+    const address = `${scheme}://cdn.example.test/m.jpg`;
+
+    expect(await approveMeme(address)).toContain(`src="${address}"`);
   });
 
   it("keeps an attribute-breakout payload inside the attribute and the text", async () => {

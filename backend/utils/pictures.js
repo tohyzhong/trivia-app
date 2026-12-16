@@ -3,6 +3,7 @@ import sharp from "sharp";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Picture from "../models/Picture.js";
 import Profile from "../models/Profile.js";
+import { hashOf, mailCid, pathOf } from "./picturePath.js";
 
 export const PICTURE_TYPES = [
   "image/jpeg",
@@ -34,10 +35,6 @@ const SIZES = {
 
 /** What `savePicture` answers when the server is decoding as many pictures as it will. */
 export const BUSY = Symbol("busy");
-const PICTURE_PATH = /^\/api\/pictures\/([0-9a-f]{64})\.webp$/;
-
-const pathOf = (hash) => `/api/pictures/${hash}.webp`;
-export const hashOf = (path) => PICTURE_PATH.exec(path)?.[1];
 
 // The type the leading bytes declare. Only these four reach the image library, so none of its
 // other readers (SVG, TIFF, PDF) is ever run on a player's file.
@@ -100,6 +97,24 @@ export async function savePicture({ bytes, declared, kind, uploader }) {
     { upsert: true }
   );
   return pathOf(hash);
+}
+
+/**
+ * The attachments of a mail about a question: its uploaded picture, as a JPEG because many mail
+ * clients do not show WebP, or none.
+ */
+export async function mailAttachments(path) {
+  const hash = hashOf(path);
+  const stored = hash && (await Picture.findById(hash));
+  if (!stored) return [];
+  const content = await sharp(stored.bytes)
+    .flatten({ background: "#ffffff" })
+    .jpeg()
+    .toBuffer();
+  const cid = mailCid(path);
+  return [
+    { filename: "question.jpg", content, contentType: "image/jpeg", cid }
+  ];
 }
 
 // The hashes of those `paths` that a profile, or a question matching `filter`, shows.
