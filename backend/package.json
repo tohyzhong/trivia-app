@@ -9,7 +9,7 @@
     "dev": "nodemon index.js",
     "seed": "node scripts/seed.js",
     "typecheck": "tsc -p jsconfig.json --noEmit",
-    "lint": "eslint . --max-warnings 3",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "test:coverage": "vitest run --coverage"
   },
