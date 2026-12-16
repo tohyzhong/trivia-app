@@ -196,6 +196,22 @@ describe("publicGameState of other lobbies", () => {
 });
 
 describe("publicGameState of stored player data", () => {
+  it("carries each listed key of the last match result and nothing else", () => {
+    const row = {
+      score: 200,
+      accuracy: { correct: 2, played: 3 },
+      bestStreak: 1,
+      coins: 2,
+      rounds: ["right", "wrong", "right"]
+    };
+
+    const shown = publicGameState(
+      storedLobby({ lastMatch: { ann: { ...row, internalNote: "x" } } })
+    );
+
+    expect(shown.lastMatch).toEqual({ ann: row });
+  });
+
   it("derives submitted and the revealed pick from the answers, not from stored player fields", () => {
     const stale = (gameType, answerRevealed) => {
       const lobby = storedLobby({ answers: {}, answerRevealed });

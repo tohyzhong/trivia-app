@@ -178,6 +178,12 @@ export async function createLobby({
         .set(as(player))
         .send({ round: open, locked });
     },
+    // Every player presses Ready, which a finished match has switched off.
+    async readyAll() {
+      for (const player of players) {
+        await request.post(`/api/lobby/ready/${lobbyId}`).set(as(player));
+      }
+    },
     leave: (player) =>
       request.post(`/api/lobby/leave/${lobbyId}`).set(as(player)).send({}),
     // Locks in every player's answer, so the round closes if all of them have answered.

@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { closeRound } from "../game/clock.js";
+import { socketFake } from "./helpers/fakes.js";
+import { createLobby } from "./helpers/lobbyBuilder.js";
+import { request } from "./helpers/testApp.js";
+
+// Three versus players over three questions: the first is always right, the second is wrong in
+// round 2, the third does not answer round 1.
+const ANSWERS = [
+  ["right", "right", "right"],
+  ["right", "wrong", "right"],
+  ["none", "right", "right"]
+];
+// Every right answer is immediate, so worth 100, plus 10 for each right round in a row before it;
+// one coin per whole 100 points (coinsFor, game/rules.js).
+const RESULTS = [
+  {
+    score: 100 + 110 + 120,
+    accuracy: { correct: 3, played: 3 },
+    bestStreak: 3,
+    coins: 3,
+    rounds: ["right", "right", "right"]
+  },
+  {
+    score: 100 + 0 + 100,
+    accuracy: { correct: 2, played: 3 },
+    bestStreak: 1,
+    coins: 2,
+    rounds: ["right", "wrong", "right"]
+  },
+  {
+    score: 0 + 100 + 110,
+    accuracy: { correct: 2, played: 3 },
+    bestStreak: 2,
+    coins: 2,
+    rounds: ["none", "right", "right"]
+  }
+];
+
+async function viewOf(lobby, player) {
+  const res = await request
+    .post(`/api/lobby/connect/${lobby.lobbyId}`)
+    .set("Cookie", player.cookie);
+  return res.body.lobbyDetails;
+}
+
+const readyOf = ({ players }) => Object.values(players).map((p) => p.ready);
+
+async function playRound(lobby, round) {
+  const correct = await lobby.correctOption();
+  const option = { right: correct, wrong: (correct % 4) + 1 };
+  for (const [i, player] of lobby.players.entries()) {
+    const answer = ANSWERS[i][round];
+    if (answer !== "none") await lobby.submit(player, option[answer]);
+  }
+  // The round opens "now", after the answers, so each of them counts as immediate.
+  await lobby.openedSecondsAgo(0);
+  await closeRound(await lobby.document());
+  for (const player of lobby.players) await lobby.advance(player);
+}
+
+async function finishedMatch() {
+  const lobby = await createLobby({ type: "versus-classic", members: 3 });
+  await lobby.start();
+  for (let round = 0; round < 3; round++) await playRound(lobby, round);
+  const byPlayer = Object.fromEntries(
+    lobby.players.map(({ username }, i) => [username, RESULTS[i]])
+  );
+  return { lobby, byPlayer };
+}
+
+describe("the result of the last match", () => {
+  it("is absent from a lobby that has played no match", async () => {
+    const lobby = await createLobby({ type: "versus-classic", members: 2 });
+
+    const view = await viewOf(lobby, lobby.host);
+
+    expect(view.gameState).not.toHaveProperty("lastMatch");
+  });
+
+  it("is carried by the waiting lobby, with every player no longer ready", async () => {
+    const { lobby, byPlayer } = await finishedMatch();
+
+    const view = await viewOf(lobby, lobby.host);
+
+    expect(view.status).toBe("waiting");
+    expect(view.gameState.lastMatch).toEqual(byPlayer);
+    expect(readyOf(view)).toEqual([false, false, false]);
+  });
+
+  it("is told to the room with the reset ready marks", async () => {
+    const { byPlayer } = await finishedMatch();
+
+    const last = (name) =>
+      socketFake.emitted.filter(({ event }) => event === name).at(-1).payload;
+
+    expect(last("updateState").gameState.lastMatch).toEqual(byPlayer);
+    expect(readyOf(last("updateUsers"))).toEqual([false, false, false]);
+  });
+
+  it("is cleared when the next match starts", async () => {
+    const { lobby } = await finishedMatch();
+    await lobby.readyAll();
+
+    await lobby.start();
+
+    const view = await viewOf(lobby, lobby.host);
+    expect(view.status).toBe("in-progress");
+    expect(view.gameState).not.toHaveProperty("lastMatch");
+    expect((await lobby.document()).gameState).not.toHaveProperty("lastMatch");
+  });
+});

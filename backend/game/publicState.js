@@ -48,6 +48,7 @@ const PLAYER_KEYS = [
   "absent",
   "extraMs"
 ];
+const RESULT_KEYS = ["score", "accuracy", "bestStreak", "coins", "rounds"];
 const QUESTION_KEYS = {
   classic: {
     open: ["_id", "question", "options", "category", "difficulty"],
@@ -89,7 +90,8 @@ const revealedAnswer = (answer, openedAt, unanswered) => ({
  * the key and, for each player, the pick (the first option, or an empty answer, for a player who
  * did not answer), the milliseconds from the round's opening to the answer and, for a typed
  * answer, whether it was wrong but nearly right. Who has locked an answer in stays private: only
- * how many have, and each player's own flag in `ownSelection`.
+ * how many have, and each player's own flag in `ownSelection`. A lobby waiting after a match also
+ * holds that match's results, by player, in `lastMatch`.
  * @param {GameLobby} lobby
  * @returns {Doc}
  */
@@ -119,8 +121,20 @@ export function publicGameState({ gameType, gameState }) {
     ([name, locked]) => locked === true && playerStates[name]?.absent !== true
   ).length;
 
+  const lastMatch = /** @type {Record<string, Doc> | undefined} */ (
+    gameState.lastMatch
+  );
+
   return {
     ...pick(gameState, GAME_KEYS),
+    ...(lastMatch && {
+      lastMatch: Object.fromEntries(
+        Object.entries(lastMatch).map(([name, result]) => [
+          name,
+          pick(result, RESULT_KEYS)
+        ])
+      )
+    }),
     lockedCount,
     question: gameState.question
       ? pick(gameState.question, questionKeys)

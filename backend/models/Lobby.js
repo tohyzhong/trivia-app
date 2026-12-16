@@ -37,7 +37,8 @@ const lobbySchema = new mongoose.Schema(
     // until it is unlocked, and the round closes once every player present is locked in.
     // currentQuestion and answerRevealed are derived from phase and round for the screens that
     // read them. playerStates is { username: { score, correctScore, streakBonus, answerHistory,
-    // powerups, ready, absent } }.
+    // powerups, ready, absent } }. lastMatch is { username: { score, accuracy, bestStreak, coins,
+    // rounds } } from the end of a match to the start of the next.
     gameState: { type: mongoose.Schema.Types.Mixed },
     chatMessages: [
       {

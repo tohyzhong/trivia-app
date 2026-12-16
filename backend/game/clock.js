@@ -6,7 +6,8 @@ import { MODELS } from "./questionBank.js";
 import { roundStats } from "./roundStats.js";
 import { answersOf, formatOf } from "./rules.js";
 import { isCoop, roundScores } from "./roundScores.js";
-import { settleMatch } from "./settlement.js";
+import { matchResults, settleMatch } from "./settlement.js";
+import { emitUsers } from "./roomEmits.js";
 import {
   INTERMISSION_MS,
   PHASE,
@@ -142,9 +143,9 @@ const clearedRoundMarks = (usernames) =>
     })
   );
 
-// Pays the match and returns the lobby to waiting; only the caller that finds the match still
-// running at `here` resets it. Settlement pays once per match, so a repeat after a crash between
-// the payout and the reset pays nothing more.
+// Pays the match and returns the lobby to waiting with its results; only the caller that finds the
+// match still running at `here` resets it. Settlement pays once per match, so a repeat after a crash
+// between the payout and the reset pays nothing more.
 async function finishMatch(lobby, here, now) {
   // Everyone on the roster is paid exactly once, whoever is still in the lobby.
   emitBalances(await settleMatch(lobby, now));
@@ -153,11 +154,20 @@ async function finishMatch(lobby, here, now) {
     lobby.lobbyId,
     here,
     { phase: PHASE.LOBBY, round: 0 },
-    resetMatch(now)
+    [
+      ...resetMatch(now),
+      // Usernames are data here, never pipeline expressions.
+      {
+        $set: {
+          "gameState.lastMatch": { $literal: matchResults(lobby, now) }
+        }
+      }
+    ]
   );
   if (!reset) return null;
   arm(reset);
   getSocketIO().to(lobby.lobbyId).emit("updateStatus", { status: "waiting" });
+  emitUsers(lobby.lobbyId, reset);
   emitState(lobby.lobbyId, reset);
   return reset;
 }

@@ -111,8 +111,21 @@ export const newPlayerState = () => ({
   powerups: freshPowerups()
 });
 
+// An object with one entry per player still in the lobby, keyed like `players`.
+/** @param {Record<string, unknown>} value the aggregation expression of one entry */
+const perPlayer = (value) => ({
+  $arrayToObject: {
+    $map: {
+      input: { $objectToArray: "$players" },
+      as: "member",
+      in: { k: "$$member.k", v: value }
+    }
+  }
+});
+
 // The pipeline that returns a finished match to the waiting lobby: the questions, answers, scores
-// and the match's own fields go, and each player still in the lobby starts again from a fresh state.
+// and the match's own fields go, and each player still in the lobby starts again from a fresh state,
+// not ready for another.
 /** @param {Date} now */
 export const resetMatch = (now) => [
   {
@@ -123,15 +136,11 @@ export const resetMatch = (now) => [
       "gameState.answers": {},
       "gameState.locked": {},
       "gameState.lastUpdate": now,
-      "gameState.playerStates": {
-        $arrayToObject: {
-          $map: {
-            input: { $objectToArray: "$players" },
-            as: "member",
-            in: { k: "$$member.k", v: { ...newPlayerState(), ready: false } }
-          }
-        }
-      },
+      "gameState.playerStates": perPlayer({
+        ...newPlayerState(),
+        ready: false
+      }),
+      players: perPlayer({ $mergeObjects: ["$$member.v", { ready: false }] }),
       lastActivity: now
     }
   },
