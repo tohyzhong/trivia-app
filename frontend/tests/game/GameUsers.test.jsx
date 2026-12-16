@@ -218,3 +218,60 @@ describe("Removing a player", () => {
     expect(store.getState().error.success).toBe(false);
   });
 });
+
+describe("Copy Invite Link", () => {
+  const copyWith = (writeText) => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true
+    });
+    renderUsers("host1");
+    fireEvent.click(screen.getByRole("button", { name: "Copy Invite Link" }));
+  };
+
+  it("copies the join link and says so once the copy happened", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    copyWith(writeText);
+
+    await waitFor(() =>
+      expect(store.getState().error).toMatchObject({
+        errorMessage: "Invite Link Copied!",
+        success: true
+      })
+    );
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/play/join/L1`
+    );
+  });
+
+  it("says the copy failed when the browser refuses it", async () => {
+    copyWith(vi.fn().mockRejectedValue(new Error("denied")));
+
+    await waitFor(() =>
+      expect(store.getState().error).toMatchObject({
+        errorMessage: "Could not copy the invite link.",
+        success: false
+      })
+    );
+  });
+});
+
+describe("Reject", () => {
+  it("shows the server's reason when the rejection fails", async () => {
+    global.fetch.mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ message: "Unauthorized or user not found." })
+    });
+    renderUsers("host1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+
+    await waitFor(() =>
+      expect(store.getState().error).toMatchObject({
+        errorMessage: "Unauthorized or user not found.",
+        success: false
+      })
+    );
+  });
+});

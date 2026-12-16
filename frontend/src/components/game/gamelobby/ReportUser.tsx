@@ -1,10 +1,16 @@
-import React, { useEffect } from "react";
+import React, { useState } from "react";
 import "../../../styles/userreport.css";
 import { IoClose } from "react-icons/io5";
-import { useDispatch } from "react-redux";
-import { setError } from "../../../redux/errorSlice";
-import { motion } from "framer-motion";
-import { AiOutlineLoading3Quarters } from "react-icons/ai";
+import Spinner from "../../Spinner";
+import { useBackdropClose } from "../useBackdropClose";
+import { useReportUser } from "./useReportUser";
+
+const REPORT_TYPES = [
+  "Inappropriate Username",
+  "Cheating",
+  "Harassment or Abusive Communications",
+  "Spam"
+];
 
 interface ReportUserProps {
   setActive?: (active: boolean) => void;
@@ -17,85 +23,15 @@ const ReportUser: React.FC<ReportUserProps> = ({
   setActive,
   lobbyId
 }) => {
-  const reportTypes = () => {
-    return [
-      "Inappropriate Username",
-      "Cheating",
-      "Harassment or Abusive Communications",
-      "Spam"
-    ];
-  };
-
-  useEffect(() => {
-    const handleOutsideClick = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (
-        target.closest(".report-user-container-full") &&
-        !target.closest(".report-content")
-      ) {
-        setActive?.(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleOutsideClick);
-
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-    };
-  });
-
-  const dispatch = useDispatch();
-  const [reportSending, setReportSending] = React.useState(false);
-  const handleReportSubmit = async () => {
-    // TODO: Implement report submission logic for different report types
-    setReportSending(true);
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/profile/report`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            reported: username,
-            source: "lobby",
-            lobbyId,
-            reasons: selectedReasons
-          })
-        }
-      );
-
-      const data = await response.json();
-      if (response.ok) {
-        dispatch(
-          setError({
-            errorMessage: "User reported successfully.",
-            success: true
-          })
-        );
-        setActive?.(false);
-      } else {
-        dispatch(
-          setError({
-            errorMessage: `Failed to report user: ${data.message}`,
-            success: false
-          })
-        );
-      }
-    } catch (err) {
-      console.error("Error reporting user:", err);
-      dispatch(
-        setError({
-          errorMessage: `Error reporting user: ${String(err)}`,
-          success: false
-        })
-      );
-    }
-    setReportSending(false);
-  };
+  useBackdropClose(".report-user-container-full", ".report-content", () =>
+    setActive?.(false)
+  );
+  const { reportSending, submit } = useReportUser(username, lobbyId, () =>
+    setActive?.(false)
+  );
 
   // Handle report reason selections
-  const [selectedReasons, setSelectedReasons] = React.useState<string[]>([]);
+  const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { value, checked } = event.target;
     if (checked) {
@@ -115,7 +51,7 @@ const ReportUser: React.FC<ReportUserProps> = ({
           />
           <h2 className="report-header">Report User {username}</h2>
           <div className="report-reasons">
-            {reportTypes().map((type, index) => (
+            {REPORT_TYPES.map((type, index) => (
               <div key={index} className="report-reason">
                 <input
                   type="checkbox"
@@ -129,33 +65,11 @@ const ReportUser: React.FC<ReportUserProps> = ({
           </div>
           <button
             className={`report-send-button ${reportSending && "disabled"}`}
-            onClick={handleReportSubmit}
+            onClick={() => submit(selectedReasons)}
             disabled={reportSending || selectedReasons.length === 0}
           >
             Report Player
-            {reportSending && (
-              <>
-                &nbsp;
-                <motion.div
-                  className="loading-icon-container"
-                  animate={{ rotate: 360 }}
-                  transition={{
-                    repeat: Infinity,
-                    duration: 2,
-                    ease: "linear"
-                  }}
-                >
-                  <AiOutlineLoading3Quarters
-                    className="loading-icon"
-                    style={{
-                      fontSize: "1.2rem",
-                      marginLeft: "5px",
-                      marginRight: "5px"
-                    }}
-                  />
-                </motion.div>
-              </>
-            )}
+            {reportSending && <Spinner />}
           </button>
         </div>
       </div>
