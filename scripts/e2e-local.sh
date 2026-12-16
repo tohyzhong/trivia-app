@@ -10,7 +10,7 @@
 #        mongodb://127.0.0.1:27018/, local host only, ending in "/"), E2E_PASSWORD (password of
 #        every seeded account).
 # Optional: E2E_OUT_DIR (logs, mail outbox and Playwright output);
-#           UI_BASELINE_MODE=generate|update (see tests/fixtures.js;
+#           UI_BASELINE_MODE=generate|update (see tests/utils/ui-baseline.js;
 #           update needs a run without --grep, because it prunes what the run did not exercise);
 #           UI_AUDIT_SPACING=off skips the spacing audit, for platforms other than Windows such
 #           as a Linux CI runner (the spacing baseline was measured with Windows fonts; axe,

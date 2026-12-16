@@ -1,6 +1,6 @@
 import React from "react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
-import { motion } from "motion/react";
+import { motion } from "framer-motion";
 import "../../../styles/gamelobby.css";
 
 interface Props {

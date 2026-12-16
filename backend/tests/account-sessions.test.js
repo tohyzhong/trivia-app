@@ -128,7 +128,7 @@ describe("a ban ends the account's other sessions", () => {
 
       expect((await moderate(route, target.username, true)).status).toBe(200);
 
-      expect((await whoAmI(cookie)).status).toBe(200);
+      expect((await whoAmI(cookie)).body.guest).toBe(false);
     }
   );
 
@@ -138,6 +138,6 @@ describe("a ban ends the account's other sessions", () => {
 
     expect((await moderate("ban", target.username)).status).toBe(400);
 
-    expect((await whoAmI(cookie)).status).toBe(200);
+    expect((await whoAmI(cookie)).body.guest).toBe(false);
   });
 });

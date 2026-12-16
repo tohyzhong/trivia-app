@@ -5,7 +5,7 @@ import { request } from "./testApp.js";
 import { DEFAULT_PASSWORD, fixtures } from "./users.js";
 
 export const whoAmI = (cookie) =>
-  request.get("/api/auth/verify-token").set("Cookie", cookie);
+  request.get("/api/auth/me").set("Cookie", cookie);
 
 /** A signed-in account's request to one of the /api/settings routes. */
 export const settings = (route, user, body) =>

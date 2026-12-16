@@ -386,7 +386,7 @@ describe("error responses", () => {
 
   it("answers a garbage session cookie with no error details", async () => {
     const res = await request
-      .get("/api/auth/verify-token")
+      .get("/api/auth/me")
       .set("Cookie", "token=garbage.not.ajwt");
 
     expect(res.status).toBe(401);
