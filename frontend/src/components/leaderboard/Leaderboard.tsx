@@ -1,63 +1,41 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import LeaderboardTable from "./subcomponents/LeaderboardTable";
 import "../../styles/leaderboard.css";
 import { useInitSound } from "../../hooks/useInitSound";
-import { IoClose, IoSettingsOutline } from "react-icons/io5";
-import SoundSettings from "../game/subcomponents/SoundSettings";
-import { playClickSound } from "../../utils/soundManager";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import LeaderboardDropdown from "./subcomponents/LeaderboardDropdown";
 import { motion } from "framer-motion";
-import { api } from "../../utils/api";
+import { Board, boardPath, resolveBoard } from "./boards";
+import { useCategories } from "./useCategories";
+import BoardSoundSettings from "./BoardSoundSettings";
+
+const headerTitle = ({ gameFormat, mode, category }: Board) => {
+  const formatTitle = gameFormat === "classic" ? "Classic" : "Knowledge";
+  const modeTitle = mode === "Overall" ? "All Modes" : `${mode} Mode`;
+  const categoryTitle =
+    category === "Overall" ? "All Categories" : `${category} Category`;
+  return `${formatTitle} Game | ${modeTitle} | ${categoryTitle}`;
+};
 
 const Leaderboard: React.FC = () => {
   useInitSound("Lobby");
   const [isSoundPopupOpen, setIsSoundPopupOpen] = useState<boolean>(false);
 
-  const { gameFormat, mode, category } = useParams();
+  // The address is the one owner of the selection: Back and Forward change the board with it.
+  const params = useParams();
   const navigate = useNavigate();
+  const board = resolveBoard(params);
+  const { gameFormat, mode, category } = board;
+  const categories = useCategories();
 
-  const [format, setFormat] = useState(gameFormat || "classic");
-  const [selectedMode, setSelectedMode] = useState(mode || "Overall");
-  const [selectedCategory, setSelectedCategory] = useState(
-    category || "Overall"
-  );
-  const [fetchedCategories, setFetchedCategories] = useState<string[]>([]);
+  const choose = (change: Partial<Board>) =>
+    navigate(boardPath(resolveBoard({ ...board, ...change })));
 
-  useEffect(() => {
-    if (!gameFormat || !mode || !category) {
-      navigate(`/leaderboard/${format}/${selectedMode}/${selectedCategory}`);
-    }
-  }, [gameFormat, mode, category]);
-
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const data = await api<string[]>("/api/leaderboard/categories");
-        // Make sure Community only appears once. Community is needed in case all questions are approved.
-        const categories = ["Overall", ...data];
-        if (!categories.includes("Community")) {
-          categories.splice(1, 0, "Community");
-        }
-        setFetchedCategories(categories);
-      } catch (err) {
-        console.error(err);
-        setFetchedCategories(["Overall", "Community"]);
-      }
-    };
-    fetchCategories();
-  }, []);
-
-  const getHeaderTitle = () => {
-    const formatTitle = format === "classic" ? "Classic" : "Knowledge";
-    const modeTitle =
-      selectedMode === "Overall" ? "All Modes" : `${selectedMode} Mode`;
-    const categoryTitle =
-      selectedCategory === "Overall"
-        ? "All Categories"
-        : `${selectedCategory} Category`;
-    return `${formatTitle} Game | ${modeTitle} | ${categoryTitle}`;
-  };
+  const settled =
+    params.gameFormat === gameFormat &&
+    params.mode === mode &&
+    params.category === category;
+  if (!settled) return <Navigate to={boardPath(board)} replace />;
 
   return (
     <motion.div
@@ -67,47 +45,29 @@ const Leaderboard: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="leaderboard-container-full">
-        <h1 className="leaderboard-header">{getHeaderTitle()}</h1>
+        <h1 className="leaderboard-header">{headerTitle(board)}</h1>
 
         <LeaderboardDropdown
-          gameFormat={format}
-          setGameFormat={setFormat}
-          mode={selectedMode}
-          setMode={setSelectedMode}
-          category={selectedCategory}
-          setCategory={setSelectedCategory}
-          categories={fetchedCategories}
+          gameFormat={gameFormat}
+          setGameFormat={(gameFormat) => choose({ gameFormat })}
+          mode={mode}
+          setMode={(mode) => choose({ mode })}
+          category={category}
+          setCategory={(category) => choose({ category })}
+          categories={categories}
         />
 
         <LeaderboardTable
-          key={[format, selectedMode, selectedCategory].join("/")}
-          gameFormat={format}
-          mode={selectedMode}
-          category={selectedCategory}
+          key={boardPath(board)}
+          gameFormat={gameFormat}
+          mode={mode}
+          category={category}
         />
 
-        <IoSettingsOutline
-          onClick={() => {
-            playClickSound();
-            setIsSoundPopupOpen(true);
-          }}
-          className="sound-settings-icon"
-          data-testid="game-settings-icon"
+        <BoardSoundSettings
+          open={isSoundPopupOpen}
+          setOpen={setIsSoundPopupOpen}
         />
-        <p className="hover-text-2 sound-settings-icon-text">Game Settings</p>
-
-        {isSoundPopupOpen && (
-          <div className="sound-settings-popup">
-            <IoClose
-              className="submode-select-close"
-              onClick={() => {
-                playClickSound();
-                setIsSoundPopupOpen(false);
-              }}
-            />
-            <SoundSettings />
-          </div>
-        )}
       </div>
     </motion.div>
   );

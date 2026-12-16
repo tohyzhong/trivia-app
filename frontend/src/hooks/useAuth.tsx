@@ -1,53 +1,70 @@
-import { useEffect, useState } from "react";
-import { useDispatch } from "react-redux";
+import { useCallback, useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { setUser, logout } from "../redux/userSlice";
+import { RootState } from "../redux/store";
 import { useLocation } from "react-router-dom";
+import { api, ApiError } from "../utils/api";
+import { useEndSession } from "./useEndSession";
+import { useLatestTurn } from "./useLatestTurn";
 
+// While the page stays open, a session that ended (password change, ban, expiry) is noticed within this time.
+const SESSION_CHECK_INTERVAL = 2 * 60 * 1000;
+
+/** What `/api/auth/me` answers: the account, or that the request carried no session. */
+type Me = { guest: true } | ({ guest: false } & Parameters<typeof setUser>[0]);
+
+/**
+ * Keeps the signed-in user in step with the server: once on every page change and every 2 minutes.
+ * Only the server answering 401, or that there is no session, signs the player out. Returns whether
+ * the first check has finished.
+ */
 const useAuth = () => {
   const dispatch = useDispatch();
   const location = useLocation();
+  const endSession = useEndSession();
+  const signedIn = Boolean(
+    useSelector((state: RootState) => state.user.username)
+  );
   const [isAuthChecked, setIsAuthChecked] = useState(false);
+  // An answer to an earlier check must not overwrite a newer one.
+  const startTurn = useLatestTurn();
 
-  useEffect(() => {
-    const checkAuth = async () => {
+  const syncSession = useCallback(
+    async (onEnded: () => void) => {
+      const isLatest = startTurn();
       try {
-        const res = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/auth/verify-token`,
-          {
-            method: "GET",
-            credentials: "include"
-          }
-        );
-
-        if (res.ok) {
-          const data = await res.json();
-          dispatch(
-            setUser({
-              username: data.username,
-              email: data.email,
-              verified: data.verified,
-              chatBan: data.chatBan,
-              gameBan: data.gameBan,
-              role: data.role
-            })
-          );
-        } else {
-          if (res.status === 401) dispatch(logout());
-          // The API's answers are not cached, so the browser keeps a request open until its body
-          // has been read to the end.
-          await res.text();
-        }
+        const me = await api<Me>("/api/auth/me");
+        if (!isLatest()) return;
+        // A guest answer to a remembered player means the browser has dropped their cookie.
+        if (me.guest === true) onEnded();
+        else dispatch(setUser(me));
       } catch (err) {
         // Only the server ending the session signs the player out. A request that did not get an
         // answer (cancelled by navigation, offline) or a server error says nothing about the session.
-        console.warn("Auth check failed:", err);
+        if (!(err instanceof ApiError && err.status === 401))
+          console.warn("Auth check failed:", err);
+        else if (isLatest()) onEnded();
       } finally {
-        setIsAuthChecked(true);
+        // An answer to an earlier check says nothing yet: wait for the latest one.
+        if (isLatest()) setIsAuthChecked(true);
       }
-    };
+    },
+    [dispatch, startTurn]
+  );
 
-    checkAuth();
-  }, [location.pathname, dispatch]);
+  useEffect(() => {
+    // On a page change a protected page sends a signed-out visitor to sign in by itself.
+    syncSession(() => dispatch(logout()));
+  }, [location.pathname, dispatch, syncSession]);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    const interval = setInterval(
+      () => syncSession(endSession),
+      SESSION_CHECK_INTERVAL
+    );
+    return () => clearInterval(interval);
+  }, [signedIn, syncSession, endSession]);
 
   return isAuthChecked;
 };

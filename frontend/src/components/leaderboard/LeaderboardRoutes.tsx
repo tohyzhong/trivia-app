@@ -7,12 +7,12 @@ const LeaderboardRoutes: React.FC = () => {
     <Routes>
       <Route
         path="/"
-        element={<Navigate to="/leaderboard/classic/Overall/Overall" />}
+        element={<Navigate to="/leaderboard/classic/Overall/Overall" replace />}
       />
       <Route path="/:gameFormat/:mode/:category" element={<Leaderboard />} />
       <Route
         path="/*"
-        element={<Navigate to="/leaderboard/classic/Overall/Overall" />}
+        element={<Navigate to="/leaderboard/classic/Overall/Overall" replace />}
       />
     </Routes>
   );

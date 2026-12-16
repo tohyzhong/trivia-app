@@ -14,7 +14,7 @@ import {
 } from "./lobbySessionHarness";
 
 // Each rendered tab gets its own socket through this context.
-vi.mock("../../src/context/SocketContext", async () => {
+vi.mock("../../src/context/useSocket", async () => {
   const { createContext, useContext } = await import("react");
   const TestSocket = createContext(null);
   return { TestSocket, useSocket: () => useContext(TestSocket) };
@@ -238,6 +238,19 @@ describe("lobby session when the connection or membership changes", () => {
     });
 
     expect(where().pathname).toBe("/play");
+  });
+
+  it("subscribes to lobby events once, however often the lobby changes", async () => {
+    const on = vi.spyOn(socket, "on");
+    await openSession(socket);
+
+    await act(async () =>
+      socket.fire("updateState", { gameState: state(5, 3) })
+    );
+
+    expect(
+      on.mock.calls.filter(([event]) => event === "updateState")
+    ).toHaveLength(1);
   });
 
   it("keeps its own pick when a snapshot is older than the state it has", async () => {
