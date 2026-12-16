@@ -3,7 +3,7 @@ import { loginViaAPI } from "./utils/login";
 import { copyInviteLink } from "./utils/invite";
 import { DESKTOP_1080 } from "./utils/viewport";
 import dotenv from "dotenv";
-import { closeChat, openChat } from "./utils/phone";
+import { closeChat, openChat, openSection } from "./utils/phone";
 dotenv.config();
 const core = { tag: "@core" };
 
@@ -32,6 +32,7 @@ async function rejectThenApproveGuest({ hostPage, guestPage }, invitePath) {
   await hostPage.click("text=Reject");
 
   // HOST SETS LOBBY NAME
+  await openSection(hostPage, "Settings");
   await hostPage.fill('input[name="name"]', "Multiplayer Lobby Test Case 1");
   await hostPage.click("button.save-settings-button");
 
@@ -45,6 +46,7 @@ async function rejectThenApproveGuest({ hostPage, guestPage }, invitePath) {
   );
 
   // HOST APPROVES
+  await openSection(hostPage, "Players");
   await hostPage.click("button.approve-join");
 
   // BOTH SEE EACH OTHER
@@ -83,11 +85,13 @@ async function expectGuestRestrictions(
   await expect(
     guestPage.locator('input[name="categories"]:not(:disabled)')
   ).toHaveCount(0);
+  await openSection(guestPage, "Settings");
   await expect(guestPage.locator(".disabled-overlay")).toBeVisible();
 }
 
 async function changeSettings({ hostPage, guestPage }) {
   // HOST MODIFY SETTINGS + PRIVATE LOBBY + CATEGORY
+  await openSection(hostPage, "Settings");
   await hostPage.fill('input[name="name"]', "Multiplayer Lobby Test Case 2");
   await hostPage.fill('input[name="numQuestions"]', "11");
   await hostPage.fill('input[name="timePerQuestion"]', "12");
@@ -169,6 +173,7 @@ async function transferHostAndKick({ hostPage, guestPage }, invitePath) {
   );
 
   await closeChat(guestPage);
+  await openSection(guestPage, "Players");
   // GUEST ACCEPTS THEN KICKS OLD HOST
   await guestPage.click("button.approve-join");
   await expect(hostPage.getByText("Not Ready")).toHaveCount(2);
@@ -191,6 +196,8 @@ test.describe("Multiplayer Lobby Functionality Checks", core, () => {
       + kick + private lobby", async ({ browser }) => {
     const hostContext = await browser.newContext(DESKTOP_1080);
     await hostContext.addInitScript(() => {
+      // a blank page has no clipboard to replace
+      if (!window.navigator.clipboard && window.screen.width < 768) return;
       const clipboard = { text: "" };
       window.navigator.clipboard.writeText = async (text) => {
         clipboard.text = text;

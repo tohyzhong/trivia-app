@@ -4,6 +4,7 @@ import { copyInviteLink } from "./utils/invite";
 import { DESKTOP_1080 } from "./utils/viewport";
 import { lockIn } from "./utils/round";
 import dotenv from "dotenv";
+import { openSection } from "./utils/phone";
 dotenv.config();
 
 // Host creates lobby
@@ -11,6 +12,7 @@ async function createLobby(hostPage) {
   await loginViaAPI(hostPage, 1);
   await hostPage.click("text=Play Multiplayer!");
   await hostPage.click("text=Versus - Classic");
+  await openSection(hostPage, "Settings");
   await hostPage.fill('input[name="numQuestions"]', "3");
   await hostPage.fill('input[name="timePerQuestion"]', "5");
   await hostPage.uncheck('input[name="categories"][value="General"]');

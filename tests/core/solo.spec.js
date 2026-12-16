@@ -1,6 +1,7 @@
 import { test, expect } from "../fixtures";
 import { loginViaAPI } from "../utils/login";
 import { lockIn } from "../utils/round";
+import { openSection } from "../utils/phone";
 
 const QUESTIONS = 3;
 
@@ -10,6 +11,7 @@ async function startSolo(page, mode, { seconds, community = false }) {
   await page.getByRole("button", { name: "Play Solo!" }).click();
   await page.getByRole("heading", { name: mode, exact: true }).click();
 
+  await openSection(page, "Settings");
   await page.locator('input[name="numQuestions"]').fill(String(QUESTIONS));
   await page.locator('input[name="timePerQuestion"]').fill(String(seconds));
   if (community) {
@@ -21,6 +23,7 @@ async function startSolo(page, mode, { seconds, community = false }) {
   await page.getByRole("button", { name: "Update Settings" }).click();
   await expect(page.getByText("Settings saved successfully.")).toBeVisible();
 
+  await openSection(page, "Players");
   await page.getByRole("button", { name: "Ready", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Ready", exact: true })

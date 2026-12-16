@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI, loginAdminViaAPI } from "./utils/login";
-import { openMenu } from "./utils/phone";
+import { openMenu, openSection, settle } from "./utils/phone";
 
 // settle in-flight requests, because one aborted by the next navigation logs a console error
 const open = async (page, url) => {
@@ -115,8 +115,10 @@ test.describe("Screens: accessibility, spacing and content", () => {
       await page.getByRole("heading", { name: "Classic", exact: true }).click();
 
       await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+      await settle(page);
       await auditScreen(page, "waiting-lobby");
 
+      await openSection(page, "Settings");
       await page.locator('input[name="timePerQuestion"]').fill("60");
       await page.getByRole("button", { name: "Update Settings" }).click();
       await expect(page.locator('input[name="timePerQuestion"]')).toHaveValue(
@@ -125,6 +127,7 @@ test.describe("Screens: accessibility, spacing and content", () => {
       await page.getByRole("button", { name: "Ready" }).click();
       await page.getByRole("button", { name: "Start" }).click();
       await expect(page.locator(".question-display-container")).toBeVisible();
+      await settle(page);
       await auditScreen(page, "quiz");
 
       await page.getByRole("button", { name: "Leave" }).click();

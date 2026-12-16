@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 import "../../../styles/gamelobby.css";
 import GameSettings from "./GameSettings";
@@ -10,6 +10,43 @@ import SoundPage from "../subcomponents/SoundPage";
 import { motion } from "framer-motion";
 import CurrencyBar from "../subcomponents/CurrencyBar";
 import type { ChatMessage, GameSetting } from "../../../types/lobby";
+import { useIsPhone } from "../../../hooks/useIsPhone";
+import { InviteLinkButton } from "./PlayersHeader";
+import type { Fold } from "./FoldToggle";
+import "../../../styles/phone-shell.css";
+
+type Section = "players" | "settings";
+
+/** On a phone one of the two sections is open; a wide screen shows both and folds neither. */
+function useSections() {
+  const phone = useIsPhone();
+  const [open, setOpen] = useState<Section | null>("players");
+  // Where a phone reads Leave (before the panels) and Ready and Start (after them).
+  const [leaveSlot, setLeaveSlot] = useState<HTMLDivElement | null>(null);
+  const [playSlot, setPlaySlot] = useState<HTMLDivElement | null>(null);
+  const slots =
+    phone && leaveSlot && playSlot
+      ? { leave: leaveSlot, play: playSlot }
+      : undefined;
+  const foldOf = (section: Section): Fold | undefined =>
+    phone
+      ? {
+          open: open === section,
+          onToggle: () => setOpen(open === section ? null : section)
+        }
+      : undefined;
+  // Folding the open section leaves the order alone.
+  const playersFirst = phone && open !== "settings";
+  return { phone, playersFirst, foldOf, slots, setLeaveSlot, setPlaySlot };
+}
+
+/** The top bar's title, and the place for the Leave button drawn beside it. */
+const PhoneTop = ({ leaveRef }: { leaveRef: React.Ref<HTMLDivElement> }) => (
+  <>
+    <p className="phone-title">Lobby</p>
+    <div className="game-lobby-buttons phone-leave" ref={leaveRef} />
+  </>
+);
 
 interface GameLobbyProps {
   lobbyId: string;
@@ -25,6 +62,8 @@ interface GameLobbyProps {
 
 const GameLobby: React.FC<GameLobbyProps> = (props) => {
   useInitSound("Lobby");
+  const { phone, playersFirst, foldOf, slots, setLeaveSlot, setPlaySlot } =
+    useSections();
 
   // Lobby details
   const {
@@ -42,6 +81,31 @@ const GameLobby: React.FC<GameLobbyProps> = (props) => {
   // The screen waits for the lobby's details.
   if (!(lobbyId && lobbySettings && lobbyUsers && lobbyChat)) return <></>;
 
+  const sections = [
+    <GameSettings
+      key="settings"
+      lobbyId={lobbyId}
+      gameSettings={lobbySettings}
+      host={host}
+      gameType={gameType}
+      fold={foldOf("settings")}
+    />,
+    <GameUsers
+      key="users"
+      lobbyId={lobbyId}
+      usernames={lobbyUsers}
+      profilePictures={profilePictures}
+      joinRequests={joinRequests}
+      gameType={gameType}
+      handleLeave={handleLeave}
+      host={host}
+      fold={foldOf("players")}
+      slots={slots}
+    />
+  ];
+  // The open section comes first.
+  if (playersFirst) sections.reverse();
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -52,21 +116,17 @@ const GameLobby: React.FC<GameLobbyProps> = (props) => {
       <CurrencyBar />
       <div className="game-lobby-full">
         <div className="game-lobby-container">
-          <GameSettings
-            lobbyId={lobbyId}
-            gameSettings={lobbySettings}
-            host={host}
-            gameType={gameType}
-          />
-          <GameUsers
-            lobbyId={lobbyId}
-            usernames={lobbyUsers}
-            profilePictures={profilePictures}
-            joinRequests={joinRequests}
-            gameType={gameType}
-            handleLeave={handleLeave}
-            host={host}
-          />
+          {phone && <PhoneTop leaveRef={setLeaveSlot} />}
+          {playersFirst && (
+            <div className="lobby-name-row">
+              <p>{lobbySettings.name}</p>
+              {!gameType.includes("solo") && (
+                <InviteLinkButton lobbyId={lobbyId} />
+              )}
+            </div>
+          )}
+          {sections}
+          {phone && <div className="game-lobby-buttons" ref={setPlaySlot} />}
           <GameChat
             lobbyId={lobbyId}
             chatMessages={lobbyChat}

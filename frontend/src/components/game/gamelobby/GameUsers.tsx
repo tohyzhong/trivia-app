@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
 import defaultAvatar from "../../../assets/default-avatar.jpg";
@@ -7,6 +8,54 @@ import ReportUser from "./ReportUser";
 import PlayersHeader from "./PlayersHeader";
 import LobbyUserRow from "./LobbyUserRow";
 import { useLobbyActions } from "./useLobbyActions";
+import type { Fold } from "./FoldToggle";
+
+interface Slots {
+  leave: HTMLElement;
+  play: HTMLElement;
+}
+
+/** Leave, Ready and Start: under the panel, or apart where a phone reads them. */
+const LobbyButtons: React.FC<{
+  busy: boolean;
+  canStart: boolean;
+  onLeave: () => void;
+  onReady: () => void;
+  onStart: () => void;
+  slots?: Slots;
+}> = ({ busy, canStart, onLeave, onReady, onStart, slots }) => {
+  const leave = (
+    <button className="leave-button" disabled={busy} onClick={onLeave}>
+      Leave
+    </button>
+  );
+  const play = (
+    <>
+      <button className="ready-button" disabled={busy} onClick={onReady}>
+        Ready
+      </button>
+      {canStart && (
+        <button className="start-button" disabled={busy} onClick={onStart}>
+          Start
+        </button>
+      )}
+    </>
+  );
+  if (slots) {
+    return (
+      <>
+        {createPortal(leave, slots.leave)}
+        {createPortal(play, slots.play)}
+      </>
+    );
+  }
+  return (
+    <div className="game-lobby-buttons">
+      {leave}
+      {play}
+    </div>
+  );
+};
 
 interface GameUsersProps {
   lobbyId: string;
@@ -16,6 +65,9 @@ interface GameUsersProps {
   gameType: string;
   handleLeave: () => void;
   host?: string;
+  fold?: Fold;
+  // Places outside the panel where a phone reads the lobby's buttons.
+  slots?: Slots;
 }
 
 const GameUsers: React.FC<GameUsersProps> = (props) => {
@@ -26,7 +78,9 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
     joinRequests,
     gameType,
     handleLeave,
-    host
+    host,
+    fold,
+    slots
   } = props;
   const loggedInUser = useSelector((state: RootState) => state.user.username);
   const { busy, ready, start, leave, approve, removePlayer } = useLobbyActions(
@@ -40,7 +94,12 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
 
   return (
     <div className="game-lobby-users">
-      <PlayersHeader lobbyId={lobbyId} gameType={gameType} />
+      <PlayersHeader
+        lobbyId={lobbyId}
+        gameType={gameType}
+        fold={fold}
+        players={alreadyIn.length}
+      />
 
       {reported !== null && (
         <ReportUser
@@ -50,7 +109,10 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
         />
       )}
 
-      <div className="game-lobby-users-list">
+      <ul
+        className="game-lobby-users-list"
+        hidden={fold !== undefined && !fold.open}
+      >
         {[
           ...Object.keys(usernames ?? {}),
           ...Object.keys(joinRequests ?? {})
@@ -73,20 +135,15 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
             onRemove={removePlayer}
           />
         ))}
-      </div>
-      <div className="game-lobby-buttons">
-        <button className="leave-button" disabled={busy} onClick={leave}>
-          Leave
-        </button>
-        <button className="ready-button" disabled={busy} onClick={ready}>
-          Ready
-        </button>
-        {loggedInUser === host && (
-          <button className="start-button" disabled={busy} onClick={start}>
-            Start
-          </button>
-        )}
-      </div>
+      </ul>
+      <LobbyButtons
+        busy={busy}
+        canStart={loggedInUser === host}
+        onLeave={leave}
+        onReady={ready}
+        onStart={start}
+        slots={slots}
+      />
     </div>
   );
 };

@@ -33,7 +33,7 @@ const renderUsers = (loggedIn, gameType = "coop-classic") => {
 };
 
 const row = (username) =>
-  within(screen.getByAltText(`${username}'s Profile Picture`).closest("ul"));
+  within(screen.getByAltText(`${username}'s Profile Picture`).closest("li"));
 const controls = (username) =>
   row(username)
     .queryAllByRole("button")
@@ -70,6 +70,14 @@ describe("The lobby's player rows", () => {
     expect(row("host1").getByText("Ready")).toBeInTheDocument();
     expect(row("guest2").getByText("Not Ready")).toBeInTheDocument();
     expect(row("waiting3").queryByText(/ready/i)).not.toBeInTheDocument();
+  });
+
+  // The word, not the grey text alone, says that a request is waiting.
+  it("say who is still waiting to be let in", () => {
+    renderUsers("guest2");
+
+    expect(row("waiting3").getByText("Pending")).toBeInTheDocument();
+    expect(row("guest2").queryByText("Pending")).not.toBeInTheDocument();
   });
 
   it("open the report popup for another player, never for oneself", () => {

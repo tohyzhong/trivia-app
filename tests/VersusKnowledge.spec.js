@@ -3,11 +3,13 @@ import { loginViaAPI } from "./utils/login";
 import { copyInviteLink } from "./utils/invite";
 import { DESKTOP_1080 } from "./utils/viewport";
 import { lockIn } from "./utils/round";
+import { openSection } from "./utils/phone";
 
 // Host creates the lobby, guest joins, both ready up and the host starts
 async function startMatch({ hostPage, guestPage }) {
   await hostPage.click("text=Play Multiplayer!");
   await hostPage.click("text=Versus - Knowledge");
+  await openSection(hostPage, "Settings");
   await hostPage.fill('input[name="numQuestions"]', "3");
   await hostPage.fill('input[name="timePerQuestion"]', "5");
   await hostPage.check('input[name="community"]');

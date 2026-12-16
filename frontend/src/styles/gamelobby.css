@@ -435,21 +435,24 @@
   translate: 105px;
 }
 
-.game-lobby-users-header .invite-link {
+.invite-link {
   background-color: var(--color-blue);
   color: white;
   cursor: pointer;
+}
+
+.game-lobby-users-header .invite-link {
   width: 150px;
   justify-content: center;
   border-radius: 4px;
 }
 
-.game-lobby-users-header .invite-link:hover {
+.invite-link:hover {
   background-color: #1a5a96;
   transition: background-color 0.2s;
 }
 
-.game-lobby-users-header .invite-link:active {
+.invite-link:active {
   background-color: #3478b8;
 }
 
@@ -466,8 +469,9 @@
   overflow-y: auto;
   align-items: center;
   justify-content: left;
-  margin-top: 20px;
+  margin: 20px 0 0;
   padding: 10px;
+  list-style: none;
   border: 1px solid #666;
   height: 80%;
   width: 100%;
@@ -476,6 +480,11 @@
 
 .game-lobby-users-list .username-lobby {
   min-width: 240px;
+}
+
+.game-lobby-users-list .state-pending {
+  display: block;
+  color: var(--color-text-muted);
 }
 
 .game-lobby-users-list .state-ready {

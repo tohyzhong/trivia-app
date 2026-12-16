@@ -61,7 +61,7 @@ const LobbyUserRow: React.FC<LobbyUserRowProps> = (props) => {
   const { username, picture, isPending, isReady, host, loggedInUser } = props;
 
   return (
-    <ul
+    <li
       className={
         isPending ? "game-lobby-user-pending-approval" : "game-lobby-user"
       }
@@ -72,6 +72,8 @@ const LobbyUserRow: React.FC<LobbyUserRowProps> = (props) => {
         {username !== loggedInUser && (
           <ReportButton onClick={() => props.onReport(username)} />
         )}
+        {/* Under the name, so the row is no wider for the host's two buttons. */}
+        {isPending && <span className="state-pending">Pending</span>}
       </h3>
 
       {!isPending && (
@@ -81,7 +83,7 @@ const LobbyUserRow: React.FC<LobbyUserRowProps> = (props) => {
       )}
 
       <HostControls {...props} />
-    </ul>
+    </li>
   );
 };
 

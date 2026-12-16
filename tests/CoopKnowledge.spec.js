@@ -3,6 +3,7 @@ import { loginViaAPI } from "./utils/login";
 import { copyInviteLink } from "./utils/invite";
 import { DESKTOP_1080 } from "./utils/viewport";
 import { lockIn } from "./utils/round";
+import { openSection } from "./utils/phone";
 
 test.describe("Coop Knowledge", { tag: "@core" }, () => {
   test("renders score display, answer history bar, and score summary dots", async ({
@@ -21,6 +22,7 @@ test.describe("Coop Knowledge", { tag: "@core" }, () => {
     // Create Coop Knowledge lobby
     await hostPage.click("text=Play Multiplayer!");
     await hostPage.click("text=Co-op - Knowledge");
+    await openSection(hostPage, "Settings");
     await hostPage.fill('input[name="numQuestions"]', "3");
     await hostPage.fill('input[name="timePerQuestion"]', "5");
     await hostPage.check('input[name="community"]');

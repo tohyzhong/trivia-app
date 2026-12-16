@@ -10,20 +10,38 @@ import SettingsFields from "./SettingsFields";
 import CategorySettings from "./CategorySettings";
 import { useSettingsDraft } from "./useSettingsDraft";
 import { useSaveSettings } from "./useSaveSettings";
+import FoldToggle, { type Fold } from "./FoldToggle";
 
 interface GameSettingsProps {
   gameSettings: GameSetting;
   lobbyId: string;
   host: string;
   gameType: string;
+  fold?: Fold;
 }
+
+/** The settings in one line, for the folded section. */
+const Summary = ({
+  settings,
+  gameMode
+}: {
+  settings: GameSetting;
+  gameMode: string;
+}) => (
+  <p className="fold-summary">
+    {gameMode === "classic" ? "Classic" : "Knowledge"} · {settings.numQuestions}{" "}
+    questions · {settings.timePerQuestion} s · difficulty {settings.difficulty}
+  </p>
+);
 
 const GameSettings: React.FC<GameSettingsProps> = ({
   gameSettings,
   lobbyId,
   host,
-  gameType
+  gameType,
+  fold
 }) => {
+  const folded = fold !== undefined && !fold.open;
   const localUsername = useSelector((state: RootState) => state.user.username);
   const readOnly = host !== localUsername;
 
@@ -56,13 +74,15 @@ const GameSettings: React.FC<GameSettingsProps> = ({
             onClick={() => setIsPopupOpen(true)}
           />
         </h1>
+        {fold && <FoldToggle label="Settings" {...fold} />}
       </div>
+      {folded && <Summary settings={gameSettings} gameMode={gameMode} />}
 
       {isPopupOpen && (
         <RulesPopup gameType={gameType} onClose={() => setIsPopupOpen(false)} />
       )}
 
-      <div className="game-lobby-settings-content">
+      <div className="game-lobby-settings-content" hidden={folded}>
         {readOnly && (
           <div className="disabled-overlay">
             <h3 className="disabled-text">
@@ -84,7 +104,7 @@ const GameSettings: React.FC<GameSettingsProps> = ({
           onChange={handleChange}
         />
       </div>
-      <div className="game-lobby-settings-footer">
+      <div className="game-lobby-settings-footer" hidden={folded}>
         <button
           className={`save-settings-button ${settingsChanged ? "" : "disabled"}`}
           onClick={handleSaveSettings}

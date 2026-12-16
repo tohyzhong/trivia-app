@@ -1,0 +1,323 @@
+/*
+ * The lobby and the quiz on a phone: a top bar (Leave, title, menu) over one column of panels. The
+ * menu button belongs to the navigation bar, so the top bar leaves its corner free.
+ */
+@media (max-width: 767px) {
+  /* The top bar's height is a border, so the content starts one step below it. */
+  .game-lobby-full {
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: var(--space-5);
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    padding: var(--space-5);
+    border-top: var(--space-8) solid transparent;
+    border-bottom: var(--space-8) solid transparent;
+    color: #fff;
+    font-size: 16px;
+  }
+
+  .game-lobby-full::before {
+    content: "";
+    position: fixed;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: var(--space-8);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-screen);
+  }
+
+  .game-lobby-full .game-lobby-container {
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: var(--space-5);
+    width: 100%;
+    height: auto;
+    border: 0;
+  }
+
+  .game-lobby-full .phone-title {
+    position: fixed;
+    z-index: 2;
+    inset: 0 112px auto;
+    width: max-content;
+    margin-inline: auto;
+    line-height: var(--space-8);
+    text-align: center;
+    white-space: nowrap;
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  .game-lobby-full .leave-button.leave-button {
+    position: fixed;
+    z-index: 2;
+    top: 10px;
+    left: var(--space-5);
+    width: 88px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .game-lobby-full .sound-settings-icon {
+    position: static;
+    align-self: flex-end;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    font-size: 44px;
+  }
+
+  /* Lobby. Its bottom border also clears Ready and Start above the tab bar. */
+  .game-lobby-full:has(.game-lobby-users) {
+    border-bottom-width: 160px;
+  }
+
+  /* Power-ups are used in a round, not in the lobby. */
+  div:has(> .game-lobby-full .game-lobby-users) > .currency-bar-container {
+    display: none;
+  }
+
+  .game-lobby-full .lobby-name-row,
+  .game-lobby-full .fold-head,
+  .game-lobby-full .game-lobby-settings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    min-height: 56px;
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .game-lobby-full .fold-head,
+  .game-lobby-full .game-lobby-settings-header {
+    position: relative;
+    padding: 0 var(--space-5);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    background: var(--color-panel-scores);
+  }
+
+  .game-lobby-full .fold-head h1,
+  .game-lobby-full .game-lobby-settings-header h1 {
+    flex: 1;
+    text-align: left;
+  }
+
+  .game-lobby-full .game-lobby-settings-header h1 svg {
+    position: relative;
+    z-index: 1;
+    width: 44px;
+    height: 44px;
+    margin: 0 !important;
+    padding: var(--space-3);
+  }
+
+  .game-lobby-full .player-count {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The whole title row opens and folds its section. */
+  .game-lobby-full .fold-toggle {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .game-lobby-full .fold-toggle::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .game-lobby-full .invite-link {
+    flex: none;
+  }
+
+  /* The red of the wide screen's mark is under 3 to 1 on the players' panel; it is set inline. */
+  .game-lobby-full .report-button svg {
+    color: var(--color-not-ready) !important;
+  }
+
+  .game-lobby-full .game-lobby-settings,
+  .game-lobby-full .game-lobby-users {
+    flex: none;
+    justify-content: flex-start;
+    align-items: stretch;
+    width: 100%;
+    height: auto;
+    padding: 0;
+    outline: 1px solid var(--color-outline);
+    outline-offset: -1px;
+    border-radius: var(--radius-card);
+  }
+
+  .game-lobby-full .fold-summary {
+    padding: var(--space-5);
+    color: var(--color-text-muted);
+  }
+
+  /* Each section's body is its own box, as wide as its title row. */
+  .game-lobby-full .fold-summary,
+  .game-lobby-full .game-lobby-settings-content {
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+    background: var(--color-panel-settings);
+  }
+
+  .game-lobby-full .game-lobby-users-list {
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+    background: var(--color-panel-players);
+  }
+
+  .game-lobby-full .game-lobby-settings-content,
+  .game-lobby-full .game-lobby-users-list {
+    flex: none;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: var(--space-4);
+    height: auto;
+    margin: 0;
+    padding: var(--space-5);
+    overflow: visible;
+    border: 0;
+  }
+
+  .game-lobby-full .game-lobby-settings-item {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    min-height: 48px;
+    margin: 0;
+  }
+
+  .game-lobby-full .game-lobby-settings-item:empty {
+    display: none;
+  }
+
+  .game-lobby-full .game-lobby-settings-item input[type="number"] {
+    width: 112px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .game-lobby-full .game-lobby-settings-item input[type="text"],
+  .game-lobby-full .game-lobby-settings-item > label:has(+ div),
+  .game-lobby-full .game-lobby-settings-item > div {
+    flex: 1 1 100%;
+  }
+
+  .game-lobby-full
+    .game-lobby-settings-item
+    > div:not(.game-lobby-public-checkbox) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-4);
+  }
+
+  .game-lobby-full .game-lobby-settings-category,
+  .game-lobby-full .game-lobby-settings-item label:has(input) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+  }
+
+  /* A name that wraps keeps its own line height. */
+  .game-lobby-full .game-lobby-settings-category label {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .game-lobby-full .community-mode-warning {
+    position: static;
+    color: var(--color-not-ready);
+  }
+
+  .game-lobby-full .game-lobby-settings-footer {
+    margin: 0;
+    padding: 0 var(--space-5) var(--space-5);
+  }
+
+  .game-lobby-full .save-settings-button {
+    width: 100%;
+  }
+
+  .game-lobby-full .game-lobby-user,
+  .game-lobby-full .game-lobby-user-pending-approval {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    height: auto;
+    min-height: 48px;
+    padding: 0;
+  }
+
+  .game-lobby-full .game-lobby-users-list img {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .game-lobby-full .game-lobby-users-list .username-lobby {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    flex: 1 1 120px;
+    min-width: 0;
+    color: var(--color-name);
+    overflow-wrap: anywhere;
+  }
+
+  .game-lobby-full .approve-join,
+  .game-lobby-full .kick-user {
+    height: 44px;
+    padding: 0 var(--space-4);
+  }
+
+  /* "Pending" takes its own line under the name. */
+  .game-lobby-full .game-lobby-users-list .state-pending {
+    flex-basis: 100%;
+  }
+
+  /* Where a row has no room for the host's buttons, they take the next line. */
+  /* Approve and Reject stay together, under the name. */
+  .game-lobby-full .game-lobby-user-pending-approval .username-lobby {
+    flex-basis: calc(100% - 56px);
+  }
+
+  .game-lobby-full .approve-join,
+  .game-lobby-full .game-lobby-user .kick-user {
+    margin-left: auto;
+  }
+
+  /* A control brought into view by focus clears the fixed bars. */
+  html:has(.game-lobby-users) {
+    scroll-padding-block: var(--space-8) 160px;
+  }
+
+  .game-lobby-full .game-lobby-buttons {
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 var(--space-8);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: var(--space-4);
+    width: 100%;
+    margin: 0 auto;
+    padding: var(--space-5);
+    border-top: 1px solid var(--color-line);
+    background: var(--color-screen);
+  }
+
+  /* Leave is drawn in the top bar, on its own. */
+  .game-lobby-full .game-lobby-buttons.phone-leave {
+    display: contents;
+  }
+}
