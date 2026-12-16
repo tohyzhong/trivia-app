@@ -47,7 +47,9 @@ export async function joinLobbyRoom(io, username, lobbyId) {
   } catch (error) {
     sockets.socketsLeave(lobbyId);
     console.error(
-      `Could not recheck the membership of ${username} in lobby ${lobbyId}`,
+      "Could not recheck the membership of %s in lobby %s",
+      username,
+      lobbyId,
       error
     );
   }

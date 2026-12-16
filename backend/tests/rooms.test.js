@@ -98,7 +98,9 @@ describe("lobby rooms follow lobby membership", () => {
         left(guest.username, lobbyId)
       ]);
       expect(console.error).toHaveBeenCalledWith(
-        expect.stringContaining(lobbyId),
+        expect.any(String),
+        guest.username,
+        lobbyId,
         expect.any(Error)
       );
     });
