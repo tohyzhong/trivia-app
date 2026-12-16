@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { pictureSrc } from "../../../utils/pictureSrc";
 
 /** The picture a knowledge question asks about, or a notice when it cannot be loaded. */
 const QuestionImage: React.FC<{ src: string }> = ({ src }) => {
@@ -11,7 +12,7 @@ const QuestionImage: React.FC<{ src: string }> = ({ src }) => {
         <p>Image unavailable</p>
       ) : (
         <img
-          src={src}
+          src={pictureSrc(src)}
           alt="Question image"
           referrerPolicy="no-referrer"
           onError={() => setFailedImage(src)}

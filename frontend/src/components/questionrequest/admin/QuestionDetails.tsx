@@ -1,5 +1,6 @@
 import React from "react";
 import ActionButton from "../../ActionButton";
+import { pictureSrc } from "../../../utils/pictureSrc";
 import ClassicEditor from "./ClassicEditor";
 import KnowledgeEditor from "./KnowledgeEditor";
 import type { Queue } from "./moderationTypes";
@@ -76,7 +77,7 @@ const KnowledgeView: React.FC<{ question: KnowledgeQuestion }> = ({
       <strong>Image:</strong>
     </label>
     <img
-      src={question.question}
+      src={pictureSrc(question.question)}
       style={{ display: "block", marginTop: "10px", height: "300px" }}
     />
     <label>
