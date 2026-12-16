@@ -212,6 +212,12 @@ export const limits = {
     limit: 10,
     windowMs: HOUR,
     key: (req) => req.user?.username
+  }),
+  questionReportByUser: limiter({
+    name: "question-report-user",
+    limit: 10,
+    windowMs: HOUR,
+    key: (req) => req.user.username
   })
 };
 
@@ -244,6 +250,7 @@ accountLimits.post("/profile/report", limits.reportByUser);
 accountLimits.use((req, res, next) =>
   isPictureUpload(req) ? limits.uploadByUser(req, res, next) : next()
 );
+accountLimits.post("/question-reports", limits.questionReportByUser);
 for (const path of [
   "/settings/change-email",
   "/settings/change-password",

@@ -20,6 +20,7 @@ import "./routes/lobby/lifecycle.js";
 import "./routes/lobby/room.js";
 import "./routes/lobby/play.js";
 import questionRoutes from "./routes/question.js";
+import questionReportRoutes from "./routes/questionReport.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
 import pictureRoutes from "./routes/pictures.js";
@@ -142,6 +143,7 @@ export const apiRouters = {
   "/knowledgelobby": knowledgeLobbyRoutes,
   // Question Requests
   "/questions": questionRoutes,
+  "/question-reports": questionReportRoutes,
   // Leaderboard
   "/leaderboard": leaderboardRoutes,
   // Shop

@@ -19,8 +19,16 @@ export const PLAYABLE = { approved: { $ne: false }, retired: { $ne: true } };
 export const isPlayable = (question) =>
   question.approved !== false && question.retired !== true;
 
+// This many reports hide a community question until an admin decides.
+const REPORTS_TO_HIDE = 3;
+
 // Community mode is the separate bank of player contributions that no moderator has approved yet.
-const COMMUNITY = { approved: false, retired: { $ne: true } };
+const COMMUNITY = {
+  approved: false,
+  retired: { $ne: true },
+  // `$not`, so that a question without a count matches.
+  reportCount: { $not: { $gte: REPORTS_TO_HIDE } }
+};
 
 /**
  * Draws `count` distinct questions at random, uniformly, from the questions a match may use. A
