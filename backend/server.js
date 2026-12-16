@@ -132,7 +132,7 @@ export const apiRouters = {
   "/mfa": mfaRoutes,
   // User Profile for Profile Page
   "/profile": profileRoutes,
-  // Settings Page (Change Profile Picture, Change Email, Change Password, Delete Account)
+  // Settings Page (Change Email, Change Password, Delete Account)
   "/settings": settingsRoutes,
   // Friends
   "/friends": friendRoutes,

@@ -87,3 +87,19 @@ describe("GET /api/pictures/<hash>.webp", () => {
     expect(res.headers["cross-origin-resource-policy"]).toBe("same-site");
   });
 });
+
+describe("the old address route", () => {
+  it("is gone", async () => {
+    const player = await createUser();
+
+    const res = await request
+      .post("/api/settings/update-profile-picture")
+      .set("Cookie", player.cookie)
+      .send({
+        username: player.username,
+        profilePictureUrl: "https://i.imgur.com/a.png"
+      });
+
+    expect(res.status).toBe(404);
+  });
+});

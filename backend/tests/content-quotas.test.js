@@ -36,47 +36,6 @@ const pending = (count, createdBy, size = 20) =>
     classic(`pending ${i} ${"x".repeat(size)}`, { approved: false, createdBy })
   );
 
-describe("profile picture", () => {
-  const setPicture = (cookie, username, profilePictureUrl) =>
-    request
-      .post("/api/settings/update-profile-picture")
-      .set("Cookie", cookie)
-      .send({ username, profilePictureUrl });
-
-  it("accepts an https address on an allowed image host", async () => {
-    const player = await createUser();
-    const url = "https://i.imgur.com/avatar.png";
-
-    const res = await setPicture(player.cookie, player.username, url);
-
-    expect(res.status).toBe(200);
-    expect(
-      (await Profile.findOne({ username: player.username })).profilePicture
-    ).toBe(url);
-  });
-
-  it.each([
-    ["a data: URI", `data:image/png;base64,${"A".repeat(5000)}`],
-    ["plain http", "http://i.imgur.com/avatar.png"],
-    ["a host that is not allowed", "https://evil.example/avatar.png"],
-    ["a script URL", "javascript:alert(1)"],
-    ["a file name", "avatar.png"],
-    ["embedded credentials", "https://user:pw@i.imgur.com/avatar.png"],
-    ["over 300 characters", `https://i.imgur.com/${"a".repeat(300)}.png`]
-  ])("refuses %s and keeps the old picture", async (_, url) => {
-    const player = await createUser({
-      profile: { profilePicture: "https://i.imgur.com/old.png" }
-    });
-
-    const res = await setPicture(player.cookie, player.username, url);
-
-    expect(res.status).toBe(400);
-    expect(
-      (await Profile.findOne({ username: player.username })).profilePicture
-    ).toBe("https://i.imgur.com/old.png");
-  });
-});
-
 describe("report quota", () => {
   it("answers 429 to the 11th report from one account in an hour", async () => {
     const send = (cookie) =>
