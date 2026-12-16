@@ -1,7 +1,7 @@
 import React from "react";
 import { useReportError } from "../../../hooks/useReportError";
 import { playClickSound } from "../../../utils/soundManager";
-import type { OwnSelection } from "./QuizDisplay";
+import type { OwnSelection } from "../../../types/lobby";
 import { sendReady, setLock } from "./roundRequests";
 import type { RoundView } from "./roundView";
 

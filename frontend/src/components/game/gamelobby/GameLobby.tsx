@@ -1,32 +1,15 @@
-import React, { useEffect, useState } from "react";
-import type { Socket } from "socket.io-client";
+import React from "react";
 
 import "../../../styles/gamelobby.css";
 import GameSettings from "./GameSettings";
 import GameUsers from "./GameUsers";
 import GameChat from "./GameChat";
-import { useNavigate } from "react-router-dom";
 
 import { useInitSound } from "../../../hooks/useInitSound";
-import SoundSettings from "../subcomponents/SoundSettings";
-import { playClickSound } from "../../../utils/soundManager";
-import { IoClose, IoSettingsOutline } from "react-icons/io5";
+import SoundPage from "../subcomponents/SoundPage";
 import { motion } from "framer-motion";
 import CurrencyBar from "../subcomponents/CurrencyBar";
-
-interface GameSetting {
-  numQuestions: number;
-  timePerQuestion: number;
-  difficulty: number;
-  categories: string[];
-  name: string;
-  publicVisible: boolean;
-}
-
-interface ChatMessage {
-  sender: string;
-  message: string;
-}
+import type { ChatMessage, GameSetting } from "../../../types/lobby";
 
 interface GameLobbyProps {
   lobbyId: string;
@@ -36,19 +19,12 @@ interface GameLobbyProps {
   lobbyChat: ChatMessage[];
   profilePictures: { [username: string]: string };
   gameType: string;
-  socket: Socket;
   handleLeave: () => void;
   host: string;
 }
 
 const GameLobby: React.FC<GameLobbyProps> = (props) => {
   useInitSound("Lobby");
-
-  // Handle component loading
-  const [loading, setLoading] = useState<boolean>(true);
-  const [isLobbyDeleted, setIsLobbyDeleted] = useState<boolean>(false);
-  const [isSoundPopupOpen, setIsSoundPopupOpen] = useState<boolean>(false);
-  const navigate = useNavigate();
 
   // Lobby details
   const {
@@ -59,41 +35,14 @@ const GameLobby: React.FC<GameLobbyProps> = (props) => {
     lobbyChat,
     profilePictures,
     gameType,
-    socket,
     handleLeave,
     host
   } = props;
 
-  useEffect(() => {
-    if (lobbyId) {
-      socket.on("lobbyDeleted", (deletedLobbyId: string) => {
-        if (deletedLobbyId === lobbyId) {
-          setIsLobbyDeleted(true);
-        }
-      });
+  // The screen waits for the lobby's details.
+  if (!(lobbyId && lobbySettings && lobbyUsers && lobbyChat)) return <></>;
 
-      return () => {
-        socket.off("lobbyDeleted");
-      };
-    }
-  }, [lobbyId]);
-
-  useEffect(() => {
-    if (isLobbyDeleted) {
-      window.location.reload();
-    }
-  }, [isLobbyDeleted, navigate]);
-
-  // Ensure that the states are loaded
-  useEffect(() => {
-    if (lobbyId && lobbySettings && lobbyUsers && lobbyChat) {
-      setLoading(false);
-    }
-  }, [lobbyId, lobbySettings, lobbyUsers, lobbyChat]);
-
-  return loading ? (
-    <></>
-  ) : (
+  return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -125,27 +74,7 @@ const GameLobby: React.FC<GameLobbyProps> = (props) => {
           />
         </div>
 
-        <IoSettingsOutline
-          onClick={() => {
-            playClickSound();
-            setIsSoundPopupOpen(true);
-          }}
-          className="sound-settings-icon"
-        />
-        <p className="hover-text-2 sound-settings-icon-text">Game Settings</p>
-
-        {isSoundPopupOpen && (
-          <div className="sound-settings-popup">
-            <IoClose
-              className="submode-select-close"
-              onClick={() => {
-                playClickSound();
-                setIsSoundPopupOpen(false);
-              }}
-            />
-            <SoundSettings />
-          </div>
-        )}
+        <SoundPage />
       </div>
     </motion.div>
   );

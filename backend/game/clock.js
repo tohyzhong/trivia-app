@@ -1,13 +1,8 @@
-import ClassicQuestion from "../models/ClassicQuestion.js";
-import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
 import { getSocketIO } from "../socket.js";
-import {
-  getKnowledgeQuestionById,
-  getQuestionById
-} from "../utils/generatequestions.js";
 import { tallyWrongAnswers } from "./answerTally.js";
 import { publicGameState } from "./publicState.js";
+import { MODELS } from "./questionBank.js";
 import { roundStats } from "./roundStats.js";
 import { answersOf, formatOf } from "./rules.js";
 import { isCoop, roundScores } from "./roundScores.js";
@@ -115,8 +110,7 @@ async function recordPlay({ gameType, gameState }, options, now) {
     for (const [option, n] of Object.entries(picks)) {
       inc[`stats.picks.${option}`] = n;
     }
-    const Model = format === "classic" ? ClassicQuestion : KnowledgeQuestion;
-    await Model.updateOne(
+    await MODELS[format].updateOne(
       { _id: question._id },
       { $inc: inc, $set: { "stats.lastShownAt": now } }
     );
@@ -172,11 +166,10 @@ async function finishMatch(lobby, here, now) {
 // moves nothing.
 async function openNextRound(lobby, here, now) {
   const { gameState } = lobby;
-  const nextQuestion =
-    formatOf(lobby.gameType) === "knowledge"
-      ? getKnowledgeQuestionById
-      : getQuestionById;
-  const question = await nextQuestion(gameState.questionIds[gameState.round]);
+  // The driver, not the model: the lobby stores the question as the bank holds it.
+  const question = await MODELS[formatOf(lobby.gameType)].collection.findOne({
+    _id: gameState.questionIds[gameState.round]
+  });
   const next = await transitionLobby(
     lobby.lobbyId,
     here,

@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { motion } from "motion/react";
+import { motion } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import { IoClose } from "react-icons/io5";
 
@@ -28,7 +28,7 @@ const Explanation: React.FC<ExplanationProps> = ({
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
-  }, []);
+  }, [setActive]);
 
   return (
     <motion.div

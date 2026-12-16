@@ -1,24 +1,26 @@
 import React, { useState } from "react";
-import { AiOutlineLoading3Quarters } from "react-icons/ai";
-import { motion } from "motion/react";
+import { motion } from "framer-motion";
 import "../../styles/contactform.css";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
-import { setError } from "../../redux/errorSlice";
+import { useRequestAction } from "../../hooks/useRequestAction";
+import ActionButton from "../ActionButton";
+import ContactFields from "./ContactFields";
+
+const SUPPORT_EMAIL = "therizzquiz@gmail.com";
 
 const ContactForm = () => {
   const user = useSelector((state: RootState) => state.user);
-  const dispatch = useDispatch();
+  const { busy, send } = useRequestAction();
 
-  const [formData, setFormData] = useState({
+  const emptyForm = () => ({
     name: "",
     username: user.isAuthenticated ? user.username : "",
     email: user.isAuthenticated ? user.email : "",
     subject: "",
     message: ""
   });
-
-  const [sending, setSending] = useState<boolean>(false);
+  const [formData, setFormData] = useState(emptyForm);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -28,73 +30,17 @@ const ContactForm = () => {
     }));
   };
 
-  const isValidEmail = (email) => {
-    const emailRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
-    return emailRegex.test(email);
-  };
-
+  // The address field is `type="email"`, so the browser checks it; the server checks it again.
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!isValidEmail(formData.email)) {
-      dispatch(
-        setError({
-          errorMessage: "Please enter a valid email address.",
-          success: false
-        })
-      );
-      return;
-    }
-
-    try {
-      setSending(true);
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/settings/contact`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(formData)
-        }
-      );
-      if (response.ok) {
-        dispatch(
-          setError({
-            errorMessage: "Your message has been sent!",
-            success: true
-          })
-        );
-        setFormData({
-          name: "",
-          username: user.username,
-          email: user.email,
-          subject: "",
-          message: ""
-        });
-      } else {
-        const errorData = await response.json();
-        dispatch(
-          setError({
-            errorMessage:
-              errorData.message ||
-              "Failed to send your message. Please try again later.",
-            success: false
-          })
-        );
-      }
-    } catch (error) {
-      dispatch(
-        setError({
-          errorMessage:
-            error.message ||
-            "Failed to send your message. Please try again later or email us directly.",
-          success: false
-        })
-      );
-    }
-
-    setSending(false);
+    const sent = await send("/api/settings/contact", {
+      method: "POST",
+      body: formData,
+      fallback: "Failed to send your message. Please try again later.",
+      success: "Your message has been sent!"
+    });
+    if (sent) setFormData(emptyForm());
   };
 
   return (
@@ -108,88 +54,19 @@ const ContactForm = () => {
         <h2>Contact Us</h2>
         <div className="send-email-container">
           <a>Email us at:&nbsp;</a>
-          <a className="send-email-prompt" href="mailto:email@example.com">
-            therizzquiz@gmail.com
+          <a className="send-email-prompt" href={`mailto:${SUPPORT_EMAIL}`}>
+            {SUPPORT_EMAIL}
           </a>
         </div>
         <form className="contact-form" onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label htmlFor="name">Name:</label>
-            <input
-              type="text"
-              name="name"
-              id="name"
-              value={formData.name}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="username">Username:</label>
-            <input
-              type="text"
-              name="username"
-              id="username"
-              value={formData.username}
-              onChange={handleChange}
-              disabled={user.isAuthenticated}
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="email">Email:</label>
-            <input
-              type="email"
-              name="email"
-              id="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              disabled={user.isAuthenticated}
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="subject">Subject:</label>
-            <input
-              type="text"
-              name="subject"
-              id="subject"
-              value={formData.subject}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="message">Message:</label>
-            <textarea
-              name="message"
-              id="message"
-              value={formData.message}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <button type="submit" className={sending ? "disabled" : ""}>
+          <ContactFields
+            formData={formData}
+            onChange={handleChange}
+            signedIn={user.isAuthenticated}
+          />
+          <ActionButton type="submit" busy={busy}>
             Send Message
-            {sending && (
-              <>
-                &nbsp;
-                <motion.div
-                  className="loading-icon-container"
-                  animate={{ rotate: 360 }}
-                  transition={{ repeat: Infinity, duration: 2, ease: "linear" }}
-                >
-                  <AiOutlineLoading3Quarters
-                    className="loading-icon"
-                    style={{
-                      fontSize: "1.2rem",
-                      marginLeft: "5px",
-                      marginRight: "5px"
-                    }}
-                  />
-                </motion.div>
-              </>
-            )}
-          </button>
+          </ActionButton>
         </form>
       </div>
     </motion.div>

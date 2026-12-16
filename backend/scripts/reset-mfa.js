@@ -6,11 +6,10 @@
 // with the password mails a fresh enrolment link to its confirmed address.
 // Usage, from backend/: node scripts/reset-mfa.js <username>
 // Env: CONNECTION_STRING (ends in "/") and NODE_ENV, as the server reads them; a .env file is loaded.
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import User from "../models/User.js";
+import { isMain } from "./isMain.js";
 
 /** Clears the account's second factor and ends its sessions. False when no such account exists. */
 export async function resetMfa(username) {
@@ -35,13 +34,7 @@ export async function run(username, env) {
   }
 }
 
-// real paths on both sides: a symlink or a drive-letter case change must not turn the script into a no-op
-const isMain = (entry) =>
-  entry !== undefined &&
-  fs.realpathSync.native(entry) ===
-    fs.realpathSync.native(fileURLToPath(import.meta.url));
-
-if (isMain(process.argv[1])) {
+if (isMain(import.meta.url)) {
   dotenv.config();
   run(process.argv[2], process.env).catch((err) => {
     console.error(err.message);

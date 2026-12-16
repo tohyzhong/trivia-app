@@ -10,6 +10,31 @@ const router = express.Router();
 const listGuards = [validate({ body: schemas.friendsList })];
 const targetGuards = [validate({ body: schemas.friendTarget })];
 
+/**
+ * Who `username` has added (`outgoing`) and who has added them (`incoming`); `mutual` are in both,
+ * `requests` are the incoming ones not added back.
+ */
+export async function friendNames(username) {
+  const [sent, received] = await Promise.all([
+    Friend.find({ from: username }, "to -_id").lean(),
+    Friend.find({ to: username }, "from -_id").lean()
+  ]);
+  const outgoing = new Set(sent.map((edge) => edge.to));
+  const incoming = new Set(received.map((edge) => edge.from));
+  return {
+    outgoing,
+    incoming,
+    mutual: [...incoming].filter((name) => outgoing.has(name)),
+    requests: [...incoming].filter((name) => !outgoing.has(name))
+  };
+}
+
+const profileCards = (usernames) =>
+  Profile.find(
+    { username: { $in: usernames } },
+    "username profilePicture -_id"
+  ).lean();
+
 // Retrieve friends info
 router.post("/:username/all", listGuards, async (req, res) => {
   const { username } = req.params;
@@ -20,87 +45,14 @@ router.post("/:username/all", listGuards, async (req, res) => {
     return res.status(403).json({ message: "Request Unauthorised." });
 
   try {
-    const results = await Friend.aggregate([
-      {
-        $facet: {
-          outgoing: [
-            { $match: { from: username } },
-            { $project: { user: "$to", _id: 0 } }
-          ],
-          incoming: [
-            { $match: { to: username } },
-            { $project: { user: "$from", _id: 0 } }
-          ]
-        }
-      },
-      {
-        $project: {
-          outgoingUsernames: "$outgoing.user",
-          incomingUsernames: "$incoming.user"
-        }
-      },
-      {
-        $addFields: {
-          mutualUsernames: {
-            $setIntersection: ["$outgoingUsernames", "$incomingUsernames"]
-          },
-          incomingRequests: {
-            $setDifference: ["$incomingUsernames", "$outgoingUsernames"]
-          }
-        }
-      },
-      {
-        $project: {
-          mutualUsernames: mutual ? "$mutualUsernames" : [],
-          incomingRequests: incoming ? "$incomingRequests" : []
-        }
-      },
-      {
-        $facet: {
-          mutualProfiles: [
-            { $unwind: "$mutualUsernames" },
-            {
-              $lookup: {
-                from: "profiles",
-                localField: "mutualUsernames",
-                foreignField: "username",
-                as: "profile"
-              }
-            },
-            { $unwind: "$profile" },
-            {
-              $project: {
-                username: "$profile.username",
-                profilePicture: "$profile.profilePicture"
-              }
-            }
-          ],
-          incomingProfiles: [
-            { $unwind: "$incomingRequests" },
-            {
-              $lookup: {
-                from: "profiles",
-                localField: "incomingRequests",
-                foreignField: "username",
-                as: "profile"
-              }
-            },
-            { $unwind: "$profile" },
-            {
-              $project: {
-                username: "$profile.username",
-                profilePicture: "$profile.profilePicture"
-              }
-            }
-          ]
-        }
-      }
+    const names = await friendNames(username);
+    const [mutualProfiles, incomingProfiles] = await Promise.all([
+      mutual ? profileCards(names.mutual) : [],
+      incoming ? profileCards(names.requests) : []
     ]);
-
-    const result = results[0] || {};
     res.status(200).json({
-      mutual: mutual ? result.mutualProfiles : [],
-      incoming: incoming ? result.incomingProfiles : [],
+      mutual: mutualProfiles,
+      incoming: incomingProfiles,
       message: "Friends fetched."
     });
   } catch (err) {

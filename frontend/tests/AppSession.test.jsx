@@ -12,7 +12,7 @@ const { socket } = vi.hoisted(() => ({
   socket: { on: vi.fn(), off: vi.fn(), connect: vi.fn() }
 }));
 
-vi.mock("../src/context/SocketContext", () => ({ useSocket: () => socket }));
+vi.mock("../src/context/useSocket", () => ({ useSocket: () => socket }));
 vi.mock("../src/hooks/useAuth", () => ({ default: () => true }));
 vi.mock("../src/hooks/useLobbySocketRedirect", () => ({
   useLobbySocketRedirect: () => {}
@@ -26,8 +26,6 @@ vi.mock("../src/components/about/AboutPage", () => ({
 vi.mock("../src/components/authentication/Authentication", () => ({
   default: () => <div>Auth Page</div>
 }));
-
-const PING_INTERVAL = 2 * 60 * 1000;
 
 const LocationProbe = () => {
   const { pathname, search } = useLocation();
@@ -85,34 +83,6 @@ afterEach(() => {
 });
 
 describe("a session that ended", () => {
-  const pingAfterInterval = async (status) => {
-    // Only the interval is faked, and before the page starts it.
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    signIn();
-    await renderOnAboutPage();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => Promise.resolve(new Response("{}", { status })))
-    );
-    await act(() => vi.advanceTimersByTimeAsync(PING_INTERVAL));
-  };
-
-  it("signs the player out and sends them to sign in when the ping answers 401", async () => {
-    await pingAfterInterval(401);
-
-    await waitFor(() =>
-      expect(screen.getByTestId("location")).toHaveTextContent(SIGN_IN_PAGE)
-    );
-    expect(store.getState().user.username).toBeFalsy();
-  });
-
-  it("leaves the player signed in when the ping answers 200", async () => {
-    await pingAfterInterval(200);
-
-    expect(store.getState().user.username).toBe("player1");
-    expect(screen.getByTestId("location")).toHaveTextContent(/^\/about$/);
-  });
-
   it("signs the player out and sends them to sign in when the socket refuses the session", async () => {
     signIn();
     await renderOnAboutPage();

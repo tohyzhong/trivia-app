@@ -1,7 +1,7 @@
 import React from "react";
-import { createContext, useContext } from "react";
 import { io } from "socket.io-client";
 import { CLIENT_PROTOCOL } from "../utils/clientVersion";
+import { SocketContext } from "./useSocket";
 
 // The one socket of the app: a single owner, so every screen shares one connection.
 const socket = io(import.meta.env.VITE_API_URL, {
@@ -14,10 +14,6 @@ const socket = io(import.meta.env.VITE_API_URL, {
   auth: { clientVersion: CLIENT_PROTOCOL }
 });
 
-const SocketContext = createContext<typeof socket | null>(null);
-
 export const SocketProvider = ({ children }: { children: React.ReactNode }) => (
   <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>
 );
-
-export const useSocket = () => useContext(SocketContext);

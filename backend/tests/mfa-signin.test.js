@@ -25,8 +25,7 @@ const STEP_SECONDS = 30;
 
 const at = (seconds) => vi.setSystemTime(seconds * 1000);
 
-const whoAmI = (cookie) =>
-  request.get("/api/auth/verify-token").set("Cookie", cookie);
+const whoAmI = (cookie) => request.get("/api/auth/me").set("Cookie", cookie);
 const storedMfa = async (account) =>
   (await User.findById(account.id).select("+mfa").lean()).mfa;
 
@@ -56,7 +55,7 @@ describe("a staff password alone", () => {
   it("opens nothing: the pre-auth cookie is not a session", async () => {
     const pending = await pendingFor(admin);
 
-    expect((await whoAmI(pending)).status).toBe(401);
+    expect((await whoAmI(pending)).body).toEqual({ guest: true });
     expect(
       (await request.get("/api/profile/manage/someone").set("Cookie", pending))
         .status
@@ -284,7 +283,7 @@ describe("a staff session", () => {
 
   it("without the second factor is refused, so one from before it existed signs out", async () => {
     expect((await whoAmI(sessionFor(admin, false))).status).toBe(401);
-    expect((await whoAmI(sessionFor(admin, true))).status).toBe(200);
+    expect((await whoAmI(sessionFor(admin, true))).body.guest).toBe(false);
   });
 
   it("keeps the second factor when it is renewed", async () => {
@@ -301,7 +300,7 @@ describe("a staff session", () => {
   it("is not needed for a user account", async () => {
     const player = await createUser();
 
-    expect((await whoAmI(sessionFor(player, false))).status).toBe(200);
+    expect((await whoAmI(sessionFor(player, false))).body.guest).toBe(false);
   });
 });
 

@@ -124,7 +124,11 @@ export const installQuizHarness = () => {
   });
 };
 
-export const renderQuiz = async (state, gameType = "solo-classic") => {
+export const renderQuiz = async (
+  state,
+  gameType = "solo-classic",
+  handleLeave = () => {}
+) => {
   render(
     <Provider store={store}>
       <MemoryRouter>
@@ -137,7 +141,7 @@ export const renderQuiz = async (state, gameType = "solo-classic") => {
           serverNow={new Date(iso(0))}
           timeLimit={30}
           totalQuestions={3}
-          handleLeave={() => {}}
+          handleLeave={handleLeave}
           host="tester"
         />
       </MemoryRouter>

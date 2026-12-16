@@ -1,133 +1,64 @@
-import React, { useState, useEffect } from "react";
+import React, { useId, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { updateSoundSettings } from "../../../redux/soundSettingsSlice";
 import { RootState } from "../../../redux/store";
 import { GoUnmute, GoMute } from "react-icons/go";
 import { motion } from "framer-motion";
 
+interface VolumeRowProps {
+  label: string;
+  value: number;
+  muteTestId: string;
+  onChange: (value: number) => void;
+}
+
+/** A volume slider with a mute button that brings back the level it muted. */
+const VolumeRow: React.FC<VolumeRowProps> = ({
+  label,
+  value,
+  muteTestId,
+  onChange
+}) => {
+  const id = useId();
+  const lastAudible = useRef(value || 100);
+  const muted = value === 0;
+
+  const toggleMute = () => {
+    if (!muted) lastAudible.current = value;
+    onChange(muted ? lastAudible.current : 0);
+  };
+
+  return (
+    <div className="volume-control">
+      <label htmlFor={id}>{label}</label>
+      <div className="volumebar-muteicon">
+        <button
+          className={muted ? "muted" : "unmuted"}
+          onClick={toggleMute}
+          data-testid={muteTestId}
+          aria-label={`${muted ? "Unmute" : "Mute"} ${label}`}
+        >
+          {muted ? <GoMute /> : <GoUnmute />}
+        </button>
+        <input
+          id={id}
+          type="range"
+          min="0"
+          max="100"
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+        />
+      </div>
+      <span>{value}%</span>
+    </div>
+  );
+};
+
 const SoundSettings: React.FC = () => {
-  const soundSettings = useSelector((state: RootState) => state.soundSettings);
+  const settings = useSelector((state: RootState) => state.soundSettings);
   const dispatch = useDispatch();
-
-  const [overallSound, setOverallSound] = useState<number>(
-    soundSettings.overallSound || 100
-  );
-  const [bgmVolume, setBgmVolume] = useState<number>(
-    soundSettings.bgmVolume || 100
-  );
-  const [sfxVolume, setSfxVolume] = useState<number>(
-    soundSettings.sfxVolume || 100
-  );
-
-  const [isOverallMuted, setIsOverallMuted] = useState<boolean>(
-    overallSound === 0
-  );
-  const [isBgmMuted, setIsBgmMuted] = useState<boolean>(bgmVolume === 0);
-  const [isSfxMuted, setIsSfxMuted] = useState<boolean>(sfxVolume === 0);
-
-  const [lastOverallSound, setLastOverallSound] =
-    useState<number>(overallSound);
-  const [lastBgmVolume, setLastBgmVolume] = useState<number>(bgmVolume);
-  const [lastSfxVolume, setLastSfxVolume] = useState<number>(sfxVolume);
-
-  const [profanityEnabled, setProfanityEnabled] = useState<boolean>(
-    soundSettings.profanityEnabled ?? false
-  );
-
-  useEffect(() => {
-    setOverallSound(soundSettings.overallSound);
-    setBgmVolume(soundSettings.bgmVolume);
-    setSfxVolume(soundSettings.sfxVolume);
-    setIsOverallMuted(soundSettings.overallSound === 0);
-    setIsBgmMuted(soundSettings.bgmVolume === 0);
-    setIsSfxMuted(soundSettings.sfxVolume === 0);
-  }, [soundSettings]);
-
-  const handleMute = (type: "overall" | "bgm" | "sfx") => {
-    if (type === "overall") {
-      if (isOverallMuted) {
-        setOverallSound(lastOverallSound);
-        dispatch(
-          updateSoundSettings({
-            overallSound: lastOverallSound,
-            bgmVolume,
-            sfxVolume,
-            profanityEnabled
-          })
-        );
-      } else {
-        setLastOverallSound(overallSound);
-        setOverallSound(0);
-        dispatch(
-          updateSoundSettings({
-            overallSound: 0,
-            bgmVolume,
-            sfxVolume,
-            profanityEnabled
-          })
-        );
-      }
-    } else if (type === "bgm") {
-      if (isBgmMuted) {
-        setBgmVolume(lastBgmVolume);
-        dispatch(
-          updateSoundSettings({
-            overallSound,
-            bgmVolume: lastBgmVolume,
-            sfxVolume,
-            profanityEnabled
-          })
-        );
-      } else {
-        setLastBgmVolume(bgmVolume);
-        setBgmVolume(0);
-        dispatch(
-          updateSoundSettings({
-            overallSound,
-            bgmVolume: 0,
-            sfxVolume,
-            profanityEnabled
-          })
-        );
-      }
-    } else if (type === "sfx") {
-      if (isSfxMuted) {
-        setSfxVolume(lastSfxVolume);
-        dispatch(
-          updateSoundSettings({
-            overallSound,
-            bgmVolume,
-            sfxVolume: lastSfxVolume,
-            profanityEnabled
-          })
-        );
-      } else {
-        setLastSfxVolume(sfxVolume);
-        setSfxVolume(0);
-        dispatch(
-          updateSoundSettings({
-            overallSound,
-            bgmVolume,
-            sfxVolume: 0,
-            profanityEnabled
-          })
-        );
-      }
-    }
-  };
-
-  const handleToggleProfanity = () => {
-    const newValue = !profanityEnabled;
-    setProfanityEnabled(newValue);
-    dispatch(
-      updateSoundSettings({
-        overallSound,
-        bgmVolume,
-        sfxVolume,
-        profanityEnabled: newValue
-      })
-    );
-  };
+  const update = (change: Partial<typeof settings>) =>
+    dispatch(updateSoundSettings({ ...settings, ...change }));
 
   return (
     <motion.div
@@ -139,111 +70,39 @@ const SoundSettings: React.FC = () => {
       <div className="sound-settings">
         <h3>Game Settings</h3>
 
-        <div className="volume-control">
-          <label>Overall Sound</label>
-          <div className="volumebar-muteicon">
-            <button
-              className={isOverallMuted ? "muted" : "unmuted"}
-              onClick={() => handleMute("overall")}
-              data-testid="overallmute"
-            >
-              {isOverallMuted ? <GoMute /> : <GoUnmute />}
-            </button>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={overallSound}
-              onChange={(e) => {
-                setOverallSound(Number(e.target.value));
-                dispatch(
-                  updateSoundSettings({
-                    overallSound: Number(e.target.value),
-                    bgmVolume,
-                    sfxVolume,
-                    profanityEnabled
-                  })
-                );
-              }}
-            />
-          </div>
-          <span>{overallSound}%</span>
-        </div>
-
-        <div className="volume-control">
-          <label>BGM Volume</label>
-          <div className="volumebar-muteicon">
-            <button
-              className={isBgmMuted ? "muted" : "unmuted"}
-              onClick={() => handleMute("bgm")}
-              data-testid="bgmmute"
-            >
-              {isBgmMuted ? <GoMute /> : <GoUnmute />}
-            </button>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={bgmVolume}
-              onChange={(e) => {
-                setBgmVolume(Number(e.target.value));
-                dispatch(
-                  updateSoundSettings({
-                    overallSound,
-                    bgmVolume: Number(e.target.value),
-                    sfxVolume,
-                    profanityEnabled
-                  })
-                );
-              }}
-            />
-          </div>
-          <span>{bgmVolume}%</span>
-        </div>
-
-        <div className="volume-control">
-          <label>SFX Volume</label>
-          <div className="volumebar-muteicon">
-            <button
-              className={isSfxMuted ? "muted" : "unmuted"}
-              onClick={() => handleMute("sfx")}
-              data-testid="sfxmute"
-            >
-              {isSfxMuted ? <GoMute /> : <GoUnmute />}
-            </button>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={sfxVolume}
-              onChange={(e) => {
-                setSfxVolume(Number(e.target.value));
-                dispatch(
-                  updateSoundSettings({
-                    overallSound,
-                    bgmVolume,
-                    sfxVolume: Number(e.target.value),
-                    profanityEnabled
-                  })
-                );
-              }}
-            />
-          </div>
-          <span>{sfxVolume}%</span>
-        </div>
+        <VolumeRow
+          label="Overall Sound"
+          value={settings.overallSound}
+          muteTestId="overallmute"
+          onChange={(overallSound) => update({ overallSound })}
+        />
+        <VolumeRow
+          label="BGM Volume"
+          value={settings.bgmVolume}
+          muteTestId="bgmmute"
+          onChange={(bgmVolume) => update({ bgmVolume })}
+        />
+        <VolumeRow
+          label="SFX Volume"
+          value={settings.sfxVolume}
+          muteTestId="sfxmute"
+          onChange={(sfxVolume) => update({ sfxVolume })}
+        />
 
         <div className="profanity-control">
           <label style={{ fontWeight: "bold" }}>Show Profanities</label>
           <div className="profanity-toggle">
             <input
               type="checkbox"
-              checked={profanityEnabled}
-              onChange={handleToggleProfanity}
+              checked={settings.profanityEnabled}
+              onChange={() =>
+                update({ profanityEnabled: !settings.profanityEnabled })
+              }
               id="profanity-toggle"
               data-testid="profanity-toggle"
             />
             <label htmlFor="profanity-toggle">
-              {profanityEnabled ? "Enabled" : "Disabled"}
+              {settings.profanityEnabled ? "Enabled" : "Disabled"}
             </label>
           </div>
         </div>
