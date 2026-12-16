@@ -31,12 +31,13 @@ const lobbySchema = new mongoose.Schema(
     // phase (LOBBY | OPEN | CLOSED) and round decide what a request may do; v counts the writes.
     // An open round opened at lastUpdate, takes answers until deadlineAt (plus a grace) and is
     // closed by the server at closeAt; a closed round opens the next one at intermissionEnd.
-    // answers is { username: { option, at } } for the open round; roster is the usernames that
-    // were in the lobby at the start. locked is { username: boolean } for the open round: a locked
-    // answer cannot change until it is unlocked, and the round closes once every player present is
-    // locked in. currentQuestion and answerRevealed are derived from phase
-    // and round for the screens that read them. playerStates is { username: { score, correctScore,
-    // streakBonus, answerHistory, powerups, ready, absent } }.
+    // answers is { username: { option, at, near } } for the open or just closed round (near is set
+    // at the close, for typed answers); roster is the usernames that were in the lobby at the
+    // start. locked is { username: boolean } for the open round: a locked answer cannot change
+    // until it is unlocked, and the round closes once every player present is locked in.
+    // currentQuestion and answerRevealed are derived from phase and round for the screens that
+    // read them. playerStates is { username: { score, correctScore, streakBonus, answerHistory,
+    // powerups, ready, absent } }.
     gameState: { type: mongoose.Schema.Types.Mixed },
     chatMessages: [
       {

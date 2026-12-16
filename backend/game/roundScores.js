@@ -1,3 +1,4 @@
+import { isNearAnswer } from "./nearMiss.js";
 import { formatOf, modeOf, scoreRound, scoreTeamRound } from "./rules.js";
 
 export const isCoop = ({ gameType }) => modeOf(gameType) === "coop";
@@ -13,9 +14,23 @@ function teamTime({ players }, answers, now) {
   return new Date(Math.min(last, now.getTime()));
 }
 
+// Whether each typed answer of the round is wrong but nearly right. It is stored on the answer,
+// so the next round's opening clears it.
+function nearMarks({ gameType, gameState }) {
+  if (formatOf(gameType) !== "knowledge") return {};
+  const { question, answers = {} } = gameState;
+  return Object.fromEntries(
+    Object.entries(answers).map(([name, { option }]) => [
+      `gameState.answers.${name}.near`,
+      isNearAnswer(option, question)
+    ])
+  );
+}
+
 /**
- * The fields scoring the open round writes: every player's score and marks, and the team's in
- * co-op. `now` is the moment the round counts as answered at (a co-op team is scored once).
+ * The fields scoring the open round writes: every player's score and marks, the team's in co-op
+ * and each typed answer's near mark. `now` is the moment the round counts as answered at (a co-op
+ * team is scored once).
  */
 export function roundScores(lobby, now) {
   const { gameState, gameSettings } = lobby;
@@ -42,7 +57,7 @@ export function roundScores(lobby, now) {
     for (const name of Object.keys(players)) {
       states[name] = { ...players[name], ...scored[name] };
     }
-    return { "gameState.playerStates": states };
+    return { "gameState.playerStates": states, ...nearMarks(lobby) };
   }
   const { players: marks, team } = scoreTeamRound(
     players,
@@ -54,5 +69,9 @@ export function roundScores(lobby, now) {
   for (const name of Object.keys(players)) {
     states[name] = { ...players[name], ...marks[name] };
   }
-  return { "gameState.playerStates": states, "gameState.team": team };
+  return {
+    "gameState.playerStates": states,
+    "gameState.team": team,
+    ...nearMarks(lobby)
+  };
 }

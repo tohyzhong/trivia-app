@@ -99,6 +99,7 @@ describe("publicGameState of a classic lobby", () => {
     });
     expect(revealed.playerStates.ann).toMatchObject({
       selectedOption: 3,
+      answerTimeMs: 1,
       score: 120
     });
     expect(revealed.playerStates.ann).not.toHaveProperty("timeSubmitted");
@@ -183,6 +184,14 @@ describe("publicGameState of other lobbies", () => {
       "constructor"
     ]);
     expect(playerStates.constructor).toEqual({ score: 2, submitted: false });
+
+    lobby.gameState.answerRevealed = true;
+
+    expect(publicGameState(lobby).playerStates.constructor).toEqual({
+      score: 2,
+      submitted: false,
+      selectedOption: 0
+    });
   });
 });
 
@@ -204,6 +213,7 @@ describe("publicGameState of stored player data", () => {
       submitted: false,
       selectedOption: 0
     });
+    expect(stale("versus-classic", true)).not.toHaveProperty("answerTimeMs");
     expect(stale("versus-knowledge", true)).toMatchObject({
       submitted: false,
       selectedOption: ""
