@@ -24,7 +24,7 @@
     "@axe-core/playwright": "^4.11.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.54.1",
-    "concurrently": "^9.1.2",
+    "concurrently": "^10.1.0",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
