@@ -1,16 +1,17 @@
-import "@testing-library/jest-dom";
-import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
-import store from "../../src/redux/store";
-import { setUser } from "../../src/redux/userSlice";
+import { screen, waitFor, fireEvent, act } from "@testing-library/react";
 import { setError } from "../../src/redux/errorSlice";
-import AdminApprovalDashboard from "../../src/components/questionrequest/AdminApprovalDashboard";
-import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
-
-ModuleRegistry.registerModules([AllCommunityModule]);
+import {
+  callsTo,
+  failure,
+  json,
+  mockKnowledgeQuestions,
+  openQueue,
+  queueOf,
+  renderWithProviders,
+  signInAdmin,
+  waitingClassic as pending
+} from "./adminDashboardHarness";
 
 vi.mock("../../src/redux/errorSlice", async () => {
   const actual = await vi.importActual("../../src/redux/errorSlice");
@@ -20,57 +21,22 @@ vi.mock("../../src/redux/errorSlice", async () => {
   };
 });
 
-const pending = {
-  _id: "2",
-  question: "What is 2 + 2?",
-  options: ["1", "2", "3", "4"],
-  correctOption: 4,
-  explanation: "2 + 2 = 4",
-  category: "General",
-  difficulty: 1,
-  createdBy: "user1",
-  type: "classic"
-};
-
-const json = (body) => ({ ok: true, json: async () => body });
-const queueOf = (question) =>
-  json({ questions: [question], categories: ["General"] });
-
-const open = async (question, ...replies) => {
-  global.fetch = vi.fn().mockResolvedValueOnce(queueOf(question));
-  replies.forEach((reply) => global.fetch.mockResolvedValueOnce(reply));
-  render(
-    <Provider store={store}>
-      <MemoryRouter>
-        <AdminApprovalDashboard />
-      </MemoryRouter>
-    </Provider>
+const typeSearch = (value) =>
+  fireEvent.change(screen.getByPlaceholderText(/Search by Questions/), {
+    target: { value }
+  });
+const listed = () =>
+  [...document.querySelectorAll(".search-result-item")].map(
+    (item) => item.textContent
   );
-  await screen.findByText(question.question);
-};
-
-const callsTo = (path) =>
-  global.fetch.mock.calls.filter(([url]) => url.includes(path));
 
 describe("the admin question dashboard tells the truth", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    store.dispatch(
-      setUser({
-        username: "testuser",
-        email: "test@test.com",
-        verified: true,
-        chatBan: false,
-        gameBan: false,
-        role: "admin"
-      })
-    );
-  });
+  beforeEach(signInAdmin);
 
   it("keeps the waiting grid on screen while a search is running", async () => {
     let finishSearch;
-    await open(
-      pending,
+    await openQueue(
+      [pending],
       new Promise((resolve) => {
         finishSearch = resolve;
       })
@@ -91,7 +57,10 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   it("closes the detail panel once the question is approved", async () => {
-    await open(pending, json({ message: "Question approved successfully." }));
+    await openQueue(
+      [pending],
+      json({ message: "Question approved successfully." })
+    );
     fireEvent.click(screen.getByText("What is 2 + 2?"));
     await screen.findByText(/Edit/);
     fireEvent.change(document.querySelector(".category-select"), {
@@ -107,7 +76,7 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   it("closes the detail panel once the question is rejected", async () => {
-    await open(pending, json({ message: "Question rejected." }));
+    await openQueue([pending], json({ message: "Question rejected." }));
     fireEvent.click(screen.getByText("What is 2 + 2?"));
     await screen.findByText(/Edit/);
 
@@ -117,10 +86,14 @@ describe("the admin question dashboard tells the truth", () => {
     await waitFor(() =>
       expect(screen.queryByText(/Edit/)).not.toBeInTheDocument()
     );
+    expect(setError).toHaveBeenCalledWith({
+      errorMessage: "Question rejected successfully.",
+      success: true
+    });
   });
 
   it("words the delete confirmation as Delete, not Reject", async () => {
-    await open(pending);
+    await openQueue([pending]);
     fireEvent.click(screen.getByText("What is 2 + 2?"));
     fireEvent.click(await screen.findByText(/Delete/));
 
@@ -131,7 +104,7 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   it("does not approve a Community question until a real category is chosen", async () => {
-    await open({ ...pending, category: "Community" });
+    await openQueue([{ ...pending, category: "Community" }]);
     fireEvent.click(screen.getByText("What is 2 + 2?"));
     fireEvent.click(await screen.findByText(/Edit/));
     fireEvent.click(await screen.findByText("Cancel"));
@@ -148,11 +121,7 @@ describe("the admin question dashboard tells the truth", () => {
   });
 
   it("shows a failed search as an error, not as an empty result", async () => {
-    await open(pending, {
-      ok: false,
-      status: 500,
-      json: async () => ({ message: "Search is unavailable." })
-    });
+    await openQueue([pending], failure("Search is unavailable."));
 
     fireEvent.change(screen.getByPlaceholderText(/Search by Questions/), {
       target: { value: "two" }
@@ -164,26 +133,16 @@ describe("the admin question dashboard tells the truth", () => {
         success: false
       })
     );
+    expect(listed()).toEqual([]);
   });
 
   describe("when the waiting queue cannot be loaded", () => {
-    const renderDashboard = () =>
-      render(
-        <Provider store={store}>
-          <MemoryRouter>
-            <AdminApprovalDashboard />
-          </MemoryRouter>
-        </Provider>
-      );
-
     it("says so with a retry, never that the queue is empty", async () => {
-      global.fetch = vi.fn().mockResolvedValueOnce({
-        ok: false,
-        status: 500,
-        json: async () => ({ message: "Queue is unavailable." })
-      });
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(failure("Queue is unavailable."));
 
-      renderDashboard();
+      renderWithProviders();
 
       // The page fades in from opacity 0, so the message is visible once the fade has run.
       const message = await screen.findByText("Queue is unavailable.");
@@ -197,14 +156,10 @@ describe("the admin question dashboard tells the truth", () => {
     it("loads the queue when the moderator retries", async () => {
       global.fetch = vi
         .fn()
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 500,
-          json: async () => ({ message: "Queue is unavailable." })
-        })
-        .mockResolvedValueOnce(queueOf(pending));
+        .mockResolvedValueOnce(failure("Queue is unavailable."))
+        .mockResolvedValueOnce(queueOf([pending]));
 
-      renderDashboard();
+      renderWithProviders();
       fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
 
       expect(await screen.findByText("What is 2 + 2?")).toBeVisible();
@@ -213,4 +168,152 @@ describe("the admin question dashboard tells the truth", () => {
       ).not.toBeInTheDocument();
     });
   });
+});
+
+describe("deleting a waiting question", () => {
+  beforeEach(signInAdmin);
+
+  it("sends a deletion with the typed reason and closes the detail panel", async () => {
+    await openQueue([{ ...pending, approved: false }], json({}));
+    fireEvent.click(screen.getByText("What is 2 + 2?"));
+    fireEvent.click(await screen.findByText(/Delete/));
+    fireEvent.change(
+      await screen.findByPlaceholderText(/Optional: Add a brief explanation/),
+      { target: { value: "asked twice" } }
+    );
+
+    fireEvent.click(screen.getByTestId("delete-button"));
+
+    await waitFor(() =>
+      expect(screen.queryByText(/Edit/)).not.toBeInTheDocument()
+    );
+    const [[url, request]] = callsTo("/delete-");
+    expect(url).toBe("http://api.test/api/questions/delete-classic/2");
+    expect(request).toMatchObject({
+      method: "DELETE",
+      body: JSON.stringify({ reason: "asked twice" })
+    });
+  });
+
+  it.each([
+    ["classic", "What is 2 + 2?"],
+    ["knowledge", "image.jpg"]
+  ])(
+    "takes a deleted waiting %s question out of the queue",
+    async (type, shown) => {
+      const waiting = { ...mockKnowledgeQuestions[0], approved: false };
+      await openQueue(
+        [{ ...pending, approved: false }],
+        ...(type === "knowledge" ? [queueOf([waiting])] : []),
+        json({})
+      );
+      if (type === "knowledge")
+        fireEvent.click(screen.getAllByText("Knowledge")[1]);
+      fireEvent.click(await screen.findByText(shown));
+      fireEvent.click(await screen.findByText(/Delete/));
+
+      fireEvent.click(await screen.findByTestId("delete-button"));
+
+      await waitFor(() =>
+        expect(screen.queryByText(shown)).not.toBeInTheDocument()
+      );
+      expect(setError).toHaveBeenCalledWith({
+        errorMessage: "Deleted successfully!",
+        success: true
+      });
+    }
+  );
+});
+
+describe("the list of found questions", () => {
+  beforeEach(signInAdmin);
+
+  const stored = (id, question) => ({
+    ...pending,
+    _id: id,
+    question,
+    approved: true
+  });
+  const two = [stored("8", "First found"), stored("9", "Second found")];
+
+  // The waiting queue, then a search that finds `two`, with the first one opened.
+  const openFirstFound = async (...replies) => {
+    await openQueue([pending], json(two), ...replies);
+    typeSearch("found");
+    fireEvent.click(await screen.findByText("First found"));
+  };
+
+  it("starts with an empty search box and nothing listed", async () => {
+    await openQueue([pending]);
+
+    expect(screen.getByPlaceholderText(/Search by Questions/)).toHaveValue("");
+    expect(listed()).toEqual([]);
+  });
+
+  it("asks the server nothing for a search of only spaces", async () => {
+    await openQueue([pending]);
+
+    typeSearch("   ");
+
+    expect(callsTo("/search-")).toHaveLength(0);
+  });
+
+  it("shows a saved edit on that question and leaves the other alone", async () => {
+    await openFirstFound(json({}));
+    fireEvent.click(await screen.findByText(/Edit/));
+    fireEvent.change(
+      document.querySelector(".question-details-request textarea"),
+      { target: { value: "First, corrected" } }
+    );
+
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() =>
+      expect(listed()).toEqual(["First, corrected", "Second found"])
+    );
+  });
+
+  it("drops a deleted question, keeps the other and says it was deleted", async () => {
+    await openFirstFound(json({}));
+    fireEvent.click(await screen.findByText(/Delete/));
+
+    fireEvent.click(await screen.findByTestId("delete-button"));
+
+    await waitFor(() => expect(listed()).toEqual(["Second found"]));
+    expect(setError).toHaveBeenCalledWith({
+      errorMessage: "Deleted successfully!",
+      success: true
+    });
+  });
+
+  // Typing in the search box closes the detail panel; the delete confirmation stays open.
+  it.each(["classic", "knowledge"])(
+    "deletes the %s question it asked about after the panel has closed",
+    async (type) => {
+      // Knowledge search results are listed by their answer.
+      const found =
+        type === "classic"
+          ? two
+          : two.map((q) => ({ ...q, type, correctOption: q.question }));
+      await openQueue([pending], json(found), json(found), json({}));
+      if (type === "knowledge")
+        fireEvent.click(screen.getAllByText("Knowledge")[0]);
+      typeSearch("found");
+      fireEvent.click(await screen.findByText("First found"));
+      fireEvent.click(await screen.findByText(/Delete/));
+      await act(async () => typeSearch("founds"));
+      expect(screen.queryByText(/Edit/)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId("delete-button"));
+
+      expect(callsTo("/delete-").map(([url]) => url)).toEqual([
+        `http://api.test/api/questions/delete-${type}/8`
+      ]);
+      await waitFor(() => expect(listed()).toEqual(["Second found"]));
+      expect(setError).toHaveBeenCalledWith({
+        errorMessage: "Deleted successfully!",
+        success: true
+      });
+    }
+  );
 });

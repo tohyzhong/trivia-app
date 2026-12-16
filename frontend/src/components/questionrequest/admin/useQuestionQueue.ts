@@ -1,11 +1,39 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "../utils/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, failureOf } from "../../../utils/api";
 
 const LOAD_FAILED = "Failed to load the waiting questions.";
 
 interface QueueCount {
   total: number;
   fetched: number;
+}
+
+/**
+ * The questions a moderator action is running on: one set for every kind of action, because a
+ * question is approved, rejected, saved or deleted one at a time. The ref decides at once; the
+ * state only draws.
+ */
+function useQuestionActions() {
+  const running = useRef(new Set<string>());
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
+
+  /** Runs `action` for a question unless another action on it is still running. */
+  const runOn = useCallback(
+    async (questionId: string, action: () => Promise<void>) => {
+      if (running.current.has(questionId)) return;
+      running.current.add(questionId);
+      setBusyIds(new Set(running.current));
+      try {
+        await action();
+      } finally {
+        running.current.delete(questionId);
+        setBusyIds(new Set(running.current));
+      }
+    },
+    []
+  );
+
+  return { busyIds, runOn };
 }
 
 /**
@@ -24,6 +52,7 @@ export function useQuestionQueue<
   const [counts, setCounts] = useState<Record<string, QueueCount>>({});
   const [reloadKey, setReloadKey] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const { busyIds, runOn } = useQuestionActions();
 
   // Fetching questions that are not approved, and categories for admin to select
   useEffect(() => {
@@ -47,13 +76,10 @@ export function useQuestionQueue<
         setCounts((prev) => ({ ...prev, [mode]: { total, fetched } }));
         if (mode === "Classic") {
           setClassicQuestions(data.questions as C[]);
-          setCategories(
-            data.categories.filter((cat: string) => cat !== "Community")
-          );
+          setCategories(data.categories.filter((cat) => cat !== "Community"));
         } else setKnowledgeQuestions(data.questions as K[]);
       } catch (error) {
-        if (!stale)
-          setLoadError(error instanceof ApiError ? error.message : LOAD_FAILED);
+        if (!stale) setLoadError(failureOf(error, LOAD_FAILED));
       } finally {
         if (!stale) setIsLoading(false);
       }
@@ -72,13 +98,22 @@ export function useQuestionQueue<
     ? Math.max(0, count.total - (count.fetched - listLength))
     : 0;
 
-  /** Takes a question out of the loaded list; clearing the last loaded one loads the next ones. */
+  // Once every loaded question is cleared, the next ones are loaded. This reads the state as it is
+  // now, not as it was when a moderator clicked: several actions can finish in any order.
+  const needsNextPage =
+    Boolean(count?.fetched) && listLength === 0 && waitingTotal > 0;
+  // Latch: `count` is a new object per loaded page, so this identity check stops the update repeating.
+  const [clearedPage, setClearedPage] = useState<QueueCount>();
+  if (needsNextPage && !isLoading && !loadError && clearedPage !== count) {
+    setClearedPage(count);
+    setReloadKey((key) => key + 1);
+  }
+
+  /** Takes a question out of the loaded list. */
   const removeQuestion = (questionId: string, type: string = mode) => {
     const keep = (q: { _id: string }) => q._id !== questionId;
     if (type === "Classic") setClassicQuestions((prev) => prev.filter(keep));
     else setKnowledgeQuestions((prev) => prev.filter(keep));
-    if (type === mode && listLength === 1 && waitingTotal > 1)
-      setReloadKey((key) => key + 1);
   };
 
   return {
@@ -87,6 +122,9 @@ export function useQuestionQueue<
     knowledgeQuestions,
     setKnowledgeQuestions,
     removeQuestion,
+    setCategories,
+    busyIds,
+    runOn,
     categories,
     isLoading,
     loadError,
