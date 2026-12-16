@@ -207,6 +207,13 @@ export const limits = {
     windowMs: HOUR,
     key: (req) => req.user.username
   }),
+  // A code is short enough to guess, so each account gets few tries.
+  roomCodeByAccount: limiter({
+    name: "room-code",
+    limit: 20,
+    windowMs: 15 * MINUTE,
+    key: (req) => req.user.username
+  }),
   reportByUser: limiter({
     name: "report-user",
     limit: 10,
@@ -250,6 +257,7 @@ accountLimits.post("/profile/report", limits.reportByUser);
 accountLimits.use((req, res, next) =>
   isPictureUpload(req) ? limits.uploadByUser(req, res, next) : next()
 );
+accountLimits.get("/lobby/code/:code", limits.roomCodeByAccount);
 accountLimits.post("/question-reports", limits.questionReportByUser);
 for (const path of [
   "/settings/change-email",

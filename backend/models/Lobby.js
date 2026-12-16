@@ -4,6 +4,8 @@ const lobbySchema = new mongoose.Schema(
   {
     lobbyId: { type: String, required: true, unique: true },
     host: { type: String, required: true, unique: true },
+    // What a player types to find the lobby; lobbies stored without one stay valid.
+    code: { type: String },
     players: { type: mongoose.Schema.Types.Mixed },
     gameType: {
       type: String,
@@ -56,6 +58,11 @@ const lobbySchema = new mongoose.Schema(
   {
     timestamps: true
   }
+);
+
+lobbySchema.index(
+  { code: 1 },
+  { unique: true, partialFilterExpression: { code: { $type: "string" } } }
 );
 
 // Finds the lobby a player is in by the player's name, which is a key of `players`.

@@ -19,6 +19,7 @@ import lobbyRoutes, {
 import "./routes/lobby/lifecycle.js";
 import "./routes/lobby/room.js";
 import "./routes/lobby/play.js";
+import "./routes/lobby/code.js";
 import questionRoutes from "./routes/question.js";
 import questionReportRoutes from "./routes/questionReport.js";
 import leaderboardRoutes from "./routes/leaderboard.js";

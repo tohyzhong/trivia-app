@@ -6,6 +6,7 @@ import { PHASE, newPlayerState } from "../../game/transition.js";
 import { isDuplicateKey } from "../../utils/http.js";
 import { systemLine } from "../../game/chat.js";
 import { joinLobbyRoom } from "../../game/membership.js";
+import { insertWithCode } from "./code.js";
 
 // Matches the `gameType` ("<mode>-<format>") of one format, for a Mongo filter.
 export const GAME_TYPE_OF = { classic: /-classic$/, knowledge: /-knowledge$/ };
@@ -75,7 +76,11 @@ export async function createLobby(req, res, gameSettings, loadCategories) {
       lastActivity: new Date()
     };
 
-    await Lobby.collection.insertOne(lobby);
+    if (!(await insertWithCode(lobby))) {
+      return res
+        .status(503)
+        .json({ message: "Could not create a room code. Please try again." });
+    }
     await joinLobbyRoom(getSocketIO(), username, lobbyId);
     return res.status(201).json({
       lobbyId,
