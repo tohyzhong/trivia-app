@@ -26,10 +26,7 @@
     "javascript",
     "typescript",
     "javascriptreact",
-    "typescriptreact",
-    "html",
-    "json",
-    "markdown"
+    "typescriptreact"
   ],
   "typescript.tsdk": "node_modules/typescript/lib"
 }
