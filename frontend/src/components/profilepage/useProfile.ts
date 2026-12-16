@@ -3,11 +3,7 @@ import { useDispatch } from "react-redux";
 import { setError } from "../../redux/errorSlice";
 import { useLatestTurn } from "../../hooks/useLatestTurn";
 import { api, ApiError } from "../../utils/api";
-
-interface Friend {
-  username: string;
-  profilePicture: string;
-}
+import type { Friend } from "./useFriendLists";
 
 const LOAD_FAILED = "Could not load this profile";
 

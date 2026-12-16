@@ -3,26 +3,18 @@
 // Env: CONNECTION_STRING (ends in "/", local host only), NODE_ENV=e2e, E2E_PASSWORD.
 // The backend opens CONNECTION_STRING + NODE_ENV, so that is the database dropped here.
 // Run from anywhere: node backend/scripts/seed-e2e.js
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import User from "../models/User.js";
 import Profile from "../models/Profile.js";
-import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { buildAnswerNames } from "../game/answerNames.js";
 import { encryptSecret } from "../utils/mfaCrypto.js";
 import { E2E_STAFF_MFA_SECRET } from "./e2eStaffSecret.js";
 import { isMain } from "./isMain.js";
+import { seedQuestions } from "./seed.js";
 
 const LOCAL_HOSTS = ["127.0.0.1", "localhost"];
-const QUESTION_DIR = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "questiondata"
-);
 
 const ACCOUNTS = [
   ...[1, 2, 3, 4, 5, 6].map((n) => ({
@@ -99,13 +91,7 @@ function finishedMatches(username, rank) {
 }
 
 export async function loadQuestions() {
-  const files = fs.readdirSync(QUESTION_DIR).filter((f) => f.endsWith(".json"));
-  for (const file of files) {
-    const rows = JSON.parse(fs.readFileSync(path.join(QUESTION_DIR, file)));
-    await (
-      file.startsWith("Classic") ? ClassicQuestion : KnowledgeQuestion
-    ).insertMany(rows);
-  }
+  await seedQuestions();
   // Suggestions are made of the approved questions' answers only, and the community test questions
   // are unapproved: this one lets a spec pick the community answer "Correct Answer" from the list.
   await KnowledgeQuestion.create({
@@ -159,6 +145,7 @@ async function seed(env) {
     }
     await mongoose.connection.dropDatabase();
     await loadQuestions();
+    // Built again: loadQuestions adds a question after seedQuestions built the names.
     await buildAnswerNames();
     await seedAccounts(env.E2E_PASSWORD);
     console.log(`seeded ${ACCOUNTS.length} accounts into database e2e`);

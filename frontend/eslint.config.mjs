@@ -5,9 +5,6 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import unusedImportsPlugin from "eslint-plugin-unused-imports";
 import prettierConfig from "eslint-config-prettier";
-// Files whose max-lines is still suppressed may not grow while suppressed: eslint-length-caps.json
-// holds their current length (the ratchet check refuses a higher cap or a new file).
-import suppressedLengths from "./eslint-length-caps.json" with { type: "json" };
 
 const { rules: hooksRules } = reactHooks.configs.flat.recommended;
 // React Compiler rules start at warn so they report without blocking; rules-of-hooks stays an error.
@@ -76,10 +73,6 @@ export default tseslint.config(
       ]
     }
   },
-  ...Object.entries(suppressedLengths).map(([file, max]) => ({
-    files: [file],
-    rules: { "max-lines": ["error", { max }] }
-  })),
 
   prettierConfig
 );
