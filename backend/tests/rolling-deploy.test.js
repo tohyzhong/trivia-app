@@ -55,7 +55,7 @@ describe("a build that predates the round protocol", () => {
 
   it("is ignored by a route that is not a game route", async () => {
     const res = await request
-      .get("/api/auth/ping")
+      .get("/api/auth/me")
       .set("Cookie", fixtures.basic.cookie)
       .set(VERSION, "1");
 

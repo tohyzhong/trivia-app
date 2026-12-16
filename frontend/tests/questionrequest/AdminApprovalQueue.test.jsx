@@ -1,7 +1,13 @@
 import "@testing-library/jest-dom";
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act
+} from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import store from "../../src/redux/store";
@@ -111,5 +117,46 @@ describe("AdminApprovalDashboard queues longer than one page", () => {
       await screen.findByText("You have no unapproved questions.")
     ).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("loads the next questions when two approvals on the last two loaded questions finish together", async () => {
+    const second = {
+      ...mockClassicQuestions[0],
+      _id: "3",
+      question: "What is 3 + 3?",
+      category: "General"
+    };
+    const nextPage = [
+      { ...mockClassicQuestions[0], _id: "9", question: "What is 5 + 5?" }
+    ];
+    const answers = [];
+    const slow = () => new Promise((resolve) => answers.push(resolve));
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        queue(
+          [{ ...mockClassicQuestions[0], category: "General" }, second],
+          102
+        )
+      )
+      .mockReturnValueOnce(slow())
+      .mockReturnValueOnce(slow())
+      .mockResolvedValueOnce(queue(nextPage, 100));
+
+    await renderWithProviders();
+    await screen.findByText("What is 3 + 3?");
+    fireEvent.click(screen.getAllByText("Approve")[0]);
+    // The grid redraws its cells after the first click: take the second button from the new ones.
+    fireEvent.click(screen.getAllByText("Approve")[1]);
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    await act(async () => answers[0]({ ok: true, json: async () => ({}) }));
+    await act(async () => answers[1]({ ok: true, json: async () => ({}) }));
+
+    expect(await screen.findByText("What is 5 + 5?")).toBeInTheDocument();
+    expect(screen.getByText("100 waiting for review")).toBeInTheDocument();
+    expect(
+      global.fetch.mock.calls.filter(([url]) => url.includes("/fetch-classic"))
+    ).toHaveLength(2);
   });
 });

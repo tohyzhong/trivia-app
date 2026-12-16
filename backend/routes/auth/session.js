@@ -1,6 +1,7 @@
 // Sign-in, sign-out and who the caller is.
 import bcrypt from "bcryptjs";
 import router from "./router.js";
+import authenticate from "../authMiddleware.js";
 import User from "../../models/User.js";
 import { serverError } from "../../utils/http.js";
 import {
@@ -13,30 +14,28 @@ import { isStaff } from "../../utils/roles.js";
 import {
   accountSummary,
   clearSession,
-  issueSession
+  issueSession,
+  sessionCookieName
 } from "../../utils/session.js";
 import { schemas, validate } from "../../utils/validate.js";
 
 const BAD_CREDENTIALS = { error: "Invalid username or password" };
 
-// Login
-// Authentication
-router.get("/verify-token", (req, res) => {
+// A visitor without a session cookie is a guest; a cookie goes through the usual session check.
+const guestOrSession = (req, res, next) =>
+  req.cookies[sessionCookieName()]
+    ? authenticate(req, res, next)
+    : res.json({ guest: true });
+
+router.get("/me", guestOrSession, (req, res) => {
   res.json({
+    guest: false,
     username: req.user.username,
-    email: req.user.email,
-    verified: req.user.verified,
-    chatBan: req.user.chatBan,
-    gameBan: req.user.gameBan,
-    role: req.user.role
+    ...accountSummary(req.user)
   });
 });
 
-// The client still polls this; the role is read from the database on every request, so there is nothing left to resync.
-router.get("/ping", (req, res) => {
-  res.status(200).json({ roleChanged: false });
-});
-
+// Login
 router.post("/login", validate({ body: schemas.login }), async (req, res) => {
   const { username, password } = req.body;
   try {

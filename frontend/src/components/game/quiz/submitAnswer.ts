@@ -1,20 +1,31 @@
 import { api } from "../../../utils/api";
-import type { OwnSelection } from "./QuizDisplay";
+import { useReportError } from "../../../hooks/useReportError";
+import type { OwnSelection } from "../../../types/lobby";
 
-/** Sends one answer for a round and hands the stored pick back, so a missed socket message does not hide it. A refusal throws an ApiError carrying the server's message. */
-export async function submitAnswer(
+/**
+ * Sends one answer for a round and hands the stored pick back, so a missed socket message does not
+ * hide it. A refusal or a lost connection is shown to the player with its reason.
+ */
+export function useSubmitAnswer(
   lobbyId: string,
   round: number,
-  option: number | string,
   onOwnSelection: (selection: OwnSelection) => void
-): Promise<void> {
-  const body = await api<{ ownSelection?: OwnSelection } | null>(
-    `/api/lobby/submit/${lobbyId}`,
-    {
-      method: "POST",
-      body: { round, option },
-      fallback: "Could not send your answer."
+) {
+  const reportError = useReportError();
+
+  return async (option: number | string) => {
+    try {
+      const body = await api<{ ownSelection?: OwnSelection } | null>(
+        `/api/lobby/submit/${lobbyId}`,
+        {
+          method: "POST",
+          body: { round, option },
+          fallback: "Could not send your answer."
+        }
+      );
+      if (body?.ownSelection) onOwnSelection(body.ownSelection);
+    } catch (error) {
+      reportError(error);
     }
-  );
-  if (body?.ownSelection) onOwnSelection(body.ownSelection);
+  };
 }
