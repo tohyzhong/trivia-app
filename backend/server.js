@@ -4,7 +4,10 @@ import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
 
-import authRoutes from "./routes/auth.js";
+import authRoutes from "./routes/auth/router.js";
+import "./routes/auth/session.js";
+import "./routes/auth/recovery.js";
+import "./routes/auth/verification.js";
 import mfaRoutes from "./routes/mfa.js";
 import profileRoutes from "./routes/profile.js";
 import "./routes/moderation.js";
@@ -146,6 +149,8 @@ export const apiRouters = {
 
 // The only anonymous endpoints, as "METHOD path under /api". A new route is not on this list, so it needs a session.
 const PUBLIC_ENDPOINTS = new Set([
+  // Answers a visitor without a session cookie as a guest; routes/auth/session.js checks a cookie itself.
+  "GET /auth/me",
   "POST /auth/register",
   "POST /auth/login",
   "POST /auth/logout",

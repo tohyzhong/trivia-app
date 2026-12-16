@@ -126,6 +126,31 @@ describe("checkout and power-up icons", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    [".powerup-hint", "Hint Boost"],
+    [".powerup-freeze", "Add Time"],
+    [".powerup-double", "Double Points"]
+  ])(
+    "uses %s as %s when the bar around its icon is clicked",
+    async (selector, powerupName) => {
+      global.fetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          message: "Used",
+          powerups: { hintBoosts: 1, addTimes: 2, doublePoints: 3 }
+        })
+      });
+      renderWithProviders();
+
+      fireEvent.click(document.querySelector(selector));
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      const [url, init] = global.fetch.mock.calls[0];
+      expect(url).toMatch(/\/api\/lobby\/use-powerup\/abc123$/);
+      expect(JSON.parse(init.body)).toEqual({ powerupName });
+    }
+  );
+
   it("uses a power-up once when its icon is double clicked", async () => {
     const finish = pendingRequest({
       message: "Used",
@@ -143,5 +168,48 @@ describe("checkout and power-up icons", () => {
       expect(store.getState().lobby.powerups.hintBoosts).toBe(0)
     );
     expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("power-ups outside the lobby's own page", () => {
+  it("are refused on the lobby list, which is also under /play", () => {
+    store.dispatch({ type: "error/clearError" });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={["/play/lobbies"]}>
+          <CurrencyBar />
+        </MemoryRouter>
+      </Provider>
+    );
+
+    fireEvent.click(document.querySelector(".powerup-hint"));
+
+    expect(store.getState().error.errorMessage).toBe(
+      "You can only use powerups during an active game."
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("power-ups on the lobby's own page", () => {
+  it("are used from the page with a trailing slash too", async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        message: "Used",
+        powerups: { hintBoosts: 1, addTimes: 2, doublePoints: 3 }
+      })
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={["/play/abc123/"]}>
+          <CurrencyBar />
+        </MemoryRouter>
+      </Provider>
+    );
+
+    fireEvent.click(document.querySelector(".powerup-freeze"));
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
   });
 });

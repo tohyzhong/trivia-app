@@ -90,6 +90,16 @@ describe("Lobby browser", () => {
     expect(screen.queryByText("No Lobbies Found")).not.toBeInTheDocument();
   });
 
+  it("opens the sound settings from the gear", async () => {
+    global.fetch.mockResolvedValue(reply(200, { lobbies: [] }));
+    renderBrowser();
+    await screen.findByText("No Lobbies Found");
+
+    fireEvent.click(screen.getByRole("button", { name: "Game settings" }));
+
+    expect(screen.getByText("Overall Sound")).toBeInTheDocument();
+  });
+
   it("recovers from a failure when Refresh is pressed", async () => {
     global.fetch
       .mockResolvedValueOnce(reply(500, { message: "Server error" }))

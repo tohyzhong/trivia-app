@@ -17,7 +17,7 @@ const fakeSocket = {
   off: (event) => listeners.delete(event)
 };
 
-vi.mock("../../src/context/SocketContext", () => ({
+vi.mock("../../src/context/useSocket", () => ({
   useSocket: () => fakeSocket
 }));
 vi.mock("../../src/hooks/useInitSound", () => ({ useInitSound: vi.fn() }));
@@ -87,36 +87,6 @@ const renderWithStore = (ui) =>
 const sentBody = () => JSON.parse(fetch.mock.calls.at(-1)[1].body);
 
 describe("Classic answers", () => {
-  const clickC = () =>
-    act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "C" }));
-    });
-
-  it("shows the server's refusal message when an answer is refused", async () => {
-    fetch.mockResolvedValue({
-      ok: false,
-      status: 409,
-      json: async () => ({ message: "Time is up." }),
-      text: async () => ""
-    });
-    renderWithStore(<Classic {...classicProps()} />);
-
-    await clickC();
-
-    expect(store.getState().error.errorMessage).toBe("Time is up.");
-  });
-
-  it("tells the player when the server cannot be reached", async () => {
-    fetch.mockRejectedValue(new TypeError("Failed to fetch"));
-    renderWithStore(<Classic {...classicProps()} />);
-
-    await clickC();
-
-    expect(store.getState().error.errorMessage).toBe(
-      "Could not reach the server. Check your connection and try again."
-    );
-  });
-
   it("sends the round and the chosen option, and no player name", () => {
     renderWithStore(<Classic {...classicProps()} />);
 
@@ -392,5 +362,39 @@ describe("QuizDisplay with picks confirmed out of order", () => {
     await clickCConfirming(ownSelection(2, 3, 3));
 
     expect(screen.getByRole("button", { name: "C" })).toHaveClass("selected");
+  });
+});
+
+describe("QuizDisplay when a classic answer does not go through", () => {
+  it("tells the player why", async () => {
+    store.dispatch({ type: "error/clearError" });
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ message: "You are not in this lobby." })
+    });
+    renderQuiz(gameState());
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "C" }));
+    });
+
+    expect(store.getState().error).toMatchObject({
+      errorMessage: "You are not in this lobby.",
+      success: false
+    });
+  });
+
+  it("tells the player when the server cannot be reached", async () => {
+    store.dispatch({ type: "error/clearError" });
+    fetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderQuiz(gameState());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "C" }));
+    });
+
+    expect(store.getState().error.errorMessage).toBe(
+      "Could not reach the server. Check your connection and try again."
+    );
   });
 });

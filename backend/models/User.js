@@ -1,8 +1,5 @@
 import mongoose from "mongoose";
 import { CASE_INSENSITIVE } from "./collation.js";
-// mongoose.plugin(logExecutionTime, {
-//   loggerLevel: 'info'
-// });
 
 // The second factor of a staff account (see utils/mfa.js).
 const MfaSchema = new mongoose.Schema(

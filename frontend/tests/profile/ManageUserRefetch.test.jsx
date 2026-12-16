@@ -67,6 +67,12 @@ const open = async (...replies) => {
   });
 };
 
+const typeReason = (kind, text) =>
+  fireEvent.change(
+    screen.getByPlaceholderText(new RegExp(`reason for ${kind}`, "i")),
+    { target: { value: text } }
+  );
+
 describe("Manage User shows what the server holds", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -80,6 +86,12 @@ describe("Manage User shows what the server holds", () => {
         role: "superadmin"
       })
     );
+  });
+
+  it("loads the managed account once", async () => {
+    await open();
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
   it("shows the ban as applied when the ban was saved but the request failed", async () => {
@@ -104,6 +116,7 @@ describe("Manage User shows what the server holds", () => {
 
   it("keeps the admin on the page when the refetch after an action fails", async () => {
     await open(reply(200, { message: "ok" }), reply(500, { message: "Down." }));
+    typeReason("game", "Cheating");
 
     fireEvent.click(screen.getByText(/Game Ban testuser/));
 
@@ -116,29 +129,26 @@ describe("Manage User shows what the server holds", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it("shows both bans when the answers to two refetches arrive out of order", async () => {
-    const chatPost = deferred();
-    const gamePost = deferred();
-    const olderGet = deferred();
-    const newerGet = deferred();
+  it("shows both bans when the game ban follows the finished chat ban", async () => {
     await open(
-      chatPost.promise,
-      gamePost.promise,
-      olderGet.promise,
-      newerGet.promise
-    );
-
-    fireEvent.click(screen.getByText(/Chat Ban testuser/));
-    fireEvent.click(screen.getByText(/Game Ban testuser/));
-    await chatPost.settle(reply(200, { message: "ok" }));
-    await gamePost.settle(reply(200, { message: "ok" }));
-    await newerGet.settle(
+      reply(200, { message: "ok" }),
+      reply(200, { ...managed, chatBan: true }),
+      reply(200, { message: "ok" }),
       reply(200, { ...managed, chatBan: true, gameBan: true })
     );
-    await olderGet.settle(reply(200, { ...managed, chatBan: true }));
+    typeReason("chat", "Spamming");
+    typeReason("game", "Cheating");
 
+    fireEvent.click(screen.getByText(/Chat Ban testuser/));
+    expect(await screen.findByText(/Chat Unban testuser/)).toBeInTheDocument();
+    // The one-time code was spent by the first ban.
+    fireEvent.change(screen.getByLabelText("Authenticator code"), {
+      target: { value: "287083" }
+    });
+    fireEvent.click(screen.getByText(/Game Ban testuser/));
+
+    expect(await screen.findByText(/Game Unban testuser/)).toBeInTheDocument();
     expect(screen.getByText(/Chat Unban testuser/)).toBeInTheDocument();
-    expect(screen.getByText(/Game Unban testuser/)).toBeInTheDocument();
   });
 
   it("sends one role change when the button is clicked twice", async () => {
@@ -172,11 +182,48 @@ describe("Manage User shows what the server holds", () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/profile"));
   });
 
+  it("says nothing and goes nowhere when the first load fails after the admin has left", async () => {
+    const load = deferred();
+    global.fetch = vi.fn().mockReturnValueOnce(load.promise);
+    const { unmount } = render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={["/manage/testuser"]}>
+          <Routes>
+            <Route path="/manage/:username" element={<ManageUser />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    unmount();
+    await load.settle(reply(404, { message: "No such user." }));
+
+    expect(setError).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("sends an admin who loses the role back to the profile", async () => {
+    await open();
+
+    act(() => {
+      store.dispatch(setUser({ username: "boss", role: "user" }));
+    });
+
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith("/profile/testuser")
+    );
+    expect(setError).toHaveBeenCalledWith({
+      errorMessage: "Unauthorised attempt.",
+      success: false
+    });
+  });
+
   it("shows the game ban as applied after the server confirms it", async () => {
     await open(
       reply(200, { message: "ok" }),
       reply(200, { ...managed, gameBan: true })
     );
+    typeReason("game", "Cheating");
 
     fireEvent.click(screen.getByText(/Game Ban testuser/));
 

@@ -1,15 +1,12 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
+import { DESKTOP_1080 } from "./utils/viewport";
 import dotenv from "dotenv";
 dotenv.config();
 
 test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
   test("Solo: no lobby visibility", async ({ browser }) => {
-    const context = await browser.newContext({
-      viewport: { width: 1920, height: 1080 },
-      screen: { width: 1920, height: 1080 },
-      deviceScaleFactor: 1
-    });
+    const context = await browser.newContext(DESKTOP_1080);
     const page = await context.newPage();
 
     await loginViaAPI(page, 1);
@@ -26,11 +23,7 @@ test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
   test("Coop Knowledge: Visibility and Community Toggle", async ({
     browser
   }) => {
-    const context = await browser.newContext({
-      viewport: { width: 1920, height: 1080 },
-      screen: { width: 1920, height: 1080 },
-      deviceScaleFactor: 1
-    });
+    const context = await browser.newContext(DESKTOP_1080);
     const page = await context.newPage();
 
     await loginViaAPI(page, 1);
@@ -44,11 +37,7 @@ test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
   test("Versus Knowledge: Visibility and Community Toggle", async ({
     browser
   }) => {
-    const context = await browser.newContext({
-      viewport: { width: 1920, height: 1080 },
-      screen: { width: 1920, height: 1080 },
-      deviceScaleFactor: 1
-    });
+    const context = await browser.newContext(DESKTOP_1080);
     const page = await context.newPage();
 
     await loginViaAPI(page, 1);
@@ -60,11 +49,7 @@ test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
   });
 
   test("Versus Classic: Visiblity and Categories", async ({ browser }) => {
-    const context = await browser.newContext({
-      viewport: { width: 1920, height: 1080 },
-      screen: { width: 1920, height: 1080 },
-      deviceScaleFactor: 1
-    });
+    const context = await browser.newContext(DESKTOP_1080);
     const page = await context.newPage();
 
     await loginViaAPI(page, 1);
