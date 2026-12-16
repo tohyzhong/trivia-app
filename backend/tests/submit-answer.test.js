@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { publicGameState } from "../game/publicState.js";
+import Lobby from "../models/Lobby.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
 import { createUser } from "./helpers/users.js";
@@ -101,6 +102,22 @@ describe("what an answer writes", () => {
     await lobby.advance(player);
 
     expect((await state()).answers).toEqual({});
+  });
+});
+
+describe("a submit the database cannot take", () => {
+  it("answers 500 naming the answer, not the lobby start", async () => {
+    const { lobby, correct } = await startedVersus();
+    const [a] = lobby.players;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(Lobby, "findOneAndUpdate").mockImplementationOnce(() => {
+      throw new Error("connection lost");
+    });
+
+    const res = await answer(lobby, a, { round: 1, option: correct });
+
+    expect(res.status).toBe(500);
+    expect(res.body.message).toBe("Error submitting answer.");
   });
 });
 

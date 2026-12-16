@@ -45,9 +45,10 @@ const MATCH_HISTORY_KEPT = 10;
 
 /** @typedef {{ username: string, currency: number, leaderboardStats: object | null, settledKeys: string[], matchHistory: object[] }} ProfileDoc */
 // The schema is loose, so the collection is typed by the fields settlement reads and writes.
-const profiles = /** @type {import("mongodb").Collection<ProfileDoc>} */ (
-  /** @type {unknown} */ (Profile.collection)
-);
+const profiles =
+  /** @type {import("mongoose").mongo.Collection<ProfileDoc>} */ (
+    /** @type {unknown} */ (Profile.collection)
+  );
 
 /**
  * Identifies one match of a lobby: a lobby plays many matches, each started once.
@@ -248,9 +249,34 @@ export function computeSettlements(lobby, now) {
 }
 
 /**
- * Credits every player of the roster for a finished match, each in one conditional update, and
- * returns who was credited with the balance afterwards. A player already settled for this match
- * is left alone, so running it again after a failure pays only those still owed.
+ * The only writer of the match counters, per mode and for all modes. Credits one player in one
+ * conditional update; null for a player already settled under `key`, or with no profile.
+ * @param {string} key
+ * @param {Settlement} settlement
+ */
+async function recordMatch(key, { username, currency, inc, entry }) {
+  // Counters can only be added to an object, and a profile from before stats existed has none.
+  await profiles.updateOne(
+    { username, leaderboardStats: null },
+    { $set: { leaderboardStats: {} } }
+  );
+  return profiles.findOneAndUpdate(
+    { username, settledKeys: { $ne: key } },
+    {
+      $inc: { currency, ...inc },
+      $push: {
+        settledKeys: { $each: [key], $slice: -SETTLED_KEYS_KEPT },
+        matchHistory: { $each: [entry], $slice: -MATCH_HISTORY_KEPT }
+      }
+    },
+    { returnDocument: "after", projection: { currency: 1 } }
+  );
+}
+
+/**
+ * Credits every player of the roster for a finished match and returns who was credited with the
+ * balance afterwards. A player already settled for this match is left alone, so running it again
+ * after a failure pays only those still owed.
  * @param {FinishedLobby} lobby
  * @param {Date} now
  * @returns {Promise<{ username: string, currency: number }[]>}
@@ -258,27 +284,13 @@ export function computeSettlements(lobby, now) {
 export async function settleMatch(lobby, now) {
   const key = settlementKey(lobby.lobbyId, lobby.gameState.startedAt);
   const credited = [];
-  for (const { username, currency, inc, entry } of computeSettlements(
-    lobby,
-    now
-  )) {
-    // Counters can only be added to an object, and a profile from before stats existed has none.
-    await profiles.updateOne(
-      { username, leaderboardStats: null },
-      { $set: { leaderboardStats: {} } }
-    );
-    const profile = await profiles.findOneAndUpdate(
-      { username, settledKeys: { $ne: key } },
-      {
-        $inc: { currency, ...inc },
-        $push: {
-          settledKeys: { $each: [key], $slice: -SETTLED_KEYS_KEPT },
-          matchHistory: { $each: [entry], $slice: -MATCH_HISTORY_KEPT }
-        }
-      },
-      { returnDocument: "after", projection: { currency: 1 } }
-    );
-    if (profile) credited.push({ username, currency: profile.currency });
+  for (const settlement of computeSettlements(lobby, now)) {
+    const profile = await recordMatch(key, settlement);
+    if (profile)
+      credited.push({
+        username: settlement.username,
+        currency: profile.currency
+      });
   }
   return credited;
 }

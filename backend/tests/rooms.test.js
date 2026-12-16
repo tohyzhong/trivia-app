@@ -98,7 +98,9 @@ describe("lobby rooms follow lobby membership", () => {
         left(guest.username, lobbyId)
       ]);
       expect(console.error).toHaveBeenCalledWith(
-        expect.stringContaining(lobbyId),
+        expect.any(String),
+        guest.username,
+        lobbyId,
         expect.any(Error)
       );
     });
@@ -183,5 +185,65 @@ describe("lobby rooms follow lobby membership", () => {
       .set("Cookie", host.cookie);
 
     expect(socketFake.roomOps).toEqual([left(host.username, lobbyId)]);
+  });
+});
+
+const framesTo = (lobbyId, event) =>
+  socketFake.emitted
+    .filter((e) => e.room === lobbyId && e.event === event)
+    .map((e) => e.payload);
+
+const hostAction = (lobby, action, body) =>
+  request
+    .post(`/api/lobby/${action}/${lobby.lobbyId}`)
+    .set("Cookie", lobby.host.cookie)
+    .send(body);
+
+function expectRoomTold(lobbyId, { host, members, line }) {
+  expect(framesTo(lobbyId, "updateUsers")).toHaveLength(1);
+  expect(framesTo(lobbyId, "updateChat")).toHaveLength(1);
+  const [users] = framesTo(lobbyId, "updateUsers");
+  const [chat] = framesTo(lobbyId, "updateChat");
+  expect(users.host).toBe(host);
+  expect(Object.keys(users.players).sort()).toEqual([...members].sort());
+  expect(chat.chatMessages.at(-1).message).toBe(line);
+}
+
+describe("a host's change to the members reaches the lobby room", () => {
+  it("with the new player and the approval line after an approval", async () => {
+    const lobby = await createLobby({ members: 1 });
+    const host = lobby.host.username;
+    const applicant = await createUser();
+    await request
+      .post(`/api/lobby/requestjoin/${lobby.lobbyId}`)
+      .set("Cookie", applicant.cookie)
+      .send({});
+    socketFake.reset();
+
+    const res = await hostAction(lobby, "approve", {
+      usernameToApprove: applicant.username
+    });
+
+    expect(res.status).toBe(200);
+    expectRoomTold(lobby.lobbyId, {
+      host,
+      members: [host, applicant.username],
+      line: `${host} has approved the join request of ${applicant.username}.`
+    });
+  });
+
+  it("without the removed player and with the kick line after a kick", async () => {
+    const lobby = await createLobby({ members: 2 });
+    const [host, guest] = lobby.players.map((p) => p.username);
+    socketFake.reset();
+
+    const res = await hostAction(lobby, "kick", { usernameToKick: guest });
+
+    expect(res.status).toBe(200);
+    expectRoomTold(lobby.lobbyId, {
+      host,
+      members: [host],
+      line: `${host} has kicked ${guest} from the lobby.`
+    });
   });
 });

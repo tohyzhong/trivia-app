@@ -43,6 +43,10 @@ const userSlice = createSlice({
       state.isAuthenticated = true;
       state.role = action.payload.role ?? "user";
     },
+    // For a reply that may arrive after logout: it must not make an empty account look signed in.
+    setChatBan: (state, action: PayloadAction<boolean>) => {
+      if (state.username) state.chatBan = action.payload;
+    },
     logout: (state) => {
       state.username = undefined;
       state.email = undefined;
@@ -55,6 +59,6 @@ const userSlice = createSlice({
   }
 });
 
-export const { setUser, logout } = userSlice.actions;
+export const { setUser, setChatBan, logout } = userSlice.actions;
 
 export default userSlice.reducer;

@@ -1,8 +1,5 @@
 import mongoose from "mongoose";
 import { CASE_INSENSITIVE } from "./collation.js";
-// mongoose.plugin(logExecutionTime, {
-//   loggerLevel: 'info'
-// });
 
 const profileSchema = new mongoose.Schema(
   {

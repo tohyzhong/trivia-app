@@ -1,11 +1,11 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import "@testing-library/jest-dom";
 import PasswordReset from "../../src/components/authentication/subcomponents/PasswordReset";
 import { Provider } from "react-redux";
 import store from "../../src/redux/store";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, useLocation } from "react-router-dom";
 
 const LocationProbe = () => {
   const { pathname, search, hash } = useLocation();
@@ -13,6 +13,8 @@ const LocationProbe = () => {
 };
 
 const OUT_OF_DATE = /This link is out of date or invalid\. Request a new one\./;
+
+afterEach(() => vi.unstubAllGlobals());
 
 const renderAt = (url) =>
   render(
@@ -154,5 +156,32 @@ describe("when the reset fails", () => {
     fireEvent.click(screen.getByRole("button", { name: /Reset Password/i }));
 
     expect(await screen.findByText(expected)).toBeInTheDocument();
+  });
+});
+
+describe("a link opened on the page that is already showing", () => {
+  it("is checked with the server, and the new password form follows", async () => {
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ email: "test@example.com" })
+    }));
+    vi.stubGlobal("fetch", fetchSpy);
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={["/auth/forgotpassword"]}>
+          <PasswordReset />
+          <Link to="/auth/forgotpassword#token=later-token">mailed link</Link>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    fireEvent.click(screen.getByText("mailed link"));
+
+    expect(
+      await screen.findByPlaceholderText("New Password")
+    ).toBeInTheDocument();
+    expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toEqual({
+      token: "later-token"
+    });
   });
 });

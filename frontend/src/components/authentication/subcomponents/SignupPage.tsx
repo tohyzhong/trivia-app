@@ -2,22 +2,27 @@ import React, { useEffect, useState } from "react";
 import "../../../styles/signuppage.css";
 import PasswordChecklist from "./PasswordChecklist";
 import ReturnButton from "./ReturnButton";
+import ErrorList from "./ErrorList";
+import { useSignup } from "./useSignup";
 import { RootState } from "../../../redux/store";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
-import { setError } from "../../../redux/errorSlice";
-import { hasProfanity } from "../../../utils/textSafety";
 import { motion } from "framer-motion";
+import ActionButton from "../../ActionButton";
 
 const SignupPage: React.FC = () => {
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [passwordConfirmation, setPasswordConfirmation] = useState<string>("");
-  const [errorMessages, setErrorMessages] = useState<string[]>([]);
+  const { busy, errorMessages, handleRegister } = useSignup({
+    email,
+    username,
+    password,
+    passwordConfirmation
+  });
 
   const navigate = useNavigate();
-  const dispatch = useDispatch();
   const isLoggedIn = useSelector(
     (state: RootState) => state.user.isAuthenticated
   );
@@ -28,51 +33,6 @@ const SignupPage: React.FC = () => {
     }
   }, [isLoggedIn, navigate]);
 
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (hasProfanity(username)) {
-      setErrorMessages(["Username contains profanities."]);
-      return;
-    }
-
-    if (password !== passwordConfirmation) {
-      setErrorMessages(["Passwords do not match"]);
-      return;
-    }
-
-    const res = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/auth/register`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email, username, password })
-      }
-    );
-
-    const data = await res.json();
-
-    if (res.ok) {
-      alert("Registered successfully. Redirecting...");
-      window.location.href = "/auth/login";
-    } else {
-      if (data.errors) {
-        const errorMessages = data.errors.map(
-          (error: { msg: string }) => error.msg
-        );
-        setErrorMessages(errorMessages);
-      } else {
-        dispatch(
-          setError({
-            errorMessage: data.error || "Registration failed",
-            success: false
-          })
-        );
-      }
-    }
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -82,13 +42,7 @@ const SignupPage: React.FC = () => {
     >
       <div className="signup-form-container">
         <form onSubmit={handleRegister}>
-          {errorMessages.length > 0 && (
-            <div className="error-message">
-              {errorMessages.map((error, index) => (
-                <p key={index}>{error}</p>
-              ))}
-            </div>
-          )}
+          <ErrorList messages={errorMessages} />
           <div>
             <input
               value={email}
@@ -129,9 +83,9 @@ const SignupPage: React.FC = () => {
           </p>
           <div className="buttons-container">
             <ReturnButton />
-            <button type="submit" className="register-button">
+            <ActionButton type="submit" className="register-button" busy={busy}>
               Register
-            </button>
+            </ActionButton>
           </div>
         </form>
       </div>

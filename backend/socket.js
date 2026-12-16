@@ -64,9 +64,8 @@ async function announceDeparture(username) {
       { returnDocument: "after" }
     );
     if (lobby) {
-      io.to(lobby.lobbyId).emit("updateChat", {
-        chatMessages: lobby.chatMessages
-      });
+      const { chatMessages } = lobby;
+      io.to(lobby.lobbyId).emit("updateChat", { chatMessages });
     }
   } catch (err) {
     console.error(err);

@@ -15,6 +15,7 @@ import {
   stockOf,
   use
 } from "./helpers/powerups.js";
+import { createUser } from "./helpers/users.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -35,6 +36,17 @@ const over = (lobby) =>
   );
 
 describe("why a use is refused", () => {
+  it("says there is no lobby when no lobby has the id", async () => {
+    const res = await use(
+      { lobbyId: "no-such-lobby" },
+      await createUser(),
+      "Double Points"
+    );
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ message: "Lobby not found." });
+  });
+
   it("says the round is over when it closed after the use was paid for", async () => {
     const { lobby, openedAt } = await roundBesideAnotherLobby();
     const [player] = lobby.players;

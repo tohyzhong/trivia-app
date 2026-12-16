@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import CurrencyBar from "../../src/components/game/subcomponents/CurrencyBar.tsx";
 import store from "../../src/redux/store";
 import { setLobby } from "../../src/redux/lobbySlice";
+import { clearError } from "../../src/redux/errorSlice";
 import { pendingCheckoutBalance } from "../../src/utils/pendingCheckout";
 
 // Mock fetch
@@ -14,6 +15,7 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.resetAllMocks();
   global.fetch = vi.fn();
+  store.dispatch(clearError());
   store.dispatch(
     setLobby({
       lobbyId: "abc123",
@@ -84,6 +86,36 @@ describe("Currency Bar + Shop", () => {
       expect(state.error.errorMessage).toBe("Failed to start checkout.");
     });
   });
+
+  // A success with an empty body carries no checkout address and no new balance.
+  it.each([
+    [
+      "a top-up",
+      () => screen.getByText(/\$1.49/),
+      "Error creating checkout session."
+    ],
+    [
+      "a power-up",
+      () => screen.getAllByRole("button", { name: /40/i })[0],
+      "Error purchasing powerup."
+    ]
+  ])(
+    "tells the player %s failed when the server's answer is empty",
+    async (_, buyButton, words) => {
+      global.fetch.mockResolvedValueOnce({ ok: true, json: async () => null });
+      renderWithProviders();
+      fireEvent.click(screen.getByRole("button", { name: "" }));
+      await screen.findByText("Currency Shop");
+
+      fireEvent.click(buyButton());
+
+      await waitFor(() =>
+        expect(store.getState().error.errorMessage).toBe(words)
+      );
+      expect(store.getState().error.success).toBe(false);
+      expect(store.getState().lobby.currency).toBe(100);
+    }
+  );
 
   it("purchases power-up and updates state", async () => {
     global.fetch.mockResolvedValueOnce({

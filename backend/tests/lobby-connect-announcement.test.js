@@ -53,4 +53,22 @@ describe("connecting to a lobby", () => {
     const { lastActivity } = await lobby.document();
     expect(Date.now() - lastActivity.getTime()).toBeLessThan(60_000);
   });
+
+  it("tells the lobby's room who is in it and who hosts it", async () => {
+    const lobby = await createLobby({ members: 2 });
+    const [host, guest] = lobby.players.map(({ username }) => username);
+    socketFake.reset();
+
+    await connect(lobby, lobby.players[1]);
+
+    const frames = socketFake.emitted.filter(
+      ({ event }) => event === "updateUsers"
+    );
+    expect(frames).toHaveLength(1);
+    expect(frames[0].room).toBe(lobby.lobbyId);
+    expect(frames[0].payload.host).toBe(host);
+    expect(Object.keys(frames[0].payload.players).sort()).toEqual(
+      [host, guest].sort()
+    );
+  });
 });
