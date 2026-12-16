@@ -3,351 +3,284 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, fireEvent, waitFor, render } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { MemoryRouter } from "react-router-dom";
 import store from "../../src/redux/store";
 import { setUser } from "../../src/redux/userSlice";
-import * as errorSlice from "../../src/redux/errorSlice";
+import { clearError } from "../../src/redux/errorSlice";
 import ClassicQuestionSubmissionForm from "../../src/components/questionrequest/ClassicQuestionSubmissionForm.tsx";
 import KnowledgeQuestionSubmissionForm from "../../src/components/questionrequest/KnowledgeQuestionSubmissionForm";
 
-vi.spyOn(errorSlice, "setError").mockImplementation((payload) => ({
-  type: "error/setError",
-  payload
-}));
+const reply = (status, body = {}) =>
+  Promise.resolve({
+    ok: status < 400,
+    status,
+    json: () => Promise.resolve(body),
+    clone: () => ({ text: () => Promise.resolve(JSON.stringify(body)) })
+  });
 
-const renderWithProviders = (ui) => {
-  return render(
+const renderForm = (ui) =>
+  render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={["/"]}>
-        <Routes>
-          <Route path="/" element={ui} />
-        </Routes>
-      </MemoryRouter>
+      <MemoryRouter>{ui}</MemoryRouter>
     </Provider>
   );
+
+const toast = () => store.getState().error;
+const submitButton = () => screen.getByRole("button", { name: /Submit/ });
+
+// What the server was sent: path, method and the parsed body of the one request.
+const sent = () => {
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  const [url, init] = global.fetch.mock.calls[0];
+  return {
+    // The host part comes from the build's API address; the test checks the route.
+    path: url.slice(url.indexOf("/api/")),
+    method: init.method,
+    body: JSON.parse(init.body)
+  };
 };
 
-describe("ClassicQuestionSubmissionForm", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    store.dispatch(setUser({ username: "testUser", role: "user" }));
-  });
-
-  it("shows validation error when submitting empty form", async () => {
-    renderWithProviders(<ClassicQuestionSubmissionForm />);
-
-    fireEvent.click(screen.getByText("Submit Question"));
-
-    await waitFor(() =>
-      expect(errorSlice.setError).toHaveBeenCalledWith({
-        errorMessage: "Question is required.",
-        success: false
-      })
-    );
-  });
-
-  it("submits valid form", async () => {
-    global.fetch = vi.fn().mockResolvedValueOnce({ ok: true });
-
-    renderWithProviders(<ClassicQuestionSubmissionForm />);
-
-    fireEvent.change(screen.getByLabelText("Question:"), {
-      target: { value: "What is 2 + 2?" }
-    });
-
-    const optionInputs = screen
-      .getAllByRole("textbox")
-      .filter(
-        (input) =>
-          input.id !== "question-input" && input.id !== "explanation-textarea"
-      );
-    optionInputs.forEach((input, i) => {
-      fireEvent.change(input, { target: { value: `Option ${i + 1}` } });
-    });
-
-    fireEvent.change(screen.getByLabelText("Correct Option (1-4):"), {
-      target: { value: 4 }
-    });
-    fireEvent.change(screen.getByLabelText("Explanation:"), {
-      target: { value: "Because 2 + 2 = 4." }
-    });
-    fireEvent.change(screen.getByLabelText("Difficulty (1-5):"), {
-      target: { value: 1 }
-    });
-
-    fireEvent.click(screen.getByText("Submit Question"));
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/questions/request"),
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({
-            question: "What is 2 + 2?",
-            options: ["Option 1", "Option 2", "Option 3", "Option 4"],
-            correctOption: 4,
-            explanation: "Because 2 + 2 = 4.",
-            category: "Community",
-            difficulty: 1,
-            approved: false,
-            createdBy: "testUser"
-          })
-        })
-      );
-    });
-
-    expect(errorSlice.setError).toHaveBeenCalledWith({
-      errorMessage: "Question submitted!",
-      success: true
-    });
-  });
-
-  describe("ClassicQuestionSubmissionForm validation flow", () => {
-    it("prompts 'Question is required.' when all fields empty", async () => {
-      renderWithProviders(<ClassicQuestionSubmissionForm />);
-      fireEvent.click(screen.getByText("Submit Question"));
-
-      await waitFor(() => {
-        expect(errorSlice.setError).toHaveBeenCalledWith({
-          errorMessage: "Question is required.",
-          success: false
-        });
-      });
-    });
-
-    it("prompts 'All options must be filled.' when question filled but options empty", async () => {
-      renderWithProviders(<ClassicQuestionSubmissionForm />);
-      fireEvent.change(screen.getByLabelText("Question:"), {
-        target: { value: "My Question?" }
-      });
-
-      fireEvent.click(screen.getByText("Submit Question"));
-
-      await waitFor(() => {
-        expect(errorSlice.setError).toHaveBeenCalledWith({
-          errorMessage: "All options must be filled.",
-          success: false
-        });
-      });
-    });
-
-    it("prompts 'Correct option must be an integer between 1 and 4.' when question and options filled but correct option invalid", async () => {
-      renderWithProviders(<ClassicQuestionSubmissionForm />);
-      fireEvent.change(screen.getByLabelText("Question:"), {
-        target: { value: "My Question?" }
-      });
-
-      const optionInputs = screen
-        .getAllByRole("textbox")
-        .filter(
-          (input) =>
-            input.id !== "question-input" && input.id !== "explanation-textarea"
-        );
-      optionInputs.forEach((input, i) => {
-        fireEvent.change(input, { target: { value: `Option ${i + 1}` } });
-      });
-
-      // Set invalid correct option (e.g. 0)
-      fireEvent.change(screen.getByLabelText("Correct Option (1-4):"), {
-        target: { value: 0 }
-      });
-
-      fireEvent.click(screen.getByText("Submit Question"));
-
-      await waitFor(() => {
-        expect(errorSlice.setError).toHaveBeenCalledWith({
-          errorMessage: "Correct option must be an integer between 1 and 4.",
-          success: false
-        });
-      });
-    });
-
-    it("prompts 'Explanation is required.' when question, options, correct option are valid but explanation empty", async () => {
-      renderWithProviders(<ClassicQuestionSubmissionForm />);
-      fireEvent.change(screen.getByLabelText("Question:"), {
-        target: { value: "My Question?" }
-      });
-
-      const optionInputs = screen
-        .getAllByRole("textbox")
-        .filter(
-          (input) =>
-            input.id !== "question-input" && input.id !== "explanation-textarea"
-        );
-      optionInputs.forEach((input, i) => {
-        fireEvent.change(input, { target: { value: `Option ${i + 1}` } });
-      });
-
-      fireEvent.change(screen.getByLabelText("Correct Option (1-4):"), {
-        target: { value: 2 }
-      });
-
-      fireEvent.click(screen.getByText("Submit Question"));
-
-      await waitFor(() => {
-        expect(errorSlice.setError).toHaveBeenCalledWith({
-          errorMessage: "Explanation is required.",
-          success: false
-        });
-      });
-    });
-  });
-});
-
-// jsdom never loads images: each test decides whether the preview loads or fails.
-const stubImageLoad = (loads) =>
+// jsdom never loads images: the preview loads.
+const stubImageLoads = () =>
   vi.stubGlobal(
     "Image",
     class {
       set src(_url) {
-        setTimeout(() => (loads ? this.onload?.() : this.onerror?.()), 0);
+        setTimeout(() => this.onload?.(), 0);
       }
     }
   );
 
-describe("KnowledgeQuestionSubmissionForm", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+beforeEach(() => {
+  store.dispatch(clearError());
+  store.dispatch(setUser({ username: "testUser", role: "user" }));
+  global.fetch = vi.fn(() => reply(201, {}));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const fillClassic = ({ correct = "4", difficulty = "1" } = {}) => {
+  fireEvent.change(screen.getByLabelText("Question:"), {
+    target: { value: "What is 2 + 2?" }
+  });
+  for (const n of [1, 2, 3, 4]) {
+    fireEvent.change(screen.getByLabelText(`Option ${n}`), {
+      target: { value: `Option ${n}` }
+    });
+  }
+  fireEvent.change(screen.getByLabelText("Correct Option (1-4):"), {
+    target: { value: correct }
+  });
+  fireEvent.change(screen.getByLabelText("Explanation:"), {
+    target: { value: "Because 2 + 2 = 4." }
+  });
+  fireEvent.change(screen.getByLabelText("Difficulty (1-5):"), {
+    target: { value: difficulty }
+  });
+};
+
+describe("ClassicQuestionSubmissionForm", () => {
+  it("asks for the question first when the form is empty", () => {
+    renderForm(<ClassicQuestionSubmissionForm />);
+
+    fireEvent.click(submitButton());
+
+    expect(toast()).toMatchObject({
+      errorMessage: "Question is required.",
+      success: false
+    });
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  beforeEach(() => {
-    vi.resetAllMocks();
-    store.dispatch(setUser({ username: "testUser", role: "user" }));
+  it("asks for every option once the question is filled", () => {
+    renderForm(<ClassicQuestionSubmissionForm />);
+    fireEvent.change(screen.getByLabelText("Question:"), {
+      target: { value: "Q?" }
+    });
+
+    fireEvent.click(submitButton());
+
+    expect(toast().errorMessage).toBe("All options must be filled.");
   });
 
-  describe("KnowledgeQuestionSubmissionForm validation flow", () => {
-    beforeEach(() => {
-      vi.resetAllMocks();
-      store.dispatch(setUser({ username: "testUser", role: "user" }));
-    });
+  it("refuses a correct option outside 1 to 4", () => {
+    renderForm(<ClassicQuestionSubmissionForm />);
+    fillClassic({ correct: "5" });
 
-    it("prompts 'Question is required.' when all fields empty", async () => {
-      renderWithProviders(<KnowledgeQuestionSubmissionForm />);
-      fireEvent.click(screen.getByText("Submit Question"));
+    fireEvent.click(submitButton());
 
-      await waitFor(() => {
-        expect(errorSlice.setError).toHaveBeenCalledWith({
-          errorMessage: "Question is required.",
-          success: false
-        });
-      });
-    });
-
-    it("prompts 'Please provide a valid image URL' when question is invalid URL", async () => {
-      stubImageLoad(false);
-
-      renderWithProviders(<KnowledgeQuestionSubmissionForm />);
-      fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
-        target: { value: "invalid-url" }
-      });
-      fireEvent.change(screen.getByLabelText("Answer:"), {
-        target: { value: "Some answer" }
-      });
-
-      fireEvent.click(screen.getByText("Submit Question"));
-
-      await waitFor(() => {
-        expect(errorSlice.setError).toHaveBeenCalledWith({
-          errorMessage: "Please provide a valid image URL",
-          success: false
-        });
-      });
-    });
-
-    it("prompts 'Answer is required' when question valid but answer empty", async () => {
-      stubImageLoad(true);
-      renderWithProviders(<KnowledgeQuestionSubmissionForm />);
-
-      fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
-        target: { value: "image.jpg" }
-      });
-
-      await waitFor(() => {
-        const preview = screen.getByAltText("Preview");
-        expect(preview).toBeInTheDocument();
-      });
-
-      fireEvent.click(screen.getByText("Submit Question"));
-
-      await waitFor(() => {
-        expect(errorSlice.setError).toHaveBeenCalledWith({
-          errorMessage: "Answer is required",
-          success: false
-        });
-      });
-    });
-
-    it("prompts 'Difficulty must be between 1 and 5.' when difficulty is out of range", async () => {
-      stubImageLoad(true);
-      renderWithProviders(<KnowledgeQuestionSubmissionForm />);
-      fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
-        target: { value: "image.jpg" }
-      });
-      fireEvent.change(screen.getByLabelText("Answer:"), {
-        target: { value: "Some answer" }
-      });
-      fireEvent.change(screen.getByLabelText("Difficulty (1-5):"), {
-        target: { value: 0 }
-      });
-
-      await waitFor(() => {
-        const preview = screen.getByAltText("Preview");
-        expect(preview).toBeInTheDocument();
-      });
-
-      fireEvent.click(screen.getByText("Submit Question"));
-
-      await waitFor(() => {
-        expect(errorSlice.setError).toHaveBeenCalledWith({
-          errorMessage: "Difficulty must be between 1 and 5.",
-          success: false
-        });
-      });
-    });
+    expect(toast().errorMessage).toBe(
+      "Correct option must be an integer between 1 and 4."
+    );
   });
 
-  it("submits valid knowledge question", async () => {
-    stubImageLoad(true);
-
-    global.fetch = vi.fn().mockResolvedValueOnce({ ok: true });
-
-    renderWithProviders(<KnowledgeQuestionSubmissionForm />);
-
-    fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
-      target: { value: "test.jpg" }
-    });
-    fireEvent.change(screen.getByLabelText("Answer:"), {
-      target: { value: "42" }
-    });
-    fireEvent.change(screen.getByLabelText("Difficulty (1-5):"), {
-      target: { value: 2 }
+  it("asks for the explanation", () => {
+    renderForm(<ClassicQuestionSubmissionForm />);
+    fillClassic();
+    fireEvent.change(screen.getByLabelText("Explanation:"), {
+      target: { value: "  " }
     });
 
-    await waitFor(() => {
-      const preview = screen.getByAltText("Preview");
-      expect(preview).toBeInTheDocument();
-    });
+    fireEvent.click(submitButton());
 
-    fireEvent.click(screen.getByText("Submit Question"));
+    expect(toast().errorMessage).toBe("Explanation is required.");
+  });
+
+  it("sends the question to the server, thanks the player and empties the form", async () => {
+    renderForm(<ClassicQuestionSubmissionForm />);
+    fillClassic();
+
+    fireEvent.click(submitButton());
 
     await waitFor(() =>
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/questions/requestknowledge"),
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({
-            question: "test.jpg",
-            answer: "42",
-            difficulty: 2,
-            createdBy: "testUser"
-          })
-        })
+      expect(toast()).toMatchObject({
+        errorMessage: "Question submitted!",
+        success: true
+      })
+    );
+    expect(sent()).toEqual({
+      path: "/api/questions/request",
+      method: "POST",
+      body: {
+        question: "What is 2 + 2?",
+        options: ["Option 1", "Option 2", "Option 3", "Option 4"],
+        correctOption: 4,
+        explanation: "Because 2 + 2 = 4.",
+        category: "Community",
+        difficulty: 1,
+        createdBy: "testUser"
+      }
+    });
+    expect(screen.getByLabelText("Question:")).toHaveValue("");
+  });
+
+  it("shows the server's reason and keeps what was typed when the question is refused", async () => {
+    global.fetch = vi.fn(() => reply(400, { message: "Question too long." }));
+    renderForm(<ClassicQuestionSubmissionForm />);
+    fillClassic();
+
+    fireEvent.click(submitButton());
+
+    await waitFor(() =>
+      expect(toast().errorMessage).toBe("Question too long.")
+    );
+    expect(screen.getByLabelText("Question:")).toHaveValue("What is 2 + 2?");
+  });
+
+  it("gives a general message for a server error", async () => {
+    global.fetch = vi.fn(() => reply(500, { message: "stack trace" }));
+    renderForm(<ClassicQuestionSubmissionForm />);
+    fillClassic();
+
+    fireEvent.click(submitButton());
+
+    await waitFor(() =>
+      expect(toast().errorMessage).toBe(
+        "An error occurred while submitting your question. Please try again later."
       )
     );
+  });
+});
 
-    expect(errorSlice.setError).toHaveBeenCalledWith({
-      errorMessage: "Question submitted!",
-      success: true
+describe("KnowledgeQuestionSubmissionForm", () => {
+  const fill = async ({ image = "test.jpg", answer = "42" } = {}) => {
+    stubImageLoads();
+    fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
+      target: { value: image }
     });
+    fireEvent.change(screen.getByLabelText("Answer:"), {
+      target: { value: answer }
+    });
+    await screen.findByAltText("Preview");
+  };
+
+  it("asks for the question when the form is empty", () => {
+    renderForm(<KnowledgeQuestionSubmissionForm />);
+
+    fireEvent.click(submitButton());
+
+    expect(toast().errorMessage).toBe("Question is required.");
+  });
+
+  it("asks for a valid image address when the picture does not load", async () => {
+    vi.stubGlobal(
+      "Image",
+      class {
+        set src(_url) {
+          setTimeout(() => this.onerror?.(), 0);
+        }
+      }
+    );
+    renderForm(<KnowledgeQuestionSubmissionForm />);
+    fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
+      target: { value: "invalid-url" }
+    });
+    fireEvent.change(screen.getByLabelText("Answer:"), {
+      target: { value: "Some answer" }
+    });
+    await screen.findByText(/Could not load image from provided URL/);
+
+    fireEvent.click(submitButton());
+
+    expect(toast().errorMessage).toBe("Please provide a valid image URL");
+  });
+
+  it("asks for the answer", async () => {
+    renderForm(<KnowledgeQuestionSubmissionForm />);
+    await fill({ answer: "  " });
+
+    fireEvent.click(submitButton());
+
+    expect(toast().errorMessage).toBe("Answer is required");
+  });
+
+  it("refuses a difficulty outside 1 to 5", async () => {
+    renderForm(<KnowledgeQuestionSubmissionForm />);
+    await fill();
+    fireEvent.change(screen.getByLabelText("Difficulty (1-5):"), {
+      target: { value: "9" }
+    });
+
+    fireEvent.click(submitButton());
+
+    expect(toast().errorMessage).toBe("Difficulty must be between 1 and 5.");
+  });
+
+  it("sends the question to the server and thanks the player", async () => {
+    renderForm(<KnowledgeQuestionSubmissionForm />);
+    await fill();
+    fireEvent.change(screen.getByLabelText("Difficulty (1-5):"), {
+      target: { value: "2" }
+    });
+
+    fireEvent.click(submitButton());
+
+    await waitFor(() =>
+      expect(toast()).toMatchObject({
+        errorMessage: "Question submitted!",
+        success: true
+      })
+    );
+    expect(sent()).toEqual({
+      path: "/api/questions/requestknowledge",
+      method: "POST",
+      body: {
+        question: "test.jpg",
+        answer: "42",
+        difficulty: 2,
+        createdBy: "testUser"
+      }
+    });
+  });
+});
+
+describe("Submission forms for a game-banned player", () => {
+  it.each([
+    ["classic", <ClassicQuestionSubmissionForm key="c" />],
+    ["knowledge", <KnowledgeQuestionSubmissionForm key="k" />]
+  ])("show the ban notice instead of the %s form", (_, form) => {
+    store.dispatch(setUser({ username: "testUser", gameBan: true }));
+    renderForm(form);
+
+    expect(screen.queryByRole("button", { name: /Submit/ })).toBeNull();
   });
 });
