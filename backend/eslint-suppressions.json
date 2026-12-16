@@ -1,7 +1,0 @@
-{
-  "server.js": {
-    "n/no-process-exit": {
-      "count": 1
-    }
-  }
-}

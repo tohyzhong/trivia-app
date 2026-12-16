@@ -7,8 +7,9 @@ import GameLobby from "./gamelobby/GameLobby";
 import ConnectionProblem from "./gamelobby/ConnectionProblem";
 import QuizDisplay from "./quiz/QuizDisplay";
 import { clearLobby } from "../../redux/lobbySlice";
-import { useSocket } from "../../context/SocketContext";
+import { setError } from "../../redux/errorSlice";
 import { useLobbySession } from "../../hooks/useLobbySession";
+import { useSocketEvent } from "../../hooks/useSocketEvent";
 
 const LOADING_MESSAGE = {
   connecting: "Connecting to the lobby . . .",
@@ -19,15 +20,23 @@ const LOADING_MESSAGE = {
 
 const LobbyHandler: React.FC = () => {
   const { lobbyId } = useParams();
-  const socket = useSocket();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const session = useLobbySession(lobbyId);
 
-  const handleLeave = () => {
+  const leaveWith = (errorMessage: string, success: boolean) => {
     dispatch(clearLobby());
-    navigate("/play", { state: { errorMessage: "You left the lobby." } });
+    dispatch(setError({ errorMessage, success }));
+    navigate("/play");
   };
+  const handleLeave = () => leaveWith("You left the lobby.", true);
+
+  // The server deletes a lobby nobody has used for a while, whether it is waiting or in a game.
+  useSocketEvent("lobbyDeleted", (deletedLobbyId: string) => {
+    if (deletedLobbyId === lobbyId) {
+      leaveWith("This lobby was closed because it was idle.", false);
+    }
+  });
 
   if (session.connection === "blocked") {
     return <ConnectionProblem onRetry={session.retry} />;
@@ -45,7 +54,6 @@ const LobbyHandler: React.FC = () => {
       gameType={session.gameType}
       profilePictures={session.profilePictures}
       handleLeave={handleLeave}
-      socket={socket}
       host={session.host}
     />
   ) : (

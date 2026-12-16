@@ -4,6 +4,7 @@ import { RootState } from "../../redux/store";
 import "../../styles/questionsubmissionform.css";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { isStaffRole } from "./admin/staffRole";
 
 const QuestionTypeSelection: React.FC = () => {
   const role = useSelector((state: RootState) => state.user.role);
@@ -24,7 +25,7 @@ const QuestionTypeSelection: React.FC = () => {
             <button>Knowledge</button>
           </Link>
         </div>
-        {role.includes("admin") && (
+        {isStaffRole(role) && (
           <div className="type-selection-buttons">
             <h2>Admin Dashboard</h2>
             <Link to="/question-request/admin-dashboard">
