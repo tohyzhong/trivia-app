@@ -3,7 +3,7 @@ import app, { apiRouters } from "../server.js";
 import { request } from "./helpers/testApp.js";
 
 // The anonymous endpoints: who the caller is, sign-in, the second-factor steps (each checks its own step token),
-// account recovery and verification links, the contact form, the Stripe webhook.
+// account recovery and verification links, the contact form, the Stripe webhook, stored pictures.
 const PUBLIC = [
   "GET /api/auth/me",
   "POST /api/auth/register",
@@ -20,7 +20,8 @@ const PUBLIC = [
   "POST /api/mfa/enrol/confirm",
   "POST /api/settings/contact",
   "POST /api/settings/verify-action",
-  "POST /api/shop/webhook"
+  "POST /api/shop/webhook",
+  "GET /api/pictures/x"
 ];
 
 /** Every `METHOD /api/<mount><route>` the routers register, read from Express's router stacks. */
@@ -42,7 +43,7 @@ describe("deny by default", () => {
 
   it("lists the anonymous endpoints exactly", () => {
     expect(PUBLIC.filter((route) => !routes.includes(route))).toEqual([]);
-    expect(PUBLIC).toHaveLength(16);
+    expect(PUBLIC).toHaveLength(17);
   });
 
   it("reads a route table large enough to mean something", () => {

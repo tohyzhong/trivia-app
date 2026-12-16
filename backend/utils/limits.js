@@ -134,14 +134,33 @@ const byField = (field) => (req) => {
 /** Whether a request under `/api` is the payment provider's webhook, with or without a trailing slash. */
 export const isWebhook = (req) => /^\/shop\/webhook\/?$/.test(req.path);
 
+// Matched like the router matches: any case, with or without a trailing slash.
+const UPLOAD = /^\/api\/pictures\/(profile|question)\/?$/i;
+/** Whether a request is a picture upload, wherever the middleware asking is mounted. */
+export const isPictureUpload = (req) =>
+  req.method === "POST" && UPLOAD.test(req.baseUrl + req.path);
+// A stored picture, which has a limit of its own: one page can show hundreds. Case matters, as it
+// does for the public route, so no other spelling goes uncounted.
+const isPictureRead = (req) =>
+  req.method === "GET" && /^\/pictures\/[^/]+\/?$/.test(req.path);
+
 export const limits = {
-  // Every /api request, per client address. The payment provider's webhook is never counted: a 429
-  // would make it retry later, and a payment could be settled late.
+  // Every /api request but a picture read, per client address. The payment provider's webhook is
+  // never counted: a 429 would make it retry later, and a payment could be settled late.
   anyRequest: limiter({
     name: "ip",
     limit: 600,
     windowMs: MINUTE,
-    key: (req) => (isWebhook(req) ? null : clientKey(req.ip))
+    key: (req) =>
+      isWebhook(req) || isPictureRead(req) ? null : clientKey(req.ip)
+  }),
+  // Pictures never change and browsers keep them, so this only has to stop a flood: a leaderboard
+  // asks for about 400 at once.
+  pictureByIp: limiter({
+    name: "picture-ip",
+    limit: 3000,
+    windowMs: MINUTE,
+    key: (req) => clientKey(req.ip)
   }),
   loginByIp: limiter({
     name: "login-ip",
@@ -180,6 +199,14 @@ export const limits = {
     windowMs: HOUR,
     key: (req) => req.user?.username
   }),
+  // Each upload is decoded and stored. 20 fills the review queue a player may have
+  // (MAX_PENDING_PER_PLAYER).
+  uploadByUser: limiter({
+    name: "upload-user",
+    limit: 20,
+    windowMs: HOUR,
+    key: (req) => req.user.username
+  }),
   reportByUser: limiter({
     name: "report-user",
     limit: 10,
@@ -214,6 +241,9 @@ for (const path of [
 // Limits on signed-in routes, mounted under /api after the session check.
 export const accountLimits = express.Router();
 accountLimits.post("/profile/report", limits.reportByUser);
+accountLimits.use((req, res, next) =>
+  isPictureUpload(req) ? limits.uploadByUser(req, res, next) : next()
+);
 for (const path of [
   "/settings/change-email",
   "/settings/change-password",

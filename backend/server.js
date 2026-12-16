@@ -22,6 +22,7 @@ import "./routes/lobby/play.js";
 import questionRoutes from "./routes/question.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
+import pictureRoutes from "./routes/pictures.js";
 import authenticate from "./routes/authMiddleware.js";
 import Profile from "./models/Profile.js";
 import User from "./models/User.js";
@@ -144,7 +145,9 @@ export const apiRouters = {
   // Leaderboard
   "/leaderboard": leaderboardRoutes,
   // Shop
-  "/shop": shopRoutes
+  "/shop": shopRoutes,
+  // Uploaded profile and question pictures
+  "/pictures": pictureRoutes
 };
 
 // The only anonymous endpoints, as "METHOD path under /api". A new route is not on this list, so it needs a session.
@@ -168,6 +171,10 @@ const PUBLIC_ENDPOINTS = new Set([
   "POST /settings/verify-action",
   "POST /shop/webhook"
 ]);
+// Stored pictures are anonymous too; their path carries the hash, so it is matched by shape.
+const PUBLIC_PICTURE = /^GET \/pictures\/[^/]+$/;
+const isPublic = (route) =>
+  PUBLIC_ENDPOINTS.has(route) || PUBLIC_PICTURE.test(route);
 
 app.use("/api", endpointLimits);
 // Before the session check, so a build from before the round protocol changed is told to reload
@@ -178,7 +185,7 @@ app.use("/api/lobby", requireCurrentClient);
 const publicRouter = express.Router();
 publicRouter.use((req, res, next) =>
   // Express routes "/x/" like "/x", so the match ignores one trailing slash.
-  PUBLIC_ENDPOINTS.has(`${req.method} ${req.path.replace(/\/$/, "")}`)
+  isPublic(`${req.method} ${req.path.replace(/\/$/, "")}`)
     ? next()
     : next("router")
 );

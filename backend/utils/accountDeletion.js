@@ -11,6 +11,7 @@ import {
   otherSuperadminRemains
 } from "./lastSuperadmin.js";
 import { LINK_USED } from "./links.js";
+import { releasePictures, removeUnshown } from "./pictures.js";
 import { closeUserSockets } from "./revoke.js";
 
 const LAST_SUPERADMIN = {
@@ -53,7 +54,9 @@ async function anonymiseQuestions(username, session) {
  * here: it is left before the transaction, because leaving tells the room and moves the match on.
  */
 async function removeAccountData(username, session) {
-  await Profile.deleteOne({ username }, { session });
+  const profile = await Profile.findOneAndDelete({ username }, { session });
+  // Its picture may have been uploaded first by another account, so it is taken down by path.
+  await removeUnshown(profile?.profilePicture, session);
   await Friend.deleteMany(
     { $or: [{ from: username }, { to: username }] },
     { session }
@@ -70,6 +73,7 @@ async function removeAccountData(username, session) {
     { session }
   );
   await anonymiseQuestions(username, session);
+  await releasePictures(username, session);
 }
 
 /**

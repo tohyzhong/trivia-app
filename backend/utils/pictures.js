@@ -1,0 +1,150 @@
+import { createHash } from "node:crypto";
+import sharp from "sharp";
+import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import Picture from "../models/Picture.js";
+import Profile from "../models/Profile.js";
+
+export const PICTURE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif"
+];
+
+// A few hundred bytes can claim billions of pixels. The website shrinks a picture before it
+// uploads it, so real uploads are far below this.
+const MAX_PIXELS = 16_000_000;
+const TIMEOUT_SECONDS = 5;
+// One decode can hold hundreds of megabytes and the server may have only 512 MiB, so only this
+// many run at once.
+const MAX_DECODES = 1;
+let decoding = 0;
+// The messages of sharp that blame the server, not the file.
+const SERVER_FAILURE = /^timeout:|out of memory/;
+const SIZES = {
+  profile: { width: 256, height: 256, fit: "cover" },
+  // The height is capped too: a narrow, very tall picture would otherwise weigh megabytes.
+  question: {
+    width: 800,
+    height: 1600,
+    fit: "inside",
+    withoutEnlargement: true
+  }
+};
+
+/** What `savePicture` answers when the server is decoding as many pictures as it will. */
+export const BUSY = Symbol("busy");
+const PICTURE_PATH = /^\/api\/pictures\/([0-9a-f]{64})\.webp$/;
+
+const pathOf = (hash) => `/api/pictures/${hash}.webp`;
+export const hashOf = (path) => PICTURE_PATH.exec(path)?.[1];
+
+// The type the leading bytes declare. Only these four reach the image library, so none of its
+// other readers (SVG, TIFF, PDF) is ever run on a player's file.
+function sniffType(bytes) {
+  const head = bytes.toString("latin1", 0, 12);
+  if (head.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (head.startsWith("\x89PNG\r\n\x1a\n")) return "image/png";
+  if (/^GIF8[79]a/.test(head)) return "image/gif";
+  if (head.startsWith("RIFF") && head.endsWith("WEBP")) return "image/webp";
+  return null;
+}
+
+// A new WebP of the first frame, upright and without metadata, or null when the file cannot be
+// read within the limits. Throws when the server failed to decode it.
+async function rebuild(bytes, kind) {
+  decoding += 1;
+  try {
+    return await sharp(bytes, {
+      autoOrient: true,
+      failOn: "error",
+      limitInputPixels: MAX_PIXELS
+    })
+      .resize(SIZES[kind])
+      .webp()
+      .timeout({ seconds: TIMEOUT_SECONDS })
+      .toBuffer({ resolveWithObject: true });
+  } catch (error) {
+    if (SERVER_FAILURE.test(error.message)) throw error;
+    console.error("An uploaded picture was not decoded:", error.message);
+    return null;
+  } finally {
+    decoding -= 1;
+  }
+}
+
+/**
+ * Rebuilds and stores an uploaded file and returns its path, null when `bytes` are not a picture
+ * of the `declared` type, or `BUSY` with nothing decoded or stored.
+ */
+export async function savePicture({ bytes, declared, kind, uploader }) {
+  if (!declared || !Buffer.isBuffer(bytes) || sniffType(bytes) !== declared)
+    return null;
+  if (decoding >= MAX_DECODES) return BUSY;
+  const rebuilt = await rebuild(bytes, kind);
+  if (!rebuilt) return null;
+  const { data, info } = rebuilt;
+  const hash = createHash("sha256").update(data).digest("hex");
+  await Picture.updateOne(
+    { _id: hash },
+    {
+      $setOnInsert: {
+        bytes: data,
+        type: "image/webp",
+        width: info.width,
+        height: info.height,
+        kind,
+        uploader
+      }
+    },
+    { upsert: true }
+  );
+  return pathOf(hash);
+}
+
+// The hashes of those `paths` that a profile, or a question matching `filter`, shows.
+async function shownAmong(paths, session, filter) {
+  const profiles = await Profile.find(
+    { profilePicture: { $in: paths } },
+    "profilePicture",
+    { session }
+  ).lean();
+  const questions = await KnowledgeQuestion.find(
+    { ...filter, question: { $in: paths } },
+    "question",
+    { session }
+  ).lean();
+  return [
+    ...profiles.map((p) => hashOf(p.profilePicture)),
+    ...questions.map((q) => hashOf(q.question))
+  ];
+}
+
+/**
+ * Takes down the uploaded picture at `path` unless a profile or a question still in the bank shows
+ * it. Call it after the write that stopped showing it. Any other stored value is left alone.
+ */
+export async function removeUnshown(path, session) {
+  const hash = hashOf(path);
+  if (!hash) return;
+  const inBank = { retired: { $ne: true } };
+  if ((await shownAmong([path], session, inBank)).length) return;
+  await Picture.deleteOne({ _id: hash }, { session });
+}
+
+/**
+ * For a deleted account, inside its transaction: removes the pictures it uploaded that no profile
+ * or question shows, and takes its name off the others. Call it after the account's profile is
+ * removed.
+ */
+export async function releasePictures(uploader, session) {
+  const uploaded = await Picture.find({ uploader }, "_id", { session }).lean();
+  const paths = uploaded.map(({ _id }) => pathOf(_id));
+  const shown = await shownAmong(paths, session);
+  await Picture.deleteMany({ uploader, _id: { $nin: shown } }, { session });
+  await Picture.updateMany(
+    { uploader },
+    { $unset: { uploader: "" } },
+    { session }
+  );
+}

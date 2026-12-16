@@ -3,10 +3,12 @@ import AuditLog from "../models/AuditLog.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import Friend from "../models/Friend.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import Picture from "../models/Picture.js";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { signLink } from "../utils/links.js";
+import { jpeg, png, storedPicture, upload } from "./helpers/pictures.js";
 import { request } from "./helpers/testApp.js";
 import { createUser } from "./helpers/users.js";
 
@@ -102,15 +104,27 @@ describe("a deleted account", () => {
     const { leaver, stays } = await leaveTraces();
     await submitClassic(leaver, "Which one comes first?");
     await submitKnowledge(leaver, "alpha");
-    const token = linkFor(leaver);
-    // The knowledge questions are cleaned last: that write runs too, then the step fails.
-    const write = KnowledgeQuestion.updateMany.bind(KnowledgeQuestion);
-    vi.spyOn(KnowledgeQuestion, "updateMany").mockImplementationOnce(
-      async (...args) => {
-        await write(...args);
-        throw new Error("db down");
-      }
+    // The leaver's question shows their upload, so releasing it only takes their name off.
+    const hash = "a".repeat(64);
+    await Picture.create({
+      _id: hash,
+      bytes: Buffer.from("x"),
+      width: 1,
+      height: 1,
+      kind: "question",
+      uploader: leaver.username
+    });
+    await KnowledgeQuestion.updateOne(
+      { createdBy: leaver.username },
+      { question: `/api/pictures/${hash}.webp` }
     );
+    const token = linkFor(leaver);
+    // Pictures are released last: that write runs too, then the step fails.
+    const write = Picture.updateMany.bind(Picture);
+    vi.spyOn(Picture, "updateMany").mockImplementationOnce(async (...args) => {
+      await write(...args);
+      throw new Error("db down");
+    });
 
     expect((await deleteAccount(leaver, token)).status).toBe(500);
 
@@ -132,6 +146,7 @@ describe("a deleted account", () => {
       createdBy: leaver.username,
       submissionSlot: expect.any(Number)
     });
+    expect((await Picture.findById(hash)).uploader).toBe(leaver.username);
     expect(await AuditLog.countDocuments()).toBe(0);
 
     expect((await deleteAccount(leaver, token)).status).toBe(200);
@@ -180,5 +195,88 @@ describe("the profiles of other players", () => {
     expect((await deleteAccount(leaver)).status).toBe(200);
 
     expect(await writtenAt()).toEqual(before);
+  });
+});
+
+describe("the pictures of a deleted account", () => {
+  it("removes the unused ones and keeps the used ones without the name", async () => {
+    const leaver = await createUser();
+    const by = { uploader: leaver.username };
+    const unused = await storedPicture("unused", by);
+    const shared = await storedPicture("shared", by);
+    const inQuestion = await storedPicture("question", by);
+    await storedPicture("someone else's", { uploader: "someone" });
+    await createUser({ profile: { profilePicture: shared } });
+    await KnowledgeQuestion.create({
+      question: inQuestion,
+      correctOption: "Mike",
+      difficulty: 1,
+      approved: true,
+      createdBy: leaver.username
+    });
+    await Profile.updateOne(
+      { username: leaver.username },
+      { $set: { profilePicture: unused } }
+    );
+
+    const res = await deleteAccount(leaver);
+
+    expect(res.status).toBe(200);
+    const left = await Picture.find({}).lean();
+    expect(
+      left.map(({ _id, uploader }) => [
+        `/api/pictures/${_id}.webp`,
+        uploader ?? null
+      ])
+    ).toEqual(
+      expect.arrayContaining([
+        [shared, null],
+        [inQuestion, null]
+      ])
+    );
+    expect(left).toHaveLength(3);
+    expect(left.filter((p) => p.uploader === "someone")).toHaveLength(1);
+  });
+});
+
+// The first account to upload a file is the only uploader it records, so a later wearer is found
+// through its profile.
+describe("the profile picture of a deleted account that another account uploaded first", () => {
+  const wear = async (player, bytes) =>
+    (await upload("profile", player, bytes)).body.picture;
+  const shared = async () => {
+    const [first, leaver] = await Promise.all([createUser(), createUser()]);
+    const picture = await wear(first, png(9, 9));
+    await wear(leaver, png(9, 9));
+    return { first, leaver, hash: picture.slice(14, -5) };
+  };
+
+  it("is removed when nobody else shows it", async () => {
+    const { first, leaver, hash } = await shared();
+    await upload("profile", first, jpeg(8, 8), "image/jpeg");
+
+    expect((await deleteAccount(leaver)).status).toBe(200);
+
+    expect(await Picture.exists({ _id: hash })).toBeNull();
+  });
+
+  it("is kept while the first uploader still shows it", async () => {
+    const { leaver, hash } = await shared();
+
+    expect((await deleteAccount(leaver)).status).toBe(200);
+
+    expect(await Picture.exists({ _id: hash })).not.toBeNull();
+  });
+});
+
+describe("an account left without its profile by a sign-up cut short", () => {
+  it("can still be deleted", async () => {
+    const leaver = await createUser();
+    await Profile.deleteOne({ username: leaver.username });
+
+    const res = await deleteAccount(leaver);
+
+    expect(res.status).toBe(200);
+    expect(await User.exists({ _id: leaver.id })).toBeNull();
   });
 });
