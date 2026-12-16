@@ -11,7 +11,7 @@ import LobbyHandler from "../../src/components/game/LobbyHandler.tsx";
 
 const fakeSocket = createFakeSocket();
 
-vi.mock("../../src/context/SocketContext", () => ({
+vi.mock("../../src/context/useSocket", () => ({
   useSocket: () => fakeSocket
 }));
 

@@ -5,15 +5,13 @@ import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import React from "react";
 
-export const LoginBar = () => {
+interface LoginBarProps {
+  /** The session check has not finished: neither the greeting nor the sign-in buttons are known to be right yet. */
+  authPending?: boolean;
+}
+
+export const LoginBar = ({ authPending = false }: LoginBarProps) => {
   const navigate = useNavigate();
-  const onClick = (e) => {
-    const page = e.target.className.slice(
-      0,
-      e.target.className.indexOf("-button")
-    );
-    navigate(`/auth/${page}`);
-  };
 
   const username = useSelector((state: RootState) => state.user.username);
 
@@ -21,7 +19,7 @@ export const LoginBar = () => {
     (state: RootState) => state.user.isAuthenticated
   );
 
-  if (isLoggedIn === null) {
+  if (authPending) {
     return null;
   }
 
@@ -39,10 +37,16 @@ export const LoginBar = () => {
         </div>
       ) : (
         <div>
-          <button className="login-button login-bar-button" onClick={onClick}>
+          <button
+            className="login-button login-bar-button"
+            onClick={() => navigate("/auth/login")}
+          >
             Login
           </button>
-          <button className="signup-button login-bar-button" onClick={onClick}>
+          <button
+            className="signup-button login-bar-button"
+            onClick={() => navigate("/auth/signup")}
+          >
             Sign Up
           </button>
         </div>

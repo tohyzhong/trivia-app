@@ -24,8 +24,7 @@ import {
 const HOUR = 3600;
 const DAY = 24 * HOUR;
 
-const whoAmI = (cookie) =>
-  request.get("/api/auth/verify-token").set("Cookie", cookie);
+const whoAmI = (cookie) => request.get("/api/auth/me").set("Cookie", cookie);
 
 const tokenOf = (cookie) => cookie.split("=")[1].split(";")[0];
 
@@ -183,7 +182,7 @@ describe("signing keys can be rotated", () => {
   it("accepts a cookie signed with the previous key and signs new ones with the newest", async () => {
     vi.stubEnv("JWT_SECRETS", `new-secret, ${process.env.JWT_SECRET}`);
 
-    expect((await whoAmI(fixtures.basic.cookie)).status).toBe(200);
+    expect((await whoAmI(fixtures.basic.cookie)).body.guest).toBe(false);
     const fresh = await loginAs(request, await createUser());
     expect(() => jwt.verify(tokenOf(fresh), "new-secret")).not.toThrow();
     expect(() => jwt.verify(tokenOf(fresh), process.env.JWT_SECRET)).toThrow();
@@ -192,7 +191,7 @@ describe("signing keys can be rotated", () => {
   it("falls back to JWT_SECRET when the list is empty", async () => {
     vi.stubEnv("JWT_SECRETS", "");
 
-    expect((await whoAmI(fixtures.basic.cookie)).status).toBe(200);
+    expect((await whoAmI(fixtures.basic.cookie)).body.guest).toBe(false);
   });
 
   it("refuses a cookie signed with a key that was dropped from the list", async () => {
@@ -220,7 +219,7 @@ describe("how long a session lasts", () => {
 
     const res = await whoAmI(cookieIssued(user, { issuedAgo: 2 * HOUR }));
 
-    expect(res.status).toBe(200);
+    expect(res.body.guest).toBe(false);
     expect(res.headers["set-cookie"]).toBeUndefined();
   });
 
@@ -233,7 +232,7 @@ describe("how long a session lasts", () => {
 
     const res = await whoAmI(issued);
 
-    expect(res.status).toBe(200);
+    expect(res.body.guest).toBe(false);
     const renewed = jwt.decode(tokenOf(res.headers["set-cookie"][0]));
     expect(renewed.authAt).toBe(jwt.decode(tokenOf(issued)).authAt);
     expect(renewed.exp - secondsNow()).toBeGreaterThan(23 * HOUR);
@@ -249,7 +248,7 @@ describe("how long a session lasts", () => {
       cookieIssued(user, { issuedAgo: HOUR, loggedInAgo: 8 * DAY })
     );
 
-    expect(within.status).toBe(200);
+    expect(within.body.guest).toBe(false);
     expect(past.status).toBe(401);
   });
 
@@ -263,7 +262,7 @@ describe("how long a session lasts", () => {
       cookieIssued(user, { issuedAgo: HOUR, loggedInAgo: 7 * DAY + 1 })
     );
 
-    expect(under.status).toBe(200);
+    expect(under.body.guest).toBe(false);
     expect(over.status).toBe(401);
   });
 
@@ -305,13 +304,13 @@ describe("the session cookie", () => {
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("SameSite=None");
     expect(cookie).not.toContain("Domain");
-    expect((await whoAmI(cookie.split(";")[0])).status).toBe(200);
+    expect((await whoAmI(cookie.split(";")[0])).body.guest).toBe(false);
   });
 
   it("is not accepted under the development name in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
 
-    expect((await whoAmI(fixtures.basic.cookie)).status).toBe(401);
+    expect((await whoAmI(fixtures.basic.cookie)).body).toEqual({ guest: true });
   });
 
   it("is cleared with the attributes it was set with", async () => {

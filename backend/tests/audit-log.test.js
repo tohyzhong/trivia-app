@@ -3,6 +3,7 @@ import AuditLog from "../models/AuditLog.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import Friend from "../models/Friend.js";
 import Lobby from "../models/Lobby.js";
+import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { apiRouters } from "../server.js";
 import { passwordTail, signLink } from "../utils/links.js";
@@ -236,16 +237,25 @@ describe("an audited action", () => {
     expect(await AuditLog.countDocuments({ action: "ban" })).toBe(1);
   });
 
-  it("is written as soon as an account is deleted, even when the clean-up of its profile fails", async () => {
+  it("is not written when a clean-up step of an account deletion fails: the account and its data stay and the link works again", async () => {
     const owner = await createUser();
+    const claims = { sub: owner.id, email: owner.email };
+    const token = signLink("delete-account", claims, "1h");
+    const confirm = () =>
+      request
+        .post("/api/settings/verify-action")
+        .send({ action: "delete-account", token });
     vi.spyOn(Friend, "deleteMany").mockRejectedValueOnce(new Error("db down"));
 
-    const res = await verifyAction("delete-account", {
-      sub: owner.id,
-      email: owner.email
-    });
+    const failed = await confirm();
 
-    expect(res.status).toBe(500);
+    expect(failed.status).toBe(500);
+    expect(await User.findById(owner.id)).not.toBeNull();
+    // The profile is removed before the step that failed, so it shows the removal was undone.
+    expect(await Profile.findById(owner.profile._id)).not.toBeNull();
+    expect(await AuditLog.countDocuments()).toBe(0);
+
+    expect((await confirm()).status).toBe(200);
     expect(await User.findById(owner.id)).toBeNull();
     expect(await AuditLog.countDocuments({ action: "account_delete" })).toBe(1);
   });

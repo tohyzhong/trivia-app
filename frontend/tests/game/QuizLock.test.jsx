@@ -16,7 +16,7 @@ import {
   installQuizHarness
 } from "./quizRoundHarness.jsx";
 
-vi.mock("../../src/context/SocketContext", async () => {
+vi.mock("../../src/context/useSocket", async () => {
   const { fakeSocket } = await import("./quizClock.js");
   return { useSocket: () => fakeSocket };
 });
