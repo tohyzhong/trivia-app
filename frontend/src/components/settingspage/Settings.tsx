@@ -34,7 +34,7 @@ const Settings: React.FC = () => {
         })
       );
     }
-  }, [user]);
+  }, [user, dispatch]);
 
   if (loadFailed) return <p role="alert">Could not load your settings.</p>;
   if (!user) return <p role="status">Loading settings...</p>;

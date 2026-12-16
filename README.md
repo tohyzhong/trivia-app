@@ -149,7 +149,7 @@ them locally with the same commands.
 | Formatting            | `npm run format:check` (root; `npm run format` fixes it)            |
 | Script tests          | `npm run test:scripts` (root)                                       |
 | Types                 | `npm run typecheck` in `frontend` and `backend`                     |
-| Lint                  | `npm run lint` (root runs both packages)                            |
+| Lint                  | `npm run lint` (root runs both packages and the root code)          |
 | Unit tests + coverage | `npm run test:coverage` in `frontend` and `backend`                 |
 | Ratchets              | `node scripts/ratchet-check.mjs main` (needs `origin/main` fetched) |
 
