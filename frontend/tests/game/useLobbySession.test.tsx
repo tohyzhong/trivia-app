@@ -240,6 +240,19 @@ describe("lobby session when the connection or membership changes", () => {
     expect(where().pathname).toBe("/play");
   });
 
+  it("subscribes to lobby events once, however often the lobby changes", async () => {
+    const on = vi.spyOn(socket, "on");
+    await openSession(socket);
+
+    await act(async () =>
+      socket.fire("updateState", { gameState: state(5, 3) })
+    );
+
+    expect(
+      on.mock.calls.filter(([event]) => event === "updateState")
+    ).toHaveLength(1);
+  });
+
   it("keeps its own pick when a snapshot is older than the state it has", async () => {
     const pick = (option) => ({ round: 2, option, at: null, locked: false });
     socket.answerResync(snapshot(state(5, 2), { ownSelection: pick(1) }));

@@ -203,9 +203,10 @@ describe("a power-up whose lobby write throws", () => {
     expect(res.status).toBe(500);
     expect((await stockOf(player)).doublePoints).toBe(0);
     expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining(
-        `user ${player.username}, power-up Double Points, lobby ${lobby.lobbyId}`
-      ),
+      expect.stringContaining("Could not tell whether a power-up was applied"),
+      player.username,
+      "Double Points",
+      lobby.lobbyId,
       expect.any(Error)
     );
   });
