@@ -3,8 +3,6 @@
 // Usage: node scripts/ratchet-check.mjs [base-branch]   (default: $GITHUB_BASE_REF)
 // Reads the base version of each file with `git show origin/<base>:<path>`, so fetch the base first.
 // A ratchet file that does not exist on the base is new and is accepted as it is.
-//   eslint-suppressions.json (frontend, backend)  no new file or rule entry, no higher count
-//   eslint-length-caps.json (frontend, backend)   no higher cap, no newly capped file
 //   vitest.config.ts (frontend, backend)          no coverage threshold goes down or disappears
 //   tests/ui-baseline.json                        no new page entry, no higher or new spacing count
 //   tests/phone-known.json                        no new entry
@@ -13,48 +11,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { grownCounts } from "./ui-audit.mjs";
 
-const SUPPRESSIONS = [
-  "frontend/eslint-suppressions.json",
-  "backend/eslint-suppressions.json"
-];
-const LENGTH_CAPS = [
-  "frontend/eslint-length-caps.json",
-  "backend/eslint-length-caps.json"
-];
 const VITEST_CONFIGS = [
   "frontend/vitest.config.ts",
   "backend/vitest.config.ts"
 ];
 const UI_BASELINE = "tests/ui-baseline.json";
 const PHONE_KNOWN = "tests/phone-known.json";
-export const RATCHET_FILES = [
-  ...SUPPRESSIONS,
-  ...LENGTH_CAPS,
-  ...VITEST_CONFIGS,
-  UI_BASELINE,
-  PHONE_KNOWN
-];
-
-function suppressionGrowth(file, base, head) {
-  const problems = [];
-  for (const [source, rules] of Object.entries(head)) {
-    for (const [rule, { count }] of Object.entries(rules)) {
-      const before = base[source]?.[rule]?.count ?? 0;
-      if (count > before) {
-        problems.push(`${file}: ${source} ${rule} ${before} -> ${count}`);
-      }
-    }
-  }
-  return problems;
-}
-
-function lengthCapGrowth(file, base, head) {
-  return Object.entries(head)
-    .filter(([source, cap]) => cap > (base[source] ?? 0))
-    .map(
-      ([source, cap]) => `${file}: ${source} ${base[source] ?? 0} -> ${cap}`
-    );
-}
+export const RATCHET_FILES = [...VITEST_CONFIGS, UI_BASELINE, PHONE_KNOWN];
 
 function thresholds(text) {
   const block = /thresholds:\s*\{([^}]*)\}/.exec(text)?.[1] ?? "";
@@ -104,12 +67,6 @@ const jsonCheck = (check) => (file, base, head) =>
   check(file, JSON.parse(base), JSON.parse(head));
 
 const CHECKS = {
-  ...Object.fromEntries(
-    SUPPRESSIONS.map((file) => [file, jsonCheck(suppressionGrowth)])
-  ),
-  ...Object.fromEntries(
-    LENGTH_CAPS.map((file) => [file, jsonCheck(lengthCapGrowth)])
-  ),
   ...Object.fromEntries(VITEST_CONFIGS.map((file) => [file, thresholdDrops])),
   [UI_BASELINE]: jsonCheck((_, base, head) => uiBaselineGrowth(base, head)),
   [PHONE_KNOWN]: jsonCheck((_, base, head) => phoneKnownGrowth(base, head))

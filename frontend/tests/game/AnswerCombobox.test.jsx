@@ -219,6 +219,27 @@ describe("answer combobox keyboard and screen readers", () => {
     expect(input()).toHaveAttribute("aria-expanded", "false");
     expect(input()).toBeDisabled();
   });
+
+  it("does not bring the old suggestions back when it is unlocked", async () => {
+    const { rerender } = render(<Harness />);
+    await typeAndHear("pa", ["Paris"]);
+
+    rerender(<Harness disabled />);
+    rerender(<Harness />);
+
+    expect(input()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  it("drops a search that is still waiting when it is locked", async () => {
+    const { rerender } = render(<Harness />);
+    type("pa");
+
+    rerender(<Harness disabled />);
+    await pause(150);
+
+    expect(searches).toHaveLength(0);
+  });
 });
 
 describe("answer combobox closing", () => {

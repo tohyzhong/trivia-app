@@ -115,7 +115,7 @@ describe("Authentication: Login/Logout", () => {
     });
 
     const session = await request
-      .get("/api/auth/verify-token")
+      .get("/api/auth/me")
       .set("Cookie", res.headers["set-cookie"]);
     expect(session.status).toBe(200);
     expect(session.body.username).toBe(username);

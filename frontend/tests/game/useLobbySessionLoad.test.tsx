@@ -14,7 +14,7 @@ import {
   where
 } from "./lobbySessionHarness";
 
-vi.mock("../../src/context/SocketContext", async () => {
+vi.mock("../../src/context/useSocket", async () => {
   const { createContext, useContext } = await import("react");
   const TestSocket = createContext(null);
   return { TestSocket, useSocket: () => useContext(TestSocket) };
@@ -138,7 +138,10 @@ describe("when the lobby cannot be loaded", () => {
     await openSession(socket);
 
     expect(where().pathname).toBe("/");
-    expect(where().state).toEqual({ errorMessage: "Lobby is full" });
+    expect(store.getState().error).toMatchObject({
+      errorMessage: "Lobby is full",
+      success: false
+    });
     expect(store.getState().lobby.lobbyId).toBeNull();
   });
 
@@ -148,7 +151,10 @@ describe("when the lobby cannot be loaded", () => {
     await openSession(socket);
 
     expect(where().pathname).toBe("/");
-    expect(where().state).toEqual({ errorMessage: "" });
+    expect(store.getState().error).toMatchObject({
+      errorMessage: "",
+      success: false
+    });
   });
 
   it("goes home with a general message when the request fails", async () => {
@@ -163,7 +169,8 @@ describe("when the lobby cannot be loaded", () => {
     await openSession(socket);
 
     expect(where().pathname).toBe("/");
-    expect(where().state).toEqual({
+    expect(store.getState().error).toMatchObject({
+      success: false,
       errorMessage:
         "Error fetching lobby details. Contact support if you believe this is an error."
     });

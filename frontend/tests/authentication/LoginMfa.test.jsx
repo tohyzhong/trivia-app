@@ -43,9 +43,6 @@ describe("LoginPage for a staff account", () => {
   beforeEach(() => {
     store.dispatch(logout());
     vi.stubGlobal("fetch", vi.fn());
-    // Signing in sends the page to "/"; jsdom cannot navigate.
-    delete window.location;
-    window.location = { href: "" };
   });
 
   it("asks for the code after the password and signs in only once the code is accepted", async () => {

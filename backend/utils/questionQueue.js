@@ -36,10 +36,10 @@ export async function queuePageOf(Model, query, type) {
  * first.
  */
 export function searchPageOf(Model, fields, { searchQuery, page = "1" }) {
-  const regex = new RegExp(escapeRegex(searchQuery), "i");
+  const contains = { $regex: escapeRegex(searchQuery), $options: "i" };
   return Model.find({
     ...PLAYABLE,
-    $or: fields.map((field) => ({ [field]: { $regex: regex } }))
+    $or: fields.map((field) => ({ [field]: contains }))
   })
     .sort({ _id: 1 })
     .skip((Number(page) - 1) * QUEUE_PAGE_SIZE)
