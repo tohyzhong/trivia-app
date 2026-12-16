@@ -1,0 +1,4 @@
+Contact: https://github.com/tohyzhong/trivia-app/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Policy: https://github.com/tohyzhong/trivia-app/blob/main/SECURITY.md

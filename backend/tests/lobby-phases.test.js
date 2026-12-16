@@ -272,7 +272,8 @@ describe("players during a match", () => {
       powerupName: "Add Time"
     });
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ message: "Player not in game." });
     const profile = await Profile.findOne({ username: guest.username });
     expect(profile.powerups.addTimes).toBe(1);
   });

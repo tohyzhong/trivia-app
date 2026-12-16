@@ -14,10 +14,12 @@ import { motion } from "framer-motion";
 import { api, ApiError } from "../../../utils/api";
 import { useBusy } from "../../../hooks/useBusy";
 import { markCheckoutStarted } from "../../../utils/pendingCheckout";
+import GameBanNotice from "../../GameBanNotice";
 
 const Shop = ({ onClose }: { onClose: () => void }) => {
   const dispatch = useDispatch();
   const currency = useSelector((state: RootState) => state.lobby.currency);
+  const gameBanned = useSelector((state: RootState) => state.user.gameBan);
   const { busy: requesting, run } = useBusy();
   // Once sent to checkout the page is leaving: a second click must not open a second session.
   const [leaving, setLeaving] = useState(false);
@@ -137,42 +139,48 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
             <GiShoppingCart /> Currency Shop
           </h2>
 
-          <div className="section">
-            <h3 className="section-title">Top Up</h3>
-            {topups.map((item) => (
-              <button
-                key={item.amount}
-                className="shop-item topup"
-                disabled={busy}
-                onClick={() => handleTopUp(item)}
-              >
-                <span className="topup-amount">
-                  {item.amount} <FaCoins className="coin-icon" />
-                </span>
-                <span className="topup-price bold">{item.price}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="section">
-            <h3 className="section-title">Power-ups</h3>
-            {powerups.map((item) => (
-              <div className="shop-item powerup" key={item.name}>
-                <div className="powerup-icon">{item.image}</div>
-                <div className="powerup-info">
-                  <div className="bold">{item.name}</div>
-                  <div className="desc">{item.description}</div>
-                </div>
-                <button
-                  className="powerup-button"
-                  disabled={busy}
-                  onClick={() => handlePurchase(item)}
-                >
-                  {item.cost} <FaCoins className="coin-icon" />
-                </button>
+          {gameBanned ? (
+            <GameBanNotice />
+          ) : (
+            <>
+              <div className="section">
+                <h3 className="section-title">Top Up</h3>
+                {topups.map((item) => (
+                  <button
+                    key={item.amount}
+                    className="shop-item topup"
+                    disabled={busy}
+                    onClick={() => handleTopUp(item)}
+                  >
+                    <span className="topup-amount">
+                      {item.amount} <FaCoins className="coin-icon" />
+                    </span>
+                    <span className="topup-price bold">{item.price}</span>
+                  </button>
+                ))}
               </div>
-            ))}
-          </div>
+
+              <div className="section">
+                <h3 className="section-title">Power-ups</h3>
+                {powerups.map((item) => (
+                  <div className="shop-item powerup" key={item.name}>
+                    <div className="powerup-icon">{item.image}</div>
+                    <div className="powerup-info">
+                      <div className="bold">{item.name}</div>
+                      <div className="desc">{item.description}</div>
+                    </div>
+                    <button
+                      className="powerup-button"
+                      disabled={busy}
+                      onClick={() => handlePurchase(item)}
+                    >
+                      {item.cost} <FaCoins className="coin-icon" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </motion.div>

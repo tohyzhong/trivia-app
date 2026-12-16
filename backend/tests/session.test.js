@@ -2,26 +2,29 @@ import { describe, expect, it } from "vitest";
 import User from "../models/User.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
+import { staffRequest } from "./helpers/moderation.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
-import { createUser, fixtures, loginAs } from "./helpers/users.js";
+import {
+  DEFAULT_PASSWORD,
+  createUser,
+  fixtures,
+  loginAs
+} from "./helpers/users.js";
 
 const whoAmI = (cookie) =>
   request.get("/api/auth/verify-token").set("Cookie", cookie);
 
 const ban = (cookie, bannedUser) =>
-  request
-    .post("/api/profile/ban")
-    .set("Cookie", cookie)
-    .send({ bannedUser, reason: "test", unban: false });
+  staffRequest("post", "/api/profile/ban", cookie, {
+    bannedUser,
+    reason: "test",
+    unban: false
+  });
 
 const isGameBanned = async (username) =>
   (await User.findOne({ username })).gameBan;
 
 const mailedToken = (address) => tokenFromMail(mail.to(address).at(-1));
-
-// A browser keeps the last cookie a response sets and sends it next.
-const cookieAfter = (res, current) =>
-  res.headers["set-cookie"]?.at(-1).split(";")[0] ?? current;
 
 async function loggedIn(options) {
   const account = await createUser(options);
@@ -34,18 +37,18 @@ describe("a session ends with the password or the account", () => {
     await request
       .post("/api/settings/change-password")
       .set("Cookie", user.cookie)
-      .send({ username: user.username });
+      .send({ username: user.username, currentPassword: DEFAULT_PASSWORD });
     const change = await request.post("/api/settings/verify-action").send({
       token: mailedToken(user.email),
       action: "change-password",
-      newPassword: "Newpass123"
+      newPassword: "Newpass12345"
     });
     expect(change.status).toBe(200);
 
     expect((await whoAmI(user.cookie)).status).toBe(401);
     const fresh = await loginAs(request, {
       username: user.username,
-      password: "Newpass123"
+      password: "Newpass12345"
     });
     expect((await whoAmI(fresh)).status).toBe(200);
   });
@@ -55,7 +58,7 @@ describe("a session ends with the password or the account", () => {
     await request.post("/api/auth/forgotpassword").send({ email: user.email });
     const reset = await request
       .post("/api/auth/resetpassword")
-      .send({ token: mailedToken(user.email), password: "Newpass123" });
+      .send({ token: mailedToken(user.email), password: "Newpass12345" });
     expect(reset.status).toBe(200);
 
     expect((await whoAmI(user.cookie)).status).toBe(401);
@@ -66,7 +69,10 @@ describe("a session ends with the password or the account", () => {
     await request
       .post("/api/settings/delete-account")
       .set("Cookie", original.cookie)
-      .send({ username: original.username });
+      .send({
+        username: original.username,
+        currentPassword: DEFAULT_PASSWORD
+      });
     const deleted = await request
       .post("/api/settings/verify-action")
       .send({ token: mailedToken(original.email), action: "delete-account" });
@@ -74,7 +80,7 @@ describe("a session ends with the password or the account", () => {
     const signup = await request.post("/api/auth/register").send({
       email: "victim@example.test",
       username: "reused1",
-      password: "Victimpass1"
+      password: DEFAULT_PASSWORD
     });
     expect(signup.status).toBe(201);
     mail.reset();
@@ -107,10 +113,12 @@ describe("role and email come from the database, not the cookie", () => {
   it("signs a demoted admin out when the superadmin changes the role", async () => {
     const admin = await loggedIn({ role: "admin" });
     const target = await createUser();
-    const demote = await request
-      .put(`/api/profile/updaterole/${admin.username}`)
-      .set("Cookie", fixtures.superadmin.cookie)
-      .send({ role: "user" });
+    const demote = await staffRequest(
+      "put",
+      `/api/profile/updaterole/${admin.username}`,
+      fixtures.superadmin.cookie,
+      { role: "user" }
+    );
     expect(demote.status).toBe(200);
 
     const stale = await ban(admin.cookie, target.username);
@@ -121,20 +129,25 @@ describe("role and email come from the database, not the cookie", () => {
     expect(await isGameBanned(target.username)).toBe(false);
   });
 
-  it("keeps the role after the player changes their email", async () => {
+  it("keeps the role after the player changes their email and signs in again", async () => {
     const player = await loggedIn();
     const target = await createUser();
     const newEmail = "changed@example.test";
     await request
       .post("/api/settings/change-email")
       .set("Cookie", player.cookie)
-      .send({ username: player.username, newEmail });
+      .send({
+        username: player.username,
+        newEmail,
+        currentPassword: DEFAULT_PASSWORD
+      });
     const verify = await request
       .post("/api/settings/verify-action")
       .set("Cookie", player.cookie)
       .send({ token: mailedToken(newEmail), action: "change-email" });
     expect(verify.status).toBe(200);
-    const cookie = cookieAfter(verify, player.cookie);
+    expect((await whoAmI(player.cookie)).status).toBe(401);
+    const cookie = await loginAs(request, player);
 
     const res = await ban(cookie, target.username);
 
@@ -168,7 +181,7 @@ describe("accounts stored before the session fields existed", () => {
       .send({ email: legacy.email });
     await request
       .post("/api/auth/resetpassword")
-      .send({ token: mailedToken(legacy.email), password: "Newpass123" });
+      .send({ token: mailedToken(legacy.email), password: "Newpass12345" });
 
     expect((await whoAmI(cookie)).status).toBe(401);
   });

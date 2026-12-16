@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { validatePassword } from "./passwordPolicy.js";
+import { BLOCKED_MESSAGE, hasProfanity, isAllowed } from "./textSafety.js";
 
 const CLASSIC_GAME_TYPES = ["solo-classic", "coop-classic", "versus-classic"];
 const KNOWLEDGE_GAME_TYPES = [
@@ -84,20 +86,27 @@ const existingUsername = z
     "Invalid username."
   );
 
-export const passwordRules = z
-  .string("Password must be at least 8 characters long.")
-  .min(8, "Password must be at least 8 characters long.")
-  .max(128, "Password must be at most 128 characters long.")
-  .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
-  .regex(/[a-z]/, "Password must contain at least one lowercase letter.")
-  .regex(/[0-9]/, "Password must contain at least one number.");
+// A value that is not text gets the message of the first rule.
+const passwordRules = z
+  .string(validatePassword(""))
+  .superRefine((value, ctx) => {
+    const message = validatePassword(value);
+    if (message) ctx.addIssue({ code: "custom", message });
+  });
 
 // HTML5 address grammar, plus a dot in the domain: "a@b" and "user@localhost" are refused.
+// Addresses are stored trimmed and in lower case, so one inbox is one account.
 const email = (message) =>
   z
-    .email({ pattern: z.regexes.html5Email, error: message })
-    .max(254, message)
-    .refine((value) => value.includes(".", value.indexOf("@")), message);
+    .string(message)
+    .trim()
+    .toLowerCase()
+    .pipe(
+      z
+        .email({ pattern: z.regexes.html5Email, error: message })
+        .max(254, message)
+        .refine((value) => value.includes(".", value.indexOf("@")), message)
+    );
 
 const token = z.string().min(1).max(2048);
 
@@ -114,7 +123,11 @@ const nameError = "Lobby name must be between 5 and 30 characters (inclusive).";
 
 // The settings both lobby kinds have, with the texts the settings form shows.
 const commonSettings = {
-  name: z.string(nameError).min(5, nameError).max(30, nameError),
+  name: z
+    .string(nameError)
+    .min(5, nameError)
+    .max(30, nameError)
+    .refine(isAllowed, BLOCKED_MESSAGE),
   numQuestions: intBetween(
     3,
     50,
@@ -175,10 +188,15 @@ export const schemas = {
   // checks the kind against the lobby. `user` is what older clients still send.
   submit: z.strictObject({
     round: z.int("Invalid round.").min(1, "Invalid round.").optional(),
-    option: z.union(
-      [z.int().min(1).max(4), z.string().trim().min(1).max(100)],
-      "Invalid answer."
-    ),
+    option: z
+      .union(
+        [z.int().min(1).max(4), z.string().trim().min(1).max(100)],
+        "Invalid answer."
+      )
+      .refine(
+        (option) => typeof option !== "string" || isAllowed(option),
+        BLOCKED_MESSAGE
+      ),
     user: ignoredLegacy
   }),
   // The round the client advances from; without it the lobby advances from the round it is in.
@@ -196,7 +214,8 @@ export const schemas = {
       .string("Message must be text.")
       .trim()
       .min(1, "Message cannot be empty.")
-      .max(300, "Message must be at most 300 characters long."),
+      .max(300, "Message must be at most 300 characters long.")
+      .refine(isAllowed, BLOCKED_MESSAGE),
     player: ignoredLegacy
   }),
   powerup: z.strictObject({
@@ -257,6 +276,11 @@ export const schemas = {
       .refine(
         (value) => !RESERVED_USERNAMES.has(value.toLowerCase()),
         "Username is reserved."
+      )
+      // A username is shown to every player and cannot be masked, so any profanity is refused.
+      .refine(
+        (value) => !hasProfanity(value),
+        "Username contains profanities."
       ),
     password: passwordRules
   }),
@@ -265,7 +289,9 @@ export const schemas = {
     password: z.string().min(1).max(128)
   }),
   // One address per request: a list or object would reach the lookup as a MongoDB operator and mail many people.
-  forgotPassword: z.strictObject({ email: z.string().min(1).max(254) }),
+  forgotPassword: z.strictObject({
+    email: z.string().trim().min(1).max(254)
+  }),
   sendVerification: z.strictObject({ username: z.string().min(1).max(32) }),
   resetPassword: z.strictObject({ token, password: passwordRules }),
   linkToken: z.strictObject({ token }),

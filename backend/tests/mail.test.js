@@ -6,6 +6,7 @@ import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
+import { staffRequest } from "./helpers/moderation.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
 const ADMIN = "therizzquiz@gmail.com";
@@ -129,10 +130,12 @@ describe("a mail failure after a database write", () => {
       const target = await createUser();
       mail.rejectNext();
 
-      const res = await request
-        .post(`/api/profile/${route}`)
-        .set("Cookie", fixtures.admin.cookie)
-        .send({ bannedUser: target.username, reason: "Spam", unban: false });
+      const res = await staffRequest(
+        "post",
+        `/api/profile/${route}`,
+        fixtures.admin.cookie,
+        { bannedUser: target.username, reason: "Spam", unban: false }
+      );
 
       expect(res.status).toBe(200);
       expect(res.body.mailSent).toBe(false);
@@ -246,10 +249,11 @@ describe("account moderation mail content", () => {
   it("escapes the reason in the ban notice and the ban record", async () => {
     const target = await createUser();
 
-    await request
-      .post("/api/profile/ban")
-      .set("Cookie", fixtures.admin.cookie)
-      .send({ bannedUser: target.username, reason: MARKUP, unban: false });
+    await staffRequest("post", "/api/profile/ban", fixtures.admin.cookie, {
+      bannedUser: target.username,
+      reason: MARKUP,
+      unban: false
+    });
 
     expect(mail.sent).toHaveLength(2);
     for (const { html } of mail.sent) expectInert(html);
@@ -261,6 +265,8 @@ describe("account moderation mail content", () => {
       lobbyId: "chat-lobby",
       host: target.username,
       gameType: "versus-classic",
+      // The chat is read only from a lobby the reporter plays in.
+      players: { [fixtures.basic.username]: { ready: true } },
       chatMessages: [
         { sender: target.username, message: MARKUP, timestamp: new Date() }
       ]
@@ -276,8 +282,10 @@ describe("account moderation mail content", () => {
         reasons: ["Spam"]
       });
 
+    // The chat is in the admins' mail only; the reporter's confirmation carries none.
     expect(mail.sent).toHaveLength(2);
-    for (const { html } of mail.sent) expectInert(html);
+    expectInert(mail.to(ADMIN)[0].html);
+    expect(mail.to(fixtures.basic.email)[0].html).not.toContain("<script>");
   });
 });
 

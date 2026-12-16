@@ -1,59 +1,138 @@
 import express from "express";
-import mongoose from "mongoose";
+import Payment from "../models/Payment.js";
 import Profile from "../models/Profile.js";
-import Stripe from "stripe";
+import { audited } from "../utils/audit.js";
+import { isDuplicateKey } from "../utils/http.js";
+import { HOUR, limiter } from "../utils/limits.js";
+import {
+  handleReversal,
+  heldReversal,
+  isReversalEvent,
+  reversalEntry
+} from "../utils/paymentReversals.js";
+import {
+  PAYMENT_ACTOR,
+  coinsForPayment,
+  matchesKeyMode,
+  profileFilter,
+  stripe
+} from "../utils/stripePayments.js";
 import {
   POWERUP_FIELDS,
   TOP_UP_PRICES,
   schemas,
   validate
 } from "../utils/validate.js";
-import { requireVerified } from "./authMiddleware.js";
+import { requireVerifiedPlayer } from "./authMiddleware.js";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-
-const SHOP_CURRENCY = "sgd";
 const PAID_EVENTS = new Set([
   "checkout.session.completed",
   "checkout.session.async_payment_succeeded"
 ]);
-// A test-mode event must not credit a live shop, and the reverse.
-const isLiveKey = () => /_live_/.test(process.env.STRIPE_SECRET_KEY);
+// Stripe refuses a session that expires less than 30 minutes after it is created, so the extra
+// minute covers the time the request takes to reach it.
+const CHECKOUT_LIFETIME_SECONDS = 31 * 60;
 
-// Coins bought by a payment, from the price the customer paid.
-function coinsForPayment({ amount_total, currency }) {
-  if (currency !== SHOP_CURRENCY) return undefined;
-  for (const [coins, price] of TOP_UP_PRICES) {
-    if (price === amount_total) return coins;
+// Records the purchase and credits its coins in one transaction. The unique session id lets the
+// first delivery win however late or often the same session is delivered again. The audit row is
+// part of the transaction: the delivery that credits leaves exactly one, a redelivery none, and a row
+// that cannot be written fails the delivery so Stripe sends it again. A refund or dispute that
+// arrived first is applied at once: the purchase is recorded as reversed, no coins are added, the
+// account is flagged, and both rows are left.
+async function creditPurchase(req, profile, session, coins) {
+  const { payment_intent: paymentIntent } = session;
+  try {
+    await audited(req, async (txn, record) => {
+      const held = await heldReversal(txn, paymentIntent);
+      await Payment.create(
+        [
+          {
+            sessionId: session.id,
+            paymentIntent,
+            profile: profile._id,
+            coins,
+            status: held?.status
+          }
+        ],
+        { session: txn }
+      );
+      await Profile.updateOne(
+        { _id: profile._id },
+        held
+          ? { $set: { paymentFlagged: true } }
+          : { $inc: { currency: coins } },
+        { session: txn }
+      );
+      await record({
+        action: "coin_credit",
+        ...PAYMENT_ACTOR,
+        target: profile.username,
+        detail: `${coins} coins, ${session.id}`
+      });
+      if (held)
+        await record(
+          reversalEntry({
+            target: profile.username,
+            reason: held.reason,
+            coins,
+            paymentIntent
+          })
+        );
+    });
+  } catch (err) {
+    if (!isDuplicateKey(err)) throw err;
   }
 }
 
-// The profile a paid session belongs to, or null when its reference is malformed.
-function profileFilter({ client_reference_id, metadata }) {
-  // shortcut: sessions created before client_reference_id existed carry only the username; remove after their 24 h expiry window.
-  if (!client_reference_id) return { username: metadata.username };
-  return mongoose.isValidObjectId(client_reference_id)
-    ? { _id: client_reference_id }
-    : null;
-}
+async function handlePaid(req, event, session) {
+  if (session.payment_status !== "paid" || !session.metadata?.username) return;
+  if (!matchesKeyMode(event, session.id)) return;
 
-// Credits once per checkout session; resolves false when the profile does not exist.
-async function creditCoins(filter, sessionId, coins) {
-  const { modifiedCount } = await Profile.updateOne(
-    { ...filter, stripeSessions: { $ne: sessionId } },
-    {
-      $inc: { currency: coins },
-      $push: { stripeSessions: { $each: [sessionId], $slice: -50 } }
-    }
-  );
+  // A 400 would make Stripe retry for days, and the price can never match later.
+  const coins = coinsForPayment(session);
+  if (!coins) {
+    console.error(
+      `Webhook: session ${session.id} paid ${session.amount_total} ${session.currency}, not a shop price, refund it`
+    );
+    return;
+  }
 
-  return modifiedCount === 1 || (await Profile.exists(filter));
+  const filter = profileFilter(session);
+  const profile =
+    filter &&
+    (await Profile.findOne(filter)
+      .select("_id username stripeSessions")
+      .lean());
+  if (!profile) {
+    console.error(
+      `Webhook: no profile for session ${session.id} (client reference ${session.client_reference_id}, username ${session.metadata.username}), refund it`
+    );
+    return;
+  }
+  // Purchases credited before they were recorded in Payment are only in this list.
+  if (profile.stripeSessions?.includes(session.id)) return;
+  await creditPurchase(req, profile, session, coins);
 }
 
 const router = express.Router();
 
-const checkoutGuards = [requireVerified, validate({ body: schemas.checkout })];
-const powerupGuards = [requireVerified, validate({ body: schemas.powerup })];
+const checkoutByUser = limiter({
+  name: "checkout-user",
+  limit: 5,
+  windowMs: HOUR,
+  key: (req) => req.user?.username,
+  // A failed checkout creation (a Stripe error, a missing profile) must not use up the allowance.
+  refundIf: (res) => res.statusCode >= 400
+});
+const checkoutGuards = [
+  requireVerifiedPlayer,
+  validate({ body: schemas.checkout }),
+  checkoutByUser
+];
+const powerupGuards = [
+  requireVerifiedPlayer,
+  validate({ body: schemas.powerup })
+];
 
 router.post("/create-checkout-session", checkoutGuards, async (req, res) => {
   const { amount } = req.body;
@@ -79,10 +158,13 @@ router.post("/create-checkout-session", checkoutGuards, async (req, res) => {
     success_url: `${process.env.FRONTEND_URL}/?shopSuccess=1`,
     cancel_url: `${process.env.FRONTEND_URL}/play`,
     client_reference_id: String(profile._id),
+    expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_LIFETIME_SECONDS,
     metadata: {
       username,
       amount
-    }
+    },
+    // The refund and dispute events carry the payment's metadata, not the session's.
+    payment_intent_data: { metadata: { username, amount } }
   });
 
   res.json({ url: session.url });
@@ -103,39 +185,12 @@ router.post("/webhook", async (req, res) => {
     return res.status(400).send("Invalid webhook signature.");
   }
 
-  const session = event.data.object;
-  const isShopPayment =
-    PAID_EVENTS.has(event.type) &&
-    session.payment_status === "paid" &&
-    session.metadata?.username;
+  if (PAID_EVENTS.has(event.type))
+    await handlePaid(req, event, event.data.object);
+  else if (isReversalEvent(event.type))
+    await handleReversal(req, event, event.data.object);
 
   // Anything else is acknowledged so Stripe stops retrying it.
-  if (!isShopPayment) return res.status(200).json({ received: true });
-
-  if (event.livemode !== isLiveKey()) {
-    console.warn(
-      `Webhook: paid session ${session.id} ignored, livemode ${event.livemode} does not match the Stripe key`
-    );
-    return res.status(200).json({ received: true });
-  }
-
-  // A 400 would make Stripe retry for days, and the price can never match later.
-  const coins = coinsForPayment(session);
-  if (!coins) {
-    console.error(
-      `Webhook: session ${session.id} paid ${session.amount_total} ${session.currency}, not a shop price, refund it`
-    );
-    return res.status(200).json({ received: true });
-  }
-
-  const filter = profileFilter(session);
-  const credited = filter && (await creditCoins(filter, session.id, coins));
-  if (!credited) {
-    console.error(
-      `Webhook: no profile for session ${session.id} (client reference ${session.client_reference_id}, username ${session.metadata.username}), refund it`
-    );
-  }
-
   res.status(200).json({ received: true });
 });
 

@@ -1,22 +1,15 @@
 import React, { useEffect, useState } from "react";
 import "../../../styles/signuppage.css";
+import PasswordChecklist from "./PasswordChecklist";
 import ReturnButton from "./ReturnButton";
 import { RootState } from "../../../redux/store";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import { setError } from "../../../redux/errorSlice";
-import {
-  RegExpMatcher,
-  englishDataset,
-  englishRecommendedTransformers
-} from "obscenity";
+import { hasProfanity } from "../../../utils/textSafety";
 import { motion } from "framer-motion";
 
 const SignupPage: React.FC = () => {
-  const matcher = new RegExpMatcher({
-    ...englishDataset.build(),
-    ...englishRecommendedTransformers
-  });
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [email, setEmail] = useState<string>("");
@@ -38,7 +31,7 @@ const SignupPage: React.FC = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (matcher.hasMatch(username)) {
+    if (hasProfanity(username)) {
       setErrorMessages(["Username contains profanities."]);
       return;
     }
@@ -121,6 +114,7 @@ const SignupPage: React.FC = () => {
               required
             />
           </div>
+          <PasswordChecklist password={password} />
           <div>
             <input
               type="password"

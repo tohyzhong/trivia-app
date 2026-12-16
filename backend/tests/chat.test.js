@@ -103,11 +103,19 @@ describe("chat history bound for system lines", () => {
       .set("Cookie", player.cookie)
       .send({});
 
-  it("keeps at most 100 messages across 105 connects", async () => {
+  it("keeps the newest 100 when a player connects to a full chat", async () => {
     const lobby = await createLobby({ members: 2 });
+    const filler = Array.from({ length: 100 }, (_, n) => ({
+      sender: "x",
+      message: `f${n}`,
+      timestamp: new Date()
+    }));
+    await Lobby.collection.updateOne(
+      { lobbyId: lobby.lobbyId },
+      { $set: { chatMessages: filler } }
+    );
 
-    for (let n = 0; n < 105; n++)
-      expect((await post(lobby, "connect")).status).toBe(200);
+    expect((await post(lobby, "connect")).status).toBe(200);
 
     const messages = await stored(lobby);
     expect(messages).toHaveLength(100);

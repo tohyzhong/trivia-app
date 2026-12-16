@@ -6,7 +6,7 @@ const record = (step) => () => {
   steps.push(step);
 };
 
-vi.mock("dotenv", () => ({ default: { config: vi.fn() } }));
+vi.mock("../bootCheck.js", () => ({}));
 vi.mock("http", () => ({
   default: {
     createServer: () => ({

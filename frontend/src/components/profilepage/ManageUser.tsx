@@ -6,7 +6,7 @@ import { RootState } from "../../redux/store";
 import { setError } from "../../redux/errorSlice";
 import defaultAvatar from "../../assets/default-avatar.jpg";
 import { motion } from "framer-motion";
-import { AiOutlineLoading3Quarters } from "react-icons/ai";
+import Spinner from "../settingspage/Spinner";
 import { api } from "../../utils/api";
 
 interface ManageUserProfile {
@@ -84,6 +84,19 @@ const ManageUser: React.FC = () => {
   const [gameBanSending, setGameBanSending] = useState<boolean>(false);
   const [roleSending, setRoleSending] = useState<boolean>(false);
 
+  // A ban or a role change needs a fresh authenticator code (or an unused recovery code), good once.
+  const [mfaCode, setMfaCode] = useState<string>("");
+  const needCode = () => {
+    if (mfaCode.trim()) return false;
+    dispatch(
+      setError({
+        errorMessage: "Enter your authenticator code first.",
+        success: false
+      })
+    );
+    return true;
+  };
+
   // The server decides what the page shows: refetch after every attempt, whatever its outcome,
   // because a ban can be saved even when the email about it fails.
   const submitBan = async (
@@ -96,7 +109,7 @@ const ManageUser: React.FC = () => {
     try {
       await api(`/api/profile/${path}`, {
         method: "POST",
-        body: { bannedUser: user.username, reason, unban: banned }
+        body: { bannedUser: user.username, reason, unban: banned, mfaCode }
       });
       dispatch(
         setError({
@@ -112,6 +125,7 @@ const ManageUser: React.FC = () => {
         })
       );
     } finally {
+      setMfaCode("");
       const fresh = await fetchUser();
       // The ban flipped (even if the request reported a failure): its reason is spent.
       if (fresh && fresh[flag] !== banned) after.clear();
@@ -120,6 +134,7 @@ const ManageUser: React.FC = () => {
   };
 
   const handleChatBan = () => {
+    if (needCode()) return;
     setChatBanSending(true);
     return submitBan("chatban", "chatBan", chatBanReason, {
       clear: () => setChatBanReason(""),
@@ -129,6 +144,7 @@ const ManageUser: React.FC = () => {
   };
 
   const handleGameBan = () => {
+    if (needCode()) return;
     setGameBanSending(true);
     return submitBan("ban", "gameBan", gameBanReason, {
       clear: () => setGameBanReason(""),
@@ -138,11 +154,12 @@ const ManageUser: React.FC = () => {
   };
 
   const handleRoleChange = async (newRole: string) => {
+    if (needCode()) return;
     setRoleSending(true);
     try {
       const data = await api<{ message?: string } | null>(
         `/api/profile/updaterole/${user.username}`,
-        { method: "PUT", body: { role: newRole } }
+        { method: "PUT", body: { role: newRole, mfaCode } }
       );
       dispatch(
         setError({
@@ -155,6 +172,7 @@ const ManageUser: React.FC = () => {
         setError({ errorMessage: (err as Error).message, success: false })
       );
     } finally {
+      setMfaCode("");
       await fetchUser();
       setRoleSending(false);
     }
@@ -184,6 +202,17 @@ const ManageUser: React.FC = () => {
           <h1 className="profile-name">
             Manage {user.username}&apos;s Profile
           </h1>
+        </div>
+        <div className="mfa-code-field">
+          <label htmlFor="mfa-code">Authenticator code</label>
+          <input
+            id="mfa-code"
+            type="text"
+            value={mfaCode}
+            onChange={(e) => setMfaCode(e.target.value)}
+            autoComplete="one-time-code"
+            placeholder="Code or recovery code (each code works once), needed for role changes and bans"
+          />
         </div>
         <div className="user-info-container">
           <div className="user-info">
@@ -319,29 +348,7 @@ const ManageUser: React.FC = () => {
                   style={{ height: "auto" }}
                 >
                   Chat {user.chatBan ? "Unb" : "B"}an {user.username}
-                  {chatBanSending && (
-                    <>
-                      &nbsp;
-                      <motion.div
-                        className="loading-icon-container"
-                        animate={{ rotate: 360 }}
-                        transition={{
-                          repeat: Infinity,
-                          duration: 2,
-                          ease: "linear"
-                        }}
-                      >
-                        <AiOutlineLoading3Quarters
-                          className="loading-icon"
-                          style={{
-                            fontSize: "1.2rem",
-                            marginLeft: "5px",
-                            marginRight: "5px"
-                          }}
-                        />
-                      </motion.div>
-                    </>
-                  )}
+                  {chatBanSending && <Spinner />}
                 </button>
               </div>
 
@@ -359,29 +366,7 @@ const ManageUser: React.FC = () => {
                   style={{ height: "auto" }}
                 >
                   Game {user.gameBan ? "Unb" : "B"}an {user.username}
-                  {gameBanSending && (
-                    <>
-                      &nbsp;
-                      <motion.div
-                        className="loading-icon-container"
-                        animate={{ rotate: 360 }}
-                        transition={{
-                          repeat: Infinity,
-                          duration: 2,
-                          ease: "linear"
-                        }}
-                      >
-                        <AiOutlineLoading3Quarters
-                          className="loading-icon"
-                          style={{
-                            fontSize: "1.2rem",
-                            marginLeft: "5px",
-                            marginRight: "5px"
-                          }}
-                        />
-                      </motion.div>
-                    </>
-                  )}
+                  {gameBanSending && <Spinner />}
                 </button>
               </div>
             </>

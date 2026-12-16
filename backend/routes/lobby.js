@@ -11,22 +11,27 @@ import { schemas, validate } from "../utils/validate.js";
 import { answerCutoff, usePowerup } from "../game/powerups.js";
 import { ownSelection, publicGameState } from "../game/publicState.js";
 import { arm, emitState, tryTick } from "../game/clock.js";
-import { tryFinishEarly } from "../game/earlyFinish.js";
-import { joinLobbyRoom, memberOf } from "../game/membership.js";
+import { leaveLobby } from "../game/leave.js";
+import { joinLobbyRoom } from "../game/membership.js";
 import {
   MAX_PLAYERS,
   PHASE,
-  isDuplicateKey,
   newPlayerState,
   openedRound,
   transitionLobby,
   writeLobby
 } from "../game/transition.js";
+import { isDuplicateKey } from "../utils/http.js";
 import { requireVerified } from "./authMiddleware.js";
 import { listPublicLobbies } from "../game/publicLobbies.js";
 import { NOT_SOLO, formatOf, modeOf } from "../game/rules.js";
 import { addRoundRoutes } from "./round.js";
-import { boundedChatPipeline, boundedChatPush } from "../game/chat.js";
+import {
+  boundedChatPipeline,
+  boundedChatPush,
+  connectAnnounceDue,
+  systemLine
+} from "../game/chat.js";
 
 const router = express.Router();
 addRoundRoutes(router);
@@ -180,13 +185,7 @@ router.post("/create", createGuards, async (req, res) => {
         answerRevealed: false,
         lastUpdate: new Date()
       },
-      chatMessages: [
-        {
-          sender: "System",
-          message: `${username} has created the lobby.`,
-          timestamp: new Date()
-        }
-      ],
+      chatMessages: [systemLine(`${username} has created the lobby.`)],
       lastActivity: new Date()
     };
 
@@ -253,21 +252,11 @@ router.post("/connect/:lobbyId", async (req, res) => {
     // A player who comes back finds a round that is due already closed.
     await tryTick(lobbyId);
 
-    const newChatMessage = {
-      sender: "System",
-      message: `${username} has connected.`,
-      timestamp: new Date()
-    };
-
-    const updatedLobby = await Lobby.collection.findOneAndUpdate(
-      {
-        lobbyId,
-        [`players.${username}`]: { $exists: true }
-      },
-      {
-        $push: { chatMessages: boundedChatPush(newChatMessage) },
-        $set: { lastActivity: new Date() }
-      },
+    const now = new Date();
+    const inLobby = { lobbyId, [`players.${username}`]: { $exists: true } };
+    let updatedLobby = await Lobby.collection.findOneAndUpdate(
+      inLobby,
+      { $set: { lastActivity: now } },
       { returnDocument: "after" }
     );
 
@@ -277,12 +266,31 @@ router.post("/connect/:lobbyId", async (req, res) => {
       });
     }
 
+    // At most one "connected" line a minute per player, and none for a chat-banned one. The time
+    // lives in the lobby document, so a second API instance cannot add a line the first just wrote.
+    const announced = req.user.chatBan
+      ? null
+      : await Lobby.collection.findOneAndUpdate(
+          { ...inLobby, ...connectAnnounceDue(username, now) },
+          {
+            $push: {
+              chatMessages: boundedChatPush(
+                systemLine(`${username} has connected.`, now)
+              )
+            },
+            $set: { [`connectAnnounced.${username}`]: now }
+          },
+          { returnDocument: "after" }
+        );
+    if (announced) updatedLobby = announced;
+
     const socketIO = getSocketIO();
     // A tab opened after the player's other tabs joined the room is in it too; a banned player's are not.
     if (!req.user.gameBan) await joinLobbyRoom(socketIO, username, lobbyId);
-    socketIO.to(lobbyId).emit("updateChat", {
-      chatMessages: updatedLobby.chatMessages
-    });
+    if (announced)
+      socketIO
+        .to(lobbyId)
+        .emit("updateChat", { chatMessages: updatedLobby.chatMessages });
     socketIO.to(lobbyId).emit("updateUsers", {
       players: updatedLobby.players,
       host: updatedLobby.host
@@ -293,6 +301,8 @@ router.post("/connect/:lobbyId", async (req, res) => {
       message: "Player connected successfully",
       lobbyDetails: {
         ...updatedLobby,
+        // Throttle bookkeeping: undefined is left out of the JSON.
+        connectAnnounced: undefined,
         // The caller's own pick rides with the state it belongs to; nobody else's pick is sent.
         gameState: {
           ...publicGameState(updatedLobby),
@@ -427,11 +437,9 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
       });
     }
 
-    const chatMsg = {
-      sender: "System",
-      message: `${hostUsername} has approved the join request of ${usernameToApprove}.`,
-      timestamp: new Date()
-    };
+    const chatMsg = systemLine(
+      `${hostUsername} has approved the join request of ${usernameToApprove}.`
+    );
 
     // Only a lobby that has not started takes a player, and it takes at most MAX_PLAYERS.
     const updatedLobby = await writeLobby(
@@ -495,11 +503,9 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
         .status(403)
         .json({ message: "You are not allowed to kick yourself." });
 
-    const chatMsg = {
-      sender: "System",
-      message: `${hostUsername} has ${isRejection ? "rejected" : "kicked"} ${usernameToKick} from the lobby.`,
-      timestamp: new Date()
-    };
+    const chatMsg = systemLine(
+      `${hostUsername} has ${isRejection ? "rejected" : "kicked"} ${usernameToKick} from the lobby.`
+    );
 
     // Try to remove from either players or joinRequests, while the lobby is waiting: a started
     // match keeps every player's results.
@@ -517,6 +523,7 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
         $unset: {
           [`players.${usernameToKick}`]: "",
           [`joinRequests.${usernameToKick}`]: "",
+          [`connectAnnounced.${usernameToKick}`]: "",
           [`gameState.playerStates.${usernameToKick}`]: ""
         },
         $push: { chatMessages: boundedChatPush(chatMsg) },
@@ -556,97 +563,15 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
   }
 });
 
-const playerCount = { $size: { $objectToArray: "$players" } };
-
-// Removes `username` from the lobby and returns the lobby after, or "deleted" when they were the
-// last player and the lobby went with them in one delete. During a match the player's results
-// stay and the player is marked absent; in a waiting lobby the player's state goes too. A
-// concurrent leave moves the count between the two writes, so the pair is tried twice.
-async function removePlayer(lobbyId, username) {
-  const message = {
-    sender: "System",
-    message: `${username} has left.`,
-    timestamp: new Date()
-  };
-  const stateKey = `gameState.playerStates.${username}`;
-  const others = {
-    $filter: {
-      input: { $objectToArray: "$players" },
-      as: "item",
-      cond: { $ne: ["$$item.k", username] }
-    }
-  };
-  const leave = [
-    {
-      $set: {
-        [`players.${username}`]: "$$REMOVE",
-        [stateKey]: {
-          $cond: [
-            { $eq: ["$gameState.phase", PHASE.LOBBY] },
-            "$$REMOVE",
-            { $mergeObjects: [`$${stateKey}`, { absent: true }] }
-          ]
-        },
-        chatMessages: boundedChatPipeline(message),
-        // Randomly assign another host if the host is leaving
-        host: {
-          $cond: [
-            { $eq: ["$host", username] },
-            {
-              $arrayElemAt: [
-                { $map: { input: others, as: "item", in: "$$item.k" } },
-                { $floor: { $multiply: [{ $rand: {} }, { $size: others }] } }
-              ]
-            },
-            "$host"
-          ]
-        },
-        lastActivity: new Date()
-      }
-    }
-  ];
-
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const last = await Lobby.findOneAndDelete({
-      lobbyId,
-      ...memberOf(username),
-      $expr: { $eq: [playerCount, 1] }
-    });
-    if (last) return "deleted";
-    const left = await writeLobby(
-      { lobbyId, ...memberOf(username), $expr: { $gt: [playerCount, 1] } },
-      leave
-    );
-    if (left) return left;
-  }
-  return null;
-}
-
 router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
     const { username } = req.user;
 
-    const lobby = await removePlayer(lobbyId, username);
-    if (!lobby) {
+    if (!(await leaveLobby(lobbyId, username))) {
       return res
         .status(404)
         .json({ message: "Lobby not found or player not in lobby." });
-    }
-
-    const socketIO = getSocketIO();
-    socketIO.in(`user:${username}`).socketsLeave(lobbyId);
-    if (lobby !== "deleted") {
-      socketIO
-        .to(lobbyId)
-        .emit("updateChat", { chatMessages: lobby.chatMessages });
-      socketIO.to(lobbyId).emit("updateUsers", {
-        players: lobby.players,
-        host: lobby.host
-      });
-      emitState(lobbyId, lobby);
-      // The player who left may have been the only one the others were waiting for.
-      await tryFinishEarly(lobby);
     }
 
     return res.status(200).json({ message: "Successfully left lobby." });
@@ -762,11 +687,9 @@ export async function saveSettings(req, res) {
     const { gameSettings } = req.body;
     const { username } = req.user;
 
-    const newChatMessage = {
-      sender: "System",
-      message: `${username} has updated the game settings.`,
-      timestamp: new Date()
-    };
+    const newChatMessage = systemLine(
+      `${username} has updated the game settings.`
+    );
 
     // One $set per field, so a settings update can never replace the whole object.
     const fields = Object.fromEntries(
@@ -1098,11 +1021,9 @@ async function announcePowerup(lobbyId, username, powerupName) {
     {
       $set: { lastActivity: timeNow },
       $push: {
-        chatMessages: boundedChatPush({
-          sender: "System",
-          message: `${username} used ${powerupName}.`,
-          timestamp: timeNow
-        })
+        chatMessages: boundedChatPush(
+          systemLine(`${username} used ${powerupName}.`, timeNow)
+        )
       }
     }
   );
@@ -1132,7 +1053,7 @@ router.post("/use-powerup/:lobbyId", powerupGuards, async (req, res) => {
     }
 
     if (!Object.hasOwn(lobby.players, username)) {
-      return res.status(400).json({ message: "Player not in game." });
+      return res.status(404).json({ message: "Player not in game." });
     }
 
     if (lobby.gameState.phase !== PHASE.OPEN) {

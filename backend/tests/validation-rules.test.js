@@ -5,7 +5,7 @@ import { schemas } from "../utils/validate.js";
 import { mail } from "./helpers/fakes.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
-import { createUser, fixtures } from "./helpers/users.js";
+import { DEFAULT_PASSWORD, createUser, fixtures } from "./helpers/users.js";
 
 const classicQuestion = (category, extra = {}) => ({
   question: `${category} question?`,
@@ -147,7 +147,8 @@ describe("usernames that name an existing user", () => {
       fixtures.basic.cookie,
       {
         username: "basic.role",
-        newEmail: "fine@example.com"
+        newEmail: "fine@example.com",
+        currentPassword: DEFAULT_PASSWORD
       }
     );
     expect(res.status).toBe(400);
@@ -177,7 +178,7 @@ describe("reserved usernames", () => {
       const res = await request.post("/api/auth/register").send({
         email: "new@example.test",
         username,
-        password: "Testpass1"
+        password: "Testpass1234"
       });
       expect(res.status).toBe(400);
       expect(await User.countDocuments({ username })).toBe(0);
@@ -192,7 +193,7 @@ describe("email grammar", () => {
       const res = await request.post("/api/auth/register").send({
         email,
         username: "newplayer",
-        password: "Testpass1"
+        password: "Testpass1234"
       });
       expect(res.status).toBe(201);
     }
@@ -204,7 +205,11 @@ describe("email grammar", () => {
       const res = await post(
         "/api/settings/change-email",
         fixtures.basic.cookie,
-        { username: fixtures.basic.username, newEmail }
+        {
+          username: fixtures.basic.username,
+          newEmail,
+          currentPassword: DEFAULT_PASSWORD
+        }
       );
       expect(res.status).toBe(200);
     }
@@ -212,13 +217,13 @@ describe("email grammar", () => {
 });
 
 describe("email domain", () => {
-  it.each(["a@b", "user@localhost", "user@.com", "user@example."])(
+  it.each(["a@b", "a.b@c", "user@localhost", "user@.com", "user@example."])(
     "refuses %s at signup",
     async (email) => {
       const res = await request.post("/api/auth/register").send({
         email,
         username: "newplayer",
-        password: "Testpass1"
+        password: "Testpass1234"
       });
       expect(res.status).toBe(400);
       expect(await User.countDocuments({ username: "newplayer" })).toBe(0);
@@ -231,7 +236,11 @@ describe("email domain", () => {
       const res = await post(
         "/api/settings/change-email",
         fixtures.basic.cookie,
-        { username: fixtures.basic.username, newEmail }
+        {
+          username: fixtures.basic.username,
+          newEmail,
+          currentPassword: DEFAULT_PASSWORD
+        }
       );
       expect(res.status).toBe(400);
       expect(mail.sent).toHaveLength(0);
