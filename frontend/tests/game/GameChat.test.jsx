@@ -252,4 +252,32 @@ describe("GameChat scrolling", () => {
 
     expect(list.scrollTop).toBe(1000);
   });
+
+  it("opens a list that was hidden at its newest message", () => {
+    let resized;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback) {
+          this.callback = callback;
+        }
+        observe() {
+          resized = this.callback;
+        }
+        disconnect() {}
+      }
+    );
+    render(view(3));
+    // A hidden list measures nothing; shown, it has a height and is at the top, with no scroll event.
+    const list = messageList();
+    Object.defineProperties(list, {
+      scrollHeight: { get: () => 1000 },
+      clientHeight: { get: () => 200 },
+      scrollTop: { value: 0, writable: true }
+    });
+
+    act(() => resized?.());
+
+    expect(list.scrollTop).toBe(1000);
+  });
 });

@@ -23,7 +23,15 @@ export const useChatScroll = (chatMessages: ChatMessage[]) => {
   useEffect(() => {
     const list = listRef.current;
     if (!list || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(noteScroll);
+    let shown = list.clientHeight > 0;
+    const observer = new ResizeObserver(() => {
+      const visible = list.clientHeight > 0;
+      // A hidden list has no position to note; shown again, it opens where its reader was.
+      if (visible && !shown && atBottom.current)
+        list.scrollTop = list.scrollHeight;
+      else if (visible) noteScroll();
+      shown = visible;
+    });
     observer.observe(list);
     return () => observer.disconnect();
   }, []);

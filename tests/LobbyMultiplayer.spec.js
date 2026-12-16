@@ -3,6 +3,7 @@ import { loginViaAPI } from "./utils/login";
 import { copyInviteLink } from "./utils/invite";
 import { DESKTOP_1080 } from "./utils/viewport";
 import dotenv from "dotenv";
+import { closeChat, openChat } from "./utils/phone";
 dotenv.config();
 const core = { tag: "@core" };
 
@@ -116,10 +117,12 @@ async function changeSettings({ hostPage, guestPage }) {
 
 async function exchangeMessages({ hostPage, guestPage }) {
   // HOST MESSAGE
+  await openChat(hostPage);
   await hostPage.fill('input[class="chat-input"]', "Host Test Message");
   await hostPage.click("button.chat-send-button");
 
   // GUEST MESSAGE
+  await openChat(guestPage);
   await guestPage.fill('input[class="chat-input"]', "Guest Test Message");
   await guestPage.click("button.chat-send-button");
 
@@ -165,6 +168,7 @@ async function transferHostAndKick({ hostPage, guestPage }, invitePath) {
     "text=Waiting for host to approve your request"
   );
 
+  await closeChat(guestPage);
   // GUEST ACCEPTS THEN KICKS OLD HOST
   await guestPage.click("button.approve-join");
   await expect(hostPage.getByText("Not Ready")).toHaveCount(2);

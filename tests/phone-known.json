@@ -23,20 +23,12 @@
     "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
     "reason": "at 390 px the admin approval grid's Approve button is covered or off screen, and a request cut off by navigation logs \"Failed to fetch\""
   },
-  "core/solo.spec.js > Solo matches > a solo Classic match runs to the end and returns to the lobby": {
-    "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
-    "reason": "at 390 px the lobby's Leave button covers Update Settings and other controls overlap, so clicks on them wait until the test fails"
-  },
   "core/solo.spec.js > Solo matches > a solo Knowledge match accepts a suggested answer each question": {
-    "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
-    "reason": "at 390 px the lobby's Leave button covers Update Settings and other controls overlap, so clicks on them wait until the test fails"
-  },
-  "core/solo.spec.js > Solo matches > using a power-up lowers its stock by one": {
     "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
     "reason": "at 390 px the lobby's Leave button covers Update Settings and other controls overlap, so clicks on them wait until the test fails"
   },
   "screens.spec.js > Screens: accessibility, spacing and content > solo lobby and quiz screens": {
     "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
-    "reason": "at 390 px the lobby's Leave button covers Update Settings and other controls overlap, so clicks on them wait until the test fails"
+    "reason": "at 390 px the solo lobby and quiz screens are not laid out for a phone, so the accessibility and spacing checks report findings the baseline does not hold"
   }
 }

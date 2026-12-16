@@ -11,6 +11,7 @@ export interface GameSetting {
 export interface ChatMessage {
   sender: string;
   message: string;
+  timestamp?: string;
   // Set by the server on lines the game writes; lines stored without it are player lines.
   system?: boolean;
 }
