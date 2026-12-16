@@ -123,9 +123,16 @@ function useLobbyData() {
     shown.current = null;
   }, []);
 
+  /** Whether an answer naming `lobbyId` means the player is no longer in the lobby on screen. */
+  const hasLeft = useCallback(
+    (lobbyId?: string | null) =>
+      Boolean(shown.current) && lobbyId !== shown.current,
+    []
+  );
+
   return {
     lobby,
-    shown,
+    hasLeft,
     change,
     applyState,
     applyStatus,
@@ -287,19 +294,19 @@ export function useLobbySession(lobbyId: string | undefined) {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const store = useLobbyData();
-  const { shown, applySnapshot } = store;
+  const { hasLeft, applySnapshot } = store;
   // An answer naming no lobby, or another one, means the player is no longer in the one on screen
   // (kicked, or the lobby is gone, while the connection was down).
   const onSnapshot = useCallback(
     (reply: ResyncReply) => {
-      if (shown.current && reply.lobbyId !== shown.current) {
+      if (hasLeft(reply.lobbyId)) {
         dispatch(clearLobby());
         navigate("/play");
         return;
       }
       applySnapshot(reply);
     },
-    [shown, applySnapshot, dispatch, navigate]
+    [hasLeft, applySnapshot, dispatch, navigate]
   );
   const synced = useResync(socket, onSnapshot);
   useLobbyEvents(socket, store);

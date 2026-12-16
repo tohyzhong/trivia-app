@@ -15,5 +15,5 @@ export const useInitSound = (mode) => {
     playBGM(mode);
 
     return () => stopBGM();
-  }, [soundSettings]);
+  }, [soundSettings, mode]);
 };

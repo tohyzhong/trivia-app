@@ -160,4 +160,20 @@ describe("GET /search-knowledge", () => {
       createdBy: "superadmin_user"
     });
   });
+
+  it("ignores letter case and reads pattern characters as plain text", async () => {
+    const search = (searchQuery) =>
+      request
+        .get("/api/questions/search-knowledge")
+        .query({ searchQuery })
+        .set("Cookie", fixtures.admin.cookie);
+
+    const otherCase = await search("mIKE");
+    const pattern = await search(".*");
+
+    expect(otherCase.body.map((q) => q.correctOption)).toEqual([
+      "Mike Wazowski"
+    ]);
+    expect(pattern.body).toEqual([]);
+  });
 });
