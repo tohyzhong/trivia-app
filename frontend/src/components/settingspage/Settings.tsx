@@ -50,14 +50,15 @@ const Settings: React.FC = () => {
         <h1>Profile Settings</h1>
         <AccountSection user={user} username={username} />
 
-        <div className="settings-actions">
-          <ProfilePictureChange
-            username={username}
-            onChanged={(profilePicture) =>
-              setUserLocal({ ...user, profilePicture })
-            }
-          />
+        <ProfilePictureChange
+          username={username}
+          picture={user.profilePicture}
+          onChanged={(profilePicture) =>
+            setUserLocal({ ...user, profilePicture })
+          }
+        />
 
+        <div className="settings-actions">
           {/* A form of its own, so browsers and password managers see the field; Enter sends nothing. */}
           <form className="email-change" onSubmit={(e) => e.preventDefault()}>
             <label htmlFor="current-password">Current Password:</label>

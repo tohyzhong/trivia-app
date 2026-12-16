@@ -1,0 +1,184 @@
+/* The profile picture card, the photo dialog and the picture pickers. */
+
+.photo-crop:focus-visible,
+.photo-zoom input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.picture-card,
+.photo-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  color: #fff;
+  font-size: 16px;
+}
+
+.picture-card {
+  margin: var(--space-6) 0 0;
+  background: var(--color-panel-scores);
+}
+
+.picture-card h2,
+.picture-card p,
+.photo-dialog h2,
+.photo-dialog p {
+  margin: 0;
+  color: inherit;
+  text-shadow: none;
+}
+
+.picture-card h2,
+.photo-dialog h2 {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.picture-card-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.picture-card-who img {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.picture-card-who div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.picture-card-who strong {
+  color: var(--color-name);
+  overflow-wrap: anywhere;
+}
+
+.picture-card p.picture-error,
+p.picture-error {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-not-ready);
+  font-size: 16px;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.photo-dialog {
+  width: min(560px, calc(100% - 48px));
+  max-height: calc(100% - 48px);
+  background: var(--color-panel-settings);
+}
+
+.photo-dialog:not([open]) {
+  display: none;
+}
+
+.photo-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.photo-dialog p {
+  text-align: center;
+}
+
+.photo-crop {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  height: 256px;
+  overflow: hidden;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--space-2);
+  background: var(--color-screen);
+  cursor: grab;
+  /* A drag moves the photo, not the page. */
+  touch-action: none;
+  user-select: none;
+}
+
+.photo-ring {
+  position: relative;
+  width: 224px;
+  height: 224px;
+}
+
+.photo-ring canvas {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+/* The ring, and the dimming of everything outside it. */
+.photo-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 600px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+
+.photo-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 44px;
+}
+
+.photo-zoom input {
+  flex: 1;
+  min-height: 44px;
+  margin: 0;
+}
+
+.photo-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .picture-card {
+    padding: var(--space-6);
+  }
+
+  .picture-card-who {
+    gap: var(--space-6);
+  }
+
+  .picture-card-who img {
+    width: 128px;
+    height: 128px;
+  }
+
+  .photo-crop {
+    height: 320px;
+  }
+
+  .photo-ring {
+    width: 256px;
+    height: 256px;
+  }
+
+  .photo-buttons {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .photo-buttons button.action-button {
+    min-width: 120px;
+  }
+}

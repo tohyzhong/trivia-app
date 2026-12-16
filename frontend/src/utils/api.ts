@@ -68,6 +68,15 @@ const bodyText = async (copy: Response | undefined) => {
   }
 };
 
+/** A picture goes as its own bytes and type; everything else as JSON. */
+const payloadOf = (body: unknown) =>
+  body instanceof Blob
+    ? { headers: { "Content-Type": body.type }, body }
+    : {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      };
+
 /** Reads the reply once; a failure status or an unreadable success throws an ApiError. */
 const readReply = async <T>(res: Response, fallback: string): Promise<T> => {
   // The body can be read once; keep a copy to describe a reply that is not JSON.
@@ -108,10 +117,7 @@ export const api = async <T = unknown>(
       credentials: "include",
       // A hung request must not keep a busy guard locked for ever.
       signal: limitedBy(signal),
-      ...(body !== undefined && {
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      })
+      ...(body !== undefined && payloadOf(body))
     });
   } catch (error) {
     throw noAnswer(error);
