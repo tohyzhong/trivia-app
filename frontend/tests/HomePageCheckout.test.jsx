@@ -178,6 +178,27 @@ describe("Leaving and returning during the check", () => {
   });
 });
 
+describe("Opening the home page other than by the success return", () => {
+  it("leaves a pending checkout unchecked and unannounced", async () => {
+    markCheckoutStarted(100);
+    replies(profile(600));
+
+    await act(async () => {
+      render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={["/"]}>
+            <HomePage />
+          </MemoryRouter>
+        </Provider>
+      );
+    });
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(shown().errorMessage).toBeNull();
+    expect(pendingCheckoutBalance()).toBe(100);
+  });
+});
+
 describe("Opening the return address without a checkout", () => {
   it("shows no toast and loads nothing when no checkout was started from this tab", async () => {
     replies(profile(600));

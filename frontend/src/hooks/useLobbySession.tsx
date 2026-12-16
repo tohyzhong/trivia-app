@@ -5,53 +5,14 @@ import type { Socket } from "socket.io-client";
 import { RootState } from "../redux/store";
 import { clearLobby, setCurrency, setStatusRedux } from "../redux/lobbySlice";
 import { setError } from "../redux/errorSlice";
-import { useSocket } from "../context/SocketContext";
+import { useSocket } from "../context/useSocket";
 import { useConnection, useResync } from "./useLobbyConnection";
 import type {
-  OwnSelection,
-  PlayerState
-} from "../components/game/quiz/QuizDisplay";
-
-export interface GameSetting {
-  numQuestions: number;
-  timePerQuestion: number;
-  difficulty: number;
-  categories: string[];
-  name: string;
-  publicVisible: boolean;
-}
-
-export interface ChatMessage {
-  sender: string;
-  message: string;
-}
-
-interface ClassicQuestion {
-  question: string;
-  options: string[];
-  correctOption: number;
-  explanation: string;
-  difficulty: number;
-  category: string;
-}
-
-interface KnowledgeQuestion {
-  question: string;
-  correctOption: string;
-  difficulty: number;
-}
-
-export interface GameState {
-  // Only grows: a frame whose counter is not newer than the applied one is old news.
-  v?: number;
-  currentQuestion: number;
-  questionIds: string[];
-  question: ClassicQuestion | KnowledgeQuestion;
-  playerStates: Record<string, PlayerState>;
-  answerRevealed: boolean;
-  lastUpdate: Date;
-  ownSelection?: OwnSelection;
-}
+  ChatMessage,
+  GameSetting,
+  GameState,
+  OwnSelection
+} from "../types/lobby";
 
 type Players = Record<string, Record<string, boolean | string>>;
 // Arrives as an ISO string; the quiz screen wraps it in `new Date(...)`.
@@ -162,9 +123,16 @@ function useLobbyData() {
     shown.current = null;
   }, []);
 
+  /** Whether an answer naming `lobbyId` means the player is no longer in the lobby on screen. */
+  const hasLeft = useCallback(
+    (lobbyId?: string | null) =>
+      Boolean(shown.current) && lobbyId !== shown.current,
+    []
+  );
+
   return {
     lobby,
-    shown,
+    hasLeft,
     change,
     applyState,
     applyStatus,
@@ -326,19 +294,19 @@ export function useLobbySession(lobbyId: string | undefined) {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const store = useLobbyData();
-  const { shown, applySnapshot } = store;
+  const { hasLeft, applySnapshot } = store;
   // An answer naming no lobby, or another one, means the player is no longer in the one on screen
   // (kicked, or the lobby is gone, while the connection was down).
   const onSnapshot = useCallback(
     (reply: ResyncReply) => {
-      if (shown.current && reply.lobbyId !== shown.current) {
+      if (hasLeft(reply.lobbyId)) {
         dispatch(clearLobby());
         navigate("/play");
         return;
       }
       applySnapshot(reply);
     },
-    [shown, applySnapshot, dispatch, navigate]
+    [hasLeft, applySnapshot, dispatch, navigate]
   );
   const synced = useResync(socket, onSnapshot);
   useLobbyEvents(socket, store);

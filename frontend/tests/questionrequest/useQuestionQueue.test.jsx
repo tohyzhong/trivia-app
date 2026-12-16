@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useQuestionQueue } from "../../src/hooks/useQuestionQueue.ts";
+import { useQuestionQueue } from "../../src/components/questionrequest/admin/useQuestionQueue.ts";
 
 const ids = (list) => list.map((q) => q._id);
 const questions = (...names) => names.map((_id) => ({ _id }));

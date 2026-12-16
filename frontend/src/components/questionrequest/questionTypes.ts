@@ -22,3 +22,5 @@ export interface KnowledgeQuestion {
   createdBy?: string;
   approvedBy?: string;
 }
+
+export type Question = ClassicQuestion | KnowledgeQuestion;
