@@ -28,6 +28,10 @@ vi.mock("react-redux", async () => {
   };
 });
 
+const TYPED = { username: "testuser", password: "Password123" };
+
+afterEach(() => vi.unstubAllGlobals());
+
 describe("LoginPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -95,9 +99,6 @@ describe("LoginPage", () => {
     );
     vi.stubGlobal("fetch", mockFetch);
 
-    delete window.location;
-    window.location = { href: "" };
-
     render(
       <Provider store={store}>
         <MemoryRouter>
@@ -123,6 +124,8 @@ describe("LoginPage", () => {
           credentials: "include"
         })
       );
+      const [, init] = mockFetch.mock.calls[0];
+      expect(JSON.parse(init.body)).toEqual(TYPED);
 
       // Check Redux
       const state = store.getState().user;
@@ -136,7 +139,7 @@ describe("LoginPage", () => {
       expect(savedUser).not.toContain(email);
 
       // Check redirect
-      expect(window.location.href).toBe("/");
+      expect(mockNavigate).toHaveBeenCalledWith("/", { replace: true });
     });
 
     vi.restoreAllMocks();
@@ -300,5 +303,37 @@ describe("LogoutButton", () => {
       );
       expect(errorState.success).toBe(false);
     });
+  });
+});
+
+describe("LoginPage when the server gives no reason", () => {
+  it("still says the login failed when the server gives no message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve({
+          ok: false,
+          status: 502,
+          json: () => Promise.resolve({})
+        })
+      )
+    );
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>
+      </Provider>
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Username/i), {
+      target: { value: "testuser" }
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Password/i), {
+      target: { value: "Password123" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Login/i }));
+
+    expect(await screen.findByText("Login failed")).toBeInTheDocument();
   });
 });

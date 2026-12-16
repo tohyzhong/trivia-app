@@ -1,8 +1,6 @@
 import express from "express";
-import Friend from "../models/Friend.js";
 import Profile from "../models/Profile.js";
 import {
-  assertCanChangeRole,
   assertCanModerate,
   requireVerifiedPlayer,
   staff
@@ -10,18 +8,11 @@ import {
 import User from "../models/User.js";
 import { reportedChat } from "../game/membership.js";
 import { isStaff } from "../utils/roles.js";
-import { applyRole, setBan } from "../utils/moderation.js";
-import { requireFreshCode, withCode } from "../utils/mfa.js";
 import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
-import {
-  banForAdmin,
-  banNotice,
-  reportConfirmation,
-  reportForAdmin
-} from "../utils/mailTemplates.js";
+import { reportConfirmation, reportForAdmin } from "../utils/mailTemplates.js";
+import { friendNames } from "./friend.js";
 import {
   escapeRegex,
-  moderationSchemas,
   REPORT_REASONS,
   reportSchema,
   schemas,
@@ -81,199 +72,77 @@ function extractStats(stats = {}) {
   };
 }
 
+// The shown statistics of one game format, over every mode and category.
+const overallStats = (profile, format) =>
+  extractStats(profile.leaderboardStats?.[format]?.overall?.overall ?? {});
+
+// Account details and moderation state, for the owner and staff. Named one by one, so a field
+// the query gains is not sent unnoticed.
+const privateFields = ({ email, verified, role, chatBan, gameBan }) => ({
+  email,
+  verified,
+  role,
+  chatBan,
+  gameBan
+});
+
 // Retrieve friend info of user
 router.get("/:username", async (req, res) => {
   const { username } = req.params;
 
   try {
-    const results = await Profile.aggregate([
-      { $match: { username } },
-
-      {
-        $lookup: {
-          from: "friends",
-          localField: "username",
-          foreignField: "from",
-          as: "outgoingFriends"
-        }
-      },
-
-      {
-        $lookup: {
-          from: "friends",
-          localField: "username",
-          foreignField: "to",
-          as: "incomingFriends"
-        }
-      },
-
-      {
-        $addFields: {
-          outgoingUsernames: {
-            $map: {
-              input: "$outgoingFriends",
-              as: "of",
-              in: "$$of.to"
-            }
-          },
-          incomingUsernames: {
-            $map: {
-              input: "$incomingFriends",
-              as: "inf",
-              in: "$$inf.from"
-            }
-          }
-        }
-      },
-
-      // Mutual friend logic
-      {
-        $addFields: {
-          mutualUsernames: {
-            $setIntersection: ["$incomingUsernames", "$outgoingUsernames"]
-          }
-        }
-      },
-
-      // Obtain username and profile picture of mutual friends
-      {
-        $lookup: {
-          from: "profiles",
-          let: { mutuals: "$mutualUsernames" },
-          pipeline: [
-            { $match: { $expr: { $in: ["$username", "$$mutuals"] } } },
-            { $project: { username: 1, profilePicture: 1 } },
-            { $limit: 10 }
-          ],
-          as: "mutualProfiles"
-        }
-      },
-
-      {
-        $lookup: {
-          from: "users",
-          localField: "username",
-          foreignField: "username",
-          as: "userInfo"
-        }
-      },
-      {
-        $addFields: {
-          role: { $arrayElemAt: ["$userInfo.role", 0] },
-          email: { $arrayElemAt: ["$userInfo.email", 0] },
-          verified: { $arrayElemAt: ["$userInfo.verified", 0] },
-          chatBan: { $arrayElemAt: ["$userInfo.chatBan", 0] },
-          gameBan: { $arrayElemAt: ["$userInfo.gameBan", 0] }
-        }
-      },
-
-      {
-        $project: {
-          _id: 1,
-          username: 1,
-          email: 1,
-          verified: 1,
-          gameBan: 1,
-          chatBan: 1,
-          currency: 1,
-          profilePicture: 1,
-          role: 1,
-          leaderboardStats: 1,
-          friends: "$mutualProfiles"
-        }
-      }
+    const [profile, account] = await Promise.all([
+      Profile.findOne(
+        { username },
+        "username currency profilePicture leaderboardStats"
+      ).lean(),
+      User.findOne(
+        { username },
+        "email verified role chatBan gameBan -_id"
+      ).lean()
     ]);
 
-    if (!results.length) {
+    if (!profile) {
       return res.status(404).json({ message: "Profile not found" });
     }
-
-    const profile = results[0];
-
-    const classicStats =
-      profile.leaderboardStats?.classic?.overall?.overall ?? {};
-    const knowledgeStats =
-      profile.leaderboardStats?.knowledge?.overall?.overall ?? {};
 
     const viewer = req.user.username;
     const seesPrivate = viewer === username || isStaff(req.user.role);
 
     // A banned player's profile is for the player and staff only.
-    if (profile.gameBan && !seesPrivate)
+    if (account?.gameBan && !seesPrivate)
       return res.status(403).json({ message: "User is banned" });
 
-    // Both directions at once, through the unique (from, to) index.
-    const requests = await Friend.find({
-      $or: [
-        { from: viewer, to: username },
-        { from: username, to: viewer }
-      ]
-    }).lean();
-    const requestSent = requests.some((r) => r.from === viewer);
-    const requestReceived = requests.some((r) => r.to === viewer);
-
-    // Account details and moderation state belong to the owner and to staff.
-    const privateFields = seesPrivate
-      ? {
-          email: profile.email,
-          verified: profile.verified,
-          role: profile.role,
-          chatBan: profile.chatBan,
-          gameBan: profile.gameBan
-        }
-      : {};
+    const names = await friendNames(username);
+    const friends = await Profile.find(
+      { username: { $in: names.mutual } },
+      "username profilePicture"
+    )
+      // Longest-standing accounts first; the username index would otherwise pick the ten by name.
+      .sort({ _id: 1 })
+      .limit(10)
+      .lean();
+    const requestSent = names.incoming.has(viewer);
+    const requestReceived = names.outgoing.has(viewer);
 
     return res.status(200).json({
       _id: profile._id,
       username: profile.username,
       currency: profile.currency,
       profilePicture: profile.profilePicture,
-      friends: profile.friends,
+      friends,
       isFriend: requestSent && requestReceived,
       requestSent,
       requestReceived,
-      ...privateFields,
-      classicStats: extractStats(classicStats),
-      knowledgeStats: extractStats(knowledgeStats)
+      ...(seesPrivate && privateFields(account ?? {})),
+      classicStats: overallStats(profile, "classic"),
+      knowledgeStats: overallStats(profile, "knowledge")
     });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Server error" });
   }
 });
-
-// Update user roles
-router.put(
-  "/updaterole/:username",
-  staff,
-  validate({ body: withCode(moderationSchemas.updateRole) }),
-  requireFreshCode,
-  async (req, res) => {
-    const { username } = req.params;
-    const { role: targetRole } = req.body;
-
-    try {
-      const actor = req.user;
-      const target = await User.findOne({ username });
-
-      if (!target) {
-        return res.status(404).json({ message: "User not found" });
-      }
-
-      assertCanChangeRole(actor, target, targetRole);
-
-      const conflict = await applyRole(req, target, targetRole);
-      if (conflict) return res.status(409).json({ message: conflict });
-
-      res.json({ message: `User role changed to ${targetRole}` });
-    } catch (err) {
-      if (err.status)
-        return res.status(err.status).json({ message: err.message });
-      console.error(err);
-      res.status(500).json({ message: "Server error" });
-    }
-  }
-);
 
 // Get profile match history
 router.get("/matchhistory/:username", async (req, res) => {
@@ -356,49 +225,30 @@ router.post("/report", reportGuards, async (req, res) => {
 
 router.get("/manage/:username", staff, async (req, res) => {
   try {
-    const { username: manageUsername } = req.params;
+    const { username } = req.params;
 
-    const userDoc = await User.aggregate([
-      { $match: { username: manageUsername } },
-      {
-        $lookup: {
-          from: "profiles",
-          pipeline: [
-            { $match: { username: manageUsername } },
-            { $project: { profilePicture: 1 } }
-          ],
-          as: "profileInfo"
-        }
-      },
-      {
-        $addFields: {
-          profilePicture: { $first: "$profileInfo.profilePicture" }
-        }
-      },
-      {
-        $project: {
-          username: 1,
-          profilePicture: 1,
-          role: 1,
-          verified: 1,
-          chatBan: 1,
-          gameBan: 1
-        }
-      }
+    const [account, profile] = await Promise.all([
+      User.findOne(
+        { username },
+        "username role verified chatBan gameBan"
+      ).lean(),
+      Profile.findOne({ username }, "profilePicture").lean()
     ]);
 
-    if (userDoc.length === 0) {
+    if (!account) {
       return res.status(400).json({ message: "User not found." });
     }
 
-    const { _id, ...managed } = userDoc[0];
+    const { _id, ...managed } = account;
     assertCanModerate(
       req.user,
       { _id, role: managed.role },
       { allowPeer: req.user.role === "superadmin" }
     );
 
-    return res.status(200).json(managed);
+    return res
+      .status(200)
+      .json({ ...managed, profilePicture: profile?.profilePicture });
   } catch (err) {
     if (err.status)
       return res.status(err.status).json({ message: err.message });
@@ -406,88 +256,5 @@ router.get("/manage/:username", staff, async (req, res) => {
     return res.status(500).json({ message: "Server error." });
   }
 });
-
-router.post(
-  "/ban",
-  staff,
-  validate({ body: withCode(moderationSchemas.ban) }),
-  requireFreshCode,
-  async (req, res) => {
-    try {
-      const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
-      const { username } = req.user;
-
-      const userDoc = await setBan(req, bannedUser, "gameBan", unban, reason);
-
-      if (!userDoc) {
-        return res.status(400).json({
-          message: `User not found or user already ${unban && "un"}banned.`
-        });
-      }
-      const details = {
-        kind: "game",
-        unban,
-        bannedUser,
-        bannedBy: username,
-        reason
-      };
-      const mailSent = await mailer.sendAll([
-        { to: ADMIN_ADDRESS, ...banForAdmin(details) },
-        { to: userDoc.email, ...banNotice(details) }
-      ]);
-
-      return res
-        .status(200)
-        .json({ message: "User banned successfully.", mailSent });
-    } catch (err) {
-      if (err.status)
-        return res.status(err.status).json({ message: err.message });
-      console.error("Error handling ban:", err);
-      return res.status(500).json({ message: "Server error." });
-    }
-  }
-);
-
-router.post(
-  "/chatban",
-  staff,
-  validate({ body: withCode(moderationSchemas.ban) }),
-  requireFreshCode,
-  async (req, res) => {
-    try {
-      const { bannedUser, reason, unban } = req.body; // unban = true if unbanning user
-      const { username } = req.user;
-
-      const userDoc = await setBan(req, bannedUser, "chatBan", unban, reason);
-
-      if (!userDoc) {
-        return res.status(400).json({
-          message: `User not found or user already chat ${unban && "un"}banned.`
-        });
-      }
-
-      const details = {
-        kind: "chat",
-        unban,
-        bannedUser,
-        bannedBy: username,
-        reason
-      };
-      const mailSent = await mailer.sendAll([
-        { to: ADMIN_ADDRESS, ...banForAdmin(details) },
-        { to: userDoc.email, ...banNotice(details) }
-      ]);
-
-      return res
-        .status(200)
-        .json({ message: "User chat banned successfully.", mailSent });
-    } catch (err) {
-      if (err.status)
-        return res.status(err.status).json({ message: err.message });
-      console.error("Error handling ban:", err);
-      return res.status(500).json({ message: "Server error." });
-    }
-  }
-);
 
 export default router;

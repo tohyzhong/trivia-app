@@ -1,31 +1,36 @@
-import React, { useEffect, useState } from "react";
-import { useSocket } from "../../context/SocketContext";
+import React, { useEffect, useRef, useState } from "react";
+import { useSocketEvent } from "../../hooks/useSocketEvent";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import GameLoading from "./gamelobby/GameLoading";
 import { useInitSound } from "../../hooks/useInitSound";
-import { IoClose, IoSettingsOutline } from "react-icons/io5";
-import { playClickSound } from "../../utils/soundManager";
-import SoundSettings from "./subcomponents/SoundSettings";
+import SoundPage from "./subcomponents/SoundPage";
 import "../../styles/game.css";
 import { setError } from "../../redux/errorSlice";
 import { motion } from "framer-motion";
 import CurrencyBar from "./subcomponents/CurrencyBar";
 import LobbyNotFound from "./gamelobby/LobbyNotFound";
 import { api } from "../../utils/api";
+import CancelJoinRequest from "./CancelJoinRequest";
 
 const JoinLobbyHandler: React.FC = () => {
   useInitSound("Lobby");
-  const [isSoundPopupOpen, setIsSoundPopupOpen] = useState<boolean>(false);
 
-  const [status, setStatus] = useState<
-    "pending" | "approved" | "rejected" | "error"
-  >("pending");
+  const [status, setStatus] = useState<"pending" | "approved" | "error">(
+    "pending"
+  );
+  // Cancelling is offered only once the request is stored; before that there is nothing to withdraw.
+  const [requested, setRequested] = useState(false);
 
-  const socket = useSocket();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { lobbyId } = useParams();
+
+  // `navigate` changes identity with the path: reading it through a ref keeps one request per lobby.
+  const navigateRef = useRef(navigate);
+  useEffect(() => {
+    navigateRef.current = navigate;
+  });
 
   // Approval is handled app-wide by `useLobbySocketRedirect`.
   useEffect(() => {
@@ -43,9 +48,10 @@ const JoinLobbyHandler: React.FC = () => {
 
         if (data.message === "Already in lobby.") {
           setStatus("approved");
-          navigate(`/play/${lobbyId}`);
+          navigateRef.current(`/play/${lobbyId}`);
         } else {
           setStatus("pending");
+          setRequested(true);
         }
       } catch (err) {
         console.error(err);
@@ -55,106 +61,41 @@ const JoinLobbyHandler: React.FC = () => {
     };
 
     requestJoin();
+  }, [lobbyId, dispatch]);
 
-    const backToPlay = () => navigate("/play");
-    socket?.on("kickUser", backToPlay);
-    socket?.on("rejectUser", backToPlay);
-
-    return () => {
-      socket?.off("kickUser", backToPlay);
-      socket?.off("rejectUser", backToPlay);
-    };
-  }, [lobbyId]);
+  const backToPlay = () => navigate("/play");
+  useSocketEvent("kickUser", backToPlay);
+  useSocketEvent("rejectUser", backToPlay);
 
   // An approval sent while the socket was down is lost: on reconnect, ask where the player is.
-  useEffect(() => {
-    if (!socket || status !== "pending") return;
-    const findLobby = async () => {
-      try {
-        const data = await api<{ lobbyId?: string }>("/api/lobby/check");
-        if (data.lobbyId) navigate(`/play/${data.lobbyId}`);
-      } catch (err) {
-        console.error(err);
-      }
-    };
-    socket.on("connect", findLobby);
-    return () => {
-      socket.off("connect", findLobby);
-    };
-  }, [socket, status, navigate]);
-
-  useEffect(() => {
-    if (status === "rejected") {
-      dispatch(
-        setError({
-          errorMessage: "You were rejected from the lobby.",
-          success: false
-        })
-      );
+  useSocketEvent("connect", async () => {
+    if (status !== "pending") return;
+    try {
+      const data = await api<{ lobbyId?: string }>("/api/lobby/check");
+      if (data.lobbyId) navigate(`/play/${data.lobbyId}`);
+    } catch (err) {
+      console.error(err);
     }
-  }, [status]);
+  });
 
   if (status === "error") return <LobbyNotFound />;
 
-  if (status === "pending") {
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.3 }}
-      >
-        <CurrencyBar />
-        <IoSettingsOutline
-          onClick={() => {
-            playClickSound();
-            setIsSoundPopupOpen(true);
-          }}
-          className="sound-settings-icon"
-        />
-        <p className="hover-text-2 sound-settings-icon-text">Game Settings</p>
-
-        {isSoundPopupOpen && (
-          <div className="sound-settings-popup">
-            <IoClose
-              className="submode-select-close"
-              onClick={() => {
-                playClickSound();
-                setIsSoundPopupOpen(false);
-              }}
-            />
-            <SoundSettings />
-          </div>
-        )}
-        <GameLoading message="Waiting for host to approve your request..." />
-      </motion.div>
-    );
-  }
-
   return (
-    <div>
-      <IoSettingsOutline
-        onClick={() => {
-          playClickSound();
-          setIsSoundPopupOpen(true);
-        }}
-        className="sound-settings-icon"
-      />
-      <p className="hover-text-2 sound-settings-icon-text">Game Settings</p>
-
-      {isSoundPopupOpen && (
-        <div className="sound-settings-popup">
-          <IoClose
-            className="submode-select-close"
-            onClick={() => {
-              playClickSound();
-              setIsSoundPopupOpen(false);
-            }}
-          />
-          <SoundSettings />
-        </div>
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3 }}
+    >
+      <CurrencyBar />
+      <SoundPage />
+      {status === "pending" && (
+        <GameLoading message="Waiting for host to approve your request..." />
       )}
-    </div>
+      {status === "pending" && requested && (
+        <CancelJoinRequest lobbyId={lobbyId} />
+      )}
+    </motion.div>
   );
 };
 

@@ -10,7 +10,10 @@ let viewer;
 let target;
 
 beforeEach(async () => {
-  viewer = await createUser({ username: "viewer" });
+  viewer = await createUser({
+    username: "viewer",
+    profile: { profilePicture: "viewer.png" }
+  });
   target = await createUser({
     username: "target",
     email: "target@example.test",
@@ -182,8 +185,9 @@ describe("POST /api/friends/:username/all incoming requests", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(res.body.mutual.map((friend) => friend.username)).toEqual([
-      "viewer"
+    // A friend card is the name and the picture, nothing else of the profile.
+    expect(res.body.mutual).toEqual([
+      { username: "viewer", profilePicture: "viewer.png" }
     ]);
   });
 
@@ -194,8 +198,8 @@ describe("POST /api/friends/:username/all incoming requests", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(res.body.incoming.map((friend) => friend.username)).toEqual([
-      "viewer"
+    expect(res.body.incoming).toEqual([
+      { username: "viewer", profilePicture: "viewer.png" }
     ]);
   });
 });

@@ -4,40 +4,29 @@ import { logout } from "../../redux/userSlice";
 import { clearLobby } from "../../redux/lobbySlice";
 import { useDispatch } from "react-redux";
 import { setError } from "../../redux/errorSlice";
+import { api, ApiError, failureOf } from "../../utils/api";
 
 const LogoutButton: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const handleLogout = async () => {
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/logout`,
-        {
-          method: "POST",
-          credentials: "include"
-        }
-      );
-      if (res.ok) {
-        dispatch(logout());
-        dispatch(clearLobby());
-        navigate("/");
-        window.location.reload();
-      } else {
-        const data = await res.json();
-        console.error("Logout failed:", data?.message || "An error occurred");
-        dispatch(
-          setError({
-            errorMessage:
-              "Logout failed: " + (data?.message || "An error occurred"),
-            success: false
-          })
-        );
-      }
+      await api("/api/auth/logout", {
+        method: "POST",
+        fallback: "An error occurred"
+      });
+      dispatch(logout());
+      dispatch(clearLobby());
+      navigate("/");
+      window.location.reload();
     } catch (err) {
       console.error("Error logging out:", err);
+      // Status 0: no answer came, so nothing was refused.
+      const refused = err instanceof ApiError && err.status !== 0;
+      const what = refused ? "Logout failed" : "Error logging out";
       dispatch(
         setError({
-          errorMessage: "Error logging out: " + String(err),
+          errorMessage: `${what}: ${failureOf(err, String(err))}`,
           success: false
         })
       );

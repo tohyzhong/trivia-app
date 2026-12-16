@@ -46,6 +46,11 @@
   width: 90%;
 }
 
+/* Paragraphs are white for the dark page background; this card is light. */
+.match-history-container p {
+  color: black;
+}
+
 .match-history-item {
   list-style-type: none;
   padding: 0px;
@@ -186,9 +191,5 @@
 }
 
 .match-details-expanded .player-scores .player-score {
-  min-width: 80px;
-}
-
-.match-details-expanded .player-scores .player-correct {
   min-width: 80px;
 }

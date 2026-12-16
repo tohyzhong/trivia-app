@@ -568,6 +568,17 @@
   cursor: pointer;
 }
 
+.game-lobby-buttons.cancel-join-request {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 20%;
+}
+
+.cancel-join-request button:disabled {
+  cursor: not-allowed;
+  filter: grayscale(60%);
+}
+
 .game-lobby-buttons .ready-button {
   background-color: #088b3f;
 }
@@ -978,11 +989,6 @@
   align-items: center;
   width: 100%;
   height: 20%;
-}
-
-.knowledge-question-progress {
-  text-align: center;
-  width: 33%;
 }
 
 .knowledge-question-answer {
