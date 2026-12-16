@@ -42,6 +42,23 @@ export const passwordReset = ({ username, link }) =>
     `
   );
 
+export const mfaEnrolLink = ({ username, link }) =>
+  message(
+    "Set up your authenticator app",
+    html`
+      <p>Hello ${username},</p>
+      <p>
+        Your staff account was signed in to with its password. To set up the
+        authenticator app that staff accounts need, click the link below:
+      </p>
+      <p><a href="${link}">Set up two-step sign-in</a></p>
+      <p>
+        This link will expire in 30 minutes. If this was not you, change your
+        password.
+      </p>
+    `
+  );
+
 export const changePasswordLink = (details) =>
   linkMail("Change Password Verification", details, "to change your password.");
 

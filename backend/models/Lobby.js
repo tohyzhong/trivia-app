@@ -64,9 +64,13 @@ const lobbySchema = new mongoose.Schema(
       {
         sender: { type: String, required: true },
         message: { type: String, required: true },
+        // Set only on lines the game writes; stored lines without it are player lines.
+        system: { type: Boolean },
         timestamp: { type: Date, default: Date.now }
       }
     ],
+    // When each player's "connected" line was last added, so a reconnect cannot flood the chat.
+    connectAnnounced: { type: Object, default: undefined },
     lastActivity: { type: Date, default: Date.now }
   },
   {

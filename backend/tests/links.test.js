@@ -1,12 +1,12 @@
 import jwt from "jsonwebtoken";
 import { resetLimits } from "../utils/limits.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import User from "../models/User.js";
 import Profile from "../models/Profile.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
-import { createUser } from "./helpers/users.js";
+import { DEFAULT_PASSWORD, createUser } from "./helpers/users.js";
 
 const NEW_EMAIL = "fresh@example.test";
 const NEW_PASSWORD = "Fresh1password";
@@ -46,16 +46,23 @@ const issue = {
     tokenMailedTo(to, () =>
       signedIn("/api/settings/change-email", {
         username: user.username,
-        newEmail: to
+        newEmail: to,
+        currentPassword: DEFAULT_PASSWORD
       })
     ),
   "change-password": () =>
     tokenMailedTo(user.email, () =>
-      signedIn("/api/settings/change-password", { username: user.username })
+      signedIn("/api/settings/change-password", {
+        username: user.username,
+        currentPassword: DEFAULT_PASSWORD
+      })
     ),
   "delete-account": () =>
     tokenMailedTo(user.email, () =>
-      signedIn("/api/settings/delete-account", { username: user.username })
+      signedIn("/api/settings/delete-account", {
+        username: user.username,
+        currentPassword: DEFAULT_PASSWORD
+      })
     )
 };
 
@@ -211,7 +218,11 @@ describe("links: bound to the password", () => {
   });
 
   it("keeps the last three passwords after a reset", async () => {
-    for (const password of ["Second1pass", "Third1pass", "Fourth1pass"]) {
+    for (const password of [
+      "Second1password",
+      "Third1password",
+      "Fourth1password"
+    ]) {
       const token = await issue.reset();
       const res = await request
         .post("/api/auth/resetpassword")
@@ -223,25 +234,25 @@ describe("links: bound to the password", () => {
 
   it("refuses the last three passwords again and frees the one before them", async () => {
     const resetTo = async (password) => {
-      // Seven resets in a row would meet the reset rate limit; this test is about the history.
+      // Seven resets in a row would meet the reset limit; this test is about the history.
       resetLimits();
       return request
         .post("/api/auth/resetpassword")
         .send({ token: await issue.reset(), password });
     };
     for (const password of [
-      "Second1pass",
-      "Third1pass",
-      "Fourth1pass",
-      "Fifth1pass"
+      "Second1password",
+      "Third1password",
+      "Fourth1password",
+      "Fifth1password"
     ]) {
       expect((await resetTo(password)).status).toBe(200);
     }
 
     // The last three are Third, Fourth and Fifth; Second has dropped out of the history.
-    expect((await resetTo("Fifth1pass")).status).toBe(400);
-    expect((await resetTo("Third1pass")).status).toBe(400);
-    expect((await resetTo("Second1pass")).status).toBe(200);
+    expect((await resetTo("Fifth1password")).status).toBe(400);
+    expect((await resetTo("Third1password")).status).toBe(400);
+    expect((await resetTo("Second1password")).status).toBe(200);
   });
 
   it("carries only a short tail of the password hash in a link, less than its digest", async () => {
@@ -331,17 +342,18 @@ describe("links: bound to the mailbox", () => {
 });
 
 describe("links: signing the browser out", () => {
-  it.each(["resetpassword", "verify-action change-password"])(
-    "%s clears the session cookie",
-    async (route) => {
-      const { purpose, send } = consumers[route];
+  it.each([
+    "resetpassword",
+    "verify-action change-password",
+    "verify-action change-email"
+  ])("%s clears the session cookie", async (route) => {
+    const { purpose, send } = consumers[route];
 
-      const res = await send(await issue[purpose]());
+    const res = await send(await issue[purpose]());
 
-      expect(res.status).toBe(200);
-      expect(res.headers["set-cookie"].join()).toMatch(/token=;/);
-    }
-  );
+    expect(res.status).toBe(200);
+    expect(res.headers["set-cookie"].join()).toMatch(/token=;/);
+  });
 });
 
 describe("links: change-email and the password", () => {
@@ -364,30 +376,5 @@ describe("links: delete-account", () => {
     );
     expect(results.filter((res) => res.status === 200)).toHaveLength(1);
     expect(await User.countDocuments({ _id: user.id })).toBe(0);
-  });
-});
-
-describe("links: signing key", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
-  it("works with only JWT_SECRETS set", async () => {
-    vi.stubEnv("JWT_SECRET", undefined);
-    vi.stubEnv("JWT_SECRETS", "rotated-key");
-
-    const signup = await request.post("/api/auth/register").send({
-      email: "newcomer@example.test",
-      username: "newcomer",
-      password: "Newcomer1pass"
-    });
-    expect(signup.status).toBe(201);
-    const reset = await consumers.resetpassword.send(await issue.reset());
-    expect(reset.status).toBe(200);
-  });
-
-  it("drops pending links when the signing key rotates", async () => {
-    const token = await issue.reset();
-    vi.stubEnv("JWT_SECRETS", "rotated-key");
-
-    expect((await consumers.resetpassword.send(token)).status).toBe(400);
   });
 });

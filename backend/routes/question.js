@@ -1,4 +1,5 @@
 import express from "express";
+import { audited } from "../utils/audit.js";
 import { mailer } from "../utils/mail.js";
 import {
   questionApproved,
@@ -11,7 +12,7 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { adjustAnswerName } from "../models/AnswerName.js";
 import { MODELS, isPlayable, removeQuestion } from "../game/questionBank.js";
 import User from "../models/User.js";
-import { requireVerified, staff } from "./authMiddleware.js";
+import { requireVerifiedPlayer, staff } from "./authMiddleware.js";
 import {
   queuePage,
   respondInvalid,
@@ -80,6 +81,13 @@ async function refuseUnmatched(res, Model, _id) {
   return res.status(404).json({ message: "Question not found." });
 }
 
+// The audit row of a removal, committed by `removeQuestion` with the retirement of the question.
+const removalRow = (req, action) => ({
+  action,
+  target: `${req.params.type}:${req.params.questionId}`,
+  detail: req.body.reason
+});
+
 const searchGuards = [staff, validate({ query: schemas.adminSearch })];
 const queueGuards = [staff, validate({ query: queuePage })];
 const idGuards = [staff, validate({ params: questionSchemas.params })];
@@ -134,11 +142,19 @@ router.put("/approve-:type/:questionId", approveGuards, async (req, res) => {
   const Model = MODELS[type];
 
   // Only a waiting question matches, so two approvals cannot both win and mail.
-  const approved = await Model.findOneAndUpdate(
-    { _id: questionId, approved: false, retired: { $ne: true } },
-    { $set: { ...req.body, approved: true, approvedBy: req.user.username } },
-    { returnDocument: "after" }
-  ).lean();
+  const approved = await audited(req, async (txn, record) => {
+    const stored = await Model.findOneAndUpdate(
+      { _id: questionId, approved: false, retired: { $ne: true } },
+      { $set: { ...req.body, approved: true, approvedBy: req.user.username } },
+      { returnDocument: "after", session: txn }
+    ).lean();
+    if (stored)
+      await record({
+        action: "question_approve",
+        target: `${type}:${questionId}`
+      });
+    return stored;
+  });
   if (!approved) return refuseUnmatched(res, Model, questionId);
   await keepAnswerNames(type, [[approved.correctOption, 1]]);
 
@@ -154,10 +170,12 @@ router.delete("/reject-:type/:questionId", reasonGuards, async (req, res) => {
   const { type, questionId } = req.params;
   const Model = MODELS[type];
 
-  const rejected = await removeQuestion(type, {
-    _id: questionId,
-    approved: false
-  });
+  const rejected = await removeQuestion(
+    type,
+    { _id: questionId, approved: false },
+    req,
+    removalRow(req, "question_reject")
+  );
   if (!rejected) return refuseUnmatched(res, Model, questionId);
 
   await respondModerated(
@@ -177,7 +195,12 @@ router.delete("/reject-:type/:questionId", reasonGuards, async (req, res) => {
 router.delete("/delete-:type/:questionId", reasonGuards, async (req, res) => {
   const { type, questionId } = req.params;
 
-  const deleted = await removeQuestion(type, { _id: questionId });
+  const deleted = await removeQuestion(
+    type,
+    { _id: questionId },
+    req,
+    removalRow(req, "question_delete")
+  );
   if (!deleted) return res.status(404).json({ message: "Question not found." });
   if (isPlayable(deleted))
     await keepAnswerNames(type, [[deleted.correctOption, -1]]);
@@ -204,11 +227,20 @@ router.put("/update-:type/:questionId", idGuards, async (req, res) => {
 
   // The document as it was at the moment of the write, so the old answer is the one this write
   // replaced even when two edits or an approval land together.
-  const before = await Model.findOneAndUpdate(
-    live,
-    { $set: data },
-    { returnDocument: "before" }
-  ).lean();
+  const before = await audited(req, async (txn, record) => {
+    const replaced = await Model.findOneAndUpdate(
+      live,
+      { $set: data },
+      { returnDocument: "before", session: txn }
+    ).lean();
+    if (replaced)
+      await record({
+        action: "question_update",
+        target: `${type}:${questionId}`,
+        detail: `changed ${Object.keys(data).join(", ")}`
+      });
+    return replaced;
+  });
   if (!before) return res.status(404).json({ message: "Question not found." });
   const updated = { ...before, ...data };
   if (isPlayable(before) && before.correctOption !== updated.correctOption)
@@ -227,7 +259,7 @@ router.put("/update-:type/:questionId", idGuards, async (req, res) => {
 
 router.post(
   "/request",
-  requireVerified,
+  requireVerifiedPlayer,
   validate({ body: questionSchemas.requestClassic }),
   async (req, res) => {
     const {
@@ -258,7 +290,7 @@ router.post(
 
 router.post(
   "/requestknowledge",
-  requireVerified,
+  requireVerifiedPlayer,
   validate({ body: questionSchemas.requestKnowledge }),
   async (req, res) => {
     const { question, answer, difficulty } = req.body;

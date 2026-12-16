@@ -51,9 +51,10 @@ describe("a player's departure from the lobby chat", () => {
       const { chatMessages } = await told;
 
       expect(await departures(lobby, guest.username)).toHaveLength(1);
-      expect(chatMessages.at(-1).message).toBe(
-        `${guest.username} has disconnected.`
-      );
+      expect(chatMessages.at(-1)).toMatchObject({
+        message: `${guest.username} has disconnected.`,
+        system: true
+      });
     },
     TEST_TIMEOUT
   );

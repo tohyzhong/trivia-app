@@ -131,7 +131,8 @@ const byField = (field) => (req) => {
   const value = req.body?.[field];
   return typeof value === "string" ? value.trim().toLowerCase() : null;
 };
-const isWebhook = (req) => /^\/shop\/webhook\/?$/.test(req.path);
+/** Whether a request under `/api` is the payment provider's webhook, with or without a trailing slash. */
+export const isWebhook = (req) => /^\/shop\/webhook\/?$/.test(req.path);
 
 export const limits = {
   // Every /api request, per client address. The payment provider's webhook is never counted: a 429
@@ -155,6 +156,14 @@ export const limits = {
     windowMs: 15 * MINUTE,
     key: byField("username"),
     refundIf: (res) => res.statusCode < 400
+  }),
+  // The second-factor steps, together: they guess codes and exchange mailed links, and a password
+  // holder with many staff accounts would otherwise get the per-account allowance on each of them.
+  mfaByIp: limiter({
+    name: "mfa-ip",
+    limit: 20,
+    windowMs: 15 * MINUTE,
+    key: byIp
   }),
   // Routes that send a mail to an address the caller names or that costs the shared mail quota.
   mailByIp: limiter({ name: "mail-ip", limit: 10, windowMs: HOUR, key: byIp }),
@@ -194,6 +203,13 @@ for (const path of [
   "/settings/contact"
 ])
   endpointLimits.post(path, limits.mailByIp);
+for (const path of [
+  "/mfa/verify",
+  "/mfa/enrol/link",
+  "/mfa/enrol",
+  "/mfa/enrol/confirm"
+])
+  endpointLimits.post(path, limits.mfaByIp);
 
 // Limits on signed-in routes, mounted under /api after the session check.
 export const accountLimits = express.Router();

@@ -1,19 +1,64 @@
 import dotenv from "dotenv";
+import { generate } from "otplib";
+import { E2E_STAFF_MFA_SECRET } from "../../backend/scripts/e2eStaffSecret.js";
 dotenv.config();
+
+const API = "http://localhost:8080/api";
+const STEP_SECONDS = 30;
+const HEADERS = {
+  "Content-Type": "application/json",
+  // Playwright's request context sends no Origin, which the API refuses on a write.
+  Origin: "http://localhost:5173"
+};
+
+const stepOf = (ms) => Math.floor(ms / 1000 / STEP_SECONDS);
+
+// The step of the code this process sent last. A refused code counts toward the account's lock, so
+// the helper never sends one it knows is used: the server takes the code of each 30 s step once and
+// accepts only the step before, now and after, so when the next step is already used it waits for
+// the clock instead.
+let lastStep = -1;
+
+// A staff login ends in a code step; the seeded staff accounts hold E2E_STAFF_MFA_SECRET.
+async function completeSecondFactor(page) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (lastStep + 1 > stepOf(Date.now()) + 1) {
+      await page.waitForTimeout(
+        (stepOf(Date.now()) + 1) * STEP_SECONDS * 1000 - Date.now() + 100
+      );
+    }
+    lastStep = Math.max(stepOf(Date.now()), lastStep + 1);
+    const code = await generate({
+      secret: E2E_STAFF_MFA_SECRET,
+      epoch: lastStep * STEP_SECONDS
+    });
+    const res = await page.request.post(`${API}/mfa/verify`, {
+      headers: HEADERS,
+      data: { code }
+    });
+    if (res.ok()) return res;
+    // 400: another process used this step; the next attempt takes the following one.
+    if (res.status() !== 400) {
+      throw new Error(`Second factor failed with status ${res.status()}`);
+    }
+  }
+  throw new Error("Second factor refused every code");
+}
 
 async function signInViaAPI(page, credentials) {
   await page.goto("/");
   // the next navigation aborts requests still in flight and logs a console error for each
   await page.waitForLoadState("networkidle");
-  const res = await page.request.post("http://localhost:8080/api/auth/login", {
-    headers: {
-      "Content-Type": "application/json"
-    },
+  let res = await page.request.post(`${API}/auth/login`, {
+    headers: HEADERS,
     data: credentials
   });
 
   if (!res.ok()) {
     throw new Error(`Login failed with status ${res.status()}`);
+  }
+  if ((await res.json()).mfa === "code") {
+    res = await completeSecondFactor(page);
   }
 
   const cookiesHeader = res.headers()["set-cookie"];

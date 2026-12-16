@@ -92,7 +92,7 @@ describe("a session that ended", () => {
     await renderOnAboutPage();
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => Promise.resolve({ status, ok: status < 400 }))
+      vi.fn(() => Promise.resolve(new Response("{}", { status })))
     );
     await act(() => vi.advanceTimersByTimeAsync(PING_INTERVAL));
   };

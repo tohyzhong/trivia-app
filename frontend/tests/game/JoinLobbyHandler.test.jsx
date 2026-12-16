@@ -27,10 +27,10 @@ const reply = (status, body) => ({
   json: () => Promise.resolve(body)
 });
 
-const renderJoinLink = () =>
+const renderJoinLink = (id = "abc") =>
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={["/play/join/abc"]}>
+      <MemoryRouter initialEntries={[`/play/join/${id}`]}>
         <Routes>
           <Route path="/play/join/:lobbyId" element={<JoinLobbyHandler />} />
           <Route path="/play" element={<div>Play home</div>} />
@@ -86,6 +86,19 @@ describe("Join link", () => {
       await screen.findByText("Waiting for host to approve your request...")
     ).toBeInTheDocument();
     expect(screen.queryByText("Oops! Lobby Not Found")).not.toBeInTheDocument();
+  });
+
+  it("sends a link's lobby id as one path segment, whatever characters it holds", async () => {
+    global.fetch.mockResolvedValue(
+      reply(200, { message: "Join request sent." })
+    );
+
+    renderJoinLink("a%2Fb%3Fc%23d");
+
+    await screen.findByText("Waiting for host to approve your request...");
+    expect(global.fetch.mock.calls[0][0]).toContain(
+      "/api/lobby/requestjoin/a%2Fb%3Fc%23d"
+    );
   });
 
   it("goes straight to the lobby for a player already in it", async () => {

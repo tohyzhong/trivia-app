@@ -49,7 +49,7 @@ VITE_API_URL = <Backend API URL> # (Testing: "http://localhost:8080")
 
 ```env
 CONNECTION_STRING = <MongoDB Connection String>
-JWT_SECRET = <Any randomised string>
+JWT_SECRET = <Random string of at least 32 bytes; a shorter one stops the server in development and test, and only logs a warning in production>
 FRONTEND_URL = <Link to development frontend URL> # (Testing: "http://localhost:5173")
 EMAIL_USER = <Email>
 EMAIL_PASS = <App password (16 characters)>
@@ -59,6 +59,8 @@ NODE_ENV = "development"
 PORT = 8080
 TRUST_PROXY_HOPS = <Optional: number of reverse proxies in front of the server, default 1; 0 when none. Set it to the real count: too low lets clients spoof their IP past the rate limits, too high makes every player share one limit>
 ```
+
+The Stripe webhook endpoint (`/api/shop/webhook`) must be subscribed to `checkout.session.completed`, `charge.refunded` and `charge.dispute.created`; without the last two, refunded and disputed coin purchases are never taken back.
 
 ---
 
@@ -95,6 +97,22 @@ npm run test:ui
 ---
 
 ## 3. Run the end-to-end tests
+
+MongoDB must run as a replica set, with `mongod` and `mongosh` installed. Create a data folder and
+start the server, which keeps this terminal:
+
+```bash
+mkdir -p ~/mongo-e2e
+mongod --replSet rs0 --port 27018 --dbpath ~/mongo-e2e
+```
+
+In a second terminal, initiate the set, once per data folder:
+
+```bash
+mongosh --port 27018 --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27018"}]})'
+```
+
+Then run the tests in that terminal:
 
 ```bash
 export E2E_PASSWORD=<any password; every seeded account gets it>

@@ -134,6 +134,8 @@ function App() {
             { credentials: "include" }
           );
           if (res.status === 401) endSession();
+          // read to the end: the browser keeps a request open until its uncached body has been read
+          await res.text();
         } catch (err) {
           console.error("User details ping failed", err);
         }

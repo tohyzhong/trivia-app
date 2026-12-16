@@ -60,9 +60,7 @@ describe("useAuth session check", () => {
 
   it("keeps the player signed in on a server error", async () => {
     await checkSession(
-      vi
-        .fn()
-        .mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+      vi.fn().mockResolvedValue(new Response("{}", { status: 500 }))
     );
 
     expect(store.getState().user.username).toBe("player1");
@@ -70,12 +68,20 @@ describe("useAuth session check", () => {
 
   it("signs the player out when the server answers 401", async () => {
     await checkSession(
-      vi
-        .fn()
-        .mockResolvedValue({ ok: false, status: 401, json: async () => ({}) })
+      vi.fn().mockResolvedValue(new Response("{}", { status: 401 }))
     );
 
     expect(store.getState().user.username).toBeUndefined();
+  });
+
+  it("reads a refused answer to its end, so the browser can finish the request", async () => {
+    const refused = new Response('{"message":"Not authenticated"}', {
+      status: 401
+    });
+
+    await checkSession(vi.fn().mockResolvedValue(refused));
+
+    expect(refused.bodyUsed).toBe(true);
   });
 
   it("refreshes the user from a valid session", async () => {

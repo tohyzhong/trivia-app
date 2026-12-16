@@ -7,18 +7,13 @@ import defaultAvatar from "../../../assets/default-avatar.jpg";
 import { FaExclamation } from "react-icons/fa";
 import { setError } from "../../../redux/errorSlice";
 import ReportUser from "./ReportUser";
-import {
-  RegExpMatcher,
-  TextCensor,
-  asteriskCensorStrategy,
-  englishDataset,
-  englishRecommendedTransformers,
-  keepStartCensorStrategy
-} from "obscenity";
+import { useVisibleText } from "../../../hooks/useVisibleText";
 
 interface ChatMessage {
   sender: string;
   message: string;
+  // Set by the server on lines the game writes; lines stored without it are player lines.
+  system?: boolean;
 }
 
 interface GameChatProps {
@@ -38,37 +33,7 @@ interface GameChatProps {
 
 const GameChat: React.FC<GameChatProps> = (props) => {
   const isChatBanned = useSelector((state: RootState) => state.user.chatBan);
-  const profanityEnabled = useSelector(
-    (state: RootState) => state.soundSettings.profanityEnabled
-  );
-  const matcher = new RegExpMatcher({
-    ...englishDataset.build(),
-    ...englishRecommendedTransformers
-  });
-  const censor = new TextCensor().setStrategy(
-    keepStartCensorStrategy(asteriskCensorStrategy())
-  );
-  function getFilteredMessage(message: string, enabled: boolean): string {
-    if (enabled) return message;
-
-    const noSpacesMessage = message.split(" ").join("");
-    const matches = matcher.getAllMatches(noSpacesMessage);
-    let filteredMessage = censor.applyTo(noSpacesMessage, matches);
-
-    // Build original message with spaces
-    let finalMessage = "";
-    let filterIndex = 0;
-    for (let i = 0; i < message.length; i++) {
-      if (message[i] === " ") {
-        finalMessage += " ";
-      } else {
-        finalMessage += filteredMessage[filterIndex] || "";
-        filterIndex++;
-      }
-    }
-
-    return finalMessage;
-  }
+  const visibleText = useVisibleText();
 
   const { lobbyId, chatMessages, playerStates, gameType, profilePictures } =
     props;
@@ -232,7 +197,8 @@ const GameChat: React.FC<GameChatProps> = (props) => {
           {chatMessages &&
             chatMessages.map((msg, index) => {
               const isOwnMessage = msg.sender === loggedInUser;
-              const isSystemMessage = msg.sender === "System";
+              // Only the flag marks a game line: a player may be called "System" or type its text.
+              const isSystemMessage = msg.system === true;
 
               return (
                 <div
@@ -253,10 +219,7 @@ const GameChat: React.FC<GameChatProps> = (props) => {
                       </span>
                     )}
                     <span className="chat-text">
-                      {getFilteredMessage(
-                        String(msg.message ?? ""),
-                        profanityEnabled
-                      )}
+                      {visibleText(String(msg.message ?? ""))}
                     </span>
                   </div>
                 </div>

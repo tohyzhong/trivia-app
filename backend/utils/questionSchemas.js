@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { isValidObjectId } from "mongoose";
 import { z } from "zod";
+import { BLOCKED_MESSAGE, isAllowed } from "./textSafety.js";
 import {
   intBetween,
   isHttpsUrl,
@@ -49,6 +50,18 @@ const classicContent = (questionMax) => ({
   explanation: requiredText("Explanation", 500)
 });
 
+// Texts a player submits for review may not hold a slur or hate term; admins edit freely.
+const allowed = (text) => text.refine(isAllowed, BLOCKED_MESSAGE);
+const classicSubmission = (content) => ({
+  ...content,
+  question: allowed(content.question),
+  options: content.options.refine(
+    (options) => options.every(isAllowed),
+    BLOCKED_MESSAGE
+  ),
+  explanation: allowed(content.explanation)
+});
+
 // Names that would address an object's prototype if a category were ever used as a key.
 const RESERVED_CATEGORIES = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -86,7 +99,7 @@ export const questionSchemas = {
   }),
   // Players may only file a question under Community until a moderator picks its category.
   requestClassic: z.strictObject({
-    ...classicContent(QUESTION_MAX),
+    ...classicSubmission(classicContent(QUESTION_MAX)),
     category: z.literal("Community", "Category must be Community."),
     difficulty,
     approved: ignoredLegacy,
@@ -94,7 +107,7 @@ export const questionSchemas = {
   }),
   requestKnowledge: z.strictObject({
     question: imageUrl,
-    answer: requiredText("Answer", 100),
+    answer: allowed(requiredText("Answer", 100)),
     difficulty,
     createdBy: ignoredLegacy
   }),

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { PLAYABLE } from "../game/questionBank.js";
+import { isDuplicateKey } from "./http.js";
 import { escapeRegex } from "./validate.js";
 
 const QUEUE_PAGE_SIZE = 50;
@@ -115,7 +116,7 @@ export async function saveSubmission(res, doc, text) {
       await doc.save();
       return true;
     } catch (err) {
-      if (err.code !== 11000) throw err;
+      if (!isDuplicateKey(err)) throw err;
       if (err.keyPattern?.submissionKey) return repeated();
       // Another submission took this slot first: try the next one.
     }

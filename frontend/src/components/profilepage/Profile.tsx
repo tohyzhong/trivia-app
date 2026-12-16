@@ -8,6 +8,7 @@ import { setError } from "../../redux/errorSlice";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { motion } from "framer-motion";
 import { api, ApiError } from "../../utils/api";
+import GameBanNotice from "../GameBanNotice";
 
 const LOAD_FAILED = "Could not load this profile";
 
@@ -186,35 +187,39 @@ const Profile: React.FC<ProfileProps> = ({ user1 }) => {
                 {currUserRole === "user" ||
                 (currUserRole === "admin" &&
                   (user.role === "superadmin" || user.role === "admin")) ? (
-                  <button
-                    className={`report-button ${reportSending && "disabled"}`}
-                    onClick={() => handleReport(user.username)}
-                  >
-                    Report Username
-                    {reportSending && (
-                      <>
-                        &nbsp;
-                        <motion.div
-                          className="loading-icon-container"
-                          animate={{ rotate: 360 }}
-                          transition={{
-                            repeat: Infinity,
-                            duration: 2,
-                            ease: "linear"
-                          }}
-                        >
-                          <AiOutlineLoading3Quarters
-                            className="loading-icon"
-                            style={{
-                              fontSize: "1.2rem",
-                              marginLeft: "5px",
-                              marginRight: "5px"
+                  userFromRedux.gameBan ? (
+                    <GameBanNotice />
+                  ) : (
+                    <button
+                      className={`report-button ${reportSending && "disabled"}`}
+                      onClick={() => handleReport(user.username)}
+                    >
+                      Report Username
+                      {reportSending && (
+                        <>
+                          &nbsp;
+                          <motion.div
+                            className="loading-icon-container"
+                            animate={{ rotate: 360 }}
+                            transition={{
+                              repeat: Infinity,
+                              duration: 2,
+                              ease: "linear"
                             }}
-                          />
-                        </motion.div>
-                      </>
-                    )}
-                  </button>
+                          >
+                            <AiOutlineLoading3Quarters
+                              className="loading-icon"
+                              style={{
+                                fontSize: "1.2rem",
+                                marginLeft: "5px",
+                                marginRight: "5px"
+                              }}
+                            />
+                          </motion.div>
+                        </>
+                      )}
+                    </button>
+                  )
                 ) : (
                   <Link to={`/profile/${username}/manage`}>
                     <button className="manage-button">Manage User</button>
@@ -236,23 +241,27 @@ const Profile: React.FC<ProfileProps> = ({ user1 }) => {
                   </button>
                 )}
 
-                {!user.isFriend && user.requestReceived && (
-                  <button
-                    className="add-friend-button"
-                    onClick={handleAddFriend}
-                  >
-                    Confirm Friend Request
-                  </button>
-                )}
+                {!userFromRedux.gameBan &&
+                  !user.isFriend &&
+                  user.requestReceived && (
+                    <button
+                      className="add-friend-button"
+                      onClick={handleAddFriend}
+                    >
+                      Confirm Friend Request
+                    </button>
+                  )}
 
-                {!user.requestReceived && !user.requestSent && (
-                  <button
-                    className="add-friend-button"
-                    onClick={handleAddFriend}
-                  >
-                    Add Friend
-                  </button>
-                )}
+                {!userFromRedux.gameBan &&
+                  !user.requestReceived &&
+                  !user.requestSent && (
+                    <button
+                      className="add-friend-button"
+                      onClick={handleAddFriend}
+                    >
+                      Add Friend
+                    </button>
+                  )}
 
                 {!user.requestReceived && user.requestSent && (
                   <button

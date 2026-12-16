@@ -1,7 +1,9 @@
 import express from "express";
 import Friend from "../models/Friend.js";
 import Profile from "../models/Profile.js";
+import { isDuplicateKey } from "../utils/http.js";
 import { schemas, validate } from "../utils/validate.js";
+import { requireNotGameBanned } from "./authMiddleware.js";
 
 const router = express.Router();
 
@@ -108,42 +110,51 @@ router.post("/:username/all", listGuards, async (req, res) => {
 });
 
 // Add friend
-router.put("/:username/add", targetGuards, async (req, res) => {
-  const { username } = req.params;
-  const { friendUsername } = req.body;
+router.put(
+  "/:username/add",
+  requireNotGameBanned,
+  targetGuards,
+  async (req, res) => {
+    const { username } = req.params;
+    const { friendUsername } = req.body;
 
-  if (req.user.username !== username)
-    return res.status(403).json({ message: "Request Unauthorised." });
+    if (req.user.username !== username)
+      return res.status(403).json({ message: "Request Unauthorised." });
 
-  if (username === friendUsername) {
-    return res
-      .status(400)
-      .json({ message: "You cannot add yourself as a friend." });
-  }
-
-  try {
-    if (!(await Profile.exists({ username: friendUsername }))) {
-      return res.status(404).json({ message: "User not found." });
-    }
-    await Friend.collection.insertOne({ from: username, to: friendUsername });
-
-    const mutual = await Friend.exists({ from: friendUsername, to: username });
-
-    return res.status(200).json({
-      message: mutual
-        ? "You are now friends!"
-        : "Friend request sent. Waiting for the other user to add you back."
-    });
-  } catch (error) {
-    // Code 11000 is the MongoDB error code for duplicate key errors
-    if (error.code === 11000) {
-      return res.status(409).json({ message: "Friend request already sent." });
+    if (username === friendUsername) {
+      return res
+        .status(400)
+        .json({ message: "You cannot add yourself as a friend." });
     }
 
-    console.error(error);
-    return res.status(500).json({ message: "Server error" });
+    try {
+      if (!(await Profile.exists({ username: { $eq: friendUsername } }))) {
+        return res.status(404).json({ message: "User not found." });
+      }
+      await Friend.collection.insertOne({ from: username, to: friendUsername });
+
+      const mutual = await Friend.exists({
+        from: { $eq: friendUsername },
+        to: { $eq: username }
+      });
+
+      return res.status(200).json({
+        message: mutual
+          ? "You are now friends!"
+          : "Friend request sent. Waiting for the other user to add you back."
+      });
+    } catch (error) {
+      if (isDuplicateKey(error)) {
+        return res
+          .status(409)
+          .json({ message: "Friend request already sent." });
+      }
+
+      console.error(error);
+      return res.status(500).json({ message: "Server error" });
+    }
   }
-});
+);
 
 // Remove friend
 router.put("/:username/remove", targetGuards, async (req, res) => {
@@ -156,8 +167,8 @@ router.put("/:username/remove", targetGuards, async (req, res) => {
   try {
     const result = await Friend.deleteMany({
       $or: [
-        { from: username, to: friendUsername },
-        { from: friendUsername, to: username }
+        { from: username, to: { $eq: friendUsername } },
+        { from: { $eq: friendUsername }, to: username }
       ]
     });
 

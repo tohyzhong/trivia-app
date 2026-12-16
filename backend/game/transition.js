@@ -1,6 +1,6 @@
 // @ts-check
 import Lobby from "../models/Lobby.js";
-import { boundedChatPipeline } from "./chat.js";
+import { boundedChatPipeline, systemLine } from "./chat.js";
 
 /**
  * The phases a lobby moves through: LOBBY -> OPEN -> CLOSED -> OPEN ... -> LOBBY. A lobby document
@@ -111,12 +111,6 @@ export const newPlayerState = () => ({
   powerups: freshPowerups()
 });
 
-/**
- * Whether a write failed on a unique index (a second lobby for one host).
- * @param {{ code?: number } | undefined} error
- */
-export const isDuplicateKey = (error) => error?.code === 11000;
-
 // The pipeline that returns a finished match to the waiting lobby: the questions, answers, scores
 // and the match's own fields go, and each player still in the lobby starts again from a fresh state.
 /** @param {Date} now */
@@ -165,11 +159,7 @@ export const INTERRUPTED_MESSAGE = "This match was interrupted by an update.";
  */
 export async function migrateLegacyLobbies(now = new Date()) {
   const unphased = { "gameState.phase": { $exists: false } };
-  const interrupted = {
-    sender: "System",
-    message: INTERRUPTED_MESSAGE,
-    timestamp: now
-  };
+  const interrupted = systemLine(INTERRUPTED_MESSAGE, now);
   const { modifiedCount } = await Lobby.updateMany(
     { ...unphased, status: "in-progress" },
     [

@@ -1,7 +1,8 @@
 import express from "express";
 import User from "../models/User.js";
 import Profile from "../models/Profile.js";
-import Friend from "../models/Friend.js";
+import { deleteAccount } from "../utils/accountDeletion.js";
+import { audited } from "../utils/audit.js";
 import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
 import {
   changeEmailLink,
@@ -12,14 +13,15 @@ import {
   emailChangeNotice
 } from "../utils/mailTemplates.js";
 import {
-  LINK_USED,
-  passwordTail,
+  linkActor,
   replaceEmail,
-  replacePassword,
+  signBoundLink,
   signLink,
   verifyLink
 } from "../utils/links.js";
-import { serverError } from "../utils/http.js";
+import { replacePassword } from "../utils/password.js";
+import { matchesPassword } from "../utils/passwordHash.js";
+import { isDuplicateKey, serverError } from "../utils/http.js";
 import { closeUserSockets } from "../utils/revoke.js";
 import {
   clearSession,
@@ -37,32 +39,33 @@ const router = express.Router();
 
 const verifyActionGuard = validate({ body: schemas.verifyAction });
 
-const LAST_SUPERADMIN = {
-  status: 409,
-  body: { message: "The last superadmin cannot be deleted" }
-};
-
 /**
- * Deletes the user a delete-account link is bound to. Deletes first, then looks: two concurrent
- * deletions of the last superadmins cannot both pass a check made beforehand, and the one that
- * finds none left puts its account back. Returns `{ status, body }` for the failure to send, or
- * the deleted user.
+ * Moves the account a change-email link is bound to onto its new address, then tells the old
+ * address, outside its hourly mail cap. A notice that still fails changes nothing, but the owner
+ * may not know, so it is logged. The audit row commits with the change, before that mail. Returns
+ * `{ status, body }` for the failure to send, or null.
  */
-async function deleteUser(claims) {
-  const user = await User.findOneAndDelete({
-    _id: claims.sub,
-    email: claims.email
+async function changeEmail(req, claims, by) {
+  const changed = await audited(req, async (txn, record) => {
+    const moved = await replaceEmail(claims, txn);
+    if (!moved.status)
+      await record({
+        ...by,
+        action: "email_change",
+        detail: `from ${claims.email} to ${claims.newEmail}`
+      });
+    return moved;
   });
-  if (!user) return LINK_USED;
-  if (
-    user.role === "superadmin" &&
-    !(await User.exists({ role: "superadmin" }))
-  ) {
-    await User.create(user.toObject());
-    return LAST_SUPERADMIN;
-  }
-  closeUserSockets(user.username);
-  return user;
+  if (changed.status) return changed;
+  closeUserSockets(changed.username);
+
+  const notified = await mailer.sendMail({
+    to: claims.email,
+    security: true,
+    ...emailChangeNotice({ username: changed.username })
+  });
+  if (!notified) console.error("Email change notice not sent");
+  return null;
 }
 
 // Change Profile Picture
@@ -77,7 +80,7 @@ router.post("/update-profile-picture", async (req, res) => {
 
   try {
     const user = await Profile.findOneAndUpdate(
-      { username },
+      { username: { $eq: username } },
       { $set: { profilePicture: picture.data } },
       { returnDocument: "after" }
     );
@@ -95,22 +98,38 @@ router.post("/update-profile-picture", async (req, res) => {
   }
 });
 
+const WRONG_PASSWORD = { message: "Current password is incorrect." };
+
+/**
+ * Lets a request through only when its body holds the signed-in account's current password; a
+ * missing or wrong one is refused with one message. The password is dropped from the body, so
+ * nothing after this sees it. Mounted after the per-account limiter, so guesses are counted.
+ */
+async function requireCurrentPassword(req, res, next) {
+  try {
+    const { currentPassword, ...body } = req.body;
+    const account = await User.findById(req.user._id, "password").lean();
+    if (!account || !(await matchesPassword(currentPassword, account.password)))
+      return res.status(400).json(WRONG_PASSWORD);
+    req.body = body;
+    next();
+  } catch (err) {
+    serverError(res, err);
+  }
+}
+
 // Change Password
-router.post("/change-password", async (req, res) => {
+router.post("/change-password", requireCurrentPassword, async (req, res) => {
   const { username } = req.body;
 
   if (req.user.username !== username)
     return res.status(403).json({ message: "Request Unauthorised." });
 
   try {
-    const user = await User.findOne({ username });
+    const user = await User.findOne({ username: { $eq: username } });
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    const token = signLink(
-      "change-password",
-      { sub: String(user._id), ph: passwordTail(user), email: user.email },
-      "1h"
-    );
+    const token = signBoundLink("change-password", user, "1h");
 
     const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=change-password#token=${token}`;
     // Nothing was written: a mail that cannot go out is the failure itself.
@@ -129,6 +148,7 @@ router.post("/change-password", async (req, res) => {
 // Change Email
 router.post(
   "/change-email",
+  requireCurrentPassword,
   validate({ body: schemas.changeEmail }),
   async (req, res) => {
     const { username, newEmail } = req.body;
@@ -137,30 +157,17 @@ router.post(
       return res.status(403).json({ message: "Request Unauthorised." });
 
     try {
-      const user = await User.findOne({ username });
+      const user = await User.findOne({ username: { $eq: username } });
       if (!user) return res.status(404).json({ error: "User not found" });
 
-      const token = signLink(
-        "change-email",
-        {
-          sub: String(user._id),
-          email: user.email,
-          ph: passwordTail(user),
-          newEmail
-        },
-        "1h"
-      );
+      const token = signBoundLink("change-email", user, "1h", { newEmail });
 
       // Send verification email to the new email
       const verificationLink = `${process.env.FRONTEND_URL}/settings/verify-action?action=change-email#token=${token}`;
-      const delivered = await mailer.sendAll([
-        {
-          to: newEmail,
-          ...changeEmailLink({ username, link: verificationLink })
-        },
-        // Send notification email to the old email
-        { to: user.email, ...emailChangeNotice({ username }) }
-      ]);
+      const delivered = await mailer.sendMail({
+        to: newEmail,
+        ...changeEmailLink({ username, link: verificationLink })
+      });
       if (!delivered) return serverError(res, new Error("mail not sent"));
 
       res.json({
@@ -173,14 +180,14 @@ router.post(
 );
 
 // Delete Account
-router.post("/delete-account", async (req, res) => {
+router.post("/delete-account", requireCurrentPassword, async (req, res) => {
   const { username } = req.body;
 
   if (req.user.username !== username)
     return res.status(403).json({ message: "Request Unauthorised." });
 
   try {
-    const user = await User.findOne({ username });
+    const user = await User.findOne({ username: { $eq: username } });
     if (!user) return res.status(404).json({ error: "User not found" });
 
     const token = signLink(
@@ -216,10 +223,16 @@ router.post("/verify-action", verifyActionGuard, async (req, res) => {
   }
 
   try {
+    const by = await linkActor(claims);
     switch (action) {
       case "change-password": {
-        const failure = await replacePassword(claims, newPassword);
+        const failure = await audited(req, async (txn, record) => {
+          const refused = await replacePassword(claims, newPassword, txn);
+          if (!refused) await record({ ...by, action: "password_change" });
+          return refused;
+        });
         if (failure) return res.status(failure.status).json(failure.body);
+        closeUserSockets(by.target);
 
         clearSession(res);
         return res
@@ -227,21 +240,15 @@ router.post("/verify-action", verifyActionGuard, async (req, res) => {
           .json({ message: "Password changed successfully" });
       }
       case "change-email": {
-        const failure = await replaceEmail(claims);
+        const failure = await changeEmail(req, claims, by);
         if (failure) return res.status(failure.status).json(failure.body);
 
+        clearSession(res);
         return res.status(200).json({ message: "Email changed successfully" });
       }
       case "delete-account": {
-        const user = await deleteUser(claims);
-        if (user.status) return res.status(user.status).json(user.body);
-
-        await Promise.all([
-          Profile.findOneAndDelete({ username: user.username }),
-          Friend.deleteMany({
-            $or: [{ from: user.username }, { to: user.username }]
-          })
-        ]);
+        const failure = await deleteAccount(req, claims);
+        if (failure) return res.status(failure.status).json(failure.body);
 
         clearSession(res);
         return res.json({ message: "Account deleted successfully" });
@@ -251,7 +258,7 @@ router.post("/verify-action", verifyActionGuard, async (req, res) => {
     }
   } catch (err) {
     // The unique index on email settles two accounts racing for one address.
-    if (err.code === 11000)
+    if (isDuplicateKey(err))
       return res.status(400).json({ error: "Email is already in use" });
     return serverError(res, err);
   }

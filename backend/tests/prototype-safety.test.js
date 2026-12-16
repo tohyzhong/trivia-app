@@ -102,7 +102,7 @@ describe("membership by own property", () => {
       { powerupName: "Add Time" }
     );
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
     expect((await lobby.document()).gameState.lastUpdate).toEqual(before);
   });
 

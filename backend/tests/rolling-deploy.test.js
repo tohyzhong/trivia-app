@@ -152,6 +152,7 @@ describe("lobbies stored before the server ran the rounds", () => {
       }
       expect(stored.chatMessages.at(-1)).toMatchObject({
         sender: "System",
+        system: true,
         message: INTERRUPTED_MESSAGE
       });
       const profile = await profileOf(player);
