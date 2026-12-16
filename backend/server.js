@@ -149,6 +149,8 @@ export const apiRouters = {
 
 // The only anonymous endpoints, as "METHOD path under /api". A new route is not on this list, so it needs a session.
 const PUBLIC_ENDPOINTS = new Set([
+  // Answers a visitor without a session cookie as a guest; routes/auth/session.js checks a cookie itself.
+  "GET /auth/me",
   "POST /auth/register",
   "POST /auth/login",
   "POST /auth/logout",

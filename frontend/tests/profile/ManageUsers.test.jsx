@@ -1,13 +1,13 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import ManageUsers from "../../src/components/profilepage/ManageUser.tsx";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { Provider } from "react-redux";
-import store from "../../src/redux/store";
-import { setUser } from "../../src/redux/userSlice";
 import { setError } from "../../src/redux/errorSlice";
-import React from "react";
 import { expect, vi } from "vitest";
+import {
+  mockProfileData,
+  renderWithRoute,
+  signIn,
+  resetProfileFetch
+} from "./manageUserHarness";
 
 const mockNavigate = vi.fn();
 vi.mock("react-router-dom", async (importOriginal) => {
@@ -23,632 +23,161 @@ vi.mock("../../src/redux/errorSlice", async () => {
   };
 });
 
-// User being managed
-const mockProfileData = {
-  username: "testuser",
-  email: "test@example.com",
-  role: "user",
-  verified: true,
-  chatBan: false,
-  gameBan: false
-};
+beforeEach(resetProfileFetch);
 
-function renderWithRoute(path) {
-  window.history.pushState({}, "", path);
-  render(
-    <Provider store={store}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/manage/:username" element={<ManageUsers />} />
-        </Routes>
-      </MemoryRouter>
-    </Provider>
-  );
-}
+describe("ManageUsers role-based rendering", () => {
+  it("superadmin sees promote for User + chat/game ban", async () => {
+    signIn("adminboss", "admin@site.com", "superadmin");
 
-function signIn(username, email, role) {
-  store.dispatch(
-    setUser({
-      username,
-      email,
-      verified: true,
-      chatBan: false,
-      gameBan: false,
-      role
-    })
-  );
-}
+    renderWithRoute("/manage/testuser");
 
-// Bans and role changes carry a fresh authenticator code, typed into one field.
-const CODE = "287082";
-const enterCode = async () =>
-  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
-    target: { value: CODE }
+    await waitFor(() => {
+      expect(screen.getByText("Promote to Admin")).toBeInTheDocument();
+      expect(
+        screen.getByPlaceholderText(/Enter a reason for chat/i)
+      ).toBeInTheDocument();
+      expect(
+        screen.getByPlaceholderText(/Enter a reason for game/i)
+      ).toBeInTheDocument();
+    });
   });
 
-describe("ManageUsers", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+  it("superadmin sees promote/demote for Admin + chat/game ban", async () => {
+    signIn("adminboss", "admin@site.com", "superadmin");
+
+    const adminProfile = {
+      ...mockProfileData,
+      role: "admin"
+    };
+
     global.fetch = vi.fn(() =>
       Promise.resolve({
         ok: true,
-        json: () => Promise.resolve(mockProfileData)
+        json: () => Promise.resolve(adminProfile)
       })
     );
-  });
 
-  describe("role-based rendering", () => {
-    it("superadmin sees promote for User + chat/game ban", async () => {
-      signIn("adminboss", "admin@site.com", "superadmin");
+    renderWithRoute("/manage/testuser");
 
-      renderWithRoute("/manage/testuser");
-
-      await waitFor(() => {
-        expect(screen.getByText("Promote to Admin")).toBeInTheDocument();
-        expect(
-          screen.getByPlaceholderText(/Enter a reason for chat/i)
-        ).toBeInTheDocument();
-        expect(
-          screen.getByPlaceholderText(/Enter a reason for game/i)
-        ).toBeInTheDocument();
-      });
-    });
-
-    it("superadmin sees promote/demote for Admin + chat/game ban", async () => {
-      signIn("adminboss", "admin@site.com", "superadmin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "admin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      await waitFor(() => {
-        expect(screen.getByText("Promote to Superadmin")).toBeInTheDocument();
-        expect(screen.getByText("Demote to User")).toBeInTheDocument();
-        expect(
-          screen.getByPlaceholderText(/Enter a reason for chat/i)
-        ).toBeInTheDocument();
-        expect(
-          screen.getByPlaceholderText(/Enter a reason for game/i)
-        ).toBeInTheDocument();
-      });
-    });
-
-    it("admin only sees promote option for user + chat/game ban", async () => {
-      signIn("admin1", "admin@site.com", "admin");
-
-      renderWithRoute("/manage/testuser");
-
-      await waitFor(() => {
-        expect(screen.getByText("Promote to Admin")).toBeInTheDocument();
-        expect(
-          screen.queryByText("Promote to Superadmin")
-        ).not.toBeInTheDocument();
-        expect(screen.queryByText("Demote to User")).not.toBeInTheDocument();
-        expect(
-          screen.getByPlaceholderText(/Enter a reason for chat/i)
-        ).toBeInTheDocument();
-        expect(
-          screen.getByPlaceholderText(/Enter a reason for game/i)
-        ).toBeInTheDocument();
-      });
-    });
-
-    it("admin sees no promote/demote for admin + no chat/game ban", async () => {
-      signIn("adminboss", "admin@site.com", "admin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "admin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      await waitFor(() => {
-        expect(
-          screen.queryByText("Promote to Superadmin")
-        ).not.toBeInTheDocument();
-        expect(screen.queryByText("Demote to User")).not.toBeInTheDocument();
-        expect(
-          screen.queryByPlaceholderText(/Enter a reason for chat/i)
-        ).not.toBeInTheDocument();
-        expect(
-          screen.queryByPlaceholderText(/Enter a reason for game/i)
-        ).not.toBeInTheDocument();
-      });
-    });
-
-    it("admin sees no promote/demote for superadmin + no chat/game ban", async () => {
-      signIn("adminboss", "admin@site.com", "admin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "superadmin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      await waitFor(() => {
-        expect(screen.queryByText("Demote to Admin")).not.toBeInTheDocument();
-        expect(screen.queryByText("Demote to User")).not.toBeInTheDocument();
-        expect(
-          screen.queryByPlaceholderText(/Enter a reason for chat/i)
-        ).not.toBeInTheDocument();
-        expect(
-          screen.queryByPlaceholderText(/Enter a reason for game/i)
-        ).not.toBeInTheDocument();
-      });
+    await waitFor(() => {
+      expect(screen.getByText("Promote to Superadmin")).toBeInTheDocument();
+      expect(screen.getByText("Demote to User")).toBeInTheDocument();
+      expect(
+        screen.getByPlaceholderText(/Enter a reason for chat/i)
+      ).toBeInTheDocument();
+      expect(
+        screen.getByPlaceholderText(/Enter a reason for game/i)
+      ).toBeInTheDocument();
     });
   });
 
-  describe("API actions", () => {
-    it("calls correct API to promote user", async () => {
-      signIn("admin1", "admin@site.com", "admin");
-
-      renderWithRoute("/manage/testuser");
-
-      const btn = await screen.findByText("Promote to Admin");
-      await enterCode();
-      fireEvent.click(btn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/updaterole/testuser"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({ role: "admin", mfaCode: CODE }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            method: "PUT"
-          })
-        );
-      });
-    });
-
-    it("calls correct API to promote admin", async () => {
-      signIn("admin1", "admin@site.com", "superadmin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "admin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      const btn = await screen.findByText("Promote to Superadmin");
-      await enterCode();
-      fireEvent.click(btn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/updaterole/testuser"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({ role: "superadmin", mfaCode: CODE }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            method: "PUT"
-          })
-        );
-      });
-    });
-
-    it("calls correct API to demote superadmin", async () => {
-      signIn("admin1", "admin@site.com", "superadmin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "superadmin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      const btn = await screen.findByText("Demote to Admin");
-      await enterCode();
-      fireEvent.click(btn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/updaterole/testuser"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({ role: "admin", mfaCode: CODE }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            method: "PUT"
-          })
-        );
-      });
-    });
-
-    it("calls correct API to demote admin", async () => {
-      signIn("admin1", "admin@site.com", "superadmin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "admin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      const btn = await screen.findByText("Demote to User");
-      await enterCode();
-      fireEvent.click(btn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/updaterole/testuser"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({ role: "user", mfaCode: CODE }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            method: "PUT"
-          })
-        );
-      });
-    });
-
-    it("admin chat bans user", async () => {
-      signIn("admin1", "admin@site.com", "admin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "user"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      const input = await screen.findByPlaceholderText(
-        /Enter a reason for chat/i
-      );
-      fireEvent.change(input, { target: { value: "Spamming" } });
-
-      const banBtn = screen.getByText(/Chat Ban/);
-      await enterCode();
-      fireEvent.click(banBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/chatban"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({
-              bannedUser: "testuser",
-              reason: "Spamming",
-              unban: false,
-              mfaCode: CODE
-            }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          })
-        );
-      });
-    });
-
-    it("superadmin chat ban admin", async () => {
-      signIn("admin1", "admin@site.com", "superadmin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "admin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      const input = await screen.findByPlaceholderText(
-        /Enter a reason for chat/i
-      );
-      fireEvent.change(input, { target: { value: "Spamming" } });
-
-      const banBtn = screen.getByText(/Chat Ban/);
-      await enterCode();
-      fireEvent.click(banBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/chatban"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({
-              bannedUser: "testuser",
-              reason: "Spamming",
-              unban: false,
-              mfaCode: CODE
-            }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          })
-        );
-      });
-    });
-
-    it("superadmin chat ban superadmin", async () => {
-      signIn("admin1", "admin@site.com", "superadmin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "superadmin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      const input = await screen.findByPlaceholderText(
-        /Enter a reason for chat/i
-      );
-      fireEvent.change(input, { target: { value: "Spamming" } });
-
-      const banBtn = screen.getByText(/Chat Ban/);
-      await enterCode();
-      fireEvent.click(banBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/chatban"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({
-              bannedUser: "testuser",
-              reason: "Spamming",
-              unban: false,
-              mfaCode: CODE
-            }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          })
-        );
-      });
-    });
-
-    // GAME BAN
-
-    it("admin game bans user", async () => {
-      signIn("admin1", "admin@site.com", "admin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "user"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      const input = await screen.findByPlaceholderText(
-        /Enter a reason for game/i
-      );
-      fireEvent.change(input, { target: { value: "Cheating" } });
-
-      const banBtn = screen.getByText(/Game Ban/);
-      await enterCode();
-      fireEvent.click(banBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/ban"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({
-              bannedUser: "testuser",
-              reason: "Cheating",
-              unban: false,
-              mfaCode: CODE
-            }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          })
-        );
-      });
-    });
-
-    it("superadmin game ban admin", async () => {
-      signIn("admin1", "admin@site.com", "superadmin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "admin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      const input = await screen.findByPlaceholderText(
-        /Enter a reason for game/i
-      );
-      fireEvent.change(input, { target: { value: "Cheating" } });
-
-      const banBtn = screen.getByText(/Game Ban/);
-      await enterCode();
-      fireEvent.click(banBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/ban"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({
-              bannedUser: "testuser",
-              reason: "Cheating",
-              unban: false,
-              mfaCode: CODE
-            }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          })
-        );
-      });
-    });
-
-    it("superadmin game ban superadmin", async () => {
-      signIn("admin1", "admin@site.com", "superadmin");
-
-      const adminProfile = {
-        ...mockProfileData,
-        role: "superadmin"
-      };
-
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(adminProfile)
-        })
-      );
-
-      renderWithRoute("/manage/testuser");
-
-      const input = await screen.findByPlaceholderText(
-        /Enter a reason for game/i
-      );
-      fireEvent.change(input, { target: { value: "Cheating" } });
-
-      const banBtn = screen.getByText(/Game Ban/);
-      await enterCode();
-      fireEvent.click(banBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/profile/ban"),
-          expect.objectContaining({
-            method: "POST",
-            body: JSON.stringify({
-              bannedUser: "testuser",
-              reason: "Cheating",
-              unban: false,
-              mfaCode: CODE
-            }),
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            }
-          })
-        );
-      });
+  it("admin only sees promote option for user + chat/game ban", async () => {
+    signIn("admin1", "admin@site.com", "admin");
+
+    renderWithRoute("/manage/testuser");
+
+    await waitFor(() => {
+      expect(screen.getByText("Promote to Admin")).toBeInTheDocument();
+      expect(
+        screen.queryByText("Promote to Superadmin")
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText("Demote to User")).not.toBeInTheDocument();
+      expect(
+        screen.getByPlaceholderText(/Enter a reason for chat/i)
+      ).toBeInTheDocument();
+      expect(
+        screen.getByPlaceholderText(/Enter a reason for game/i)
+      ).toBeInTheDocument();
     });
   });
 
-  // UNAUTHORISED ACCESS REROUTING
+  it("admin sees no promote/demote for admin + no chat/game ban", async () => {
+    signIn("adminboss", "admin@site.com", "admin");
 
-  describe("unauthorized logic", () => {
-    it("redirects if user has no permission", async () => {
-      signIn("lowuser", "user@site.com", "user");
+    const adminProfile = {
+      ...mockProfileData,
+      role: "admin"
+    };
 
-      renderWithRoute("/manage/testuser");
+    global.fetch = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(adminProfile)
+      })
+    );
 
-      await waitFor(() => {
-        expect(setError).toHaveBeenCalledWith({
-          errorMessage: "Unauthorised attempt.",
-          success: false
-        });
-        expect(mockNavigate).toHaveBeenCalledWith("/profile/testuser");
-      });
+    renderWithRoute("/manage/testuser");
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Promote to Superadmin")
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText("Demote to User")).not.toBeInTheDocument();
+      expect(
+        screen.queryByPlaceholderText(/Enter a reason for chat/i)
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByPlaceholderText(/Enter a reason for game/i)
+      ).not.toBeInTheDocument();
     });
+  });
 
-    it("redirects if managing own account", async () => {
-      signIn("testuser", "test@example.com", "admin");
+  it("admin sees no promote/demote for superadmin + no chat/game ban", async () => {
+    signIn("adminboss", "admin@site.com", "admin");
 
-      renderWithRoute("/manage/testuser");
+    const adminProfile = {
+      ...mockProfileData,
+      role: "superadmin"
+    };
 
-      await waitFor(() => {
-        expect(setError).toHaveBeenCalledWith({
-          errorMessage: "You cannot manage your own account's status",
-          success: false
-        });
-        expect(mockNavigate).toHaveBeenCalledWith("/profile/testuser");
+    global.fetch = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(adminProfile)
+      })
+    );
+
+    renderWithRoute("/manage/testuser");
+
+    await waitFor(() => {
+      expect(screen.queryByText("Demote to Admin")).not.toBeInTheDocument();
+      expect(screen.queryByText("Demote to User")).not.toBeInTheDocument();
+      expect(
+        screen.queryByPlaceholderText(/Enter a reason for chat/i)
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByPlaceholderText(/Enter a reason for game/i)
+      ).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe("ManageUsers unauthorized logic", () => {
+  it("redirects if user has no permission", async () => {
+    signIn("lowuser", "user@site.com", "user");
+
+    renderWithRoute("/manage/testuser");
+
+    await waitFor(() => {
+      expect(setError).toHaveBeenCalledWith({
+        errorMessage: "Unauthorised attempt.",
+        success: false
       });
+      expect(mockNavigate).toHaveBeenCalledWith("/profile/testuser");
+    });
+  });
+
+  it("redirects if managing own account", async () => {
+    signIn("testuser", "test@example.com", "admin");
+
+    renderWithRoute("/manage/testuser");
+
+    await waitFor(() => {
+      expect(setError).toHaveBeenCalledWith({
+        errorMessage: "You cannot manage your own account's status",
+        success: false
+      });
+      expect(mockNavigate).toHaveBeenCalledWith("/profile/testuser");
     });
   });
 });

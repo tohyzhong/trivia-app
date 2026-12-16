@@ -18,8 +18,7 @@ describe("resetting a staff account's second factor", () => {
     expect(after.mfa).toBeUndefined();
     expect(after.tokenVersion).toBe(before.tokenVersion + 1);
     expect(
-      (await request.get("/api/auth/verify-token").set("Cookie", admin.cookie))
-        .status
+      (await request.get("/api/auth/me").set("Cookie", admin.cookie)).status
     ).toBe(401);
     const login = await request
       .post("/api/auth/login")

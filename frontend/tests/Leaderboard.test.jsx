@@ -92,7 +92,7 @@ describe("Leaderboard Component", () => {
     });
 
     expect(screen.getByText(/Classic Game/i)).toBeInTheDocument();
-    expect(screen.getByText(/5 Correct Answers/i)).toBeInTheDocument();
+    expect(await screen.findByText(/5 Correct Answers/i)).toBeInTheDocument();
     expect(await screen.findByTestId("dropdown")).toBeInTheDocument();
   });
 

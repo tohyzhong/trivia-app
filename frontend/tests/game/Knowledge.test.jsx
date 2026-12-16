@@ -8,7 +8,6 @@ import Knowledge from "../../src/components/game/quiz/Knowledge.tsx";
 import store from "../../src/redux/store.tsx";
 import { setUser } from "../../src/redux/userSlice.tsx";
 
-vi.mock("../../src/hooks/useInitSound", () => ({ useInitSound: vi.fn() }));
 vi.mock("../../src/utils/soundManager", async () => ({
   ...(await vi.importActual("../../src/utils/soundManager")),
   playClickSound: vi.fn()
@@ -134,23 +133,74 @@ describe("Knowledge reveal colours", () => {
   });
 });
 
-describe("Knowledge refused answer", () => {
-  it("shows the server's refusal message", async () => {
+describe("Knowledge when an answer cannot be sent", () => {
+  const confirm = async () => {
+    await typeAnswer("Doge");
+    await act(async () => {
+      fireEvent.click(screen.getByText("Confirm"));
+    });
+  };
+
+  it("tells the player why the server refused it", async () => {
+    store.dispatch({ type: "error/clearError" });
     fetch.mockResolvedValue({
       ok: false,
-      status: 409,
-      json: async () => ({ message: "Unlock your answer to change it." }),
-      text: async () => ""
+      status: 403,
+      json: async () => ({ message: "You are not in this lobby." })
     });
     render(page());
 
-    await typeAnswer("Doge");
-    await act(async () => {
-      fireEvent.keyDown(answerBox(), { key: "Enter" });
+    await confirm();
+
+    expect(store.getState().error).toMatchObject({
+      errorMessage: "You are not in this lobby.",
+      success: false
     });
+  });
+
+  it("tells the player when the server cannot be reached", async () => {
+    store.dispatch({ type: "error/clearError" });
+    fetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(page());
+
+    await confirm();
 
     expect(store.getState().error.errorMessage).toBe(
-      "Unlock your answer to change it."
+      "Could not reach the server. Check your connection and try again."
     );
+  });
+});
+
+describe("Knowledge question image", () => {
+  const question = (url) => ({ question: url, difficulty: 1 });
+
+  it("is described for assistive technology and sent without a referrer", () => {
+    render(page());
+
+    const image = screen.getByRole("img", { name: "Question image" });
+    expect(image).toHaveAttribute("src", "meme.jpg");
+    expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
+  });
+
+  it("is replaced by a notice when it does not load", () => {
+    render(page());
+
+    fireEvent.error(screen.getByRole("img", { name: "Question image" }));
+
+    expect(screen.getByText("Image unavailable")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Question image" })).toBeNull();
+  });
+
+  it("is tried again for the next question", () => {
+    const { rerender } = render(page());
+    fireEvent.error(screen.getByRole("img", { name: "Question image" }));
+
+    rerender(page({ knowledgeQuestion: question("next.jpg") }));
+
+    expect(screen.getByRole("img", { name: "Question image" })).toHaveAttribute(
+      "src",
+      "next.jpg"
+    );
+    expect(screen.queryByText("Image unavailable")).toBeNull();
   });
 });
