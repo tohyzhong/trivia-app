@@ -6,6 +6,8 @@ import type {
   TeamStates
 } from "../../../types/lobby";
 import AnswerHistoryBar from "./AnswerHistoryBar";
+import { useIsPhone } from "../../../hooks/useIsPhone";
+import { playClickSound } from "../../../utils/soundManager";
 
 interface KnowledgeHeaderProps {
   currentQuestion: number;
@@ -31,51 +33,62 @@ const KnowledgeHeader: React.FC<KnowledgeHeaderProps> = ({
   user: loggedInUser,
   onShowAnswer,
   children
-}) => (
-  <div className="knowledge-question-header">
-    <div
-      className="question-number-answer-history"
-      style={{
-        width: "33%",
-        alignItems: "center",
-        justifyContent: "center",
-        justifyItems: "center",
-        display: "flex",
-        textAlign: "left",
-        paddingLeft: "23px",
-        position: "relative"
-      }}
-    >
-      <p style={{ width: "100%" }}>
-        Question {currentQuestion} / {totalQuestions}
-      </p>
-      <AnswerHistoryBar
-        style={{ paddingLeft: "23px" }}
-        teamStates={teamStates}
-        playerStates={playerStates}
-        user={loggedInUser}
-      />
+}) => {
+  const phone = useIsPhone();
+
+  return (
+    <div className="knowledge-question-header">
+      <div
+        className="question-number-answer-history"
+        style={{
+          width: "33%",
+          alignItems: "center",
+          justifyContent: "center",
+          justifyItems: "center",
+          display: "flex",
+          textAlign: "left",
+          paddingLeft: "23px",
+          position: "relative"
+        }}
+      >
+        {/* A phone shows the number in its top bar. */}
+        {!phone && (
+          <p style={{ width: "100%" }}>
+            Question {currentQuestion} / {totalQuestions}
+          </p>
+        )}
+        <AnswerHistoryBar
+          style={{ paddingLeft: "23px" }}
+          teamStates={teamStates}
+          playerStates={playerStates}
+          user={loggedInUser}
+        />
+      </div>
+      <div className="knowledge-question-answer">
+        {answerRevealed ? (
+          <>
+            {knowledgeQuestion.createdBy && (
+              <p className="contribution-credit">
+                [Contributed by: {knowledgeQuestion.createdBy}]
+              </p>
+            )}
+            <IoIosInformationCircle
+              className="question-explanation-icon"
+              title="Show explanation"
+              onClick={() => {
+                playClickSound();
+                onShowAnswer();
+              }}
+            />
+            <h4>{knowledgeQuestion.correctOption}</h4>
+          </>
+        ) : (
+          <p>?</p>
+        )}
+      </div>
+      <div className="advance-lobby-button-container">{children}</div>
     </div>
-    <div className="knowledge-question-answer">
-      {answerRevealed ? (
-        <>
-          {knowledgeQuestion.createdBy && (
-            <p className="contribution-credit">
-              [Contributed by: {knowledgeQuestion.createdBy}]
-            </p>
-          )}
-          <IoIosInformationCircle
-            className="question-explanation-icon"
-            onClick={onShowAnswer}
-          />
-          <h4>{knowledgeQuestion.correctOption}</h4>
-        </>
-      ) : (
-        <p>?</p>
-      )}
-    </div>
-    <div className="advance-lobby-button-container">{children}</div>
-  </div>
-);
+  );
+};
 
 export default KnowledgeHeader;

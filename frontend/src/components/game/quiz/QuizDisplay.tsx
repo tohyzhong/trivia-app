@@ -3,8 +3,6 @@ import GameChat from "../gamelobby/GameChat";
 import { motion } from "framer-motion";
 
 import { useInitSound } from "../../../hooks/useInitSound";
-import { useBusy } from "../../../hooks/useBusy";
-import { useLeaveLobby } from "../../../hooks/useLeaveLobby";
 import SoundPage from "../subcomponents/SoundPage";
 import CurrencyBar from "../subcomponents/CurrencyBar";
 import RoundActions from "./RoundActions";
@@ -13,6 +11,10 @@ import QuizQuestion from "./QuizQuestion";
 import RoundTimer from "./RoundTimer";
 import { useQuizRound } from "./useQuizRound";
 import type { ChatMessage, GameState } from "../../../types/lobby";
+import { useIsPhone } from "../../../hooks/useIsPhone";
+import "../../../styles/phone.css";
+import "../../../styles/phone-shell.css";
+import "../../../styles/phone-quiz.css";
 
 interface QuizDisplayProps {
   lobbyId: string;
@@ -40,6 +42,7 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
   host
 }) => {
   useInitSound("Quiz");
+  const phone = useIsPhone();
 
   const {
     hasPick,
@@ -63,9 +66,6 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
     />
   );
 
-  const leave = useLeaveLobby(lobbyId, handleLeave);
-  const { run } = useBusy();
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -73,14 +73,16 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <CurrencyBar />
+      {!phone && <CurrencyBar />}
       <div className="game-lobby-full">
         <div className="game-lobby-container">
           <div className="question-display-container">
             <LobbyDetails
               lobbyId={lobbyId}
               host={host}
-              onLeave={() => run(leave)}
+              round={gameState.currentQuestion}
+              rounds={totalQuestions}
+              onLeft={handleLeave}
             />
             <QuizQuestion
               lobbyId={lobbyId}
@@ -95,6 +97,7 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
               renderActions={renderActions}
             />
             <RoundTimer view={view} answerRevealed={answerRevealed} />
+            {phone && <CurrencyBar />}
           </div>
           <GameChat
             lobbyId={lobbyId}

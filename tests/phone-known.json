@@ -1,20 +1,6 @@
 {
-  "CoopKnowledge.spec.js > Coop Knowledge > renders score display, answer history bar, and score summary dots": {
-    "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
-    "reason": "at 390 px the quiz screen is not laid out for a phone, so a success message can cover Lock in for part of the 5 s round",
-    "skip": true
-  },
-  "VersusKnowledge.spec.js > Versus Knowledge > Score rendering, answer reveal, hint and double score powerup, score summary": {
-    "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
-    "reason": "at 390 px the quiz screen is not laid out for a phone, so a success message can cover Lock in for part of the 5 s round",
-    "skip": true
-  },
   "core/questions.spec.js > Question submission > a player's classic question is approved by the admin": {
     "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
     "reason": "at 390 px the admin approval grid's Approve button is covered or off screen, and a request cut off by navigation logs \"Failed to fetch\""
-  },
-  "screens.spec.js > Screens: accessibility, spacing and content > solo lobby and quiz screens": {
-    "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
-    "reason": "at 390 px the quiz screen is not laid out for a phone, so the accessibility and spacing checks report findings the baseline does not hold"
   }
 }

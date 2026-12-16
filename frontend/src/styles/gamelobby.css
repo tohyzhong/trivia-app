@@ -933,8 +933,13 @@
 .explanation-popup-close {
   position: absolute;
   cursor: pointer;
-  top: 5px;
-  right: 5px;
+  top: 1px;
+  right: 1px;
+  justify-content: center;
+  align-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
 }
 
 .answer-history-bar {

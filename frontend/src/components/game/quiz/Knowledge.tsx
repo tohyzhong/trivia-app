@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
-import { playClickSound } from "../../../utils/soundManager";
 import AnswerPopup from "./AnswerPopup";
 import type { KnowledgeQuestion, PlayerState } from "../../../types/lobby";
 import type { RoundProps } from "./roundProps";
@@ -10,7 +9,8 @@ import KnowledgeHeader from "./KnowledgeHeader";
 import QuestionImage from "./QuestionImage";
 import KnowledgeAnswerInput from "./KnowledgeAnswerInput";
 import PlayersAnswers from "./PlayersAnswers";
-import ScoreLine from "./ScoreLine";
+import SubmittedAnswer from "./SubmittedAnswer";
+import { useIsPhone } from "../../../hooks/useIsPhone";
 
 interface KnowledgeQuestionProps extends RoundProps {
   knowledgeQuestion: KnowledgeQuestion;
@@ -38,7 +38,7 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
   renderActions
 }) => {
   const loggedInUser = useSelector((state: RootState) => state.user.username);
-
+  const phone = useIsPhone();
   const answer = useKnowledgeAnswer({
     lobbyId,
     currentQuestion,
@@ -47,17 +47,17 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
     inputsDisabled
   });
 
-  // Answer popup (for long answers)
-  const [showAnswer, setShowAnswer] = useState<boolean>(false);
-  const handleIconClick = () => {
-    playClickSound();
-    setShowAnswer(true);
-  };
+  // Answer popup (for long answers), open over the question it was asked for only.
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  const verdict = verdictClass(playerStates[loggedInUser], currentQuestion);
 
   return (
     <div className="knowledge-question-display">
-      {showAnswer && (
-        <AnswerPopup question={knowledgeQuestion} setActive={setShowAnswer} />
+      {shownFor === knowledgeQuestion.question && (
+        <AnswerPopup
+          question={knowledgeQuestion}
+          setActive={() => setShownFor(null)}
+        />
       )}
 
       {answerRevealed && (
@@ -80,19 +80,15 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
           playerStates={playerStates}
           teamStates={teamStates}
           user={loggedInUser}
-          onShowAnswer={handleIconClick}
+          onShowAnswer={() => setShownFor(knowledgeQuestion.question)}
         >
-          {renderActions(answer.typed !== optionSelected)}
+          {!phone && renderActions(answer.typed !== optionSelected)}
         </KnowledgeHeader>
 
         <QuestionImage src={knowledgeQuestion.question} />
 
         <KnowledgeAnswerInput
-          className={
-            answerRevealed
-              ? verdictClass(playerStates[loggedInUser], currentQuestion)
-              : ""
-          }
+          className={answerRevealed ? verdict : ""}
           placeholder={answer.placeholder}
           value={inputsDisabled ? optionSelected : answer.answerInput}
           onChange={answer.setAnswerInput}
@@ -101,14 +97,15 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
           canConfirm={answer.canConfirm}
         />
 
-        <p className="submitted-answer-display">Submitted: {optionSelected}</p>
-
-        <ScoreLine
-          className="knowledge-score-display"
+        <SubmittedAnswer
+          answer={optionSelected}
+          round={currentQuestion}
+          revealed={answerRevealed}
           teamStates={teamStates}
           playerStates={playerStates}
           user={loggedInUser}
         />
+        {phone && renderActions(answer.typed !== optionSelected)}
       </div>
     </div>
   );

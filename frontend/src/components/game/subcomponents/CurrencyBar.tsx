@@ -98,17 +98,19 @@ const CurrencyBar: React.FC = () => {
       </div>
 
       {POWERUPS.map(({ name, className, Icon, count }) => (
-        <div
+        <button
+          type="button"
           key={name}
           className={`bar-container ${className}`}
           title={name}
+          aria-label={`${name}, ${powerups[count]} left`}
           onClick={() => handleUsePowerup(name)}
         >
-          <div className="icon-value">
+          <data className="icon-value" value={powerups[count]}>
             <Icon style={{ fontSize: "20px" }} />
             <span>{powerups[count]}</span>
-          </div>
-        </div>
+          </data>
+        </button>
       ))}
 
       {showShop && <Shop onClose={() => setShowShop(false)} />}

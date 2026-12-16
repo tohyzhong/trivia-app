@@ -1,6 +1,8 @@
 import React from "react";
 import defaultAvatar from "../../../assets/default-avatar.jpg";
 import type { PlayerState } from "../../../types/lobby";
+import { useIsPhone } from "../../../hooks/useIsPhone";
+import VerdictMark from "./VerdictMark";
 
 interface PlayersAnswersProps {
   playerStates: Record<string, PlayerState>;
@@ -13,28 +15,40 @@ const PlayersAnswers: React.FC<PlayersAnswersProps> = ({
   playerStates,
   profilePictures,
   round
-}) => (
-  <div className="players-display">
-    {Object.entries(playerStates).map(([username, state]) => (
-      <div className="player-display-item" key={username}>
-        <img src={profilePictures[username] || defaultAvatar} alt={username} />
-        <div
-          className="speech-bubble"
-          style={
-            {
-              "--bg-color":
-                state.answerHistory?.[round] === "correct"
-                  ? "var(--color-green)"
-                  : "var(--color-red)",
-              color: "white"
-            } as React.CSSProperties
-          }
-        >
-          {state.selectedOption === "" ? "(no answer)" : state.selectedOption}
-        </div>
-      </div>
-    ))}
-  </div>
-);
+}) => {
+  const phone = useIsPhone();
+
+  return (
+    <div className="players-display">
+      {Object.entries(playerStates).map(([username, state]) => {
+        const correct = state.answerHistory?.[round] === "correct";
+        return (
+          <div className="player-display-item" key={username}>
+            <img
+              src={profilePictures[username] || defaultAvatar}
+              alt={username}
+            />
+            <div
+              className="speech-bubble"
+              style={
+                {
+                  "--bg-color": correct
+                    ? "var(--color-green)"
+                    : "var(--color-red)",
+                  color: "white"
+                } as React.CSSProperties
+              }
+            >
+              {state.selectedOption === ""
+                ? "(no answer)"
+                : state.selectedOption}
+            </div>
+            {phone && <VerdictMark correct={correct} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 export default PlayersAnswers;
