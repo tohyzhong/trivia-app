@@ -341,6 +341,10 @@ describe("MatchHistory with unreadable data", () => {
       )
     );
     expect(screen.queryByText("Date Finished:")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Could not load the match history.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/not played any/)).not.toBeInTheDocument();
   });
 
   it("keeps the newer player's history when the older reply arrives last", async () => {
