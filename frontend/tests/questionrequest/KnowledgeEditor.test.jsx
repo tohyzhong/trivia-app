@@ -1,9 +1,11 @@
 import "@testing-library/jest-dom";
 import React from "react";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import KnowledgeEditor from "../../src/components/questionrequest/admin/KnowledgeEditor";
+import { jsonReply, pictureFile, stubPictureApis } from "../pictureStubs";
 
+const SAVED = `/api/pictures/${"d".repeat(64)}.webp`;
 const question = {
   _id: "7",
   question: "https://img.example/earth.jpg",
@@ -13,104 +15,125 @@ const question = {
   type: "knowledge"
 };
 
-const show = (props = {}) => {
+const show = (stored = question) => {
   const onSave = vi.fn();
   const onCancel = vi.fn();
   render(
     <KnowledgeEditor
-      question={question}
+      question={stored}
       busy={false}
       onSave={onSave}
       onCancel={onCancel}
-      {...props}
     />
   );
   return { onSave, onCancel };
 };
-const address = () => screen.getAllByRole("textbox")[0];
-const answer = () => screen.getAllByRole("textbox")[1];
+const choose = () =>
+  fireEvent.change(screen.getByLabelText("Choose a picture file"), {
+    target: { files: [pictureFile("mars.png")] }
+  });
+const preview = () =>
+  screen.findByRole("img", { name: "Preview of the chosen picture" });
+const save = () => fireEvent.click(screen.getByText("Save"));
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  // A picture loads unless its address says "broken".
-  vi.stubGlobal(
-    "Image",
-    class {
-      set src(a) {
-        if (a.includes("broken")) this.onerror?.();
-        else this.onload?.();
-      }
-    }
-  );
+  stubPictureApis();
+  global.fetch = vi.fn(() => jsonReply(201, { picture: SAVED }));
 });
 
 afterEach(() => {
-  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 describe("KnowledgeEditor", () => {
   it("starts from the question's picture, difficulty and answer", () => {
-    show();
+    show({ ...question, question: SAVED });
 
-    expect(address()).toHaveValue("https://img.example/earth.jpg");
+    expect(
+      screen.getByRole("img", { name: "Current picture" })
+    ).toHaveAttribute("src", `http://api.test${SAVED}`);
     expect(screen.getByRole("spinbutton")).toHaveValue(2);
-    expect(answer()).toHaveValue("Earth");
+    expect(screen.getByRole("textbox")).toHaveValue("Earth");
   });
 
-  it("hands the edited question and whether its picture loads to Save", async () => {
+  it("keeps the stored picture, without uploading, when no other was chosen", async () => {
     const { onSave } = show();
-    fireEvent.change(address(), {
-      target: { value: "https://img.example/mars.jpg" }
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Mars" }
     });
-    fireEvent.change(answer(), { target: { value: "Mars" } });
     fireEvent.change(screen.getByRole("spinbutton"), {
       target: { value: "4" }
     });
-    await act(() => vi.advanceTimersByTimeAsync(1000));
 
-    fireEvent.click(screen.getByText("Save"));
+    save();
 
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(
-      {
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledExactlyOnceWith({
         ...question,
-        question: "https://img.example/mars.jpg",
         correctOption: "Mars",
         difficulty: 4
-      },
-      true
+      })
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it("uploads a replacement picture and saves its path", async () => {
+    const { onSave } = show();
+    choose();
+    await preview();
+
+    save();
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledExactlyOnceWith({
+        ...question,
+        question: SAVED
+      })
+    );
+    expect(global.fetch.mock.calls[0][0]).toBe(
+      "http://api.test/api/pictures/question"
     );
   });
 
-  it("says the picture does not load when it does not", async () => {
+  it("saves nothing and keeps the draft when the replacement is refused", async () => {
+    global.fetch = vi.fn(() => jsonReply(415, { message: "Not a picture." }));
     const { onSave } = show();
-    fireEvent.change(address(), {
-      target: { value: "https://img.example/broken.jpg" }
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Mars" }
     });
-    await act(() => vi.advanceTimersByTimeAsync(1000));
+    choose();
+    await preview();
 
-    fireEvent.click(screen.getByText("Save"));
+    save();
 
-    expect(onSave.mock.calls[0][1]).toBe(false);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Not a picture."
+    );
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox")).toHaveValue("Mars");
+    expect(
+      screen.getByRole("img", { name: "Preview of the chosen picture" })
+    ).toBeInTheDocument();
   });
 
-  it("says the picture is not known while the address is still being typed", () => {
-    const { onSave } = show();
-    fireEvent.change(address(), {
-      target: { value: "https://img.example/mars.jpg" }
-    });
+  it("says so in place of a current picture that does not load", () => {
+    show();
 
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.error(screen.getByRole("img", { name: "Current picture" }));
 
-    expect(onSave.mock.calls[0][1]).toBeNull();
+    expect(screen.getByText("Image unavailable")).toBeInTheDocument();
   });
 
-  it("closes without saving on Cancel", () => {
+  it("closes without saving or uploading on Cancel", async () => {
     const { onSave, onCancel } = show();
+    choose();
+    await preview();
 
     fireEvent.click(screen.getByText("Cancel"));
 
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onSave).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

@@ -74,7 +74,7 @@
   margin-bottom: 10px;
 }
 
-.question-submission-page button {
+.question-submission-page button:not(.action-button) {
   display: inline-block;
   background-color: #28a745;
   color: #fff;
@@ -92,13 +92,17 @@
   font-weight: 600;
 }
 
-.question-submission-page button:disabled {
+.question-submission-page button:not(.action-button):disabled {
   background-color: #94d3a2;
   cursor: not-allowed;
 }
 
-.question-submission-page button:hover:not(:disabled) {
+.question-submission-page button:not(.action-button):hover:not(:disabled) {
   background-color: #218838;
+}
+
+.question-submission-page form > .action-button {
+  margin-top: 16px;
 }
 
 .question-submission-page button.admin-dashboard-btn {
@@ -122,7 +126,7 @@
     font-size: 24px;
   }
 
-  .question-submission-page button {
+  .question-submission-page button:not(.action-button) {
     font-size: 14px;
   }
 }

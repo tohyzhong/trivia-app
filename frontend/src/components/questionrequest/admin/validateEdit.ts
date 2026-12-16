@@ -6,31 +6,15 @@ export const CLASSIC_OPTIONS = 4;
 // A contributed question starts with "[Contributed by name]": shown to the moderator, not editable text.
 export const CONTRIBUTOR_PREFIX = /^\[Contributed by [^\]]+\]\s*/;
 
-/** What saving needs besides the question: a classic one its category, a knowledge one whether its picture loads (null while not known, as good as "no"). */
-export type SaveContext =
-  { category: string } | { pictureLoads: boolean | null };
-
 interface EditContext {
   /** The category chosen for a classic question. */
   category?: string;
-  /**
-   * Whether a knowledge question's picture loads: null while it is not known yet. Left out when
-   * the picture is not being checked (an approval from the grid).
-   */
-  pictureLoads?: boolean | null;
 }
 
-const knowledgeProblem = (
-  data: Partial<KnowledgeQuestion>,
-  { pictureLoads }: EditContext
-) => {
+const knowledgeProblem = (data: Partial<KnowledgeQuestion>) => {
   if (!String(data.correctOption ?? "").trim())
     return "Correct answer is required.";
-  const difficulty = difficultyError(String(data.difficulty));
-  if (difficulty) return difficulty;
-  return pictureLoads === undefined || pictureLoads
-    ? null
-    : "Please provide a valid image.";
+  return difficultyError(String(data.difficulty));
 };
 
 const optionsProblem = (options?: string[]) =>
@@ -72,6 +56,6 @@ export function validateEdit(
   if (!data.question?.replace(CONTRIBUTOR_PREFIX, "").trim())
     return "Question is required.";
   return mode === "knowledge"
-    ? knowledgeProblem(data as Partial<KnowledgeQuestion>, context)
+    ? knowledgeProblem(data as Partial<KnowledgeQuestion>)
     : classicProblem(data as Partial<ClassicQuestion>, context);
 }

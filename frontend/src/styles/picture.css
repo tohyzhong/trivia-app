@@ -195,3 +195,53 @@ p.picture-error {
     min-width: 120px;
   }
 }
+
+/* The knowledge editor's Save and Cancel. */
+.picture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+/* The question's picture, on a light page. */
+.picture-field {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+
+.picture-field-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.picture-field p.picture-error {
+  color: var(--color-badge);
+}
+
+.picture-field img,
+.picture-field canvas {
+  justify-self: center;
+  max-width: 100%;
+  max-height: 160px;
+  border-radius: var(--radius-card);
+}
+
+@media (min-width: 768px) {
+  .picture-field {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-6);
+  }
+
+  .picture-field img,
+  .picture-field canvas {
+    max-height: 224px;
+  }
+}

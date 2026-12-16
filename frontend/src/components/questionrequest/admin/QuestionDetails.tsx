@@ -120,7 +120,7 @@ const QuestionDetails: React.FC<QuestionDetailsProps> = ({
           question={question}
           categories={queue.categories}
           busy={busy}
-          onSave={(edited, category) => onSave(edited, { category })}
+          onSave={onSave}
           onCancel={stopEditing}
         />
       )}
@@ -129,7 +129,7 @@ const QuestionDetails: React.FC<QuestionDetailsProps> = ({
           key={question._id}
           question={question}
           busy={busy}
-          onSave={(edited, pictureLoads) => onSave(edited, { pictureLoads })}
+          onSave={onSave}
           onCancel={stopEditing}
         />
       )}

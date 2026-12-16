@@ -139,18 +139,12 @@ describe("validateEdit for a classic question", () => {
 });
 
 describe("validateEdit for a knowledge question", () => {
-  it("accepts a question whose picture loads", () => {
-    expect(
-      validateEdit("knowledge", knowledge(), { pictureLoads: true })
-    ).toBeNull();
-  });
-
-  it("accepts a question whose picture is not being checked", () => {
+  it("accepts a complete question", () => {
     expect(validateEdit("knowledge", knowledge(), {})).toBeNull();
   });
 
   it.each([
-    ["a blank picture address", { question: "  " }, QUESTION],
+    ["no picture", { question: "  " }, QUESTION],
     ["a blank answer", { correctOption: "   " }, "Correct answer is required."],
     ["no answer", { correctOption: undefined }, "Correct answer is required."],
     ["a fractional difficulty", { difficulty: 2.5 }, WHOLE],
@@ -158,25 +152,6 @@ describe("validateEdit for a knowledge question", () => {
     ["a difficulty below 1", { difficulty: 0 }, RANGE],
     ["a difficulty above 5", { difficulty: 6 }, RANGE]
   ])("refuses %s", (_, change, message) => {
-    expect(
-      validateEdit("knowledge", knowledge(change), { pictureLoads: true })
-    ).toBe(message);
-  });
-
-  it.each([
-    ["a picture that does not load", false],
-    ["a picture that has not been checked yet", null]
-  ])("refuses %s", (_, pictureLoads) => {
-    expect(validateEdit("knowledge", knowledge(), { pictureLoads })).toBe(
-      "Please provide a valid image."
-    );
-  });
-
-  it("names a wrong difficulty before a picture that does not load", () => {
-    expect(
-      validateEdit("knowledge", knowledge({ difficulty: 2.5 }), {
-        pictureLoads: false
-      })
-    ).toBe(WHOLE);
+    expect(validateEdit("knowledge", knowledge(change), {})).toBe(message);
   });
 });
