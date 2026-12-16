@@ -98,8 +98,8 @@ describe("the enrolment link", () => {
     const step = await enrolmentStep();
 
     expect(
-      (await request.get("/api/auth/verify-token").set("Cookie", step)).status
-    ).toBe(401);
+      (await request.get("/api/auth/me").set("Cookie", step)).body
+    ).toEqual({ guest: true });
     expect(
       (await request.get(`/api/profile/${admin.username}`).set("Cookie", step))
         .status

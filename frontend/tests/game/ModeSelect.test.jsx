@@ -90,6 +90,24 @@ describe("Mode cards", () => {
     );
   });
 
+  it("says the lobby could not be created when the reply has no body", async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.reject(new SyntaxError("Unexpected end of JSON input"))
+    });
+    renderModes();
+
+    fireEvent.click(screen.getByText("Co-op Classic"));
+
+    await waitFor(() =>
+      expect(store.getState().error.errorMessage).toBe(
+        "An error occured while creating the lobby"
+      )
+    );
+  });
+
   it("accepts a new click after a failed attempt", async () => {
     global.fetch.mockResolvedValue({
       ok: false,

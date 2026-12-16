@@ -1,13 +1,9 @@
-import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { vi, describe, it, beforeEach, expect } from "vitest";
 import "@testing-library/jest-dom";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import Profile from "../../src/components/profilepage/Profile.tsx";
-import { Provider } from "react-redux";
 import store from "../../src/redux/store";
 import { setUser } from "../../src/redux/userSlice";
-import { setError } from "../../src/redux/errorSlice";
+import { mockProfileData, renderWithRoute } from "./profileHarness";
 
 vi.mock("../../src/redux/errorSlice", async () => {
   const actual = await vi.importActual("../../src/redux/errorSlice");
@@ -17,57 +13,12 @@ vi.mock("../../src/redux/errorSlice", async () => {
   };
 });
 
-const mockProfileData = {
-  username: "testuser",
-  currency: 100,
-  profilePicture: "avatar.jpg",
-  role: "user",
-  gameBan: false,
-  chatBan: false,
-  friends: [{ username: "friend1", profilePicture: "f1.jpg" }],
-  isFriend: false,
-  requestSent: false,
-  requestReceived: false,
-  classicStats: {
-    score: 50,
-    winRate: 0.5,
-    wonMatches: 10,
-    totalMatches: 20,
-    correctRate: 0.8,
-    correctAnswer: 16,
-    totalAnswer: 20
-  },
-  knowledgeStats: {
-    score: 60,
-    winRate: 0.6,
-    wonMatches: 12,
-    totalMatches: 20,
-    correctRate: 0.75,
-    correctAnswer: 15,
-    totalAnswer: 20
-  }
-};
-
-const renderWithRoute = (path) => {
-  window.history.pushState({}, "Profile Test", path);
-  render(
-    <Provider store={store}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/profile/:username" element={<Profile />} />
-          <Route path="/profile" element={<Profile />} />
-        </Routes>
-      </MemoryRouter>
-    </Provider>
-  );
-};
-
 beforeEach(() => {
   vi.resetAllMocks();
   global.fetch = vi.fn();
 });
 
-describe("Profile component", () => {
+describe("Profile views of own and by admin", () => {
   describe("Viewing own profile", () => {
     it("renders profile without manage button", async () => {
       store.dispatch(
@@ -185,7 +136,9 @@ describe("Profile component", () => {
       expect(screen.queryByText("Manage User")).not.toBeInTheDocument();
     });
   });
+});
 
+describe("Profile views by superadmin", () => {
   describe("Superadmin viewing any profile", () => {
     beforeEach(() => {
       store.dispatch({
@@ -251,214 +204,6 @@ describe("Profile component", () => {
       });
 
       expect(screen.getByText("Manage User")).toBeInTheDocument();
-    });
-  });
-
-  describe("Friend actions", () => {
-    beforeEach(() => {
-      store.dispatch({
-        type: "user/setUser",
-        payload: { username: "currentUser", role: "user" }
-      });
-    });
-
-    it("calls remove API on clicking Remove Friend button when friends", async () => {
-      const testProfile = {
-        ...mockProfileData,
-        username: "userA",
-        friends: [{ username: "other", profilePicture: "pic.jpg" }],
-        isFriend: true,
-        requestSent: true,
-        requestReceived: true
-      };
-
-      global.fetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve(testProfile)
-      });
-
-      renderWithRoute("/profile/userA");
-      await waitFor(() =>
-        expect(screen.getByText("userA's Profile")).toBeInTheDocument()
-      );
-
-      const removeBtn = screen.getByText("Remove Friend");
-      fireEvent.click(removeBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/friends/currentUser/remove"),
-          expect.objectContaining({
-            method: "PUT",
-            body: JSON.stringify({ friendUsername: "userA" })
-          })
-        );
-      });
-    });
-
-    it("calls add API on clicking Confirm Friend Request button", async () => {
-      const testProfile = {
-        ...mockProfileData,
-        username: "userB",
-        friends: [],
-        requestReceived: true
-      };
-
-      global.fetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve(testProfile)
-      });
-
-      renderWithRoute("/profile/userB");
-      await waitFor(() =>
-        expect(screen.getByText("userB's Profile")).toBeInTheDocument()
-      );
-
-      const confirmBtn = screen.getByText("Confirm Friend Request");
-      fireEvent.click(confirmBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/friends/currentUser/add"),
-          expect.objectContaining({
-            method: "PUT",
-            body: JSON.stringify({ friendUsername: "userB" })
-          })
-        );
-      });
-    });
-
-    it("calls add API on clicking Add Friend button", async () => {
-      const testProfile = {
-        ...mockProfileData,
-        username: "userC",
-        friends: []
-      };
-
-      global.fetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve(testProfile)
-      });
-
-      renderWithRoute("/profile/userC");
-      await waitFor(() =>
-        expect(screen.getByText("userC's Profile")).toBeInTheDocument()
-      );
-
-      const addBtn = screen.getByText("Add Friend");
-      fireEvent.click(addBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/friends/currentUser/add"),
-          expect.objectContaining({
-            method: "PUT",
-            body: JSON.stringify({ friendUsername: "userC" })
-          })
-        );
-      });
-    });
-
-    it("calls remove API on clicking Delete Friend Request button", async () => {
-      const testProfile = {
-        ...mockProfileData,
-        username: "userD",
-        friends: [],
-        requestSent: true
-      };
-
-      global.fetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve(testProfile)
-      });
-
-      renderWithRoute("/profile/userD");
-      await waitFor(() =>
-        expect(screen.getByText("userD's Profile")).toBeInTheDocument()
-      );
-
-      const deleteRequestBtn = screen.getByText("Delete Friend Request");
-      fireEvent.click(deleteRequestBtn);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining("/api/friends/currentUser/remove"),
-          expect.objectContaining({
-            method: "PUT",
-            body: JSON.stringify({ friendUsername: "userD" })
-          })
-        );
-      });
-    });
-  });
-
-  describe("Report user flow", () => {
-    beforeEach(() => {
-      store.dispatch({
-        type: "user/setUser",
-        payload: { username: "someUser", role: "user" }
-      });
-    });
-
-    it("dispatches setError on success", async () => {
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve(mockProfileData)
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ message: "Reported" })
-        });
-
-      renderWithRoute("/profile/testuser");
-
-      await waitFor(() => {
-        expect(screen.getByText("testuser's Profile")).toBeInTheDocument();
-      });
-
-      const reportBtn = screen.getByText("Report Username");
-      fireEvent.click(reportBtn);
-
-      await waitFor(() => {
-        expect(setError).toHaveBeenCalledWith(
-          expect.objectContaining({
-            errorMessage: "User reported successfully.",
-            success: true
-          })
-        );
-      });
-    });
-
-    it("dispatches setError on failure", async () => {
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve(mockProfileData)
-        })
-        .mockResolvedValueOnce({
-          ok: false,
-          json: () =>
-            Promise.resolve({ message: "Random backend junk message error" })
-        });
-
-      renderWithRoute("/profile/testuser");
-
-      await waitFor(() => {
-        expect(screen.getByText("testuser's Profile")).toBeInTheDocument();
-      });
-
-      const reportBtn = screen.getByText("Report Username");
-      fireEvent.click(reportBtn);
-
-      await waitFor(() => {
-        expect(setError).toHaveBeenCalledWith(
-          expect.objectContaining({
-            errorMessage: expect.stringContaining("Failed to report user"),
-            success: false
-          })
-        );
-      });
     });
   });
 });
