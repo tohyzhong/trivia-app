@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Profile from "../models/Profile.js";
+import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
+
+beforeEach(() => storedPicture());
 
 const classic = (question, extra = {}) => ({
   question,
@@ -141,12 +144,7 @@ describe("waiting question cap", () => {
     );
 
     expect(
-      (
-        await submitKnowledge(
-          fixtures.basic.cookie,
-          "https://img.example.test/pic-late.jpg"
-        )
-      ).status
+      (await submitKnowledge(fixtures.basic.cookie, SEEDED_PICTURE)).status
     ).toBe(429);
   });
 
@@ -212,15 +210,9 @@ describe("repeated question submissions", () => {
   });
 
   it("refuses a knowledge question that repeats a waiting one with 409", async () => {
-    await submitKnowledge(
-      fixtures.basic.cookie,
-      "https://img.example.test/dog.jpg"
-    );
+    await submitKnowledge(fixtures.basic.cookie, SEEDED_PICTURE);
 
-    const res = await submitKnowledge(
-      fixtures.basic.cookie,
-      " https://img.example.test/DOG.jpg"
-    );
+    const res = await submitKnowledge(fixtures.basic.cookie, SEEDED_PICTURE);
 
     expect(res.status).toBe(409);
   });

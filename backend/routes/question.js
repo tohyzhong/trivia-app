@@ -15,7 +15,7 @@ import {
   mailAttachments,
   removeUnshown
 } from "../utils/pictures.js";
-import { PICTURE_PATH } from "../utils/picturePath.js";
+import { hashOf } from "../utils/picturePath.js";
 import { MODELS, isPlayable, removeQuestion } from "../game/questionBank.js";
 import User from "../models/User.js";
 import { requireVerifiedPlayer, staff } from "./authMiddleware.js";
@@ -69,14 +69,24 @@ const respondModerated = async (res, question, message, build) => {
   res.status(200).json({ message, mailSent });
 };
 
-// Whether `value` is shaped like an uploaded picture's path but names none a question may show.
-const namesNoPicture = async (value) =>
-  PICTURE_PATH.test(value) && !(await isQuestionPicture(value));
-
 const refuseMissingPicture = (res) =>
   respondInvalid(res, {
     issues: [{ message: "Upload a picture for this question." }]
   });
+
+// Whether a waiting knowledge question names an uploaded picture it may not show. An outside
+// address stored under an earlier rule passes: approving changes no picture.
+async function lacksPicture(type, _id) {
+  if (type !== "knowledge") return false;
+  const waiting = await KnowledgeQuestion.findOne(
+    { _id, approved: false, retired: { $ne: true } },
+    "question"
+  ).lean();
+  return (
+    Boolean(hashOf(waiting?.question)) &&
+    !(await isQuestionPicture(waiting.question))
+  );
+}
 
 // Keeps the searchable answer names in step with the live knowledge questions: `moves` lists
 // `[answer, delta]`. The names are derived data, so a failure here must not undo or fail a
@@ -156,6 +166,7 @@ router.get("/search-:type", searchGuards, async (req, res) => {
 router.put("/approve-:type/:questionId", approveGuards, async (req, res) => {
   const { type, questionId } = req.params;
   const Model = MODELS[type];
+  if (await lacksPicture(type, questionId)) return refuseMissingPicture(res);
 
   // Only a waiting question matches, so two approvals cannot both win and mail.
   const approved = await audited(req, async (txn, record) => {
@@ -240,7 +251,12 @@ router.put("/update-:type/:questionId", idGuards, async (req, res) => {
   if (!stored) return res.status(404).json({ message: "Question not found." });
   const { data, error } = checkUpdate(type, req.body ?? {}, stored);
   if (error) return respondInvalid(res, error);
-  if (type === "knowledge" && (await namesNoPicture(data.question)))
+  // `data` holds only changed fields, so a picture stored under an earlier rule stays editable.
+  if (
+    type === "knowledge" &&
+    data.question !== undefined &&
+    !(await isQuestionPicture(data.question))
+  )
     return refuseMissingPicture(res);
 
   // The document as it was at the moment of the write, so the old answer is the one this write
@@ -315,7 +331,7 @@ router.post(
   validate({ body: questionSchemas.requestKnowledge }),
   async (req, res) => {
     const { question, answer, difficulty } = req.body;
-    if (await namesNoPicture(question)) return refuseMissingPicture(res);
+    if (!(await isQuestionPicture(question))) return refuseMissingPicture(res);
     const newQuestion = new KnowledgeQuestion({
       question,
       correctOption: answer,

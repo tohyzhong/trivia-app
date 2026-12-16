@@ -3,13 +3,7 @@ import { isValidObjectId } from "mongoose";
 import { z } from "zod";
 import { PICTURE_PATH } from "./picturePath.js";
 import { BLOCKED_MESSAGE, isAllowed } from "./textSafety.js";
-import {
-  intBetween,
-  isHttpsUrl,
-  noNul,
-  ignoredLegacy,
-  validate
-} from "./validate.js";
+import { intBetween, noNul, ignoredLegacy, validate } from "./validate.js";
 
 // The duplicate check builds a pattern from a question's NFKC form, and MongoDB refuses patterns
 // over 32764 bytes, so every text limit is measured on that form, not on what was typed.
@@ -83,17 +77,10 @@ const categoryName = z
     "Category contains a character or name that is not allowed."
   );
 
-const imageUrl = z
-  .string("The image must be an https address.")
-  .trim()
-  .max(500, "The image address is too long.")
-  .refine(withinAfterNfkc(500), "The image address is too long.")
-  .refine(noNul, NUL_MESSAGE)
-  // Or the path of an uploaded picture; the route checks that it is stored.
-  .refine(
-    (value) => PICTURE_PATH.test(value) || isHttpsUrl(value),
-    "The image must be an https address."
-  );
+// Only the shape; the route checks that the picture is stored.
+const picturePath = z
+  .string("Upload a picture for this question.")
+  .regex(PICTURE_PATH, "Upload a picture for this question.");
 
 // Dashboard calls send the whole stored question back, so these bodies drop what they do not
 // name (z.object) instead of refusing it; the route stores only the named fields.
@@ -111,7 +98,7 @@ export const questionSchemas = {
     createdBy: ignoredLegacy
   }),
   requestKnowledge: z.strictObject({
-    question: imageUrl,
+    question: picturePath,
     answer: allowed(requiredText("Answer", 100)),
     difficulty,
     createdBy: ignoredLegacy
@@ -127,7 +114,7 @@ export const questionSchemas = {
       difficulty
     }),
     knowledge: z.object({
-      question: imageUrl,
+      question: picturePath,
       correctOption: requiredText("Answer", 100),
       difficulty
     })

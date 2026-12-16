@@ -1,13 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import User from "../models/User.js";
+import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { staffRequest } from "./helpers/moderation.js";
 import { createUser, fixtures } from "./helpers/users.js";
+
+beforeEach(() => storedPicture());
 
 const ADMIN = "therizzquiz@gmail.com";
 const MARKUP =
@@ -173,7 +176,7 @@ describe("a mail failure after a question write", () => {
   it("approves the question and answers 200 when the approval mail fails", async () => {
     await createUser({ username: "author", email: "author@example.com" });
     const stored = await KnowledgeQuestion.create({
-      question: "meme.jpg",
+      question: SEEDED_PICTURE,
       correctOption: "Sigma",
       difficulty: 1,
       approved: false,
@@ -331,7 +334,7 @@ describe("question submissions", () => {
       .post("/api/questions/requestknowledge")
       .set("Cookie", fixtures.basic.cookie)
       .send({
-        question: "https://img.example.test/meme.jpg",
+        question: SEEDED_PICTURE,
         answer: "Sigma",
         difficulty: 2,
         createdBy: "someone_else"
@@ -339,7 +342,7 @@ describe("question submissions", () => {
 
     expect(res.status).toBe(201);
     const stored = await KnowledgeQuestion.findOne({
-      question: "https://img.example.test/meme.jpg"
+      question: SEEDED_PICTURE
     });
     expect(stored.createdBy).toBe(fixtures.basic.username);
   });

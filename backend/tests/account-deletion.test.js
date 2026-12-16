@@ -37,9 +37,9 @@ const submitClassic = (user, question) =>
     category: "Community"
   });
 
-const submitKnowledge = (user, answer) =>
+const submitKnowledge = async (user, answer) =>
   submit("requestknowledge", user, {
-    question: `https://example.test/${answer}.png`,
+    question: await storedPicture(answer),
     answer
   });
 

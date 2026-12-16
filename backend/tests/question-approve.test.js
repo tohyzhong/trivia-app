@@ -2,12 +2,19 @@ import { beforeEach, describe, it, expect } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import mongoose from "mongoose";
+import {
+  SEEDED_PICTURE,
+  expectAttachedPicture,
+  storedPicture
+} from "./helpers/pictures.js";
 import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { fixtures } from "./helpers/users.js";
 import { CONTRIBUTOR_EMAIL, seedQuestions } from "./helpers/questionSeed.js";
 
 beforeEach(seedQuestions);
+
+beforeEach(() => storedPicture());
 
 describe("PUT /approve-classic/:questionId", () => {
   let classicQuestionId;
@@ -143,7 +150,7 @@ describe("PUT /approve-knowledge/:questionId", () => {
 
   beforeEach(async () => {
     const created = await KnowledgeQuestion.create({
-      question: "https://cdn.example.test/meme.jpg",
+      question: SEEDED_PICTURE,
       correctOption: "Success Kid",
       difficulty: 1,
       approved: false,
@@ -212,20 +219,20 @@ describe("PUT /approve-knowledge/:questionId", () => {
       approvedBy: "admin",
       difficulty: 2,
 
-      question: "https://cdn.example.test/meme.jpg",
+      question: SEEDED_PICTURE,
       correctOption: "Success Kid",
       createdBy: "basic_user"
     });
 
     const [approval] = mail.to(CONTRIBUTOR_EMAIL);
     expect(approval.html).toContain("Success Kid");
-    expect(approval.html).toContain("https://cdn.example.test/meme.jpg");
+    expectAttachedPicture(approval);
     expect(approval.html).toContain("<strong>Difficulty:</strong> 2");
   });
 
   it("should allow superadmin to approve another knowledge question and email", async () => {
     const another = await KnowledgeQuestion.create({
-      question: "https://cdn.example.test/doge.jpg",
+      question: SEEDED_PICTURE,
       correctOption: "Doge",
       difficulty: 1,
       approved: false,
@@ -246,14 +253,14 @@ describe("PUT /approve-knowledge/:questionId", () => {
       approvedBy: "superadmin",
       difficulty: 4,
 
-      question: "https://cdn.example.test/doge.jpg",
+      question: SEEDED_PICTURE,
       correctOption: "Doge",
       createdBy: "basic_user"
     });
 
     const [approval] = mail.to(CONTRIBUTOR_EMAIL);
     expect(approval.html).toContain("Doge");
-    expect(approval.html).toContain("https://cdn.example.test/doge.jpg");
+    expectAttachedPicture(approval);
     expect(approval.html).toContain("<strong>Difficulty:</strong> 4");
   });
 });
