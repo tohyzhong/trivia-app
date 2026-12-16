@@ -21,6 +21,16 @@ export const isMember = async (username, lobbyId) =>
   );
 
 /**
+ * The lines `reported` wrote in a lobby, for a report by `reporter`: only a player of that lobby may
+ * have its chat read, so anyone else, and a lobby with no chat, gets null.
+ */
+export async function reportedChat(reported, lobbyId, reporter) {
+  if (!(await isMember(reporter, lobbyId))) return null;
+  const lobby = await Lobby.findOne({ lobbyId: { $eq: lobbyId } });
+  return lobby?.chatMessages?.filter((m) => m.sender === reported) ?? null;
+}
+
+/**
  * Puts every socket of the account in the lobby's room, then checks the membership again: a kick
  * that landed after the caller's check has already emptied the room, so the join would outlive it.
  * A recheck that fails leaves the room (the player may be gone) and is logged, never thrown: the

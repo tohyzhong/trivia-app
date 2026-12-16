@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  answersOf,
   coinsFor,
   formatOf,
   modeOf,
@@ -366,5 +367,26 @@ describe("coinsFor", () => {
     expect(coinsFor(0)).toBe(0);
     expect(coinsFor(99)).toBe(0);
     expect(coinsFor(250)).toBe(2);
+  });
+});
+
+describe("answersOf", () => {
+  it("lists the answers of the roster in roster order, and leaves out missing and blank ones and players who are not on it", () => {
+    const answers = {
+      cy: { option: "doge" },
+      ann: { option: 3 },
+      bob: { option: "  " },
+      di: {},
+      eve: { option: 0 },
+      gone: { option: 1 }
+    };
+
+    expect(
+      answersOf(["ann", "bob", "cy", "di", "eve", "fay"], answers)
+    ).toEqual([3, "doge"]);
+  });
+
+  it("does not read a name that only the object prototype has", () => {
+    expect(answersOf(["constructor", "toString"], {})).toEqual([]);
   });
 });

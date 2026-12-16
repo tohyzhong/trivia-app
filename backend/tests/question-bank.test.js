@@ -39,7 +39,11 @@ describe("removeQuestion", () => {
       }
     ]);
 
-    const removed = await removeQuestion("classic", { _id });
+    const req = { id: "req-1", user: { username: "mod", role: "admin" } };
+    const removed = await removeQuestion("classic", { _id }, req, {
+      action: "question_delete",
+      target: `classic:${_id}`
+    });
 
     expect(removed.question).toBe("Unused?");
     expect(await ClassicQuestion.exists({ _id })).toBeNull();

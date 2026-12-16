@@ -111,12 +111,6 @@ export const newPlayerState = () => ({
   powerups: freshPowerups()
 });
 
-/**
- * Whether a write failed on a unique index (a second lobby for one host).
- * @param {{ code?: number } | undefined} error
- */
-export const isDuplicateKey = (error) => error?.code === 11000;
-
 // The pipeline that returns a finished match to the waiting lobby: the questions, answers, scores
 // and the match's own fields go, and each player still in the lobby starts again from a fresh state.
 /** @param {Date} now */

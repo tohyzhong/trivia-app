@@ -14,8 +14,14 @@ updates:
       # typescript-eslint supports TypeScript only below 6.1.
       - dependency-name: "typescript"
         versions: [">=6.1"]
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

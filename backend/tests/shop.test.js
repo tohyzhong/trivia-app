@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
-import Stripe from "stripe";
 import Profile from "../models/Profile.js";
+import { concurrently } from "./helpers/concurrently.js";
+import {
+  deliver,
+  sessionEvent as paidSession,
+  stripeSessionsApi
+} from "./helpers/stripeWebhook.js";
 import { request } from "./helpers/testApp.js";
 import { createUser } from "./helpers/users.js";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 let player;
 let errorLog;
@@ -22,40 +25,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-let sequence = 0;
-
-// A checkout session as Stripe sends it; 149 SGD cents is the 100-coin top-up.
-function sessionEvent(overrides = {}, { id, livemode = false } = {}) {
-  return {
-    id: id ?? `evt_${++sequence}`,
-    type: "checkout.session.completed",
-    livemode,
-    data: {
-      object: {
-        id: `cs_test_${++sequence}`,
-        payment_status: "paid",
-        amount_total: 149,
-        currency: "sgd",
-        client_reference_id: String(player.profile._id),
-        metadata: { username: player.username, amount: "100" },
-        ...overrides
-      }
-    }
-  };
-}
-
-function deliver(event, { secret = process.env.STRIPE_WEBHOOK_SECRET } = {}) {
-  const payload = JSON.stringify(event);
-  const signature = stripe.webhooks.generateTestHeaderString({
-    payload,
-    secret
-  });
-  return request
-    .post("/api/shop/webhook")
-    .set("content-type", "application/json")
-    .set("stripe-signature", signature)
-    .send(payload);
-}
+const sessionEvent = (overrides, options) =>
+  paidSession(player, overrides, options);
 
 const coins = async () => (await Profile.findById(player.profile._id)).currency;
 
@@ -97,11 +68,36 @@ describe("POST /api/shop/webhook", () => {
     expect(await coins()).toBe(110);
   });
 
-  it("keeps only the latest 50 session ids", async () => {
-    for (let i = 0; i < 51; i++) await deliver(sessionEvent());
+  it("credits a paid session once however many newer purchases came after it", async () => {
+    const old = sessionEvent();
+    await deliver(old);
+    for (let i = 0; i < 60; i++) await deliver(sessionEvent());
 
-    const profile = await Profile.findById(player.profile._id);
-    expect(profile.stripeSessions).toHaveLength(50);
+    const redelivered = await deliver(old);
+
+    expect(redelivered.status).toBe(200);
+    expect(await coins()).toBe(10 + 61 * 100);
+  });
+
+  it("does not credit again a session the profile's earlier session list already holds", async () => {
+    await Profile.updateOne(
+      { _id: player.profile._id },
+      { stripeSessions: ["cs_test_credited_before"] }
+    );
+
+    const res = await deliver(sessionEvent({ id: "cs_test_credited_before" }));
+
+    expect(res.status).toBe(200);
+    expect(await coins()).toBe(10);
+  });
+
+  it("credits a paid event delivered many times at once only once", async () => {
+    const event = sessionEvent();
+
+    const results = await concurrently(8, () => deliver(event));
+
+    expect(results.map((res) => res.status)).toEqual(Array(8).fill(200));
+    expect(await coins()).toBe(110);
   });
 
   it("credits the profile named in metadata when the session has no client reference", async () => {
@@ -243,12 +239,11 @@ describe("POST /api/shop/webhook with unknown profiles and bad signatures", () =
 });
 
 describe("POST /api/shop/create-checkout-session", () => {
-  const sessionsApi = Object.getPrototypeOf(stripe.checkout.sessions);
   let create;
 
   beforeEach(() => {
     create = vi
-      .spyOn(sessionsApi, "create")
+      .spyOn(stripeSessionsApi, "create")
       .mockResolvedValue({ url: "https://pay.example.test/s" });
   });
 
@@ -267,6 +262,53 @@ describe("POST /api/shop/create-checkout-session", () => {
     expect(params.client_reference_id).toBe(String(player.profile._id));
     expect(params.line_items[0].price_data.unit_amount).toBe(499);
     expect(params.line_items[0].price_data.currency).toBe("sgd");
+  });
+
+  it("copies the buyer and the coins onto the payment and expires the session in about 30 minutes", async () => {
+    const before = Math.floor(Date.now() / 1000);
+
+    await checkout(500);
+
+    const params = create.mock.calls[0][0];
+    expect(params.payment_intent_data.metadata).toEqual({
+      username: player.username,
+      amount: 500
+    });
+    // Stripe refuses a session that expires less than 30 minutes after it is created.
+    expect(params.expires_at).toBeGreaterThanOrEqual(before + 30 * 60);
+    expect(params.expires_at).toBeLessThanOrEqual(before + 35 * 60);
+  });
+
+  it("allows 5 checkouts an hour per account and answers the 6th with 429", async () => {
+    for (let i = 0; i < 5; i++) expect((await checkout(100)).status).toBe(200);
+
+    const sixth = await checkout(100);
+
+    expect(sixth.status).toBe(429);
+    expect(sixth.headers["retry-after"]).toBeDefined();
+    expect(create).toHaveBeenCalledTimes(5);
+  });
+
+  it("does not count a checkout that Stripe failed against the hourly allowance", async () => {
+    create.mockRejectedValue(new Error("Stripe is down"));
+    for (let i = 0; i < 5; i++) expect((await checkout(100)).status).toBe(500);
+    create.mockResolvedValue({ url: "https://pay.example.test/s" });
+
+    const next = await checkout(100);
+
+    expect(next.status).toBe(200);
+  });
+
+  it("refuses an unverified account with 403 and creates no session", async () => {
+    const stranger = await createUser({ verified: false });
+
+    const res = await request
+      .post("/api/shop/create-checkout-session")
+      .set("Cookie", stranger.cookie)
+      .send({ amount: 100 });
+
+    expect(res.status).toBe(403);
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("returns 404 and creates no session when the profile is missing", async () => {

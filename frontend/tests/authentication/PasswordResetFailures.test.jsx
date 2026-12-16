@@ -66,18 +66,14 @@ describe("resetting the password", () => {
     expect(await screen.findByText("Token already used")).toBeInTheDocument();
   });
 
-  it("lists every rule a weak password breaks", async () => {
+  it("shows the rule a short password breaks", async () => {
     stubReset(() =>
       Promise.resolve({
         ok: false,
         status: 400,
         json: async () => ({
-          message: "Password must be at least 8 characters long.",
-          errors: [
-            { msg: "Password must be at least 8 characters long." },
-            { msg: "Password must contain at least one uppercase letter." },
-            { msg: "Password must contain at least one number." }
-          ]
+          message: "Password must be at least 12 characters long.",
+          errors: [{ msg: "Password must be at least 12 characters long." }]
         })
       })
     );
@@ -86,10 +82,7 @@ describe("resetting the password", () => {
     await submitNewPassword();
 
     expect(
-      await screen.findByText("Password must contain at least one number.")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Password must contain at least one uppercase letter.")
+      await screen.findByText("Password must be at least 12 characters long.")
     ).toBeInTheDocument();
   });
 

@@ -82,10 +82,10 @@ describe("with a token in the fragment", () => {
     );
 
     fireEvent.change(screen.getByPlaceholderText("New Password"), {
-      target: { value: "Password1" }
+      target: { value: "Password1234" }
     });
     fireEvent.change(screen.getByPlaceholderText(/Confirm New Password/i), {
-      target: { value: "Password1" }
+      target: { value: "Password1234" }
     });
     fireEvent.click(screen.getByRole("button", { name: /Reset Password/i }));
 
@@ -99,7 +99,7 @@ describe("with a token in the fragment", () => {
     expect(bodies[1][0]).toMatch(/\/api\/auth\/resetpassword$/);
     expect(bodies[1][1]).toEqual({
       token: "valid-token",
-      password: "Password1"
+      password: "Password1234"
     });
   });
 });
@@ -146,10 +146,10 @@ describe("when the reset fails", () => {
     renderAt("/auth/forgotpassword#token=valid-token");
     await waitFor(() => screen.getByPlaceholderText("New Password"));
     fireEvent.change(screen.getByPlaceholderText("New Password"), {
-      target: { value: "Password1" }
+      target: { value: "Password1234" }
     });
     fireEvent.change(screen.getByPlaceholderText(/Confirm New Password/i), {
-      target: { value: "Password1" }
+      target: { value: "Password1234" }
     });
     fireEvent.click(screen.getByRole("button", { name: /Reset Password/i }));
 

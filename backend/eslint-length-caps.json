@@ -1,7 +1,7 @@
 {
-  "routes/lobby.js": 1166,
-  "routes/profile.js": 536,
+  "routes/lobby.js": 1083,
+  "routes/profile.js": 496,
   "tests/lobby.test.js": 1413,
-  "tests/profile.test.js": 706,
+  "tests/profile.test.js": 693,
   "tests/question.test.js": 626
 }

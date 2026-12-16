@@ -9,6 +9,7 @@ import { RootState } from "../../redux/store";
 import ToggleButton from "./ToggleButton";
 import { setError } from "../../redux/errorSlice";
 import { motion } from "framer-motion";
+import GameBanNotice from "../GameBanNotice";
 
 interface Friend {
   username: string;
@@ -21,6 +22,7 @@ const FriendsList: React.FC = () => {
   // Relevent usernames
   const { username } = useParams<{ username: string }>();
   const loggedInUser = useSelector((state: RootState) => state.user.username);
+  const gameBanned = useSelector((state: RootState) => state.user.gameBan);
 
   // List data
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -219,13 +221,15 @@ const FriendsList: React.FC = () => {
             cellRenderer: (params: ICellRendererParams<Friend>) => {
               return (
                 <div className="actions-button-container">
-                  <button
-                    className="accept-button"
-                    onClick={() => handleAccept(params.data.username)}
-                    style={renderIncoming ? {} : { display: "none" }}
-                  >
-                    Accept
-                  </button>
+                  {!gameBanned && (
+                    <button
+                      className="accept-button"
+                      onClick={() => handleAccept(params.data.username)}
+                      style={renderIncoming ? {} : { display: "none" }}
+                    >
+                      Accept
+                    </button>
+                  )}
                   <button
                     className="decline-button"
                     onClick={() => handleDecline(params.data.username)}
@@ -256,6 +260,8 @@ const FriendsList: React.FC = () => {
             numFriends={incomingFriends.length}
           />
         )}
+
+        {gameBanned && renderIncoming && <GameBanNotice />}
 
         {(renderIncoming ? incomingFriends : friends).length === 0 ? (
           <p>
