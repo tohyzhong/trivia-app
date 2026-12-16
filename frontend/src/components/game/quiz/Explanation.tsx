@@ -28,7 +28,7 @@ const Explanation: React.FC<ExplanationProps> = ({
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
-  }, []);
+  }, [setActive]);
 
   return (
     <motion.div
