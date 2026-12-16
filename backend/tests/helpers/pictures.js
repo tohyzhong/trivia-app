@@ -207,6 +207,7 @@ export async function storedPicture(seed = webp(1, 1), fields = {}) {
     width: 1,
     height: 1,
     kind: "question",
+    forQuestion: true,
     ...fields
   });
   return `/api/pictures/${sha256(bytes)}.webp`;

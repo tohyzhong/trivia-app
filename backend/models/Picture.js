@@ -8,6 +8,11 @@ const pictureSchema = new mongoose.Schema({
   width: { type: Number, required: true },
   height: { type: Number, required: true },
   kind: { type: String, enum: ["profile", "question"], required: true },
+  // Set once it has come through the question route and never cleared: a question may show only
+  // such a picture, so a player's profile picture cannot be submitted as one.
+  forQuestion: { type: Boolean },
+  // Counts the checks for a removal; the write is what makes two of them at once conflict.
+  removalChecks: { type: Number },
   // Who uploaded it first; removed with their account.
   uploader: { type: String }
 });

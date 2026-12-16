@@ -7,6 +7,7 @@ import {
   BUSY,
   PICTURE_TYPES,
   removeUnshown,
+  removeUnsubmitted,
   savePicture
 } from "../utils/pictures.js";
 import { requireVerified, requireVerifiedPlayer } from "./authMiddleware.js";
@@ -64,7 +65,9 @@ router.post("/profile", requireVerified, async (req, res) => {
 
 router.post("/question", requireVerifiedPlayer, async (req, res) => {
   const picture = await accept(req, res, "question");
-  if (picture) res.status(201).json({ picture });
+  if (!picture) return;
+  await removeUnsubmitted(req.user.username, picture);
+  res.status(201).json({ picture });
 });
 
 // Public: profile and leaderboard pages show pictures to anyone. The path names the content, so

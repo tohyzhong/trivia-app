@@ -92,7 +92,8 @@ export async function savePicture({ bytes, declared, kind, uploader }) {
         height: info.height,
         kind,
         uploader
-      }
+      },
+      ...(kind === "question" && { $set: { forQuestion: true } })
     },
     { upsert: true }
   );
@@ -101,11 +102,11 @@ export async function savePicture({ bytes, declared, kind, uploader }) {
 
 /**
  * The attachments of a mail about a question: its uploaded picture, as a JPEG because many mail
- * clients do not show WebP, or none.
+ * clients do not show WebP, or none. `takenDown` is the picture when it is no longer stored.
  */
-export async function mailAttachments(path) {
+export async function mailAttachments(path, takenDown) {
   const hash = hashOf(path);
-  const stored = hash && (await Picture.findById(hash));
+  const stored = takenDown ?? (hash && (await Picture.findById(hash)));
   if (!stored) return [];
   const content = await sharp(stored.bytes)
     .flatten({ background: "#ffffff" })
@@ -115,6 +116,14 @@ export async function mailAttachments(path) {
   return [
     { filename: "question.jpg", content, contentType: "image/jpeg", cid }
   ];
+}
+
+/** Whether `path` is a stored picture that has come through the question route. */
+export async function isQuestionPicture(path) {
+  const hash = hashOf(path);
+  return Boolean(
+    hash && (await Picture.exists({ _id: hash, forQuestion: true }))
+  );
 }
 
 // The hashes of those `paths` that a profile, or a question matching `filter`, shows.
@@ -135,16 +144,42 @@ async function shownAmong(paths, session, filter) {
   ];
 }
 
+// A removed question no longer counts as showing its picture.
+const IN_BANK = { retired: { $ne: true } };
+
 /**
  * Takes down the uploaded picture at `path` unless a profile or a question still in the bank shows
- * it. Call it after the write that stopped showing it. Any other stored value is left alone.
+ * it, and answers the removed picture or null. Call it after the write that stopped showing it.
+ * Any other stored value is left alone.
  */
 export async function removeUnshown(path, session) {
   const hash = hashOf(path);
-  if (!hash) return;
-  const inBank = { retired: { $ne: true } };
-  if ((await shownAmong([path], session, inBank)).length) return;
-  await Picture.deleteOne({ _id: hash }, { session });
+  if (!hash) return null;
+  // Two transactions removing at once each still see the other's question. Writing the picture
+  // makes them conflict, so one runs again and sees what the other did.
+  await Picture.updateOne(
+    { _id: hash },
+    { $inc: { removalChecks: 1 } },
+    { session }
+  );
+  if ((await shownAmong([path], session, IN_BANK)).length) return null;
+  return Picture.findOneAndDelete({ _id: hash }, { session });
+}
+
+/**
+ * Removes the other question pictures `uploader` uploaded that nothing shows, so uploads that are
+ * never submitted do not pile up: a player keeps one, the picture at `kept`.
+ */
+export async function removeUnsubmitted(uploader, kept) {
+  const others = await Picture.find(
+    { uploader, forQuestion: true, _id: { $ne: hashOf(kept) } },
+    "_id"
+  ).lean();
+  const ids = others.map(({ _id }) => _id);
+  const shown = await shownAmong(ids.map(pathOf), undefined, IN_BANK);
+  await Picture.deleteMany({
+    _id: { $in: ids.filter((id) => !shown.includes(id)) }
+  });
 }
 
 /**

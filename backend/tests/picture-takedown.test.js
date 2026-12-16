@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import AuditLog from "../models/AuditLog.js";
+import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Picture from "../models/Picture.js";
-import { gif, jpeg, png, upload } from "./helpers/pictures.js";
-import { createUser } from "./helpers/users.js";
+import { concurrently } from "./helpers/concurrently.js";
+import { gif, jpeg, png, storedPicture, upload } from "./helpers/pictures.js";
+import { request } from "./helpers/testApp.js";
+import { createUser, fixtures } from "./helpers/users.js";
 
 // Three files that stay different once cropped to a square: black, grey and red.
 const BLACK = [png(9, 9), "image/png"];
@@ -60,5 +64,205 @@ describe("a profile picture that a new upload replaces", () => {
     await wear(player, GREY);
 
     expect(await isStored(old)).toBe(true);
+  });
+});
+
+const question = (picture, fields) =>
+  KnowledgeQuestion.create({
+    question: picture,
+    correctOption: "Sigma",
+    difficulty: 1,
+    ...fields
+  });
+const remove = (verb, { _id }) =>
+  request
+    .delete(`/api/questions/${verb}-knowledge/${_id}`)
+    .set("Cookie", fixtures.admin.cookie)
+    .send({});
+
+describe.each([
+  ["rejected", "reject", false],
+  ["deleted", "delete", true]
+])("the picture of a %s question", (_name, verb, approved) => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is removed, and no other picture with it", async () => {
+    const bystander = await storedPicture("bystander");
+    const picture = await storedPicture();
+
+    const res = await remove(verb, await question(picture, { approved }));
+
+    expect(res.status).toBe(200);
+    expect([await isStored(picture), await isStored(bystander)]).toEqual([
+      false,
+      true
+    ]);
+  });
+
+  it("is kept while another question shows it", async () => {
+    const picture = await storedPicture();
+    await question(picture, { approved: true });
+
+    await remove(verb, await question(picture, { approved }));
+
+    expect(await isStored(picture)).toBe(true);
+  });
+
+  it("is kept while a profile shows it", async () => {
+    const picture = await storedPicture();
+    await createUser({ profile: { profilePicture: picture } });
+
+    await remove(verb, await question(picture, { approved }));
+
+    expect(await isStored(picture)).toBe(true);
+  });
+
+  // A removed question stays stored while a running match reads it.
+  it("is removed although an already removed question names it", async () => {
+    const picture = await storedPicture();
+    await question(picture, { approved: true, retired: true });
+
+    await remove(verb, await question(picture, { approved }));
+
+    expect(await isStored(picture)).toBe(false);
+  });
+
+  it("stays when the removal cannot be recorded", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const picture = await storedPicture();
+    const stored = await question(picture, { approved });
+    vi.spyOn(AuditLog, "create").mockRejectedValueOnce(new Error("db down"));
+
+    const res = await remove(verb, stored);
+
+    expect(res.status).toBe(500);
+    expect(await isStored(picture)).toBe(true);
+  });
+});
+
+// A classic question shows its text, whatever that text spells, so it holds no picture.
+describe("a classic question whose text is a picture's path", () => {
+  const classic = (text, approved) =>
+    ClassicQuestion.create({
+      question: text,
+      options: ["One", "Two", "Three", "Four"],
+      correctOption: 1,
+      explanation: "Because.",
+      difficulty: 1,
+      category: "Community",
+      approved
+    });
+  const asAdmin = (method, path) =>
+    request[method](`/api/questions/${path}`).set(
+      "Cookie",
+      fixtures.admin.cookie
+    );
+
+  it.each([
+    ["rejected", "delete", "reject", false],
+    ["deleted", "delete", "delete", true]
+  ])("takes nothing down when %s", async (_name, method, verb, approved) => {
+    const picture = await storedPicture();
+    const { _id } = await classic(picture, approved);
+
+    const res = await asAdmin(method, `${verb}-classic/${_id}`).send({});
+
+    expect(res.status).toBe(200);
+    expect(await isStored(picture)).toBe(true);
+  });
+
+  it("takes nothing down when its text is edited", async () => {
+    const picture = await storedPicture();
+    const { _id } = await classic(picture, true);
+
+    const res = await asAdmin("put", `update-classic/${_id}`).send({
+      question: "Which one comes first?",
+      options: ["One", "Two", "Three", "Four"],
+      correctOption: 1,
+      explanation: "Because.",
+      difficulty: 1,
+      category: "Community"
+    });
+
+    expect(res.status).toBe(200);
+    expect(await isStored(picture)).toBe(true);
+  });
+});
+
+describe("the question pictures a player uploaded and never used", () => {
+  // Distinct sizes, so every upload is a distinct picture.
+  const contribute = async (player, size) =>
+    (await upload("question", player, png(size, size))).body.picture;
+
+  it("can still be submitted after a refused upload", async () => {
+    const player = await createUser();
+    const waiting = await contribute(player, 2);
+
+    const refused = await upload("question", player, Buffer.from("x"));
+    const submitted = await request
+      .post("/api/questions/requestknowledge")
+      .set("Cookie", player.cookie)
+      .send({ question: waiting, answer: "Sigma", difficulty: 2 });
+
+    expect([refused.status, submitted.status]).toEqual([415, 201]);
+    expect(await isStored(waiting)).toBe(true);
+  });
+
+  it("are removed by their next upload, never a used one or another player's", async () => {
+    const [player, other] = await Promise.all([createUser(), createUser()]);
+    const submitted = await contribute(player, 2);
+    await question(submitted, { approved: false });
+    // Small and square, so both routes rebuild it into the same bytes.
+    const worn = await contribute(player, 256);
+    await wear(player, [png(256, 256), "image/png"]);
+    const theirs = await contribute(other, 3);
+    const unused = await contribute(player, 4);
+
+    const latest = await contribute(player, 5);
+
+    const paths = [submitted, worn, theirs, unused, latest];
+    expect(await Promise.all(paths.map(isStored))).toEqual([
+      true,
+      true,
+      true,
+      false,
+      true
+    ]);
+  });
+});
+
+describe("the picture an edit replaces", () => {
+  it("is removed", async () => {
+    const old = await storedPicture();
+    const picture = await storedPicture("another picture");
+    const { _id } = await question(old, { approved: true });
+
+    const res = await request
+      .put(`/api/questions/update-knowledge/${_id}`)
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ question: picture, correctOption: "Sigma", difficulty: 1 });
+
+    expect(res.status).toBe(200);
+    expect([await isStored(old), await isStored(picture)]).toEqual([
+      false,
+      true
+    ]);
+  });
+});
+
+describe("a picture two questions show", () => {
+  // Each removal reads the other question as it was, so without a shared write both keep it.
+  it("is removed when both are removed at once", async () => {
+    const picture = await storedPicture();
+    const both = [
+      await question(picture, { approved: true }),
+      await question(picture, { approved: true })
+    ];
+
+    const answers = await concurrently(2, (i) => remove("delete", both[i]));
+
+    expect(answers.map((res) => res.status)).toEqual([200, 200]);
+    expect(await isStored(picture)).toBe(false);
+    expect(await AuditLog.countDocuments({})).toBe(2);
   });
 });

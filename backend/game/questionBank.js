@@ -2,6 +2,7 @@ import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
 import { audited } from "../utils/audit.js";
+import { removeUnshown } from "../utils/pictures.js";
 
 export const MODELS = {
   classic: ClassicQuestion,
@@ -64,9 +65,10 @@ const IN_A_MATCH = { "gameState.phase": { $ne: "LOBBY" } };
 /**
  * Takes a question out of the bank: it is retired at once, so no new match draws it, and deleted
  * when no match uses it (otherwise the purge deletes it when the match is gone). `filter` says
- * which question may be taken; answers the document as it was, or null when none matched. The audit
- * row `entry` of the request `req` commits with the retirement: a row that cannot be written undoes
- * it and throws, and the queries after it cannot lose the row.
+ * which question may be taken; answers the document as it was, or null when none matched. An
+ * uploaded picture that nothing else shows is removed with it and answered as `takenDown`. The
+ * audit row `entry` of the request `req` commits with both: a row that cannot be written undoes
+ * them and throws, and the queries after it cannot lose the row.
  */
 export async function removeQuestion(type, filter, req, entry) {
   const Model = MODELS[type];
@@ -76,8 +78,11 @@ export async function removeQuestion(type, filter, req, entry) {
       { $set: { retired: true } },
       { returnDocument: "before", session: txn }
     ).lean();
-    if (retired) await record(entry);
-    return retired;
+    if (!retired) return null;
+    const takenDown =
+      type === "knowledge" ? await removeUnshown(retired.question, txn) : null;
+    await record(entry);
+    return { ...retired, takenDown };
   });
   if (!before) return null;
   const inUse = await Lobby.exists({

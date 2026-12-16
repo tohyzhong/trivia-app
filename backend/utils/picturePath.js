@@ -1,6 +1,6 @@
 // How a stored picture is named. No imports, so schemas and mail templates can read it.
 
-const PICTURE_PATH = /^\/api\/pictures\/([0-9a-f]{64})\.webp$/;
+export const PICTURE_PATH = /^\/api\/pictures\/([0-9a-f]{64})\.webp$/;
 
 export const pathOf = (hash) => `/api/pictures/${hash}.webp`;
 export const hashOf = (path) => PICTURE_PATH.exec(path)?.[1];
