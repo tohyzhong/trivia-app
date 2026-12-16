@@ -4,12 +4,15 @@ import {
   render,
   screen,
   fireEvent,
+  renderHook,
   waitFor
 } from "@testing-library/react";
 import { vi, describe, it, beforeEach, expect } from "vitest";
 import "@testing-library/jest-dom";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import Profile from "../../src/components/profilepage/Profile.tsx";
+import { useProfile } from "../../src/components/profilepage/useProfile";
+import { setError } from "../../src/redux/errorSlice";
 import { Provider } from "react-redux";
 import store from "../../src/redux/store";
 
@@ -201,6 +204,19 @@ describe("Profile when the route changes while a request is in flight", () => {
     expect(screen.queryByText("alice's Profile")).not.toBeInTheDocument();
   });
 
+  it("asks for each profile once", async () => {
+    const settle = slowProfiles();
+    renderWithLink();
+    await waitFor(() => expect(settle.alice).toBeDefined());
+    await act(async () => settle.alice());
+
+    fireEvent.click(screen.getByText("bob"));
+    await waitFor(() => expect(settle.bob).toBeDefined());
+    await act(async () => settle.bob());
+
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("does not show the old profile while the next one loads", async () => {
     const settle = slowProfiles();
     renderWithLink();
@@ -212,5 +228,64 @@ describe("Profile when the route changes while a request is in flight", () => {
 
     expect(screen.queryByText("alice's Profile")).not.toBeInTheDocument();
     expect(screen.queryByText("Add Friend")).not.toBeInTheDocument();
+  });
+});
+
+describe("a profile request that is no longer wanted", () => {
+  const answer = (status, body) => ({
+    ok: status < 400,
+    status,
+    json: () => Promise.resolve(body)
+  });
+  const wrapper = ({ children }) => (
+    <Provider store={store}>{children}</Provider>
+  );
+
+  it("leaves the newer profile alone when the earlier one fails late", async () => {
+    let failAlice;
+    global.fetch.mockImplementation((url) =>
+      url.endsWith("/alice")
+        ? new Promise((resolve) => {
+            failAlice = () => resolve(answer(500, {}));
+          })
+        : Promise.resolve(answer(200, { ...mockProfileData, username: "bob" }))
+    );
+    const { result, rerender } = renderHook((name) => useProfile(name), {
+      initialProps: "alice",
+      wrapper
+    });
+    rerender("bob");
+    await waitFor(() => expect(result.current.user?.username).toBe("bob"));
+
+    await act(async () => failAlice());
+
+    expect(result.current.user?.username).toBe("bob");
+    expect(result.current.notice).toBeNull();
+  });
+
+  it("reports no failed refresh once the page has been left", async () => {
+    let failRefresh;
+    global.fetch
+      .mockResolvedValueOnce(answer(200, mockProfileData))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            failRefresh = () => resolve(answer(500, {}));
+          })
+      );
+    const { result, unmount } = renderHook(() => useProfile("testuser"), {
+      wrapper
+    });
+    await waitFor(() => expect(result.current.user).not.toBeNull());
+    let refresh;
+    act(() => {
+      refresh = result.current.fetchProfile();
+    });
+
+    unmount();
+    failRefresh();
+    await refresh.catch(() => {});
+
+    expect(setError).not.toHaveBeenCalled();
   });
 });

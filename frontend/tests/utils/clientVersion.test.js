@@ -46,9 +46,9 @@ describe("sendClientVersion", () => {
   });
 
   it("leaves an API call outside the game routes as it was", async () => {
-    await fetch(`${API}/auth/ping`);
+    await fetch(`${API}/auth/me`);
 
-    expect(nativeFetch).toHaveBeenCalledWith(`${API}/auth/ping`, undefined);
+    expect(nativeFetch).toHaveBeenCalledWith(`${API}/auth/me`, undefined);
   });
 
   it("leaves a call to another origin as it was", async () => {
