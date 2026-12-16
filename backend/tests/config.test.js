@@ -256,7 +256,6 @@ describe("the server process", () => {
   // never overrides a variable that is set).
   const run = (overrides) =>
     spawnSync(process.execPath, [entry], {
-      // The question files load relative to the working folder.
       cwd: fileURLToPath(new URL("..", import.meta.url)),
       env: {
         ...COMPLETE,

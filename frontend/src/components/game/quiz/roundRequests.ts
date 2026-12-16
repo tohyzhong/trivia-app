@@ -1,5 +1,5 @@
 import { api } from "../../../utils/api";
-import type { OwnSelection } from "./QuizDisplay";
+import type { OwnSelection } from "../../../types/lobby";
 
 /** Locks in (or unlocks) the player's own answer; the stored pick comes back so a missed socket message does not hide it. A refusal throws an ApiError carrying the server's message. */
 export async function setLock(

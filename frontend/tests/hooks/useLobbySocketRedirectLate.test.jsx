@@ -9,7 +9,7 @@ import { useLobbySocketRedirect } from "../../src/hooks/useLobbySocketRedirect.t
 import { createFakeSocket } from "../game/fakeSocket";
 
 const context = vi.hoisted(() => ({ socket: null }));
-vi.mock("../../src/context/SocketContext", () => ({
+vi.mock("../../src/context/useSocket", () => ({
   useSocket: () => context.socket
 }));
 

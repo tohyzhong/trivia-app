@@ -1,5 +1,16 @@
 import { messageOf } from "./messageOf";
 
+const configuredUrl = import.meta.env.VITE_API_URL;
+// A build without the address would send every call to `undefined/api/...`, or to the page's own host.
+if (!configuredUrl) {
+  throw new Error(
+    "VITE_API_URL is not set: set it to the address of the API server before building or starting the app."
+  );
+}
+
+/** The address of the API server: every call and the live connection start from it. */
+export const API_URL: string = configuredUrl;
+
 /** A call that failed: the server answered a failure status, or (status 0) no answer came. `message` reads well to a player. */
 export class ApiError extends Error {
   status: number;
@@ -92,7 +103,7 @@ export const api = async <T = unknown>(
 ): Promise<T> => {
   let res: Response;
   try {
-    res = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+    res = await fetch(`${API_URL}${path}`, {
       method,
       credentials: "include",
       // A hung request must not keep a busy guard locked for ever.
@@ -108,3 +119,7 @@ export const api = async <T = unknown>(
 
   return readReply<T>(res, fallback);
 };
+
+/** The words for a failed call: what the server said, else `fallback` (a failure that is not the API's). */
+export const failureOf = (error: unknown, fallback: string) =>
+  error instanceof ApiError ? error.message : fallback;

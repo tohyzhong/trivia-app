@@ -83,6 +83,12 @@ describe.each([classic, knowledge])(
         event: "updateSettings",
         payload: { gameSettings: route.settings }
       });
+      const chat = socketFake.emitted.findLast(
+        (frame) => frame.event === "updateChat" && frame.room === lobbyId
+      );
+      expect(chat?.payload.chatMessages.at(-1).message).toBe(
+        `${host.username} has updated the game settings.`
+      );
     });
 
     it.each([
@@ -199,6 +205,29 @@ describe.each([classic, knowledge])("$label settings access", (route) => {
     expect(res.status).toBe(409);
     expect((await lobby.document()).gameSettings).toEqual(before);
   });
+});
+
+describe("settings of the other format", () => {
+  it.each([
+    [classic, knowledge],
+    [knowledge, classic]
+  ])(
+    "are refused on a $label lobby, which keeps its own",
+    async (own, other) => {
+      const { host, lobbyId, stored, before } = await openLobby(own);
+
+      const res = await saveSettings(
+        other,
+        lobbyId,
+        host.cookie,
+        other.settings
+      );
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe("These settings do not fit this lobby.");
+      expect(await stored()).toEqual(before);
+    }
+  );
 });
 
 describe("classic categories", () => {

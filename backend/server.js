@@ -1,18 +1,24 @@
 import express from "express";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
-import dotenv from "dotenv";
 import cors from "cors";
 import helmet from "helmet";
 
-import authRoutes from "./routes/auth.js";
+import authRoutes from "./routes/auth/router.js";
+import "./routes/auth/session.js";
+import "./routes/auth/recovery.js";
+import "./routes/auth/verification.js";
 import mfaRoutes from "./routes/mfa.js";
 import profileRoutes from "./routes/profile.js";
+import "./routes/moderation.js";
 import settingsRoutes from "./routes/settings.js";
 import friendRoutes from "./routes/friend.js";
-import lobbyRoutes from "./routes/lobby.js";
-import knowledgeLobbyRoutes from "./routes/knowledgelobby.js";
+import lobbyRoutes, {
+  knowledgeRouter as knowledgeLobbyRoutes
+} from "./routes/lobby/router.js";
 import "./routes/lobby/lifecycle.js";
+import "./routes/lobby/room.js";
+import "./routes/lobby/play.js";
 import questionRoutes from "./routes/question.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
@@ -33,7 +39,6 @@ import { ALLOWED_ORIGINS, requireAllowedOrigin } from "./utils/origin.js";
 import { securityEvents } from "./utils/logger.js";
 
 import morgan from "morgan";
-dotenv.config();
 
 const app = express();
 // The reverse proxies in front of the server each append the address they saw; the client address is
@@ -112,8 +117,7 @@ export const connectMongo = async () => {
     console.info("MongoDB connected");
     await buildIdentityIndexes();
   } catch (err) {
-    console.error("MongoDB connection error:", err);
-    process.exit(1);
+    throw new Error("MongoDB connection error", { cause: err });
   }
 };
 
@@ -145,6 +149,8 @@ export const apiRouters = {
 
 // The only anonymous endpoints, as "METHOD path under /api". A new route is not on this list, so it needs a session.
 const PUBLIC_ENDPOINTS = new Set([
+  // Answers a visitor without a session cookie as a guest; routes/auth/session.js checks a cookie itself.
+  "GET /auth/me",
   "POST /auth/register",
   "POST /auth/login",
   "POST /auth/logout",

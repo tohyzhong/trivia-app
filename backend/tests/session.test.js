@@ -11,8 +11,7 @@ import {
   loginAs
 } from "./helpers/users.js";
 
-const whoAmI = (cookie) =>
-  request.get("/api/auth/verify-token").set("Cookie", cookie);
+const whoAmI = (cookie) => request.get("/api/auth/me").set("Cookie", cookie);
 
 const ban = (cookie, bannedUser) =>
   staffRequest("post", "/api/profile/ban", cookie, {
@@ -50,7 +49,7 @@ describe("a session ends with the password or the account", () => {
       username: user.username,
       password: "Newpass12345"
     });
-    expect((await whoAmI(fresh)).status).toBe(200);
+    expect((await whoAmI(fresh)).body.guest).toBe(false);
   });
 
   it("refuses a cookie issued before the password was reset by email", async () => {
@@ -166,7 +165,7 @@ describe("accounts stored before the session fields existed", () => {
     );
     const cookie = await loginAs(request, legacy);
 
-    expect((await whoAmI(cookie)).status).toBe(200);
+    expect((await whoAmI(cookie)).body.guest).toBe(false);
   });
 
   it("signs a legacy account out when its password changes", async () => {

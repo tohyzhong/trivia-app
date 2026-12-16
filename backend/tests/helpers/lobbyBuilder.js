@@ -49,6 +49,13 @@ async function seedQuestions(type, count) {
   }
 }
 
+// A knowledge lobby has the community switch where a classic one has categories.
+function settingsFor(type, { categories, ...shared }) {
+  return type.includes("knowledge")
+    ? { community: false, ...shared }
+    : { categories, ...shared };
+}
+
 async function addMember(lobbyId, host, member, gameType) {
   expectOk(
     await request
@@ -91,11 +98,12 @@ export async function createLobby({
   }
   const [host, ...guests] = players;
 
+  const base = type.includes("knowledge")
+    ? "/api/knowledgelobby"
+    : "/api/lobby";
   const created = expectOk(
     await request
-      .post(
-        `/api/${type.includes("knowledge") ? "knowledgelobby" : "lobby"}/create`
-      )
+      .post(`${base}/create`)
       .set("Cookie", host.cookie)
       .send({ gameType: type, player: host.username }),
     "create"
@@ -105,9 +113,9 @@ export async function createLobby({
   for (const guest of guests) await addMember(lobbyId, host, guest, type);
   expectOk(
     await request
-      .post(`/api/lobby/updateSettings/${lobbyId}`)
+      .post(`${base}/updateSettings/${lobbyId}`)
       .set("Cookie", host.cookie)
-      .send({ gameSettings }),
+      .send({ gameSettings: settingsFor(type, gameSettings) }),
     "updateSettings"
   );
   for (const player of players) {

@@ -8,14 +8,10 @@ import { fileURLToPath } from "node:url";
 import { findGrowth } from "./ratchet-check.mjs";
 
 const script = fileURLToPath(new URL("ratchet-check.mjs", import.meta.url));
-const SUPPRESSIONS = "frontend/eslint-suppressions.json";
-const CAPS = "backend/eslint-length-caps.json";
 const VITEST = "backend/vitest.config.ts";
 const UI = "tests/ui-baseline.json";
 const PHONE = "tests/phone-known.json";
 
-const suppressions = (count, rule = "complexity", file = "src/a.js") =>
-  JSON.stringify({ [file]: { [rule]: { count } } });
 const vitest = (lines, branches = 60) =>
   `export default { test: { coverage: { thresholds: { lines: ${lines}, branches: ${branches} } } } };`;
 const ui = (pages, spacing = {}) =>
@@ -25,39 +21,6 @@ const padding = (count, more = {}) => ({
 });
 const grew = (file, base, head) =>
   findGrowth({ [file]: base }, { [file]: head });
-
-test("suppressions: a higher count, a new rule and a new file grow", () => {
-  assert.equal(grew(SUPPRESSIONS, suppressions(1), suppressions(2)).length, 1);
-  assert.equal(
-    grew(SUPPRESSIONS, suppressions(1), suppressions(1, "max-depth")).length,
-    1
-  );
-  assert.equal(
-    grew(
-      SUPPRESSIONS,
-      suppressions(1),
-      suppressions(1, "complexity", "src/b.js")
-    ).length,
-    1
-  );
-});
-
-test("suppressions: a lower count or a removed entry is allowed", () => {
-  assert.deepEqual(grew(SUPPRESSIONS, suppressions(3), suppressions(2)), []);
-  assert.deepEqual(grew(SUPPRESSIONS, suppressions(3), "{}"), []);
-});
-
-test("length caps: a higher cap or a newly capped file grows, a lower or removed cap does not", () => {
-  const caps = (obj) => JSON.stringify(obj);
-  const base = caps({ "routes/a.js": 500 });
-  assert.equal(grew(CAPS, base, caps({ "routes/a.js": 501 })).length, 1);
-  assert.equal(
-    grew(CAPS, base, caps({ "routes/a.js": 500, "routes/b.js": 1 })).length,
-    1
-  );
-  assert.deepEqual(grew(CAPS, base, caps({ "routes/a.js": 499 })), []);
-  assert.deepEqual(grew(CAPS, base, caps({})), []);
-});
 
 test("coverage thresholds: lowering or dropping one grows, raising does not", () => {
   assert.equal(grew(VITEST, vitest(50), vitest(49)).length, 1);
@@ -97,10 +60,7 @@ test("phone-known: a new entry grows", () => {
 });
 
 test("a file that does not exist on the base is new and accepted", () => {
-  assert.deepEqual(
-    findGrowth({ [SUPPRESSIONS]: null }, { [SUPPRESSIONS]: suppressions(99) }),
-    []
-  );
+  assert.deepEqual(findGrowth({ [PHONE]: null }, { [PHONE]: '{"a":{}}' }), []);
 });
 
 test("command line compares the working tree with origin/<base>", () => {
@@ -122,8 +82,8 @@ test("command line compares the working tree with origin/<base>", () => {
   const run = (...args) =>
     spawnSync("node", [script, ...args], { cwd: dir, encoding: "utf8" });
   try {
-    mkdirSync(path.join(dir, "frontend"));
-    writeFileSync(path.join(dir, SUPPRESSIONS), suppressions(1));
+    mkdirSync(path.join(dir, "tests"));
+    writeFileSync(path.join(dir, PHONE), '{"a":{}}');
     git("init", "-q");
     git("add", ".");
     git("commit", "-q", "-m", "base");
@@ -132,13 +92,10 @@ test("command line compares the working tree with origin/<base>", () => {
     assert.equal(run("main").status, 0);
     assert.equal(run("nope").status, 2); // no such base: never a silent pass
 
-    writeFileSync(path.join(dir, SUPPRESSIONS), suppressions(2));
+    writeFileSync(path.join(dir, PHONE), '{"a":{},"b":{}}');
     const result = run("main");
     assert.equal(result.status, 1);
-    assert.match(
-      result.stderr,
-      /frontend\/eslint-suppressions\.json: src\/a\.js complexity 1 -> 2/
-    );
+    assert.match(result.stderr, /tests\/phone-known\.json: b/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

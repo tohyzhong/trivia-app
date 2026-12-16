@@ -27,18 +27,7 @@ const lobbySchema = new mongoose.Schema(
       default: "waiting",
       required: true
     },
-    gameSettings: {
-      type: mongoose.Schema.Types.Mixed,
-      default: {
-        numQuestions: 10,
-        timePerQuestion: 30,
-        difficulty: 3, // 1-5 scale
-        categories: [],
-        publicVisible: true,
-        name: "Lobby"
-      },
-      required: true
-    },
+    gameSettings: { type: mongoose.Schema.Types.Mixed },
     // phase (LOBBY | OPEN | CLOSED) and round decide what a request may do; v counts the writes.
     // An open round opened at lastUpdate, takes answers until deadlineAt (plus a grace) and is
     // closed by the server at closeAt; a closed round opens the next one at intermissionEnd.
@@ -48,18 +37,7 @@ const lobbySchema = new mongoose.Schema(
     // locked in. currentQuestion and answerRevealed are derived from phase
     // and round for the screens that read them. playerStates is { username: { score, correctScore,
     // streakBonus, answerHistory, powerups, ready, absent } }.
-    gameState: {
-      type: mongoose.Schema.Types.Mixed,
-      default: {
-        phase: "LOBBY",
-        round: 0,
-        v: 0,
-        currentQuestion: 0,
-        playerStates: {},
-        answerRevealed: false
-      },
-      required: true
-    },
+    gameState: { type: mongoose.Schema.Types.Mixed },
     chatMessages: [
       {
         sender: { type: String, required: true },

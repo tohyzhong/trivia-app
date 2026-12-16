@@ -8,7 +8,7 @@ import { setUser } from "../../src/redux/userSlice";
 import { setLobby } from "../../src/redux/lobbySlice";
 import { useLobbySession } from "../../src/hooks/useLobbySession";
 import { LocationSpy } from "./locationSpy";
-import { TestSocket } from "../../src/context/SocketContext";
+import { TestSocket } from "../../src/context/useSocket";
 
 // The test file that imports this one replaces the socket context, so each rendered tab gets its own socket.
 

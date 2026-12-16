@@ -23,8 +23,6 @@ import {
   systemLine
 } from "../../game/chat.js";
 
-import ClassicQuestion from "../../models/ClassicQuestion.js";
-import { PLAYABLE } from "../../game/questionBank.js";
 import router, { knowledgeRouter } from "./router.js";
 
 const createGuards = [
@@ -51,11 +49,9 @@ const NEW_LOBBY_SETTINGS = {
   publicVisible: true
 };
 
-const playableCategories = () => ClassicQuestion.distinct("category", PLAYABLE);
-
 // Create a new lobby
 router.post("/create", createGuards, (req, res) =>
-  createLobby(req, res, NEW_LOBBY_SETTINGS, playableCategories)
+  createLobby(req, res, NEW_LOBBY_SETTINGS, listedCategories)
 );
 knowledgeRouter.post("/create", knowledgeCreateGuards, (req, res) =>
   createLobby(req, res, {

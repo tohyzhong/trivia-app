@@ -60,7 +60,7 @@ describe("writes from a page the API does not serve", () => {
 
   it("does not gate a read, whatever its Origin", async () => {
     const ping = () =>
-      request.get("/api/auth/ping").set("Cookie", fixtures.basic.cookie);
+      request.get("/api/auth/me").set("Cookie", fixtures.basic.cookie);
     const withForeign = await ping().set("Origin", FOREIGN);
     const withNone = await ping().unset("Origin");
 
@@ -71,7 +71,7 @@ describe("writes from a page the API does not serve", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const res = await request
-      .get("/api/auth/ping")
+      .get("/api/auth/me")
       .set("Cookie", fixtures.basic.cookie)
       .set("Origin", FOREIGN);
 
@@ -176,10 +176,8 @@ const QUERY = {
   "/api/lobby/public": "?page=1&limit=5",
   "/api/profile/search-profiles": "?query=a",
   "/api/leaderboard/stats": "?gameFormat=classic&mode=overall&category=General",
-  "/api/questions/search-classic": "?searchQuery=a",
-  "/api/questions/search-knowledge": "?searchQuery=a",
-  "/api/questions/fetch-classic": "?page=1",
-  "/api/questions/fetch-knowledge": "?page=1"
+  "/api/questions/search-:type": "?searchQuery=a",
+  "/api/questions/fetch-:type": "?page=1"
 };
 
 function declaredGetPaths() {
@@ -206,7 +204,7 @@ describe("GET routes", () => {
 
     expect(paths).toEqual(
       expect.arrayContaining([
-        "/api/auth/ping",
+        "/api/auth/me",
         "/api/lobby/check",
         "/api/profile/matchhistory/:username",
         "/api/profile/:username",
@@ -223,6 +221,7 @@ describe("GET routes", () => {
       path
         .replace(/:lobbyId/g, lobby.lobbyId)
         .replace(/:username/g, player.username)
+        .replace(/:type/g, "classic")
         .replace(/:[A-Za-z]+/g, "x");
 
     await lobby.start();
