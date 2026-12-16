@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import Lobby from "../models/Lobby.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { socketFake } from "./helpers/fakes.js";
 import { playToTheLastAdvance } from "./helpers/finishedMatch.js";
@@ -33,6 +34,20 @@ async function revealedRoundOne() {
   socketFake.reset();
   return lobby;
 }
+
+describe("a Ready that fails", () => {
+  it("says that the player was not marked ready", async () => {
+    const lobby = await revealedRoundOne();
+    vi.spyOn(Lobby.collection, "findOne").mockRejectedValueOnce(
+      new Error("database down")
+    );
+
+    const res = await lobby.advance(lobby.host);
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ message: "Error marking ready." });
+  });
+});
 
 describe("advancing together", () => {
   it("opens the next round once when every player advances at the same moment", async () => {

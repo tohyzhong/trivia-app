@@ -365,3 +365,33 @@ describe("editing a question", () => {
     );
   });
 });
+
+describe.each(["fetch", "search"])("%s with an unknown type", (action) => {
+  // The type is matched in its exact letter case, so another case is an unknown type too.
+  it.each(["trivia", "Classic"])(
+    "refuses %s as an invalid question type",
+    async (type) => {
+      const res = await asAdmin("get", `/api/questions/${action}-${type}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/Invalid question type/);
+    }
+  );
+});
+
+describe("the review queue's category list", () => {
+  it("is sent for classic questions even when the bank is empty", async () => {
+    await ClassicQuestion.deleteMany({});
+
+    const res = await asAdmin("get", "/api/questions/fetch-classic");
+
+    expect(res.body.categories).toEqual([]);
+  });
+
+  it("is not sent for knowledge questions", async () => {
+    const res = await asAdmin("get", "/api/questions/fetch-knowledge");
+
+    expect(res.status).toBe(200);
+    expect(res.body).not.toHaveProperty("categories");
+  });
+});

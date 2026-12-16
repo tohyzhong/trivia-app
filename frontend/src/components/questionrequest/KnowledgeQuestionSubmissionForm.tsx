@@ -1,159 +1,94 @@
-import React, { useEffect, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import React, { useState } from "react";
+import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
-import "../../styles/questionsubmissionform.css";
-import { setError } from "../../redux/errorSlice";
-import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import GameBanNotice from "../GameBanNotice";
+import SubmissionShell from "./SubmissionShell";
+import { difficultyError, useSubmitQuestion } from "./submissionForm";
+import { useImageProbe } from "../../hooks/useImageProbe";
 
 const KnowledgeQuestionSubmissionForm: React.FC = () => {
   const [question, setQuestion] = useState<string>("");
-  const [isValidImage, setIsValidImage] = useState<boolean | null>(null);
   const [answer, setAnswer] = useState<string>("");
-  const [difficulty, setDifficulty] = useState(1);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const dispatch = useDispatch();
-
-  const user = useSelector((state: RootState) => state.user);
-  const username = user.username;
-
-  useEffect(() => {
-    if (!question.trim()) {
-      setIsValidImage(null);
-      return;
-    }
-
-    const img = new Image();
-    img.onload = () => setIsValidImage(true);
-    img.onerror = () => setIsValidImage(false);
-    img.src = question;
-  }, [question]);
+  // Text, so the field can be emptied; it becomes a number on submit.
+  const [difficulty, setDifficulty] = useState("1");
+  const isValidImage = useImageProbe(question);
+  const username = useSelector((state: RootState) => state.user.username);
+  const { busy, problem, submit } = useSubmitQuestion(
+    "/api/questions/requestknowledge"
+  );
 
   const validateForm = (): string | null => {
     if (!question.trim()) return "Question is required.";
+    // The picture is checked a moment after typing: until then it is not wrong, just unknown.
+    if (isValidImage === null) return "Wait for the image preview to load.";
     if (!isValidImage) return "Please provide a valid image URL";
-
     if (!answer.trim()) return "Answer is required";
-    if (difficulty < 1 || difficulty > 5)
-      return "Difficulty must be between 1 and 5.";
-    return null;
+    return difficultyError(difficulty);
   };
 
-  const handleSubmit = async () => {
-    const error = validateForm();
-    if (error) {
-      dispatch(setError({ errorMessage: error, success: false }));
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/questions/requestknowledge`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          credentials: "include",
-          body: JSON.stringify({
-            question,
-            answer,
-            difficulty,
-            createdBy: username
-          })
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to submit question");
-      }
-
-      dispatch(
-        setError({ errorMessage: "Question submitted!", success: true })
-      );
-      setQuestion("");
-      setAnswer("");
-      setDifficulty(1);
-    } catch (error) {
-      console.error("Error submitting question:", error);
-      dispatch(
-        setError({
-          errorMessage:
-            "An error occurred while submitting your question. Please try again later.",
-          success: false
-        })
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    // The answers are compared exactly when played, so stray spaces must not be saved.
+    const accepted = await submit(validateForm(), {
+      question: question.trim(),
+      answer: answer.trim(),
+      difficulty: Number(difficulty),
+      createdBy: username
+    });
+    if (!accepted) return;
+    setQuestion("");
+    setAnswer("");
+    setDifficulty("1");
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3 }}
-    >
-      <div className="question-submission-page">
-        <Link to="/question-request">
-          <button className="back-button">Back</button>
-        </Link>
-        <h2>Submit a Question</h2>
-        {user.gameBan ? (
-          <GameBanNotice />
-        ) : (
-          <form onSubmit={(e) => e.preventDefault()}>
-            <label htmlFor="question-input">Question: (Image URL)</label>
-            <input
-              id="question-input"
-              type="text"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              required
+    <SubmissionShell problem={problem}>
+      {/* The messages come from validateForm, not from the browser's own bubbles. */}
+      <form onSubmit={handleSubmit} noValidate>
+        <label htmlFor="question-input">Question: (Image URL)</label>
+        <input
+          id="question-input"
+          type="text"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          required
+        />
+        {question.trim() && isValidImage ? (
+          <div className="image-preview">
+            <img
+              src={question.trim()}
+              alt="Preview"
+              style={{ maxWidth: "300px", marginTop: "10px" }}
             />
-            {question && isValidImage ? (
-              <div className="image-preview">
-                <img
-                  src={question}
-                  alt="Preview"
-                  style={{ maxWidth: "300px", marginTop: "10px" }}
-                />
-              </div>
-            ) : question && isValidImage === false ? (
-              <p style={{ color: "red" }}>
-                ⚠️ Could not load image from provided URL.
-              </p>
-            ) : null}
+          </div>
+        ) : question.trim() && isValidImage === false ? (
+          <p role="alert" style={{ color: "red" }}>
+            ⚠️ Could not load image from provided URL.
+          </p>
+        ) : null}
 
-            <label htmlFor="correct-option-input">Answer:</label>
-            <input
-              id="correct-option-input"
-              type="text"
-              value={answer ?? ""}
-              onChange={(e) => setAnswer(e.target.value)}
-              required
-            />
-            <label htmlFor="difficulty-input">Difficulty (1-5):</label>
-            <input
-              id="difficulty-input"
-              type="number"
-              min={1}
-              max={5}
-              value={difficulty}
-              onChange={(e) => setDifficulty(Number(e.target.value))}
-              required
-            />
-            <button onClick={handleSubmit} disabled={isSubmitting}>
-              {isSubmitting ? "Submitting..." : "Submit Question"}
-            </button>
-          </form>
-        )}
-      </div>
-    </motion.div>
+        <label htmlFor="answer-input">Answer:</label>
+        <input
+          id="answer-input"
+          type="text"
+          value={answer}
+          onChange={(e) => setAnswer(e.target.value)}
+          required
+        />
+        <label htmlFor="difficulty-input">Difficulty (1-5):</label>
+        <input
+          id="difficulty-input"
+          type="number"
+          min={1}
+          max={5}
+          value={difficulty}
+          onChange={(e) => setDifficulty(e.target.value)}
+          required
+        />
+        <button type="submit" aria-disabled={busy}>
+          {busy ? "Submitting..." : "Submit Question"}
+        </button>
+      </form>
+    </SubmissionShell>
   );
 };
 

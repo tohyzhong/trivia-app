@@ -88,8 +88,15 @@ const removalRow = (req, action) => ({
   detail: req.body.reason
 });
 
-const searchGuards = [staff, validate({ query: schemas.adminSearch })];
-const queueGuards = [staff, validate({ query: queuePage })];
+const typeGuard = validate({
+  params: questionSchemas.params.pick({ type: true })
+});
+const searchGuards = [
+  staff,
+  typeGuard,
+  validate({ query: schemas.adminSearch })
+];
+const queueGuards = [staff, typeGuard, validate({ query: queuePage })];
 const idGuards = [staff, validate({ params: questionSchemas.params })];
 const approveGuards = [
   ...idGuards,
@@ -97,24 +104,15 @@ const approveGuards = [
 ];
 const reasonGuards = [...idGuards, validate({ body: questionSchemas.reason })];
 
-router.get("/fetch-classic", queueGuards, async (req, res) => {
+router.get("/fetch-:type", queueGuards, async (req, res) => {
+  const { type } = req.params;
   try {
     const [queue, categories] = await Promise.all([
-      queuePageOf(ClassicQuestion, req.query, "classic"),
-      ClassicQuestion.distinct("category")
+      queuePageOf(MODELS[type], req.query, type),
+      // Only classic questions have categories to filter by.
+      type === "classic" && ClassicQuestion.distinct("category")
     ]);
-    res.status(200).json({ ...queue, categories });
-  } catch (error) {
-    console.error("Error fetching initial questions and categories:", error);
-    res.status(500).send("An error occurred while fetching questions.");
-  }
-});
-
-router.get("/fetch-knowledge", queueGuards, async (req, res) => {
-  try {
-    res
-      .status(200)
-      .json(await queuePageOf(KnowledgeQuestion, req.query, "knowledge"));
+    res.status(200).json(type === "classic" ? { ...queue, categories } : queue);
   } catch (error) {
     console.error("Error fetching initial questions and categories:", error);
     res.status(500).send("An error occurred while fetching questions.");
@@ -126,16 +124,15 @@ const SEARCH_FIELDS = {
   knowledge: ["correctOption", "createdBy"]
 };
 
-for (const type of Object.keys(MODELS)) {
-  router.get(`/search-${type}`, searchGuards, async (req, res) => {
-    const found = await searchPageOf(
-      MODELS[type],
-      SEARCH_FIELDS[type],
-      req.query
-    );
-    res.json(found.map((q) => ({ ...q, type })));
-  });
-}
+router.get("/search-:type", searchGuards, async (req, res) => {
+  const { type } = req.params;
+  const found = await searchPageOf(
+    MODELS[type],
+    SEARCH_FIELDS[type],
+    req.query
+  );
+  res.json(found.map((q) => ({ ...q, type })));
+});
 
 router.put("/approve-:type/:questionId", approveGuards, async (req, res) => {
   const { type, questionId } = req.params;

@@ -98,6 +98,69 @@ describe("resetting the password", () => {
   });
 });
 
+describe("checking the reset link", () => {
+  it("shows the server's reason when the link was already used", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve({
+          ok: false,
+          status: 400,
+          json: () => Promise.resolve({ error: "Token already used" })
+        })
+      )
+    );
+
+    renderAt("/auth/forgotpassword#token=used-token");
+
+    await waitFor(() =>
+      expect(store.getState().error.errorMessage).toBe("Token already used")
+    );
+  });
+
+  it("says the link is invalid or expired when the server gave no reason", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve({
+          ok: false,
+          status: 400,
+          json: () => Promise.resolve({})
+        })
+      )
+    );
+
+    renderAt("/auth/forgotpassword#token=old-token");
+
+    await waitFor(() =>
+      expect(store.getState().error.errorMessage).toBe(
+        "Invalid or expired token"
+      )
+    );
+  });
+});
+
+describe("the resend hint after an email was sent", () => {
+  it("is plain text, not a link that does nothing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve({ ok: true, status: 200, json: async () => ({}) })
+      )
+    );
+    renderAt("/auth/forgotpassword");
+    fireEvent.change(screen.getByPlaceholderText(/Email/i), {
+      target: { value: "test@example.com" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Send Email/i }));
+
+    expect(
+      await screen.findByText(/Send again in 60 seconds/i)
+    ).toBeInTheDocument();
+    expect(document.querySelectorAll("a:not([href])")).toHaveLength(0);
+  });
+});
+
 describe("requests that cannot reach the server", () => {
   beforeEach(() => vi.stubGlobal("fetch", vi.fn(unreachable)));
 

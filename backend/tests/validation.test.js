@@ -256,6 +256,26 @@ describe("settings and contact forms", () => {
     expect(mail.sent).toHaveLength(0);
   });
 
+  it.each([
+    ["name", undefined, "Name is required"],
+    ["subject", "", "Subject is required"],
+    ["message", 123, "Message is required"]
+  ])(
+    "answers 400 to a contact form whose %s is %j and sends nothing",
+    async (field, value, message) => {
+      const res = await request.post("/api/settings/contact").send({
+        name: "Pat",
+        email: "pat@example.test",
+        subject: "Hi",
+        message: "Hello",
+        [field]: value
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe(message);
+      expect(mail.sent).toHaveLength(0);
+    }
+  );
+
   it("rejects a short reset password", async () => {
     const res = await request
       .post("/api/auth/resetpassword")

@@ -37,9 +37,7 @@ describe("an account stored with an empty role", () => {
     expect(login.body.mfa).toBeUndefined();
     const cookie = cookieNamed(login, sessionCookieName());
     expect(cookie).toBeDefined();
-    const check = await request
-      .get("/api/auth/verify-token")
-      .set("Cookie", cookie);
-    expect(check.status).toBe(200);
+    const check = await request.get("/api/auth/me").set("Cookie", cookie);
+    expect(check.body.guest).toBe(false);
   });
 });

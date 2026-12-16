@@ -110,6 +110,8 @@ const email = (message) =>
 
 const token = z.string().min(1).max(2048);
 
+const filledText = (message, max) => z.string(message).min(1, message).max(max);
+
 export const intBetween = (min, max, message) =>
   z.int(message).min(min, message).max(max, message);
 
@@ -309,11 +311,11 @@ export const schemas = {
     newEmail: email("Invalid email format.")
   }),
   contact: z.strictObject({
-    name: z.string().max(100),
+    name: filledText("Name is required", 100),
     username: z.string().max(32).default(""),
     email: email("Invalid email format."),
-    subject: z.string().max(200),
-    message: z.string().max(5000)
+    subject: filledText("Subject is required", 200),
+    message: filledText("Message is required", 5000)
   })
 };
 

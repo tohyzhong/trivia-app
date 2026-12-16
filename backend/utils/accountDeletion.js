@@ -1,4 +1,7 @@
+import ClassicQuestion from "../models/ClassicQuestion.js";
 import Friend from "../models/Friend.js";
+import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { leaveAllLobbies } from "../game/leave.js";
@@ -15,10 +18,64 @@ const LAST_SUPERADMIN = {
   body: { message: "The last superadmin cannot be deleted" }
 };
 
+// Contributed questions stay in the bank without their author. The waiting slot and the submission
+// digest go with the name: they are unique per author, so two authorless ones would collide.
+async function anonymiseQuestions(username, session) {
+  const authored = { createdBy: username };
+  // A classic submission also carries the name at the start of its text.
+  await ClassicQuestion.updateMany(
+    authored,
+    [
+      {
+        $set: {
+          question: {
+            $replaceOne: {
+              input: "$question",
+              find: `[Contributed by ${username}] `,
+              replacement: ""
+            }
+          }
+        }
+      }
+    ],
+    { session, updatePipeline: true }
+  );
+  const nameless = {
+    $unset: { createdBy: "", submissionKey: "", submissionSlot: "" }
+  };
+  await ClassicQuestion.updateMany(authored, nameless, { session });
+  await KnowledgeQuestion.updateMany(authored, nameless, { session });
+}
+
 /**
- * Deletes the user a delete-account link is bound to; the audit row commits with the deletion.
- * A superadmin is refused, with nothing written, when no other superadmin remains. Returns
- * `{ status, body }` for the failure to send, or the deleted user.
+ * Removes or anonymises what is stored under the name of a deleted account, inside the caller's
+ * transaction (one operation at a time: a session runs no two at once). Lobby membership is not
+ * here: it is left before the transaction, because leaving tells the room and moves the match on.
+ */
+async function removeAccountData(username, session) {
+  await Profile.deleteOne({ username }, { session });
+  await Friend.deleteMany(
+    { $or: [{ from: username }, { to: username }] },
+    { session }
+  );
+  const report = `reports.${username}`;
+  await Profile.updateMany(
+    { [report]: { $exists: true } },
+    { $unset: { [report]: "" } },
+    { session }
+  );
+  await Lobby.collection.updateMany(
+    { "chatMessages.sender": username },
+    { $pull: { chatMessages: { sender: username } } },
+    { session }
+  );
+  await anonymiseQuestions(username, session);
+}
+
+/**
+ * Deletes the user a delete-account link is bound to, with what is stored under their name; all of
+ * it and the audit row commit together. A superadmin is refused, with nothing written, when no
+ * other superadmin remains. Returns `{ status, body }` for the failure to send, or the deleted user.
  */
 async function deleteUser(req, claims) {
   // The role is read inside the transaction, whose snapshot must already hold the guard document.
@@ -40,6 +97,7 @@ async function deleteUser(req, claims) {
       { session: txn }
     );
     if (!deletedCount) return LINK_USED;
+    await removeAccountData(owner.username, txn);
     await record({
       action: "account_delete",
       actor: owner.username,
@@ -53,10 +111,11 @@ async function deleteUser(req, claims) {
 }
 
 /**
- * Deletes the account a delete-account link is bound to, with its profile and friend links. The
- * lobbies are left first: when that fails nothing is deleted and the same link can be used again.
- * The account and its audit row go together, before its profile and friend links. Returns
- * `{ status, body }` for the failure to send, or null once the account is gone.
+ * Deletes the account a delete-account link is bound to. The lobbies are left first, outside the
+ * transaction, so they stay left whatever follows. A failure there or in a clean-up step keeps the
+ * account and its account data (profile, friends, reports, chat lines, question authorship), writes
+ * no audit row, and the link can be used again. Returns `{ status, body }` for the failure to send,
+ * or null once the account is gone.
  */
 export async function deleteAccount(req, claims) {
   const owner = await User.findOne(
@@ -73,12 +132,5 @@ export async function deleteAccount(req, claims) {
   await leaveAllLobbies(owner.username);
 
   const user = await deleteUser(req, claims);
-  if (user.status) return user;
-  await Promise.all([
-    Profile.findOneAndDelete({ username: user.username }),
-    Friend.deleteMany({
-      $or: [{ from: user.username }, { to: user.username }]
-    })
-  ]);
-  return null;
+  return user.status ? user : null;
 }

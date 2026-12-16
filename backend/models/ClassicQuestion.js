@@ -9,8 +9,8 @@ const classicQuestionSchema = new mongoose.Schema({
   category: { type: String, required: true, default: "General" },
   difficulty: { type: Number, required: true, default: 1 },
   approved: { type: Boolean },
-  createdBy: { type: String, ref: "User" },
-  approvedBy: { type: String, ref: "User" },
+  createdBy: { type: String },
+  approvedBy: { type: String },
   // Play statistics, added to at every round close (`$inc` creates them on older questions);
   // `picks` counts how often each option, "1" to "4", was chosen.
   stats: {

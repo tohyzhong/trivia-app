@@ -97,7 +97,7 @@ describe("default limit per address", () => {
     process.env.RATE_LIMIT_FACTOR = "0.01";
     const ping = (ip) =>
       request
-        .get("/api/auth/ping")
+        .get("/api/auth/me")
         .set("X-Forwarded-For", ip)
         .set("Cookie", fixtures.basic.cookie);
 
@@ -220,7 +220,7 @@ describe("body and error handling", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     const res = await request
-      .get("/api/auth/ping")
+      .get("/api/auth/me")
       .set("Cookie", fixtures.basic.cookie);
 
     expect(res.status).toBe(500);
@@ -232,8 +232,8 @@ describe("body and error handling", () => {
   });
 
   it("gives every response its own request id", async () => {
-    const first = await request.get("/api/auth/ping");
-    const second = await request.get("/api/auth/ping");
+    const first = await request.get("/api/auth/me");
+    const second = await request.get("/api/auth/me");
 
     expect(first.headers["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(first.headers["x-request-id"]).not.toBe(
@@ -283,8 +283,7 @@ describe("client address keys", () => {
 
   it("counts every address in one IPv6 /64 as one client", async () => {
     process.env.RATE_LIMIT_FACTOR = "0.01";
-    const ping = (ip) =>
-      request.get("/api/auth/ping").set("X-Forwarded-For", ip);
+    const ping = (ip) => request.get("/api/auth/me").set("X-Forwarded-For", ip);
 
     const statuses = [];
     for (let i = 0; i < 7; i++)
@@ -296,8 +295,7 @@ describe("client address keys", () => {
 
   it("counts an IPv4-mapped address like the IPv4 address", async () => {
     process.env.RATE_LIMIT_FACTOR = "0.01";
-    const ping = (ip) =>
-      request.get("/api/auth/ping").set("X-Forwarded-For", ip);
+    const ping = (ip) => request.get("/api/auth/me").set("X-Forwarded-For", ip);
     for (let i = 0; i < 6; i++) await ping("198.51.100.9");
 
     expect((await ping("::ffff:198.51.100.9")).status).toBe(429);
@@ -310,9 +308,9 @@ describe("cross-origin responses", () => {
   it("carry CORS headers on a 429 and expose Retry-After and X-Request-Id", async () => {
     process.env.RATE_LIMIT_FACTOR = "0.01";
     for (let i = 0; i < 6; i++)
-      await request.get("/api/auth/ping").set("Origin", origin);
+      await request.get("/api/auth/me").set("Origin", origin);
 
-    const res = await request.get("/api/auth/ping").set("Origin", origin);
+    const res = await request.get("/api/auth/me").set("Origin", origin);
 
     expect(res.status).toBe(429);
     expect(res.headers["access-control-allow-origin"]).toBe(origin);
@@ -339,7 +337,7 @@ describe("cross-origin responses", () => {
         .set("Origin", origin)
         .set("Access-Control-Request-Method", "POST");
 
-    const res = await request.get("/api/auth/ping");
+    const res = await request.get("/api/auth/me");
 
     expect(res.status).not.toBe(429);
   });

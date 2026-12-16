@@ -3,12 +3,10 @@ import User from "../models/User.js";
 import Profile from "../models/Profile.js";
 import { deleteAccount } from "../utils/accountDeletion.js";
 import { audited } from "../utils/audit.js";
-import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
+import { mailer } from "../utils/mail.js";
 import {
   changeEmailLink,
   changePasswordLink,
-  contactInquiry,
-  contactReceipt,
   deleteAccountLink,
   emailChangeNotice
 } from "../utils/mailTemplates.js";
@@ -23,17 +21,14 @@ import { replacePassword } from "../utils/password.js";
 import { matchesPassword } from "../utils/passwordHash.js";
 import { isDuplicateKey, serverError } from "../utils/http.js";
 import { closeUserSockets } from "../utils/revoke.js";
-import {
-  clearSession,
-  resolveSession,
-  sessionCookieName
-} from "../utils/session.js";
+import { clearSession } from "../utils/session.js";
 import {
   pictureUrl,
   respondInvalid,
   schemas,
   validate
 } from "../utils/validate.js";
+import { contactRoute } from "./contact.js";
 
 const router = express.Router();
 
@@ -264,63 +259,6 @@ router.post("/verify-action", verifyActionGuard, async (req, res) => {
   }
 });
 
-router.post(
-  "/contact",
-  validate({ body: schemas.contact }),
-  async (req, res) => {
-    const { name, email, subject, message } = req.body;
-
-    if (!name) {
-      return res.status(400).json({ message: "Name is required" });
-    } else if (!subject) {
-      return res.status(400).json({ message: "Subject is required" });
-    } else if (!message) {
-      return res.status(400).json({ message: "Message is required" });
-    }
-
-    try {
-      // The route is open to visitors; a signed-in sender is identified by the session, never by the body.
-      const session = await resolveSession(req.cookies?.[sessionCookieName()]);
-      const account = session?.user ?? null;
-
-      const inquirySent = await mailer.sendMail({
-        to: ADMIN_ADDRESS,
-        ...contactInquiry({
-          name,
-          account: account?.username ?? null,
-          email: account?.email ?? email,
-          subject,
-          text: message
-        })
-      });
-      if (!inquirySent)
-        return serverError(
-          res,
-          new Error("inquiry mail not sent"),
-          "Failed to send message. Please try again later."
-        );
-
-      // Only a verified user's own address gets a copy: the body names no recipient, and the
-      // address of an unverified account is whatever its owner typed.
-      const mailSent = account?.verified
-        ? await mailer.sendMail({
-            to: account.email,
-            optional: true,
-            ...contactReceipt({ name, subject, text: message })
-          })
-        : true;
-
-      return res
-        .status(200)
-        .json({ message: "Message sent successfully", mailSent });
-    } catch (error) {
-      return serverError(
-        res,
-        error,
-        "Failed to send message. Please try again later."
-      );
-    }
-  }
-);
+router.post("/contact", contactRoute);
 
 export default router;
