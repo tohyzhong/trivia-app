@@ -36,6 +36,21 @@ async function startSolo(
   await expect(page.getByText(`Question 1 / ${QUESTIONS}`)).toBeVisible();
 }
 
+/** The results a finished match leaves in the lobby, and the way back to it. */
+async function closeResults(page, auditScreen) {
+  await expect(
+    page.getByRole("list", { name: "Final standings" }).getByRole("listitem")
+  ).toHaveCount(1);
+  await auditScreen(page, "results");
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect(page.getByRole("dialog", { name: "Copied" })).toContainText(
+    /The Rizz Quiz - Solo - \d\/\d - /
+  );
+  await auditScreen(page, "results-share");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+}
+
 const advanceButton = (page, question) =>
   page.getByRole("button", {
     name: question === QUESTIONS ? /Back to Lobby/ : /Next Question/
@@ -47,7 +62,7 @@ test.describe("Solo matches", () => {
     {
       tag: "@core"
     },
-    async ({ page }) => {
+    async ({ page, auditScreen }) => {
       await startSolo(page, "Classic", { seconds: 30 });
 
       for (let question = 1; question <= QUESTIONS; question++) {
@@ -64,6 +79,7 @@ test.describe("Solo matches", () => {
         await advanceButton(page, question).click();
       }
 
+      await closeResults(page, auditScreen);
       await expect(
         page.getByRole("heading", { name: /Lobby Settings - Classic/ })
       ).toBeVisible();
@@ -75,7 +91,7 @@ test.describe("Solo matches", () => {
     {
       tag: "@core"
     },
-    async ({ page }) => {
+    async ({ page, auditScreen }) => {
       await startSolo(page, "Knowledge", { seconds: 30, community: true });
 
       for (let question = 1; question <= QUESTIONS; question++) {
@@ -102,6 +118,7 @@ test.describe("Solo matches", () => {
         await advanceButton(page, question).click();
       }
 
+      await closeResults(page, auditScreen);
       await expect(
         page.getByRole("heading", { name: /Lobby Settings - Knowledge/ })
       ).toBeVisible();
