@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MAX_ZOOM, squareOf, viewOf, type Area } from "../../utils/picture";
 import ActionButton from "../ActionButton";
 import PictureCanvas from "../picture/PictureCanvas";
@@ -104,7 +105,8 @@ const PhotoDialog: React.FC<PhotoDialogProps> = ({
     return () => element.close();
   }, []);
 
-  return (
+  // Beside the page, not in the card: it lies over the page and is no part of its layout.
+  return createPortal(
     <dialog
       ref={dialog}
       className="photo-dialog"
@@ -157,7 +159,8 @@ const PhotoDialog: React.FC<PhotoDialogProps> = ({
           Save
         </ActionButton>
       </div>
-    </dialog>
+    </dialog>,
+    document.body
   );
 };
 

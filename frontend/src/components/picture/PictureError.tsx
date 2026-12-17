@@ -6,7 +6,7 @@ const PictureError: React.FC<{ message: string | null }> = ({ message }) =>
   message ? (
     <p className="picture-error" role="alert">
       <span aria-hidden="true">⚠</span>
-      <span>{message}</span>
+      {message}
     </p>
   ) : null;
 

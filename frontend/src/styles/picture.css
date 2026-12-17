@@ -58,6 +58,11 @@
   gap: var(--space-2);
 }
 
+/* Beside the avatar a phone leaves too little width for the usual side padding. */
+.picture-card-who button.action-button {
+  padding-inline: var(--space-3);
+}
+
 .picture-card-who strong {
   color: var(--color-name);
   overflow-wrap: anywhere;
@@ -65,8 +70,6 @@
 
 .picture-card p.picture-error,
 p.picture-error {
-  display: flex;
-  gap: var(--space-2);
   margin: 0;
   color: var(--color-not-ready);
   font-size: 16px;
@@ -74,7 +77,17 @@ p.picture-error {
   text-shadow: none;
 }
 
+.picture-error span {
+  margin-right: var(--space-2);
+}
+
+/* Centred by position: the browser's own auto margins are not steps of the spacing scale. */
 .photo-dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  translate: -50% -50%;
+  box-sizing: border-box;
   width: min(560px, calc(100% - 48px));
   max-height: calc(100% - 48px);
   background: var(--color-panel-settings);

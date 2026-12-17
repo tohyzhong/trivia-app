@@ -4,6 +4,8 @@ button.action-button {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
+  /* Grows with a label that wraps: the pages give every button a fixed height. */
+  height: auto;
   min-height: 48px;
   margin: 0;
   padding: var(--space-2) var(--space-4);
@@ -38,8 +40,10 @@ button.action-button.disabled {
 }
 
 button.action-button:focus-visible {
-  outline: 2px solid var(--color-name);
+  /* Two rings, so one of them shows on a dark card and on a light page. */
+  outline: 2px solid var(--color-search);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
 }
 
 @media (min-width: 768px) {
