@@ -9,7 +9,14 @@ import { useInitSound } from "../../../hooks/useInitSound";
 import SoundPage from "../subcomponents/SoundPage";
 import { motion } from "framer-motion";
 import CurrencyBar from "../subcomponents/CurrencyBar";
-import type { ChatMessage, GameSetting } from "../../../types/lobby";
+import type {
+  ChatMessage,
+  GameSetting,
+  MatchResult
+} from "../../../types/lobby";
+import { useSelector } from "react-redux";
+import type { RootState } from "../../../redux/store";
+import ResultsScreen from "../results/ResultsScreen";
 import { useIsPhone } from "../../../hooks/useIsPhone";
 import { InviteLinkButton } from "./PlayersHeader";
 import type { Fold } from "./FoldToggle";
@@ -60,8 +67,7 @@ interface GameLobbyProps {
   host: string;
 }
 
-const GameLobby: React.FC<GameLobbyProps> = (props) => {
-  useInitSound("Lobby");
+const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
   const { phone, playersFirst, foldOf, slots, setLeaveSlot, setPlaySlot } =
     useSections();
 
@@ -137,6 +143,32 @@ const GameLobby: React.FC<GameLobbyProps> = (props) => {
         <SoundPage />
       </div>
     </motion.div>
+  );
+};
+
+/** A lobby waiting for a match: after one, its results until the player goes back to it. */
+const GameLobby: React.FC<
+  GameLobbyProps & { lastMatch?: Record<string, MatchResult> }
+> = ({ lastMatch, ...props }) => {
+  useInitSound("Lobby");
+  const me = useSelector((state: RootState) => state.user.username);
+  // This screen is left during a match, so the next one's results show again.
+  const [resultsClosed, setResultsClosed] = useState(false);
+
+  // Only the players of the match are shown how it went.
+  if (!lastMatch?.[me] || resultsClosed) return <WaitingLobby {...props} />;
+  return (
+    <ResultsScreen
+      lobbyId={props.lobbyId}
+      gameType={props.gameType}
+      host={props.host}
+      results={lastMatch}
+      lobbyUsers={props.lobbyUsers}
+      lobbyChat={props.lobbyChat}
+      profilePictures={props.profilePictures}
+      handleLeave={props.handleLeave}
+      onClose={() => setResultsClosed(true)}
+    />
   );
 };
 

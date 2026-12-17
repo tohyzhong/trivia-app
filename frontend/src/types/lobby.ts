@@ -70,6 +70,16 @@ export interface OwnSelection {
   seq: number | null;
 }
 
+// One player's line of the last finished match.
+export interface MatchResult {
+  score: number;
+  accuracy: { correct: number; played: number };
+  bestStreak: number;
+  coins: number;
+  // One mark per question, in order.
+  rounds: ("right" | "wrong" | "none")[];
+}
+
 export interface GameState {
   // Only grows: a frame whose counter is not newer than the applied one is old news.
   v?: number;
@@ -87,4 +97,6 @@ export interface GameState {
   intermissionEnd?: string | null;
   lockedCount?: number;
   ownSelection?: OwnSelection;
+  // Sent while the lobby waits after a match, by username.
+  lastMatch?: Record<string, MatchResult>;
 }

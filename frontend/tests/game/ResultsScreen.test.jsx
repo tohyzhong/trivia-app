@@ -1,0 +1,251 @@
+import React from "react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom";
+import store from "../../src/redux/store";
+import LobbyHandler from "../../src/components/game/LobbyHandler";
+import { createFakeSocket } from "./fakeSocket";
+import { resetStore } from "./lobbySessionHarness";
+
+const socket = createFakeSocket();
+vi.mock("../../src/context/useSocket", () => ({ useSocket: () => socket }));
+vi.mock("../../src/utils/soundManager", () => ({
+  playClickSound: vi.fn(),
+  switchBackgroundMusic: vi.fn()
+}));
+vi.mock("../../src/hooks/useInitSound", () => ({ useInitSound: vi.fn() }));
+
+const result = (score, correct, bestStreak, coins, rounds = []) => ({
+  score,
+  accuracy: { correct, played: 10 },
+  bestStreak,
+  coins,
+  rounds
+});
+
+const R = "right";
+const W = "wrong";
+// Seven right, two wrong and one unanswered.
+const ALEX_ROUNDS = [R, R, W, R, R, R, "none", R, R, W];
+
+// Not in finishing order: the server keys the results by name.
+const lastMatch = {
+  sam: result(780, 8, 3, 90),
+  alex: result(780, 7, 4, 90, ALEX_ROUNDS),
+  mia: result(610, 6, 2, 60),
+  qaplayer5: result(840, 9, 5, 120)
+};
+
+const everyone = (ready) =>
+  Object.fromEntries(
+    ["qaplayer5", "alex", "sam", "mia"].map((name) => [name, { ready }])
+  );
+
+const details = (over = {}) => ({
+  status: "waiting",
+  host: "qaplayer5",
+  players: everyone(false),
+  joinRequests: {},
+  gameType: "versus-classic",
+  gameSettings: {
+    name: "qaplayer5's Lobby",
+    numQuestions: 10,
+    timePerQuestion: 30,
+    difficulty: 3,
+    categories: ["General"],
+    publicVisible: true
+  },
+  gameState: { v: 5, currentQuestion: 0, playerStates: {}, lastMatch },
+  chatMessages: [],
+  ...over
+});
+
+const calls = [];
+let refused;
+
+async function openLobby(over) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url) => {
+      const path = new URL(url).pathname;
+      const ok = path !== refused;
+      if (!path.startsWith("/api/lobby/connect/")) calls.push(path);
+      const body = path.startsWith("/api/lobby/connect/")
+        ? { lobbyDetails: details(over), serverNow: new Date() }
+        : { message: ok ? "Done" : "Lobby is not ready." };
+      return {
+        ok,
+        status: ok ? 200 : 409,
+        json: async () => body,
+        clone: () => ({ text: async () => JSON.stringify(body) })
+      };
+    })
+  );
+  await act(async () => {
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={["/play/abc123"]}>
+          <Routes>
+            <Route path="/play/:lobbyId" element={<LobbyHandler />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+  });
+}
+
+const press = (name) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
+  });
+
+const rows = (label) =>
+  within(screen.getByRole("list", { name: label }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+
+const onResults = () =>
+  screen.queryByRole("list", { name: "Final standings" }) !== null;
+const onLobby = () =>
+  screen.queryByRole("heading", { name: /Lobby Settings/ }) !== null;
+
+const stubClipboard = (writeText) =>
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText }
+  });
+
+beforeEach(() => {
+  calls.length = 0;
+  refused = undefined;
+  resetStore("alex");
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+  };
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("end-of-match results", () => {
+  it("puts the top three places on the podium, a tie sharing its place", async () => {
+    await openLobby();
+
+    // Second on the left, first in the middle.
+    expect(rows("Podium")).toEqual([
+      "sam7802nd",
+      "qaplayer58401st",
+      "alex7802nd"
+    ]);
+  });
+
+  it("lists every player's score, accuracy, best streak and coins", async () => {
+    await openLobby();
+
+    const standings = rows("Final standings");
+    expect(standings).toHaveLength(4);
+    expect(standings[0]).toMatch(
+      /1.*qaplayer5.*840.*Accuracy 90%.*Best streak 5.*\+120 coins/
+    );
+    expect(standings[2]).toMatch(
+      /2.*alex.*780.*Accuracy 70%.*Best streak 4.*\+90 coins/
+    );
+    expect(standings[3]).toMatch(/4.*mia.*610/);
+  });
+
+  it("copies a card of the reader's own rounds, without any answer", async () => {
+    const writeText = vi.fn(async () => {});
+    stubClipboard(writeText);
+    await openLobby();
+
+    await press("Share");
+
+    const card = "The Rizz Quiz - Versus - 7/10 - 🟩🟩🟥🟩🟩🟩⬜🟩🟩🟥";
+    expect(writeText).toHaveBeenCalledWith(card);
+    const dialog = screen.getByRole("dialog", { name: "Copied" });
+    expect(dialog).toHaveTextContent(card);
+    await press("Done");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("still shows the card to copy by hand when the browser refuses", async () => {
+    stubClipboard(vi.fn().mockRejectedValue(new Error("denied")));
+    await openLobby();
+
+    await press("Share");
+
+    expect(
+      screen.getByRole("dialog", { name: "Could not copy" })
+    ).toHaveTextContent("The Rizz Quiz - Versus - 7/10");
+  });
+
+  it("goes back to the lobby without a request, and shows the next match's results", async () => {
+    await openLobby();
+
+    await press("Back to lobby");
+
+    expect(onLobby()).toBe(true);
+    expect(onResults()).toBe(false);
+    expect(calls).toEqual([]);
+
+    await act(async () =>
+      socket.fire("updateStatus", { status: "in-progress" })
+    );
+    await act(async () => socket.fire("updateStatus", { status: "waiting" }));
+
+    expect(onResults()).toBe(true);
+  });
+
+  it("readies the player for another match and returns them to the lobby", async () => {
+    await openLobby();
+
+    await press("Play again");
+
+    expect(calls).toEqual(["/api/lobby/ready/abc123"]);
+    expect(onLobby()).toBe(true);
+  });
+
+  it("does not take a ready player's mark away", async () => {
+    await openLobby({ players: everyone(true) });
+
+    await press("Play again");
+
+    expect(calls).toEqual([]);
+    expect(onLobby()).toBe(true);
+  });
+
+  it("readies and starts a solo match at once", async () => {
+    await openLobby({ gameType: "solo-classic" });
+
+    await press("Play again");
+
+    expect(calls).toEqual([
+      "/api/lobby/ready/abc123",
+      "/api/lobby/startlobby/abc123"
+    ]);
+  });
+
+  it("stays on the results and says why when playing again is refused", async () => {
+    refused = "/api/lobby/startlobby/abc123";
+    await openLobby({ gameType: "solo-classic" });
+
+    await press("Play again");
+
+    expect(onResults()).toBe(true);
+    expect(store.getState().error.errorMessage).toBe("Lobby is not ready.");
+  });
+
+  it("shows the lobby to a player who was not in the match", async () => {
+    resetStore("newcomer");
+    await openLobby();
+
+    expect(onLobby()).toBe(true);
+    expect(onResults()).toBe(false);
+  });
+});

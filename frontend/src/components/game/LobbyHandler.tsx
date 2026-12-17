@@ -55,6 +55,7 @@ const LobbyHandler: React.FC = () => {
       profilePictures={session.profilePictures}
       handleLeave={handleLeave}
       host={session.host}
+      lastMatch={session.gameState?.lastMatch}
     />
   ) : (
     <QuizDisplay
