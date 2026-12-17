@@ -96,6 +96,24 @@ describe("Join with code on the play page", () => {
     expect(codeBox()).toHaveValue("K7M4QX");
   });
 
+  it("keeps the first six characters of a longer code", () => {
+    serve(() => reply({ lobbyId: LOBBY_ID }));
+    openPlayPage();
+
+    typeAndJoin("K7M4QXZ9");
+
+    expect(codeBox()).toHaveValue("K7M4QX");
+  });
+
+  it("drops the characters a room code never contains", () => {
+    serve(() => reply({ lobbyId: LOBBY_ID }));
+    openPlayPage();
+
+    typeAndJoin("K0O1IL7M4QX");
+
+    expect(codeBox()).toHaveValue("K7M4QX");
+  });
+
   it("sends nothing for a code that is too short", () => {
     serve(() => reply({ lobbyId: LOBBY_ID }));
     openPlayPage();

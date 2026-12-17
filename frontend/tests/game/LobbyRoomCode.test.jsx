@@ -93,6 +93,12 @@ describe("Room code in the lobby", () => {
     });
   });
 
+  it("lets a screen reader read the code one character at a time", async () => {
+    await openLobby({ code: "K7M4QX" });
+
+    expect(screen.getByLabelText("K 7 M 4 Q X")).toHaveTextContent("K7M4QX");
+  });
+
   it("says so when the browser refuses the copy", async () => {
     await openLobby({ code: "K7M4QX" });
     writeText.mockRejectedValue(new Error("denied"));

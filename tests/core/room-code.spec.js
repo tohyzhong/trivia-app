@@ -19,7 +19,7 @@ test(
     await openSection(hostPage, "Players");
     await hostPage.getByRole("button", { name: "Copy code" }).click();
     const code = await hostPage.evaluate(() => navigator.clipboard.readText());
-    expect(code).toMatch(/^[2-9A-HJ-NP-Z]{6}$/);
+    expect(code).toMatch(/^[2-9A-HJKMNP-Z]{6}$/);
 
     await loginViaAPI(guestPage, 2);
     await guestPage.goto("/play");

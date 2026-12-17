@@ -20,23 +20,6 @@
   background: var(--color-panel-scores);
 }
 
-/* The mode cards share the join box's column, so their outer edges line up with it. */
-div.game-mainpage .mode-selection {
-  gap: var(--space-5);
-  width: calc(100% - 2 * var(--space-5));
-  max-width: 1200px;
-}
-
-div.game-mainpage .mode-card {
-  flex: 1;
-  margin: 0;
-}
-
-/* Room for two lines on every card, so the buttons under them stay level. */
-div.game-mainpage .mode-description {
-  min-height: 2lh;
-}
-
 .join-code-text {
   display: flex;
   flex-direction: column;
@@ -155,79 +138,5 @@ div.game-mainpage .mode-description {
 
   .invite-card button.action-button {
     width: 128px;
-  }
-
-  /* With the join box above them, the modes no longer fit side by side on one screen: the page
-     scrolls, the modes stack and leave out their pictures and descriptions. The space below keeps
-     the last button clear of the icons fixed to the bottom. */
-  div.game-mainpage {
-    justify-content: flex-start;
-    gap: var(--space-5);
-    width: 100%;
-    height: auto;
-    min-height: 100vh;
-    padding-bottom: var(--space-8);
-  }
-
-  div.game-mainpage .welcome-message {
-    flex: none;
-    text-align: center;
-  }
-
-  div.game-mainpage .join-code {
-    margin: 0;
-  }
-
-  div.game-mainpage .mode-selection {
-    flex: none;
-    flex-direction: column;
-  }
-
-  div.game-mainpage .mode-card {
-    flex: none;
-    max-width: none;
-    height: auto;
-    padding: var(--space-5);
-    gap: var(--space-4);
-    transform: none;
-  }
-
-  div.game-mainpage :is(.mode-logo, .mode-description) {
-    display: none;
-  }
-
-  div.game-mainpage .mode-name {
-    margin: 0;
-  }
-
-  /* One width for all three: the leaderboard's button sits in a link, which stretches too. */
-  div.game-mainpage .mode-card a,
-  div.game-mainpage .mode-play-button {
-    align-self: stretch;
-  }
-
-  div.game-mainpage .mode-play-button {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    min-height: 48px;
-    margin: 0;
-    padding: 0 var(--space-4);
-  }
-
-  /* The navigation bar lies over the top of the page: its height is a border, so the content starts
-     below it. */
-  div:has(> div.game-mainpage) {
-    border-top: var(--space-8) solid transparent;
-    background: #554040;
-  }
-
-  /* The wallet fixed to the right edge would lie over the join box: here it is a row above it. */
-  div:has(> div.game-mainpage) > .currency-bar-container {
-    position: static;
-    flex-flow: row wrap;
-    justify-content: center;
-    padding: var(--space-4) var(--space-5) 0;
   }
 }

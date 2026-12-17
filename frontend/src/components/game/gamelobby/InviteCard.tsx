@@ -29,7 +29,7 @@ const InviteCard: React.FC<InviteCardProps> = ({ lobbyId, code }) => {
         <div className="invite-row">
           <p>
             <span>Join code</span>
-            <strong>{code}</strong>
+            <strong aria-label={code.split("").join(" ")}>{code}</strong>
           </p>
           <ActionButton
             variant="primary"

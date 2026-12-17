@@ -7,6 +7,8 @@ import ActionButton from "../../ActionButton";
 import "../../../styles/room-code.css";
 
 const CODE_LENGTH = 6;
+// Everything outside the server's room-code alphabet: no 0 or O, 1, I or L.
+const NOT_IN_CODE = /[^2-9A-HJKMNP-Z]/gi;
 
 /** The play page's box for a room code: it finds the lobby, and the invite link's page asks to join. */
 const JoinWithCode: React.FC = () => {
@@ -46,7 +48,7 @@ const JoinWithCode: React.FC = () => {
           onChange={(event) =>
             setCode(
               event.target.value
-                .replace(/[^a-z0-9]/gi, "")
+                .replace(NOT_IN_CODE, "")
                 .slice(0, CODE_LENGTH)
                 .toUpperCase()
             )
