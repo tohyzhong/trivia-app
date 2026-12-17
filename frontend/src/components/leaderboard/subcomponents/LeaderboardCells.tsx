@@ -27,10 +27,9 @@ export const UsernameCell = (
 ) => {
   const own = params.value === params.loggedInUser;
   return (
-    <Link to={`/profile/${params.data.username}`} style={{ all: "unset" }}>
+    <Link to={`/profile/${params.data.username}`} className="plain-link">
       <span
-        className="username-link"
-        style={own ? { fontWeight: "bold", color: "lightblue" } : undefined}
+        className={own ? "username-link own-username" : "username-link"}
       >
         {params.value} {own ? "(You)" : ""}
       </span>

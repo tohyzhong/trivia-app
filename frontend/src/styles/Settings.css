@@ -136,10 +136,6 @@
 
 /* A phone stacks the account facts and every field over its button. */
 @media (max-width: 767px) {
-  div.settings-container .verification-status {
-    padding: 0;
-  }
-
   div.settings-container.phone-card {
     gap: var(--space-5);
     margin: var(--space-5) 0 0;
@@ -177,16 +173,4 @@
     margin: 0;
   }
 
-  div.settings-container .settings-actions input + button {
-    margin-top: var(--space-2);
-  }
-
-  div.settings-container
-    .settings-actions
-    :is(form, .password-reset, .delete-account) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin: 0;
-  }
 }

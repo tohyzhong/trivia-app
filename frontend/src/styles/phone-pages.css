@@ -1,3 +1,8 @@
+/* A link that takes the look of the text or picture it wraps. */
+.plain-link {
+  all: unset;
+}
+
 /*
  * What the pages outside the game share under 768 px: cards the width of the screen below the
  * navigation, controls a finger can hit, text of at least 16 px and no spacing off the scale.
@@ -27,6 +32,22 @@
 
   div.phone-page :is(h4, p, li, label, small, textarea) {
     font-size: 16px;
+  }
+
+  /* A form, or a group of fields over a button, stacks with 8 between its parts. */
+  div.phone-page :is(form, .phone-form) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  div.phone-page :is(form, .phone-form) input + button {
+    margin-top: var(--space-2);
+  }
+
+  div.phone-page .verification-status {
+    padding: 0;
   }
 
   div.phone-page
