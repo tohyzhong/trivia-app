@@ -10,7 +10,7 @@ const HOUR = 60 * 60;
 /** A session token lives 24 h and is renewed when under 12 h remain. */
 const SESSION_TTL = 24 * HOUR;
 const RENEW_BELOW = 12 * HOUR;
-/** Longest a session lasts from its login, however often it is renewed (see SECURITY.md). */
+/** Longest a session lasts from its login, however often it is renewed (see docs/reference/security-model.md). */
 const MAX_SESSION_AGE = 7 * 24 * HOUR;
 
 const isProduction = () => process.env.NODE_ENV === "production";
