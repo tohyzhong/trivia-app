@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from "react";
 import { AgGridReact } from "ag-grid-react";
 import { useNavigate } from "react-router-dom";
 import "../../styles/LobbyBrowser.css";
+import "../../styles/phone-pages.css";
+import { useIsPhone } from "../../hooks/useIsPhone";
 import { playClickSound } from "../../utils/soundManager";
 import SoundPage from "./subcomponents/SoundPage";
 import { useInitSound } from "../../hooks/useInitSound";
@@ -11,6 +13,9 @@ import { usePublicLobbies } from "./usePublicLobbies";
 import { lobbyColumns } from "./lobbyColumns";
 import EmptyState from "../EmptyState";
 
+// Eight columns cannot share a phone's width; with this floor the grid scrolls inside itself.
+const PHONE_COLUMN = { minWidth: 128 };
+
 const LobbyBrowser: React.FC = () => {
   useInitSound("Lobby");
 
@@ -18,6 +23,7 @@ const LobbyBrowser: React.FC = () => {
   const gridRef = useRef<AgGridReact>(null);
   const gridWrapRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const phone = useIsPhone();
 
   // ag-grid 33 puts role="presentation" on .ag-header-viewport, which axe rejects as a child of
   // role="grid" (aria-required-children). Strip it, and strip it again if the grid re-renders.
@@ -52,7 +58,10 @@ const LobbyBrowser: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <CurrencyBar />
-      <div className="lobby-browser-container" ref={gridWrapRef}>
+      <div
+        className="lobby-browser-container phone-page phone-card"
+        ref={gridWrapRef}
+      >
         <SoundPage />
 
         <h1>Multiplayer Lobby Browser</h1>
@@ -74,6 +83,8 @@ const LobbyBrowser: React.FC = () => {
             <AgGridReact
               ref={gridRef}
               columnDefs={columnDefs}
+              defaultColDef={phone ? PHONE_COLUMN : undefined}
+              suppressColumnVirtualisation={phone}
               rowData={rowData}
               pagination={true}
               paginationPageSize={20}
