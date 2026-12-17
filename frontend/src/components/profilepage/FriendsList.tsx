@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import "../../styles/friendslist.css";
+import "../../styles/phone-pages.css";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import { motion } from "framer-motion";
@@ -75,7 +76,7 @@ const FriendsList: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="friendslist-container">
+      <div className="friendslist-container phone-page phone-card">
         <h2 ref={headingRef} tabIndex={-1}>
           {" "}
           {username}&apos;s Friends

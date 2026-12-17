@@ -193,3 +193,84 @@
 .match-details-expanded .player-scores .player-score {
   min-width: 80px;
 }
+
+/* A phone stacks each match and its details into one column. */
+@media (max-width: 767px) {
+  div.match-history-div-full .match-history-div-header {
+    justify-content: center;
+    text-align: center;
+  }
+
+  div.match-history-div-full .user-name {
+    display: inline-block;
+    line-height: 44px;
+  }
+
+  div.match-history-div-full .match-history-container {
+    align-items: stretch;
+    gap: var(--space-6);
+    width: 100%;
+  }
+
+  div.match-history-div-full .match-history-item {
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    padding: var(--space-5);
+    text-align: center;
+  }
+
+  div.match-history-div-full .match-date {
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  div.match-history-div-full .match-state {
+    flex: none;
+  }
+
+  div.match-history-div-full .match-details {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  div.match-history-div-full .match-type {
+    padding: 0;
+  }
+
+  div.match-history-div-full .match-details-expanded {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: var(--space-5) 0 0;
+    padding: var(--space-5);
+  }
+
+  div.match-history-div-full .match-details-expanded > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  div.match-history-div-full .match-details-expanded ul {
+    list-style: none;
+  }
+
+  div.match-history-div-full .dots-container {
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  div.match-history-div-full .match-details-expanded .player-scores li {
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+
+  div.match-history-div-full .match-details-expanded .player-name {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

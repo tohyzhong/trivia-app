@@ -294,3 +294,71 @@
   box-shadow: 0 4px 12px rgba(25, 118, 210, 0.15);
   text-decoration: none;
 }
+
+/* A phone stacks the name, the actions, both stat cards and the friends. */
+@media (max-width: 767px) {
+  div.profile-container .header-buttons {
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: 0;
+  }
+
+  div.profile-container .profile-header-container {
+    max-width: 100%;
+  }
+
+  div.profile-container :is(.profile-header, .profile-details) {
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  div.profile-container .profile-name {
+    padding: 0;
+  }
+
+  div.profile-container .profile-image {
+    margin: 0;
+  }
+
+  div.profile-container :is(.role-container, .friend-buttons-container) {
+    position: static;
+    align-items: center;
+    gap: var(--space-4);
+    max-width: none;
+    margin: 0;
+  }
+
+  div.profile-container .friend-buttons-container:empty {
+    display: none;
+  }
+
+  div.profile-container > a {
+    align-self: center;
+  }
+
+  div.profile-container :is(.profile-details-container, .stats-container) {
+    flex-direction: column;
+    gap: var(--space-5);
+    width: 100%;
+    margin: 0;
+  }
+
+  div.profile-container .profile-details {
+    display: flex;
+    flex-direction: column;
+  }
+
+  div.profile-container .friends-list-container {
+    width: 100%;
+  }
+
+  div.profile-container .friends-list :is(h3, li) a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  div.profile-container .friends-list li {
+    margin: 0;
+  }
+}
