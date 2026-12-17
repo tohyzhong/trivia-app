@@ -19,6 +19,7 @@ export const lobbyColumns = (
     flex: 1.5,
     cellRenderer: (params: ICellRendererParams<LobbyRow>) => (
       <span
+        className="lobby-open"
         style={{ color: "#3498db", cursor: "pointer" }}
         onClick={() => openLobby(params.data.lobbyId)}
       >

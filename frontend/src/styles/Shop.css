@@ -139,3 +139,82 @@
 .powerup-button:hover {
   background-color: #fcd34d;
 }
+
+/*
+ * On a phone the shop is a full screen that scrolls inside itself: nothing is cut off on a short
+ * screen, and every control is a finger wide.
+ */
+@media (max-width: 767px) {
+  /* The currency bar's own layer is below the navigation; the open shop has to cover it. */
+  div.currency-bar-container:has(.shop-overlay) {
+    z-index: 1001;
+  }
+
+  div.shop-window {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    overflow-y: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  div.shop-window .close-button {
+    top: var(--space-5);
+    right: var(--space-5);
+  }
+
+  div.shop-window .shop-title {
+    gap: var(--space-2);
+    min-height: 44px;
+    margin: 0;
+    font-size: 24px;
+  }
+
+  div.shop-window .section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    margin: var(--space-7) 0 0;
+  }
+
+  div.shop-window .section-title {
+    margin: 0;
+  }
+
+  div.shop-window .shop-item {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  div.shop-window .topup {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 var(--space-4);
+  }
+
+  /* Icon beside its text, the price button across the card under both. */
+  div.shop-window .powerup {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-4) var(--space-2);
+    padding: var(--space-5);
+  }
+
+  div.shop-window .powerup-icon {
+    margin: 0;
+  }
+
+  div.shop-window .desc {
+    font-size: 16px;
+  }
+
+  div.shop-window .powerup-button {
+    grid-column: 1 / -1;
+    display: flex;
+    min-height: 48px;
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+    font-size: 16px;
+  }
+}
