@@ -44,10 +44,12 @@ const ProfilePictureChange: React.FC<ProfilePictureChangeProps> = ({
 
   const save = (chosen: ImageBitmap, square: Area) =>
     run(async () => {
+      setProblem(null);
       try {
         const size = { width: SIDE, height: SIDE };
         const jpeg = await jpegOf(chosen, square, size);
         onChanged(await uploadPicture("profile", jpeg));
+        setPhoto(null);
         dispatch(
           setError({
             errorMessage: "Profile picture updated successfully!",
@@ -55,9 +57,9 @@ const ProfilePictureChange: React.FC<ProfilePictureChangeProps> = ({
           })
         );
       } catch (error) {
+        // The dialog stays, so the chosen square is not lost and Save tries again.
         setProblem(uploadProblemOf(error));
       }
-      setPhoto(null);
     });
 
   return (
@@ -73,14 +75,19 @@ const ProfilePictureChange: React.FC<ProfilePictureChangeProps> = ({
       <p>
         Pick a photo from this device. You can zoom and move it before you save.
       </p>
-      <PictureError message={problem} />
+      {!photo && <PictureError message={problem} />}
       {photo && (
         <PhotoDialog
           photo={photo}
           busy={busy}
+          problem={problem}
           onSave={(square) => save(photo, square)}
           // An upload under way cannot be taken back, so the dialog stays until it answers.
-          onCancel={() => !busy && setPhoto(null)}
+          onCancel={() => {
+            if (busy) return;
+            setPhoto(null);
+            setProblem(null);
+          }}
         />
       )}
     </section>

@@ -9,6 +9,13 @@ export const UNREADABLE_PICTURE =
 // The server's own line for this names no limit.
 const TOO_BIG = "That picture is over the 4 MB limit. Choose a different one.";
 
+// The server's own line for this names no kind of limit.
+const TOO_MANY = "Picture uploads are limited per hour. Try again later.";
+
+// The server answers 503 while it works on other pictures, for a few seconds.
+const BUSY =
+  "The server is busy with other pictures. Wait a few seconds, then try again.";
+
 const UPLOAD_FAILED = "The picture could not be uploaded. Try again.";
 
 interface Size {
@@ -89,8 +96,16 @@ export const uploadPicture = async (kind: "profile" | "question", body: Blob) =>
     })
   ).picture;
 
-/** The line to show for a failed upload: the server's own, except for a fault on its side. */
+const LINES: Record<number, string> = {
+  413: TOO_BIG,
+  429: TOO_MANY,
+  503: BUSY
+};
+
+/** The line to show for a failed upload: the server's own where it tells the player what to do. */
 export const uploadProblemOf = (error: unknown) => {
-  if (!(error instanceof ApiError) || error.status >= 500) return UPLOAD_FAILED;
-  return error.status === 413 ? TOO_BIG : error.message;
+  if (!(error instanceof ApiError)) return UPLOAD_FAILED;
+  return (
+    LINES[error.status] ?? (error.status >= 500 ? UPLOAD_FAILED : error.message)
+  );
 };
