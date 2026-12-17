@@ -132,12 +132,12 @@ async function playRound(pages, round, expectRefusal) {
   await hostPage.waitForSelector(".question-display-container");
   await guestPage.waitForSelector(".question-display-container");
 
-  await expect(hostPage.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
-  await expect(guestPage.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
+  await expect(
+    hostPage.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
+  await expect(
+    guestPage.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
 
   const timeBefore = await hostPage.locator(".numeric-timer").innerText();
 
@@ -155,8 +155,12 @@ async function playRound(pages, round, expectRefusal) {
   }
 
   // Verify correct answer display
-  await expect(guestPage.locator("text=Correct Answer")).toHaveClass(/correct/);
-  await expect(guestPage.locator("text=Correct Answer")).toHaveClass(/correct/);
+  await expect(
+    guestPage.getByRole("button", { name: "Correct Answer" })
+  ).toHaveClass(/correct/);
+  await expect(
+    guestPage.getByRole("button", { name: "Correct Answer" })
+  ).toHaveClass(/correct/);
 
   await advanceRound(pages, round);
 }

@@ -1,0 +1,134 @@
+import React from "react";
+import { useVisibleText } from "../../../hooks/useVisibleText";
+import { pictureProps } from "../../../utils/pictureSrc";
+import type { PlayerState } from "../../../types/lobby";
+import VerdictMark from "./VerdictMark";
+import "./RevealPanel.css";
+
+/** A typed question's correct answer, in full, and who contributed the question. */
+export const CorrectAnswer: React.FC<{
+  answer: string;
+  createdBy?: string;
+}> = ({ answer, createdBy }) => {
+  const visibleText = useVisibleText();
+
+  return (
+    <section className="reveal-key" aria-label="Correct answer">
+      <span className="reveal-muted">Correct answer</span>
+      <strong>
+        <span aria-hidden="true">✓ </span>
+        {visibleText(answer)}
+      </strong>
+      {createdBy && (
+        <span className="reveal-muted">Contributed by: {createdBy}</span>
+      )}
+    </section>
+  );
+};
+
+interface RevealPanelProps {
+  round: number;
+  playerStates: Record<string, PlayerState>;
+  profilePictures: { [username: string]: string };
+  // A classic question's options: a pick there is an option's number.
+  options?: string[];
+  // A team earns its points together, so no player has any of their own.
+  team: boolean;
+}
+
+/** What the server says of a player's answer: right, wrong, nearly right, or none. */
+const Answer: React.FC<{
+  text: string;
+  correct: boolean;
+  near?: boolean;
+}> = ({ text, correct, near }) => {
+  const verdict = correct ? "correct" : near ? "close" : "wrong";
+
+  return (
+    <span className={`reveal-answer reveal-${verdict}`}>
+      {verdict !== "close" && <VerdictMark correct={correct} />}{" "}
+      <span>{text}</span>
+      {verdict === "close" && <span> ≈ Close</span>}
+    </span>
+  );
+};
+
+/** Every player's answer, time and points for the round that just closed, fastest first. */
+const RevealPanel: React.FC<RevealPanelProps> = ({
+  round,
+  playerStates,
+  profilePictures,
+  options,
+  team
+}) => {
+  const visibleText = useVisibleText();
+  const rows = Object.entries(playerStates).sort(
+    ([, a], [, b]) =>
+      (a.answerTimeMs ?? Infinity) - (b.answerTimeMs ?? Infinity)
+  );
+
+  return (
+    // Focusable, so that a keyboard can scroll a long list.
+    <div
+      className={`reveal-panel ${team ? "reveal-team" : ""}`}
+      role="group"
+      aria-label="Round answers"
+      tabIndex={0}
+    >
+      <div
+        className="reveal-row reveal-heading reveal-muted"
+        aria-hidden="true"
+      >
+        <span className="reveal-player">Player</span>
+        <span>Answer</span>
+        <span className="reveal-number">Time</span>
+        {!team && <span className="reveal-number">Points</span>}
+      </div>
+      <ul aria-label="Answers">
+        {rows.map(([username, state]) => {
+          const { selectedOption, answerTimeMs, streakBonus = 0 } = state;
+          const answered = answerTimeMs !== undefined;
+          const pick = options
+            ? options[Number(selectedOption) - 1]
+            : String(selectedOption);
+
+          return (
+            <li className="reveal-row" key={username}>
+              <img {...pictureProps(profilePictures[username])} alt="" />
+              {/* One box, so that a phone stacks the name over the answer beside the picture. */}
+              <div className="reveal-who">
+                <span className="reveal-name">{username}</span>
+                <span className="reveal-line">
+                  {answered ? (
+                    <Answer
+                      text={visibleText(pick)}
+                      correct={state.answerHistory?.[round] === "correct"}
+                      near={state.near}
+                    />
+                  ) : (
+                    <span className="reveal-answer reveal-muted">
+                      (no answer)
+                    </span>
+                  )}
+                  <span className="reveal-number">
+                    {answered ? `${(answerTimeMs / 1000).toFixed(1)} s` : "-"}
+                  </span>
+                </span>
+              </div>
+              {!team && (
+                <span className="reveal-number reveal-points">
+                  <b>+{(state.correctScore ?? 0) + streakBonus}</b>
+                  {streakBonus > 0 && (
+                    <span className="reveal-muted">+{streakBonus} streak</span>
+                  )}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
+export default RevealPanel;

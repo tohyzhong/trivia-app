@@ -1,0 +1,179 @@
+/* The reveal of a closed round: the correct answer and every player's answer. */
+.reveal-key,
+.reveal-panel {
+  box-sizing: border-box;
+  width: 90%;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.reveal-key {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5);
+  border: 1px solid var(--color-ready);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+
+.reveal-key strong {
+  color: var(--color-ready);
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.reveal-header-gap {
+  width: 50%;
+}
+
+/* The closed question gives up its spare height, so that the list fits under it. */
+.question-details:has(.reveal-panel) .question-question,
+.question-details:has(.reveal-panel) .question-options-grid {
+  height: auto;
+}
+
+.knowledge-question-details:has(.reveal-panel) .knowledge-question-header {
+  height: auto;
+}
+
+/* A long list stops short of the card's border. */
+.question-details .reveal-panel {
+  margin-bottom: var(--space-5);
+}
+
+/* A long list scrolls inside the question card. */
+.reveal-panel {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  font-weight: 400;
+}
+
+.reveal-panel:focus-visible {
+  outline: 2px solid var(--color-name);
+  outline-offset: -2px;
+}
+
+.reveal-panel ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reveal-row {
+  display: grid;
+  grid-template-columns: 40px 128px 1fr 64px 128px;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.reveal-team .reveal-row {
+  grid-template-columns: 40px 128px 1fr 64px;
+}
+
+.reveal-heading {
+  margin-bottom: var(--space-4);
+}
+
+/* Over the picture and the name. */
+.reveal-player {
+  grid-column: span 2;
+}
+
+.reveal-row img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.reveal-name,
+.reveal-answer {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reveal-name {
+  color: var(--color-name);
+}
+
+.reveal-who,
+.reveal-line {
+  display: contents;
+}
+
+.reveal-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.reveal-points {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.reveal-muted {
+  color: var(--color-text-muted);
+}
+
+.reveal-key .reveal-muted {
+  font-weight: 400;
+}
+
+.reveal-answer.reveal-correct {
+  color: var(--color-ready);
+}
+
+.reveal-answer.reveal-close {
+  color: #fbbf24;
+}
+
+.reveal-answer.reveal-wrong {
+  color: var(--color-not-ready);
+}
+
+.game-lobby-full .reveal-panel .verdict-mark {
+  font-size: inherit;
+}
+
+@media (max-width: 767px) {
+  .game-lobby-full .reveal-key {
+    order: 2;
+    width: 100%;
+  }
+
+  /* Below the round's button, as the list of typed answers was. */
+  .game-lobby-full .reveal-panel {
+    order: 4;
+    flex: none;
+    width: 100%;
+    margin: 0;
+    overflow: visible;
+  }
+
+  .reveal-heading {
+    display: none;
+  }
+
+  .reveal-row,
+  .reveal-team .reveal-row {
+    grid-template-columns: 40px 1fr auto;
+  }
+
+  .reveal-who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .reveal-line {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
+  }
+}

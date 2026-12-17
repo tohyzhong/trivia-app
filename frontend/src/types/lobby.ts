@@ -44,6 +44,9 @@ export interface PlayerState {
   correctScore?: number;
   streakBonus?: number;
   submitted?: boolean;
+  // Sent at the reveal: how long the answer took, and whether a typed one was nearly right.
+  answerTimeMs?: number;
+  near?: boolean;
 }
 
 // What the server sends for a team game. A round's entry is `[status, votes]`; a round nobody answered has no votes.

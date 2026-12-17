@@ -89,10 +89,12 @@ test.describe("Solo matches", () => {
         await page.getByRole("button", { name: "Confirm" }).click();
         await lockIn(page);
 
-        await expect(page.getByText("Submitted: Correct Answer")).toBeVisible();
         await expect(
-          page.getByRole("heading", { name: "Correct Answer", level: 4 })
-        ).toBeVisible();
+          page.getByRole("region", { name: "Correct answer" })
+        ).toContainText("Correct Answer");
+        await expect(
+          page.getByRole("list", { name: "Answers" }).getByRole("listitem")
+        ).toContainText("Correct Answer");
         await advanceButton(page, question).click();
       }
 

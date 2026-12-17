@@ -11,6 +11,7 @@ import { ownAnswerHistory } from "./ownAnswerHistory";
 import ScoreLine from "./ScoreLine";
 import { useHintedOptions } from "./useHintedOptions";
 import ClassicOptions from "./ClassicOptions";
+import RevealPanel from "./RevealPanel";
 import { useIsPhone } from "../../../hooks/useIsPhone";
 
 interface ClassicQuestionProps extends RoundProps {
@@ -86,6 +87,15 @@ const Classic: React.FC<ClassicQuestionProps> = ({
       />
       {/* A phone reads the round's buttons after the answers. */}
       {phone && renderActions(false)}
+      {answerRevealed && (
+        <RevealPanel
+          round={currentQuestion}
+          playerStates={playerStates}
+          profilePictures={profilePictures}
+          options={classicQuestion.options}
+          team={!!teamStates}
+        />
+      )}
     </div>
   );
 };
