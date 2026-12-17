@@ -168,7 +168,7 @@
     gap: var(--space-5);
   }
 
-  div.home-container main {
+  div.home-container.phone-page main {
     gap: var(--space-7);
     padding: var(--space-6) 0;
   }
