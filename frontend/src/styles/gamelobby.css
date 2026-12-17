@@ -1025,29 +1025,6 @@
   position: relative;
 }
 
-.knowledge-question-answer .contribution-credit {
-  margin-block-start: 10px;
-  font-size: 14px;
-  width: 90%;
-  text-align: center;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  text-wrap: pretty;
-}
-
-.knowledge-question-answer h4 {
-  margin-block-start: 0px;
-  margin-block-end: 0px;
-  margin-top: 5px;
-  margin-bottom: 5px;
-  width: 90%;
-  max-width: 90%;
-  text-align: center;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .advance-lobby-button-container {
   display: flex;
   justify-content: center;
@@ -1102,28 +1079,6 @@
   border-radius: 5px;
   text-align: center;
   font-size: 16px;
-}
-
-.input-search .answer-correct {
-  background-color: color-mix(
-    in srgb,
-    var(--color-green) 90%,
-    transparent
-  ) !important;
-}
-
-.input-search .answer-wrong {
-  background-color: color-mix(
-    in srgb,
-    var(--color-red) 90%,
-    transparent
-  ) !important;
-}
-
-/* White on the verdict shades: the input's own black reads under 4.5 to 1 on them. */
-.input-search input.answer-correct,
-.input-search input.answer-wrong {
-  color: #fff;
 }
 
 .input-dropdown {
