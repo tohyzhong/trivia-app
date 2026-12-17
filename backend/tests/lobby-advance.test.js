@@ -58,8 +58,10 @@ describe("advancing together", () => {
     }
     await lobby.lockAll();
 
+    // Both name the round, as the web client does: one that arrives after the next round opened
+    // is then answered as done instead of being refused for the open question.
     const responses = await concurrently(2, (i) =>
-      lobby.advance(lobby.players[i])
+      lobby.advance(lobby.players[i], { round: 1 })
     );
 
     expect(responses.map((res) => res.status)).toEqual([200, 200]);
