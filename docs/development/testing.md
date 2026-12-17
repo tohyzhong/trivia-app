@@ -1,5 +1,7 @@
 # Testing
 
+The commands here are Bash commands. On Windows, run them in Git Bash.
+
 ## Unit tests
 
 From the repository root:

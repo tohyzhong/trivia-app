@@ -12,8 +12,8 @@ variables as the server; [backend/.env.example](../../backend/.env.example) list
 | Stripe          | A secret key in `STRIPE_SECRET_KEY` and a webhook (below) whose signing secret is `STRIPE_WEBHOOK_SECRET`.                                                                                  |
 | Reverse proxies | Set `TRUST_PROXY_HOPS` to the real number in front of the server, `0` for none. Too low lets clients spoof their address past the rate limits; too high makes every player share one limit. |
 
-The game mails its own inquiries and reports to `ADMIN_ADDRESS` in `backend/utils/mail.js`. Change
-it there if you run your own copy.
+The game mails its own inquiries and reports to `ADMIN_ADDRESS` in `backend/utils/mail.js`. It is a
+constant in that file, not a setting: change it there if you run your own copy.
 
 ## Subscribe the Stripe webhook
 
@@ -33,7 +33,14 @@ Without the last two, refunded and disputed purchases are never taken back.
 No script or API call creates one, because only a superadmin can promote another account.
 
 1. Sign up in the app and confirm the email address with the mailed link.
-2. In `mongosh`, connected to the database the server uses, run:
+2. Connect `mongosh` to the database the server uses. Its address is `CONNECTION_STRING` followed
+   by `NODE_ENV` with nothing between them. On a local setup that is:
+
+   ```bash
+   mongosh "mongodb://127.0.0.1:27018/development"
+   ```
+
+   Then run:
 
    ```js
    db.users.updateOne(

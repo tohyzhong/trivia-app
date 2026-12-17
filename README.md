@@ -12,7 +12,8 @@ The web app is React and Vite (`frontend/`); the server is Express, Socket.IO an
 
 ## Quick start
 
-You need Node.js 22 and MongoDB (`mongod` and `mongosh`). No mail or Stripe account is needed.
+You need Node.js 22 and MongoDB (`mongod` and `mongosh`). On Windows, run the commands in Git Bash.
+No mail or Stripe account is needed.
 [Getting started](docs/development/getting-started.md) explains each step.
 
 ```bash

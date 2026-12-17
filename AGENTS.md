@@ -12,7 +12,7 @@ From the repository root:
 - `npm run test:scripts`
 - `npm run knip`
 
-In `frontend` and `backend`, whichever you changed:
+In both `frontend` and `backend`:
 
 - `npm run typecheck`
 - `npm run test:coverage`
@@ -38,7 +38,7 @@ For a change to behaviour a player sees, also `npm run e2e:core`
 
 ## Skills
 
-Load the matching one from `.claude/skills/`:
+Load the matching one from `.claude/skills/`, or open its `SKILL.md` and follow it:
 
 | Work                                                | Skill                        |
 | --------------------------------------------------- | ---------------------------- |

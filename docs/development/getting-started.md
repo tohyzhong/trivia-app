@@ -37,11 +37,11 @@ You should see `ok: 1`.
 ## 3. Create the two `.env` files
 
 ```bash
-cp backend/.env.example backend/.env
+sed 's/27017/27018/' backend/.env.example > backend/.env
 echo "VITE_API_URL=http://localhost:8080" > frontend/.env
 ```
 
-In `backend/.env`, change the port in `CONNECTION_STRING` to `27018`. The other placeholder values are
+The `sed` line changes the port in `CONNECTION_STRING` to `27018`. The other placeholder values are
 enough to start: payments fail until you set real Stripe test keys, and mail is printed instead of
 sent (next step). [backend/.env.example](../../backend/.env.example) explains every variable.
 
