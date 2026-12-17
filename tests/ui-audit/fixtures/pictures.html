@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audit fixture of rows that start with a picture</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/24px Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 320px;
+        margin: 0 auto;
+      }
+      h1,
+      p {
+        margin: 0 0 16px;
+      }
+      .row {
+        display: flex;
+        margin-bottom: 16px;
+      }
+      .spaced {
+        gap: 8px;
+      }
+      /* padded and painted, yet no card: a picture alone is not a card's content */
+      .frame {
+        width: 24px;
+        margin-left: -8px;
+        padding: 8px;
+        background: #ccc;
+      }
+      /* two centred boxes 1px apart; the picture is not a text edge */
+      .logo-column {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 100px;
+      }
+      .logo-column img {
+        width: 80px;
+      }
+      .logo-column span {
+        width: 82px;
+      }
+      .mark {
+        font-size: 0;
+      }
+      .indented {
+        position: relative;
+        padding-left: 24px;
+      }
+      img {
+        width: 24px;
+        height: 24px;
+      }
+      .unseen {
+        position: absolute;
+        left: 0;
+        visibility: hidden;
+      }
+      .empty {
+        position: absolute;
+        left: 0;
+        width: 0;
+        height: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main data-testid="page">
+      <h1>Scores</h1>
+      <div class="row spaced">
+        <img
+          alt="Alice"
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="
+        /><span>Alice</span>
+      </div>
+      <div class="row spaced">
+        <div>
+          <img
+            alt="Bob"
+            src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="
+          />
+        </div>
+        <span>Bob</span>
+      </div>
+      <div class="row spaced indented" data-testid="indented">
+        <img
+          alt="Cat"
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="
+        /><span>Cat</span>
+      </div>
+      <div class="row indented" data-testid="unseen">
+        <img
+          class="unseen"
+          alt="Dan"
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="
+        /><span>Dan</span>
+      </div>
+      <div class="row indented" data-testid="empty">
+        <img
+          class="empty"
+          alt=""
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="
+        /><span>Eve</span>
+      </div>
+      <div class="frame">
+        <img
+          alt="Fay"
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="
+        />
+      </div>
+      <div class="logo-column">
+        <img
+          alt="Logo"
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="
+        /><span>Caption</span>
+      </div>
+      <div class="row spaced">
+        <div>
+          <img
+            alt="Gil"
+            src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="
+          /><span class="mark">ready</span>
+        </div>
+        <span>Gil</span>
+      </div>
+      <p>Footer</p>
+    </main>
+  </body>
+</html>

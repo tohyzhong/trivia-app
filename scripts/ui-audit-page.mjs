@@ -80,9 +80,10 @@ function isDecorated(cs) {
   );
 }
 
-function textBox(textNode) {
+// A text node or an element (a picture); nothing without a size has a box.
+function shownBox(domNode) {
   const range = document.createRange();
-  range.selectNodeContents(textNode);
+  range.selectNode(domNode);
   const rect = range.getBoundingClientRect();
   return rect.width > 0 && rect.height > 0 ? bounds(rect) : null;
 }
@@ -97,16 +98,25 @@ function isHidden(el, cs) {
   );
 }
 
+// Text set at size 0 shows nothing, so it is neither a box nor content.
+function readText(textNode, node) {
+  const box = shownBox(textNode);
+  node.box = union(node.box, box);
+  node.content ||= box !== null;
+}
+
 function readChildren(el, node) {
+  if (el.tagName === "IMG") node.box = shownBox(el);
   for (const child of el.childNodes) {
     if (child.nodeType === Node.TEXT_NODE && child.data.trim()) {
-      node.box = union(node.box, textBox(child));
+      readText(child, node);
     } else if (child.nodeType === Node.ELEMENT_NODE) {
       const kid = buildNode(child);
       if (!kid) continue;
       node.kids.push(kid);
       node.box = union(node.box, kid.box);
       node.solid ||= kid.solid;
+      node.content ||= kid.content || kid.solid;
     }
   }
 }
@@ -154,7 +164,13 @@ function buildNode(el) {
     const pads = PAGE.padding
       .map((name) => parseFloat(cs[name]))
       .filter((v) => v > 0);
-    if (node.box && sized && !node.inline && pads.length && isDecorated(cs)) {
+    if (
+      node.content &&
+      sized &&
+      !node.inline &&
+      pads.length &&
+      isDecorated(cs)
+    ) {
       Object.assign(node, {
         box: bounds(rect),
         solid: true,
@@ -175,6 +191,6 @@ function collectTree() {
 // function declaration; move to an injected script file when they grow past one module.
 export const PAGE_SOURCE = `(() => {
   const PAGE = ${JSON.stringify(PAGE)};
-  ${[bounds, union, segment, selectorOf, spacingOf, isDecorated, textBox, isHidden, isCenteredBlock, readChildren, buildNode, collectTree].map(String).join("\n")}
+  ${[bounds, union, segment, selectorOf, spacingOf, isDecorated, shownBox, isHidden, isCenteredBlock, readText, readChildren, buildNode, collectTree].map(String).join("\n")}
   return collectTree();
 })()`;

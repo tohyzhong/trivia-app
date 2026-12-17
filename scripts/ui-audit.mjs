@@ -4,9 +4,9 @@
 // keep a shrink-only baseline of finding counts per screen and rule.
 //
 // Terms (the findings are reproducible because every term is measured, not guessed):
-//   text item   an element whose subtree holds visible text. Its box is the union of its
-//               text-node boxes. display:inline elements are part of running text and are
-//               never items; flex, grid, block and inline-block children are.
+//   item        an element whose subtree holds visible text or a picture (a sized img). Its
+//               box is their union; a picture is not text. display:inline
+//               elements are running text, never items; flex, grid, block children are.
 //   control     button, input, select, textarea or [role=button]; its box is its border box.
 //   card        a non-inline element with a visible border, background or shadow, at least
 //               one non-zero padding side and visible content; its box is its border box.
@@ -22,7 +22,8 @@
 //   text-gap      gap under 16 between two text items in a row (a control or card is not
 //                 text); detail = the gap, selector = the right-hand item.
 //   column-start  row left edge that differs from the most common one among rows CSS does
-//                 not centre (all rows if it centres all; ties: the topmost); detail = the
+//                 not centre (all rows if it centres all; ties: the topmost).
+//                 A picture on its own that CSS centres is not compared; detail = the
 //                 offset. Over 3 px not reported if CSS centres its leftmost item: both side
 //                 margins auto, a flex or grid parent centring it, or every child at its edge.
 //   near-edge     the column-start cases whose offset is 1-3 px, which read as accident.
@@ -108,7 +109,8 @@ function textGapFindings(row) {
   for (let i = 1; i < items.length; i++) {
     const [left, right] = [items[i - 1], items[i]];
     const gap = round(right.box.l - left.box.r);
-    if (!left.solid && !right.solid && gap < MIN_TEXT_GAP) {
+    const words = [left, right].every((item) => item.content && !item.solid);
+    if (words && gap < MIN_TEXT_GAP) {
       found.push({ rule: "text-gap", selector: right.sel, detail: gap });
     }
   }
@@ -127,7 +129,11 @@ function mostCommon(values) {
 function columnFindings(rows) {
   const leaders = rows
     .map((row) => row.items.reduce((a, b) => (b.box.l < a.box.l ? b : a)))
-    .filter((item) => !item.centered);
+    // a picture CSS centres is no edge to line up with, like centred text
+    .filter(
+      (item) =>
+        !item.centered && (item.content || item.solid || !item.cssCentered)
+    );
   if (leaders.length < 2) return [];
   const flush = leaders.filter((item) => !item.cssCentered);
   const voters = flush.length ? flush : leaders;

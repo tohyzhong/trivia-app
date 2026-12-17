@@ -98,6 +98,18 @@ test.describe("auditPage", { tag: "@core" }, () => {
     expect(await auditPage(page, "clean")).toEqual([]);
   });
 
+  test("starts a row at its picture, unless the picture cannot be seen", async ({
+    page
+  }) => {
+    await page.goto(fixture("pictures.html"));
+
+    expect(await auditPage(page, "pictures")).toEqual(
+      ["indented", "unseen", "empty"].map((row) =>
+        finding("pictures", "column-start", `[data-testid="${row}"]`, 24)
+      )
+    );
+  });
+
   test("does not measure elements nobody can see", async ({ page }) => {
     await page.goto(fixture("unseen.html"));
 
