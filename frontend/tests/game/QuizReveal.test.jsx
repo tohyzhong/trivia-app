@@ -181,3 +181,71 @@ describe("the reveal of a classic round", () => {
     expect(screen.getByRole("button", { name: "C" })).toHaveClass("correct");
   });
 });
+
+describe("the reveal's edge cases", () => {
+  it("says a player who left has left, with no points line", async () => {
+    await renderQuiz(
+      knowledgeReveal({
+        tester: table.tester,
+        gone: player({ absent: true, answerHistory: { 1: "missing" } })
+      }),
+      "versus-knowledge"
+    );
+
+    expect(rowOf("gone")).toHaveTextContent("(left)");
+    expect(rowOf("gone")).not.toHaveTextContent("(no answer)");
+    expect(rowOf("gone")).not.toHaveTextContent("+");
+  });
+
+  it("shows an unanswered classic player as no answer", async () => {
+    await renderQuiz(
+      openRound({
+        answerRevealed: true,
+        question: { ...classicQuestion, correctOption: 3 },
+        playerStates: {
+          tester: answered(3, 2000, "correct", { correctScore: 100 }),
+          idle: silent
+        }
+      }),
+      "versus-classic"
+    );
+
+    expect(rowOf("idle")).toHaveTextContent("(no answer)");
+    expect(rowOf("idle")).toHaveTextContent("+0");
+  });
+
+  it("shows a pick outside the options as it came", async () => {
+    await renderQuiz(
+      openRound({
+        answerRevealed: true,
+        question: { ...classicQuestion, correctOption: 3 },
+        playerStates: { odd: answered(9, 2000, "wrong") }
+      }),
+      "versus-classic"
+    );
+
+    expect(rowOf("odd")).toHaveTextContent("9");
+  });
+
+  it("names what each time and points value is for a screen reader", async () => {
+    await renderQuiz(knowledgeReveal(table), "versus-knowledge");
+
+    expect(rowOf("tester")).toHaveTextContent("Time: 3.1 s");
+    expect(rowOf("tester")).toHaveTextContent("Points: +120");
+  });
+
+  it("lists all ten players in one scrolling, keyboard-focusable group", async () => {
+    const ten = Object.fromEntries(
+      Array.from({ length: 10 }, (_, i) => [
+        `p${i}`,
+        answered("asdfgh", 1000 * (i + 1), "wrong")
+      ])
+    );
+    await renderQuiz(knowledgeReveal(ten), "versus-knowledge");
+
+    const group = screen.getByRole("group", { name: "Round answers" });
+    expect(rows()).toHaveLength(10);
+    expect(group).toHaveAttribute("tabindex", "0");
+    expect(group.contains(rows()[9])).toBe(true);
+  });
+});

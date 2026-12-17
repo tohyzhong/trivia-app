@@ -53,6 +53,10 @@ const Answer: React.FC<{
   );
 };
 
+/** A pick as text: an option's text on a classic question, else the pick as it came. */
+const pickText = (selectedOption: unknown, options?: string[]) =>
+  options?.[Number(selectedOption) - 1] ?? String(selectedOption);
+
 /** Every player's answer, time and points for the round that just closed, fastest first. */
 const RevealPanel: React.FC<RevealPanelProps> = ({
   round,
@@ -88,9 +92,7 @@ const RevealPanel: React.FC<RevealPanelProps> = ({
         {rows.map(([username, state]) => {
           const { selectedOption, answerTimeMs, streakBonus = 0 } = state;
           const answered = answerTimeMs !== undefined;
-          const pick = options
-            ? options[Number(selectedOption) - 1]
-            : String(selectedOption);
+          const left = state.absent === true;
 
           return (
             <li className="reveal-row" key={username}>
@@ -99,9 +101,11 @@ const RevealPanel: React.FC<RevealPanelProps> = ({
               <div className="reveal-who">
                 <span className="reveal-name">{username}</span>
                 <span className="reveal-line">
-                  {answered ? (
+                  {left ? (
+                    <span className="reveal-answer reveal-muted">(left)</span>
+                  ) : answered ? (
                     <Answer
-                      text={visibleText(pick)}
+                      text={visibleText(pickText(selectedOption, options))}
                       correct={state.answerHistory?.[round] === "correct"}
                       near={state.near}
                     />
@@ -111,12 +115,14 @@ const RevealPanel: React.FC<RevealPanelProps> = ({
                     </span>
                   )}
                   <span className="reveal-number">
+                    <span className="reveal-sr">Time: </span>
                     {answered ? `${(answerTimeMs / 1000).toFixed(1)} s` : "-"}
                   </span>
                 </span>
               </div>
-              {!team && (
+              {!team && !left && (
                 <span className="reveal-number reveal-points">
+                  <span className="reveal-sr">Points: </span>
                   <b>+{(state.correctScore ?? 0) + streakBonus}</b>
                   {streakBonus > 0 && (
                     <span className="reveal-muted">+{streakBonus} streak</span>
