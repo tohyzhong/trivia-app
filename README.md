@@ -78,4 +78,4 @@ Run these from the repository root.
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 
-Made by Si Wen Xuan, Terry and Toh Yi Zhong.
+Made by [@Blerargh](https://github.com/Blerargh) and [@tohyzhong](https://github.com/tohyzhong).
