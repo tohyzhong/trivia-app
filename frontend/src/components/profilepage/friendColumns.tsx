@@ -18,6 +18,7 @@ const avatarColumn: ColDef<Friend> = {
   headerName: "Avatar",
   field: "profilePicture",
   flex: 1,
+  minWidth: 64,
   autoHeight: true,
   sortable: false,
   resizable: false,
@@ -38,6 +39,7 @@ const usernameColumn: ColDef<Friend> = {
   resizable: false,
   filter: true,
   flex: 3,
+  minWidth: 112,
   cellRenderer: (params: ICellRendererParams<Friend>) => {
     return (
       <Link
@@ -61,6 +63,7 @@ const actionsColumn = ({
 }: ColumnOptions): ColDef<Friend> => ({
   headerName: "Actions",
   flex: incoming ? 3 : 1.5,
+  minWidth: incoming ? 160 : 152,
   sortable: false,
   resizable: false,
   cellRenderer: (params: ICellRendererParams<Friend>) => {

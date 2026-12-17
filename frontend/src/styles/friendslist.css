@@ -218,3 +218,33 @@ h2 {
 .friendslist-container .ag-root-wrapper {
   overflow: visible !important;
 }
+
+/* A phone gives the list the whole width. */
+@media (max-width: 767px) {
+  div.friendslist-container.phone-card {
+    background: var(--color-panel-scores);
+  }
+
+  div.friendslist-container .incoming-friend-requests-button {
+    align-self: center;
+  }
+
+  div.friendslist-container .actions-button-container {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-4);
+  }
+
+  div.friendslist-container div.actions-button-container button {
+    margin: 0;
+    padding: 0 var(--space-2);
+  }
+
+  div.friendslist-container .ag-cell a {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+}
