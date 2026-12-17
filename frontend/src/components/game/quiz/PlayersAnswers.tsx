@@ -1,5 +1,5 @@
 import React from "react";
-import { pictureSrc } from "../../../utils/pictureSrc";
+import { pictureProps } from "../../../utils/pictureSrc";
 import type { PlayerState } from "../../../types/lobby";
 import { useIsPhone } from "../../../hooks/useIsPhone";
 import VerdictMark from "./VerdictMark";
@@ -24,7 +24,7 @@ const PlayersAnswers: React.FC<PlayersAnswersProps> = ({
         const correct = state.answerHistory?.[round] === "correct";
         return (
           <div className="player-display-item" key={username}>
-            <img src={pictureSrc(profilePictures[username])} alt={username} />
+            <img {...pictureProps(profilePictures[username])} alt={username} />
             <div
               className="speech-bubble"
               style={

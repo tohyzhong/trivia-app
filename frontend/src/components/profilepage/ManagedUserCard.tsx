@@ -1,5 +1,5 @@
 import React from "react";
-import { pictureSrc } from "../../utils/pictureSrc";
+import { pictureProps } from "../../utils/pictureSrc";
 import RoleActions from "./RoleActions";
 import { statusOf } from "./accountStatus";
 import { roleLabel } from "./roleLabel";
@@ -23,7 +23,7 @@ const ManagedUserCard: React.FC<ManagedUserCardProps> = ({
     <div className="user-info-container">
       <div className="user-info">
         <img
-          src={pictureSrc(user.profilePicture)}
+          {...pictureProps(user.profilePicture)}
           alt={user.username}
           className="profile-picture"
         />

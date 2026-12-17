@@ -9,7 +9,7 @@ import {
   UNREADABLE_PICTURE,
   type Area
 } from "../../utils/picture";
-import { pictureSrc } from "../../utils/pictureSrc";
+import { pictureProps } from "../../utils/pictureSrc";
 import PickPictureButton from "../picture/PickPictureButton";
 import PictureError from "../picture/PictureError";
 import PhotoDialog from "./PhotoDialog";
@@ -64,7 +64,7 @@ const ProfilePictureChange: React.FC<ProfilePictureChangeProps> = ({
     <section className="picture-card">
       <h2>Profile picture</h2>
       <div className="picture-card-who">
-        <img src={pictureSrc(picture)} alt={username} />
+        <img {...pictureProps(picture)} alt={username} />
         <div>
           <strong>{username}</strong>
           <PickPictureButton label="Choose a photo" onPick={choose} />
