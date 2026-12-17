@@ -12,7 +12,7 @@ import {
   newPlayerState,
   writeLobby
 } from "../../game/transition.js";
-import { requireVerified } from "../authMiddleware.js";
+import { requireVerifiedOrGuest } from "../authMiddleware.js";
 import { listPublicLobbies } from "../../game/publicLobbies.js";
 import { NOT_SOLO } from "../../game/rules.js";
 import { createLobby } from "./shared.js";
@@ -26,11 +26,11 @@ import {
 import router, { knowledgeRouter } from "./router.js";
 
 const createGuards = [
-  requireVerified,
+  requireVerifiedOrGuest,
   validate({ body: schemas.classicLobbyCreate })
 ];
 const knowledgeCreateGuards = [
-  requireVerified,
+  requireVerifiedOrGuest,
   validate({ body: schemas.knowledgeLobbyCreate })
 ];
 const kickGuards = [validate({ body: schemas.kick })];

@@ -30,6 +30,8 @@ const lobbySchema = new mongoose.Schema(
       required: true
     },
     gameSettings: { type: mongoose.Schema.Types.Mixed },
+    // Set on a guest's lobby: its match is kept nowhere (no coins, history, statistics or tally).
+    guest: { type: Boolean },
     // phase (LOBBY | OPEN | CLOSED) and round decide what a request may do; v counts the writes.
     // An open round opened at lastUpdate, takes answers until deadlineAt (plus a grace) and is
     // closed by the server at closeAt; a closed round opens the next one at intermissionEnd.

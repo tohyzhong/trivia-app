@@ -7,7 +7,11 @@ import { ownSelection, publicGameState } from "./game/publicState.js";
 import { OUTDATED_MESSAGE, isCurrentClient } from "./utils/clientVersion.js";
 import { hit } from "./utils/limits.js";
 import { ALLOWED_ORIGINS } from "./utils/origin.js";
-import { resolveSession, sessionCookieName } from "./utils/session.js";
+import {
+  resolveGuest,
+  resolveSession,
+  sessionCookieName
+} from "./utils/session.js";
 
 // A rejected promise must not stop live games; an uncaught exception still crashes so the host restarts the process.
 process.on("unhandledRejection", (reason) => {
@@ -139,9 +143,10 @@ export function initSocket(server) {
     const parsed = cookie.parse(cookies || "");
 
     try {
-      const session = await resolveSession(parsed[sessionCookieName()]);
-      if (!session) return next(new Error("Authentication error"));
-      socket.user = session.user;
+      const token = parsed[sessionCookieName()];
+      const user = resolveGuest(token) ?? (await resolveSession(token))?.user;
+      if (!user) return next(new Error("Authentication error"));
+      socket.user = user;
       next();
     } catch (err) {
       // The session may be fine: the client retries instead of signing the player out.

@@ -43,12 +43,21 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 /** The authentication methods a session token that went through the second factor records (RFC 8176). */
 const MFA_METHODS = ["pwd", "mfa"];
 
+/** Every token this app signs as a cookie; `claims` may set the `iat` its lifetime runs from. */
+const signToken = (claims, audience, expiresIn) =>
+  jwt.sign(claims, signingSecret(), {
+    algorithm: "HS256",
+    expiresIn,
+    issuer: ISSUER,
+    audience
+  });
+
 /**
  * The signed session token for a user; `authAt` is when the user last logged in. `mfa` marks a
  * session that completed the second factor, which every staff session must have.
  */
 export function signSession(user, authAt = nowSeconds(), mfa = false) {
-  return jwt.sign(
+  return signToken(
     {
       typ: "session",
       sub: String(user._id),
@@ -56,13 +65,8 @@ export function signSession(user, authAt = nowSeconds(), mfa = false) {
       authAt,
       ...(mfa && { amr: MFA_METHODS })
     },
-    signingSecret(),
-    {
-      algorithm: "HS256",
-      expiresIn: SESSION_TTL,
-      issuer: ISSUER,
-      audience: AUDIENCE
-    }
+    AUDIENCE,
+    SESSION_TTL
   );
 }
 
@@ -86,6 +90,24 @@ export const accountSummary = (user) => ({
   chatBan: user.chatBan,
   gameBan: user.gameBan
 });
+
+/** How long a guest session lasts from its start; it is never renewed. */
+const GUEST_TTL = 2 * HOUR;
+
+/** Sets the cookie of a visitor with no account and returns when it ends. */
+export function issueGuestSession(res, username) {
+  const iat = nowSeconds();
+  const token = signToken(
+    { typ: "guest", sub: username, iat },
+    AUDIENCE,
+    GUEST_TTL
+  );
+  res.cookie(sessionCookieName(), token, {
+    ...COOKIE_OPTS,
+    maxAge: GUEST_TTL * 1000
+  });
+  return new Date((iat + GUEST_TTL) * 1000);
+}
 
 function verifyToken(token, audience = AUDIENCE) {
   let failure;
@@ -112,20 +134,15 @@ export const mfaCookieName = () => (isProduction() ? "__Host-mfa" : "mfa");
 
 /** Sets the step token: `typ` is `mfa-pending` (with the `jti` the account is waiting on) or `mfa-enrol`. */
 export function issueMfaStep(res, typ, user, jti) {
-  const token = jwt.sign(
+  const token = signToken(
     {
       typ,
       sub: String(user._id),
       tv: user.tokenVersion ?? 0,
       ...(jti && { jti })
     },
-    signingSecret(),
-    {
-      algorithm: "HS256",
-      expiresIn: MFA_TTL[typ],
-      issuer: ISSUER,
-      audience: MFA_AUDIENCE
-    }
+    MFA_AUDIENCE,
+    MFA_TTL[typ]
   );
   res.cookie(mfaCookieName(), token, {
     ...COOKIE_OPTS,
@@ -144,6 +161,17 @@ export function readMfaStep(req, typ) {
   try {
     const claims = verifyToken(token, MFA_AUDIENCE);
     return claims.typ === typ ? claims : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The guest a session cookie value stands for, or null when it is not a live guest session. */
+export function resolveGuest(token) {
+  if (!token) return null;
+  try {
+    const { typ, sub } = verifyToken(token);
+    return typ === "guest" ? { username: sub, guest: true } : null;
   } catch {
     return null;
   }

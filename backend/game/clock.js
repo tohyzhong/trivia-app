@@ -92,9 +92,12 @@ export async function closeRound(
     Object.keys(lobby.players),
     gameState.answers ?? {}
   );
-  recordPlay(lobby, options, now);
-  if (formatOf(lobby.gameType) === "knowledge")
-    tallyWrongAnswers(options, gameState.question, now);
+  // A guest can replay at will, so a guest's answers never shape the question's figures.
+  if (!lobby.guest) {
+    recordPlay(lobby, options, now);
+    if (formatOf(lobby.gameType) === "knowledge")
+      tallyWrongAnswers(options, gameState.question, now);
+  }
   arm(closed);
   return closed;
 }

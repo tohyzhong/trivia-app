@@ -5,14 +5,28 @@ import Profile from "../../models/Profile.js";
 import { PHASE, newPlayerState } from "../../game/transition.js";
 import { isDuplicateKey } from "../../utils/http.js";
 import { systemLine } from "../../game/chat.js";
+import { modeOf } from "../../game/rules.js";
 import { joinLobbyRoom } from "../../game/membership.js";
 import { insertWithCode } from "./code.js";
 
 // Matches the `gameType` ("<mode>-<format>") of one format, for a Mongo filter.
 export const GAME_TYPE_OF = { classic: /-classic$/, knowledge: /-knowledge$/ };
 
+// A guest has no profile: the default picture, no coins and no power-ups.
+const GUEST_PLAYER = { profilePicture: "", currency: 0, powerups: {} };
+
+const playerOf = ({ username, guest }) =>
+  guest
+    ? GUEST_PLAYER
+    : Profile.findOne(
+        { username },
+        { _id: 0, profilePicture: 1, currency: 1, powerups: 1 }
+      ).lean();
+
 // The status and message that refuse a create, in the order they apply, or undefined.
-function refusal({ playerDoc, inLobby, categories }, user) {
+function refusal({ playerDoc, inLobby, categories, gameType }, user) {
+  if (user.guest && modeOf(gameType) !== "solo")
+    return [403, "Create an account to play with others."];
   if (!playerDoc) return [404, "Player not found."];
   if (inLobby) return [409, "Player already in a lobby."];
   if (categories?.length === 0) return [400, "No categories found."];
@@ -35,10 +49,7 @@ export async function createLobby(req, res, gameSettings, loadCategories) {
     const lobbyId = crypto.randomUUID();
 
     const [playerDoc, inLobby] = await Promise.all([
-      Profile.findOne(
-        { username },
-        { _id: 0, profilePicture: 1, currency: 1, powerups: 1 }
-      ).lean(),
+      playerOf(req.user),
       // A player is a key of `players`, which the index on `players` serves.
       Lobby.collection.findOne(
         { [`players.${username}`]: { $exists: true } },
@@ -46,7 +57,10 @@ export async function createLobby(req, res, gameSettings, loadCategories) {
       )
     ]);
 
-    const refused = refusal({ playerDoc, inLobby, categories }, req.user);
+    const refused = refusal(
+      { playerDoc, inLobby, categories, gameType },
+      req.user
+    );
     if (refused) return res.status(refused[0]).json({ message: refused[1] });
 
     const lobby = {
@@ -57,6 +71,7 @@ export async function createLobby(req, res, gameSettings, loadCategories) {
         [username]: { ready: false, profilePicture: playerDoc.profilePicture }
       },
       gameType,
+      ...(req.user.guest && { guest: true }),
       gameSettings: {
         ...gameSettings,
         ...(categories && { categories: [startCategory(categories)] }),

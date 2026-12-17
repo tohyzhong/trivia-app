@@ -25,7 +25,7 @@ import questionReportRoutes from "./routes/questionReport.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
 import pictureRoutes from "./routes/pictures.js";
-import authenticate from "./routes/authMiddleware.js";
+import authenticate, { authenticateOrGuest } from "./routes/authMiddleware.js";
 import Profile from "./models/Profile.js";
 import User from "./models/User.js";
 import {
@@ -157,6 +157,7 @@ export const apiRouters = {
 const PUBLIC_ENDPOINTS = new Set([
   // Answers a visitor without a session cookie as a guest; routes/auth/session.js checks a cookie itself.
   "GET /auth/me",
+  "POST /auth/guest",
   "POST /auth/register",
   "POST /auth/login",
   "POST /auth/logout",
@@ -185,6 +186,26 @@ app.use("/api", endpointLimits);
 app.use("/api/lobby", requireCurrentClient);
 
 // Routers that accept other token types (guest sessions, MFA pre-auth) mount here, before the guard.
+// The only routes a guest session reaches, the calls of a solo game; every other route refuses it.
+const guestRouter = express.Router();
+for (const path of [
+  "/lobby/create",
+  "/lobby/connect/:lobbyId",
+  "/lobby/updateSettings/:lobbyId",
+  "/lobby/startlobby/:lobbyId",
+  "/lobby/submit/:lobbyId",
+  "/lobby/lock/:lobbyId",
+  "/lobby/ready/:lobbyId",
+  "/lobby/intermission-ready/:lobbyId",
+  "/lobby/leave/:lobbyId",
+  "/knowledgelobby/create",
+  "/knowledgelobby/updateSettings/:lobbyId"
+])
+  guestRouter.post(path, authenticateOrGuest);
+for (const path of ["/lobby/check", "/knowledgelobby/search"])
+  guestRouter.get(path, authenticateOrGuest);
+app.use("/api", guestRouter);
+
 const publicRouter = express.Router();
 publicRouter.use((req, res, next) =>
   // Express routes "/x/" like "/x", so the match ignores one trailing slash.
