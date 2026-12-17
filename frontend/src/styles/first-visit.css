@@ -1,0 +1,142 @@
+/* First-visit guidance: the How to play cards, the mode cards' rule line and the empty lists. */
+
+/* The global headings and paragraphs are white and shadowed; these blocks set their own. */
+:is(.how-to-play, .empty-state) :is(h2, h3, p) {
+  margin: 0;
+  color: inherit;
+  text-shadow: none;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+:is(.how-to-play, .empty-state) h2 {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.how-to-play {
+  /* The dialog is closed until `showModal`; a `display` set for every state would show it. */
+  width: min(1040px, calc(100% - 2 * var(--space-5)));
+  max-height: calc(100% - 2 * var(--space-5));
+  box-sizing: border-box;
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-settings);
+  color: #fff;
+}
+
+.how-to-play[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.how-to-play::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.how-to-play-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.how-to-play-close {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--space-2);
+  background: var(--color-panel-scores);
+  color: #fff;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.how-to-play-close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.how-to-play-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how-to-play-cards li {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-scores);
+  text-align: left;
+}
+
+.how-to-play-cards li div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.how-to-play-step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-line);
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  .how-to-play {
+    padding: var(--space-6);
+  }
+
+  .how-to-play[open] {
+    gap: var(--space-5);
+  }
+
+  .how-to-play-cards {
+    flex-direction: row;
+  }
+
+  .how-to-play-cards li {
+    align-items: flex-start;
+  }
+
+  .how-to-play button.action-button {
+    align-self: flex-end;
+  }
+}
+
+.mode-card .mode-rule {
+  margin: var(--space-2) 0 0;
+  color: #fff;
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+}
+
+/* A phone's mode cards are three narrow columns of fixed height: a fourth block pushes their
+   buttons off the screen. */
+@media (max-width: 767px) {
+  .mode-card .mode-rule {
+    display: none;
+  }
+}

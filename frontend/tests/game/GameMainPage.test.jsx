@@ -222,3 +222,26 @@ describe("GameMainpage", () => {
     expect(saved.profanityEnabled).toBe(false);
   });
 });
+
+describe("GameMainpage first-visit guidance", () => {
+  it("shows How to play on the first visit to the page", () => {
+    renderWithRoute();
+
+    expect(
+      screen.getByRole("dialog", { name: "How to play" })
+    ).toBeInTheDocument();
+  });
+
+  it("states one scoring rule on each mode card", () => {
+    renderWithRoute();
+
+    expect(
+      screen.getByText(
+        "Full 100 points within 3 seconds, at least 40 if right."
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Right answers in a row add up to 50 bonus points.")
+    ).toBeInTheDocument();
+  });
+});

@@ -12,6 +12,7 @@ import { useModeCards } from "./useModeCards";
 import ModeCard from "./ModeCard";
 import MainpageLinks from "./MainpageLinks";
 import JoinWithCode from "./gamelobby/JoinWithCode";
+import HowToPlay from "./HowToPlay";
 
 export const GameMainpage: React.FC = () => {
   useInitSound("Lobby");
@@ -34,6 +35,7 @@ export const GameMainpage: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <CurrencyBar />
+      <HowToPlay />
       <div
         className={`game-mainpage ${isSoundPopupOpen ? "dimmed-background" : ""}`}
       >
