@@ -46,7 +46,7 @@ const CategoryFields: React.FC<CategoryFieldsProps> = ({
       <input
         type="text"
         placeholder="Please Enter a Category"
-        style={{ marginTop: "10px" }}
+        className="manual-category-input"
         value={manual}
         onChange={(e) => onManual(e.target.value)}
       />
@@ -61,18 +61,9 @@ const QuestionField: React.FC<{
 }> = ({ text, onChange }) => {
   const prefix = text.match(CONTRIBUTOR_PREFIX)?.[0] ?? "";
   return (
-    <div style={{ display: "flex", flexDirection: "column" }}>
+    <div className="editor-question">
       {prefix && (
-        <span
-          style={{
-            backgroundColor: "#f0f0f0",
-            padding: "4px 6px",
-            color: "#888",
-            fontStyle: "italic"
-          }}
-        >
-          {prefix}
-        </span>
+        <span className="editor-contributor">{prefix}</span>
       )}
       <textarea
         value={text.replace(prefix, "")}
@@ -86,7 +77,7 @@ const OptionFields: React.FC<{
   options: string[];
   onChange: (options: string[]) => void;
 }> = ({ options, onChange }) => (
-  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+  <div className="editor-options">
     {options.map((option, index) => (
       <input
         type="text"
@@ -172,7 +163,7 @@ const ClassicEditor: React.FC<ClassicEditorProps> = ({
         onChange={(e) => setField("explanation", e.target.value)}
       />
 
-      <div style={{ marginTop: "20px", display: "flex", gap: "10px" }}>
+      <div className="editor-row">
         <ActionButton
           className="approve-button loading-button"
           onClick={() =>

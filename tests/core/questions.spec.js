@@ -1,6 +1,6 @@
 import { test, expect } from "../fixtures";
 import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
-import { openMenu } from "../utils/phone";
+import { isPhone, openMenu } from "../utils/phone";
 
 test.describe("Question submission", () => {
   test(
@@ -43,8 +43,17 @@ test.describe("Question submission", () => {
       await expect(row).toBeVisible();
       // joins the "Testing" pool that other specs draw from; its options and difficulty
       // match that pool's questions, so those specs can still answer it
-      await row.getByRole("combobox").first().selectOption("Testing");
-      await row.getByRole("button", { name: "Approve" }).click();
+      // a phone's queue lists the question and its actions only, so it has no category to pick
+      if (!isPhone(admin)) {
+        await row.getByRole("combobox").first().selectOption("Testing");
+      }
+      const approve = row.getByRole("button", { name: "Approve" });
+      // reachable as it stands: inside the screen's width, with the grid not scrolled sideways
+      const box = await approve.boundingBox();
+      const { width } = admin.viewportSize();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      await approve.click();
 
       await expect(
         admin.getByText("Question approved successfully!")
