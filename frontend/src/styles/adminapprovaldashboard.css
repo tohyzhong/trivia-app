@@ -7,7 +7,7 @@ body {
 }
 
 .admin-approval-dashboard {
-  max-width: 1300px;
+  max-width: 1200px;
   margin: 130px auto 100px auto;
   padding: 24px;
   font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
@@ -364,18 +364,19 @@ body {
 .reports-summary {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--space-1);
   padding-block: var(--space-3);
   line-height: 24px;
   white-space: normal;
-  text-align: right;
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
 
+/* Columns of one width, so that the buttons stay level when they wrap. */
 .queue-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 96px);
   justify-content: center;
   gap: var(--space-4);
   padding-block: var(--space-2);
@@ -384,12 +385,110 @@ body {
 .admin-approval-dashboard .queue-actions button {
   height: 40px;
   padding-inline: var(--space-4);
+  font-size: 16px;
 }
 
-@media (max-width: 767px) {
-  .admin-approval-dashboard .queue-actions button {
-    height: 44px;
-  }
+.unapproved-questions-grid.ag-theme-alpine {
+  --ag-font-size: 16px;
+}
+
+.unapproved-questions-grid > p {
+  color: #000;
+  text-shadow: none;
+}
+
+/* The buttons and the category list take the cell's width, not their own. */
+.unapproved-questions-grid .grid-cell-actions .ag-cell-wrapper,
+.unapproved-questions-grid .grid-cell-actions .ag-cell-value,
+.unapproved-questions-grid .grid-cell-category > div {
+  width: 100%;
+}
+
+.unapproved-questions-grid .grid-cell-category .category-select {
+  width: 100%;
+  max-width: 100%;
+}
+
+.unapproved-questions-grid .category-select {
+  font-size: 16px;
+}
+
+/* The queue's cells; the grid's own styles are set on the cell, so these name the grid. */
+.unapproved-questions-grid .ag-cell.grid-cell-centered {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.unapproved-questions-grid .ag-cell.grid-cell-gap {
+  gap: 8px;
+}
+
+.unapproved-questions-grid .ag-cell.grid-cell-contributor {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-style: italic;
+}
+
+.unapproved-questions-grid .ag-cell.grid-cell-question {
+  cursor: pointer;
+  text-decoration: underline;
+  word-break: break-word;
+  text-align: center;
+}
+
+/* A phone's reports under a question; an inline block takes no underline from its cell. */
+.unapproved-questions-grid .question-reports {
+  display: inline-block;
+  width: 100%;
+  margin-top: var(--space-2);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.unapproved-questions-grid .difficulty-input {
+  width: 100%;
+  text-align: center;
+}
+
+.unapproved-questions-grid .difficulty-input.invalid {
+  border-color: red;
+}
+
+.queue-message {
+  color: black;
+  text-shadow: none;
+}
+
+/* The opened question's editor and its rows of buttons. */
+.editor-row {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.editor-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.editor-question {
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-contributor {
+  background-color: #f0f0f0;
+  padding: 4px 6px;
+  color: #888;
+  font-style: italic;
+}
+
+.manual-category-input {
+  margin-top: var(--space-3);
 }
 
 /* A phone stacks the search, the opened question and the queue. */
@@ -444,8 +543,6 @@ body {
 
   div.admin-approval-dashboard .unapproved-questions-grid > p {
     text-align: center;
-    color: #000;
-    text-shadow: none;
   }
 
   div.admin-approval-dashboard .question-details-request {
@@ -455,16 +552,36 @@ body {
     padding: var(--space-5);
   }
 
-  /* The panel's rows of buttons set their spacing inline. */
-  div.admin-approval-dashboard
-    .question-details-request
-    :is(div, input)[style] {
-    gap: var(--space-4) !important;
-    margin-top: var(--space-2) !important;
+  div.admin-approval-dashboard .question-details-request .editor-row {
+    gap: var(--space-4);
+    margin-top: var(--space-2);
   }
 
-  div.admin-approval-dashboard .question-details-request span[style] {
-    padding: 0 !important;
+  div.admin-approval-dashboard .question-details-request .editor-options {
+    gap: var(--space-4);
+  }
+
+  div.admin-approval-dashboard
+    .question-details-request
+    .manual-category-input {
+    margin-top: var(--space-2);
+  }
+
+  div.admin-approval-dashboard .question-details-request .editor-contributor {
+    padding: 0;
+  }
+
+  /* Approve and Reject stack so both stay inside the width of the screen. */
+  div.admin-approval-dashboard .unapproved-questions-grid .queue-actions {
+    grid-template-columns: 96px;
+  }
+
+  div.admin-approval-dashboard
+    .unapproved-questions-grid
+    .queue-actions
+    button {
+    min-width: 44px;
+    min-height: 48px;
   }
 
   div.admin-approval-dashboard
