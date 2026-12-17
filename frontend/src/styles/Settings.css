@@ -133,3 +133,60 @@
   color: #cccccc;
   cursor: not-allowed;
 }
+
+/* A phone stacks the account facts and every field over its button. */
+@media (max-width: 767px) {
+  div.settings-container .verification-status {
+    padding: 0;
+  }
+
+  div.settings-container.phone-card {
+    gap: var(--space-5);
+    margin: var(--space-5) 0 0;
+  }
+
+  div.settings-container .user-info {
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  div.settings-container .user-info-details {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  div.settings-container .user-info-details p {
+    min-height: 0;
+    text-align: center;
+  }
+
+  div.settings-container :is(.verification-email, .verification-email button) {
+    margin: 0;
+  }
+
+  div.settings-container .picture-card {
+    margin: 0;
+  }
+
+  div.settings-container .settings-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    margin: 0;
+  }
+
+  div.settings-container .settings-actions input + button {
+    margin-top: var(--space-2);
+  }
+
+  div.settings-container
+    .settings-actions
+    :is(form, .password-reset, .delete-account) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+  }
+}
