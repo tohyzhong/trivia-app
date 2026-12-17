@@ -7,16 +7,24 @@ import { motion } from "framer-motion";
 import GameBanNotice from "../GameBanNotice";
 import { sameUser } from "./sameUser";
 import FriendRows from "./FriendRows";
+import EmptyState from "../EmptyState";
 import { friendColumns } from "./friendColumns";
 import { useFriendLists } from "./useFriendLists";
 import { useFriendResponses } from "./useFriendResponses";
 
-const emptyTextFor = (incoming: boolean, isOwner: boolean, username: string) =>
-  incoming
-    ? "You have no incoming friend requests."
-    : isOwner
-      ? "You have no friends yet."
-      : `${username} has no friends yet.`;
+// The requests view needs no next step of its own: its way back to the list sits above it.
+const emptyFor = (incoming: boolean, isOwner: boolean, username: string) =>
+  incoming ? (
+    <p>You have no incoming friend requests.</p>
+  ) : (
+    <EmptyState
+      icon="👥"
+      title={isOwner ? "No friends yet" : `${username} has no friends yet.`}
+      hint={isOwner ? "Add friends to invite them to a match." : undefined}
+      action="Find players"
+      to="/leaderboard"
+    />
+  );
 
 // The count is left out until the list has loaded: 0 would be a guess.
 const toggleLabel = (incoming: boolean, requests?: number) =>
@@ -60,8 +68,6 @@ const FriendsList: React.FC = () => {
 
   const shown = lists?.[renderIncoming ? "incoming" : "mutual"];
 
-  const emptyText = emptyTextFor(renderIncoming, isOwner, username);
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -90,7 +96,7 @@ const FriendsList: React.FC = () => {
           // A failed refresh keeps the list that is already shown.
           failed={failed && !lists}
           shown={shown}
-          emptyText={emptyText}
+          empty={emptyFor(renderIncoming, isOwner, username)}
           columnDefs={columnDefs}
         />
       </div>
