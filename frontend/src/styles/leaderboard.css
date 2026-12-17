@@ -471,3 +471,67 @@
   flex-direction: row;
   gap: 10px;
 }
+
+/* A phone stacks the three filters and lets the table scroll inside itself. */
+@media (max-width: 767px) {
+  div.leaderboard-container-full {
+    gap: var(--space-5);
+    min-height: 100dvh;
+    padding: var(--space-8) var(--space-5);
+  }
+
+  div.leaderboard-container-full .leaderboard-header {
+    padding-top: var(--space-5);
+    font-size: 24px;
+    text-align: center;
+  }
+
+  div.leaderboard-container-full .leaderboard-container {
+    gap: var(--space-5);
+    width: 100%;
+    padding: 0;
+  }
+
+  div.leaderboard-container-full .leaderboard-dropdown-container {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+  }
+
+  div.leaderboard-container-full .dropdown-group {
+    align-items: stretch;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  div.leaderboard-container-full .leaderboard-podium-container {
+    gap: var(--space-4);
+    margin: 0;
+  }
+
+  div.leaderboard-container-full .podium-stand {
+    margin: 0;
+    padding: var(--space-2);
+  }
+
+  div.leaderboard-container-full .podium-user-detail {
+    font-size: 16px;
+  }
+
+  /* The podium's and the table's links unset their own styles inline. */
+  div.leaderboard-container-full :is(.podium-item, .ag-cell) a {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+
+  /* In the column: fixed over a narrow screen it would cover the table. */
+  div.leaderboard-container-full .sound-settings-icon {
+    position: static;
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+}

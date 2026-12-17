@@ -1,0 +1,125 @@
+/*
+ * What the pages outside the game share under 768 px: cards the width of the screen below the
+ * navigation, controls a finger can hit, text of at least 16 px and no spacing off the scale.
+ * `div.phone-page` outweighs the wide screen's rules whichever stylesheet loads first.
+ */
+@media (max-width: 767px) {
+  /* The navigation is fixed over the top of the page. */
+  div:has(> .phone-card) {
+    padding-top: var(--space-8);
+  }
+
+  div.phone-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    width: 100%;
+    max-width: none;
+    margin: var(--space-5) 0 0;
+    padding: var(--space-5);
+  }
+
+  div.phone-page :is(h1, h2, h3, h4, p, ul, ol, li, form, label) {
+    margin: 0;
+    padding: 0;
+  }
+
+  div.phone-page :is(h3, h4, p, li, label, small, textarea) {
+    font-size: 16px;
+  }
+
+  div.phone-page
+    :is(
+      button,
+      select,
+      input:not([type="checkbox"], [type="range"], [type="file"])
+    ) {
+    min-height: 48px;
+    margin: 0;
+    padding: 0 var(--space-4);
+    font-size: 16px;
+  }
+
+  div.phone-page button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  div.phone-page textarea {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  div.phone-page .phone-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* Tables keep their columns and scroll inside themselves; the page never scrolls sideways. */
+  div.phone-page div.ag-theme-alpine {
+    --ag-grid-size: 8px;
+    --ag-font-size: 16px;
+    --ag-cell-horizontal-padding: 0px;
+    --ag-row-height: 64px;
+    --ag-header-height: 56px;
+
+    width: 100%;
+    /* Every column is centred, heading and values alike. */
+    text-align: center;
+  }
+
+  div.phone-page .ag-theme-alpine :is(.ag-header, .ag-row) {
+    font-size: 16px;
+  }
+
+  div.phone-page .ag-theme-alpine :is(.ag-cell, .ag-header-cell) {
+    padding: 0;
+  }
+
+  div.phone-page .ag-theme-alpine .ag-header-cell-label {
+    padding: 0;
+  }
+
+  div.phone-page .ag-theme-alpine .ag-cell {
+    line-height: 24px;
+  }
+
+  div.phone-page .ag-theme-alpine .ag-root-wrapper {
+    border: 0;
+  }
+
+  div.phone-page .ag-theme-alpine .ag-paging-panel {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-4);
+    height: auto;
+    padding: 0;
+    font-size: 16px;
+  }
+
+  div.phone-page .ag-theme-alpine .ag-paging-panel > * {
+    margin: 0;
+  }
+
+  div.phone-page .ag-theme-alpine .ag-paging-page-size .ag-label {
+    margin-right: var(--space-4);
+  }
+
+  div.phone-page .ag-theme-alpine .ag-paging-panel .ag-paging-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  div.phone-page .ag-theme-alpine .ag-paging-panel .ag-picker-field-wrapper {
+    justify-content: center;
+    min-width: 64px;
+    min-height: 44px;
+    padding: 0;
+  }
+}
