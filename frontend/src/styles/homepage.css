@@ -145,6 +145,58 @@
   line-height: 1.5;
 }
 
+/* A phone stacks the three modes; the large padding leaves the navigation its place. */
+@media (max-width: 767px) {
+  div.home-container {
+    min-height: 100dvh;
+    padding: var(--space-8) var(--space-5) var(--space-5) !important;
+  }
+
+  div.home-container :is(header, main, .game-modes, .progress, .modes, .mode) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    margin: 0;
+  }
+
+  div.home-container header {
+    padding-top: var(--space-5);
+  }
+
+  div.home-container .modes {
+    gap: var(--space-5);
+  }
+
+  div.home-container main {
+    gap: var(--space-7);
+    padding: var(--space-6) 0;
+  }
+
+  div.home-container .mode,
+  div.home-container .progress {
+    padding: var(--space-5);
+  }
+
+  div.home-container .button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 48px;
+    margin: 0;
+    padding: 0;
+  }
+
+  div.home-container .game-modes h2 {
+    margin: 0;
+    padding: 0;
+  }
+
+  div.home-container footer {
+    margin: 0;
+  }
+}
+
 /* The two ways in: the same size, side by side. */
 .home-container .guest-choices {
   display: flex;
