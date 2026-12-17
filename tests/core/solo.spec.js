@@ -1,13 +1,17 @@
 import { test, expect } from "../fixtures";
-import { loginViaAPI } from "../utils/login";
+import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
 import { lockIn } from "../utils/round";
-import { openSection } from "../utils/phone";
+import { openMenu, openSection } from "../utils/phone";
 
 const QUESTIONS = 3;
 
 // Opens a solo lobby of the given mode, saves the settings and starts the match.
-async function startSolo(page, mode, { seconds, community = false }) {
-  await loginViaAPI(page, 1);
+async function startSolo(
+  page,
+  mode,
+  { seconds, community = false, player = 1 }
+) {
+  await loginViaAPI(page, player);
   await page.getByRole("button", { name: "Play Solo!" }).click();
   await page.getByRole("heading", { name: mode, exact: true }).click();
 
@@ -101,6 +105,43 @@ test.describe("Solo matches", () => {
       await expect(
         page.getByRole("heading", { name: /Lobby Settings - Knowledge/ })
       ).toBeVisible();
+    }
+  );
+
+  test(
+    "a question reported at the reveal tops the admin queue with its count",
+    {
+      tag: "@core"
+    },
+    async ({ page, browser }, testInfo) => {
+      // A player counts once per question, so each project reports as its own player.
+      const player = testInfo.project.name === "phone-390" ? 2 : 1;
+      await startSolo(page, "Knowledge", {
+        seconds: 5,
+        community: true,
+        player
+      });
+      await page
+        .getByRole("button", { name: "Report this question" })
+        .click({ timeout: 15_000 });
+      await page.getByRole("button", { name: "It is not suitable" }).click();
+      await expect(page.getByText("Question reported")).toBeVisible();
+      await page.getByRole("button", { name: "Leave" }).click();
+
+      const admin = await (await browser.newContext()).newPage();
+      await loginAdminViaAPI(admin);
+      await openMenu(admin);
+      await expect(admin.getByRole("button", { name: "Logout" })).toBeVisible();
+      await admin.goto("/question-request/admin-dashboard");
+      await admin
+        .getByRole("button", { name: "Knowledge", exact: true })
+        .last()
+        .click();
+      const first = admin.locator('.ag-row[row-index="0"]');
+      await expect(first.getByText("Not suitable 1")).toBeVisible();
+      await first.getByRole("button", { name: "Keep" }).click();
+      await expect(admin.getByText("Question kept.")).toBeVisible();
+      await expect(admin.getByText("Not suitable 1")).toHaveCount(0);
     }
   );
 
