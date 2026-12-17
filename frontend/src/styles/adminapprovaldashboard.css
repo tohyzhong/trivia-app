@@ -351,3 +351,25 @@ body {
   box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.25);
   font-weight: 600;
 }
+
+/* The review queue: who reported a question and why, and what the admin may do with it. */
+.unapproved-questions-grid .reports-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  line-height: 24px;
+  white-space: normal;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+}

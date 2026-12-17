@@ -35,9 +35,8 @@ export const makeSaveEdit =
 
         const replace = <T extends Question>(list: T[]) =>
           list.map((q) => (q._id === questionId ? (saved as T) : q));
-        if (edited.approved === undefined || edited.approved) {
-          search.replace(saved);
-        } else if (edited.type === "classic") {
+        search.replace(saved);
+        if (edited.type === "classic") {
           queue.setClassicQuestions(replace);
         } else {
           queue.setKnowledgeQuestions(replace);

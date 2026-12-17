@@ -1,0 +1,108 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { screen, fireEvent, act, within } from "@testing-library/react";
+import {
+  callsTo,
+  json,
+  openQueue,
+  signInAdmin,
+  waitingClassic
+} from "./adminDashboardHarness";
+
+const waiting = { ...waitingClassic, approved: false };
+const live = {
+  ...waiting,
+  _id: "9",
+  question: "What is 5 + 5?",
+  approved: true,
+  reportCount: 3,
+  reportReasons: [
+    { reason: "Wrong answer", count: 2 },
+    { reason: "Unclear", count: 1 }
+  ]
+};
+const reportedWaiting = {
+  ...waiting,
+  reportCount: 1,
+  reportReasons: [{ reason: "Not suitable", count: 1 }]
+};
+
+const rowOf = (question) =>
+  within(screen.getByText(question.question).closest('[role="row"]'));
+const actionsOf = (question) =>
+  rowOf(question)
+    .getAllByRole("button")
+    .map((button) => button.textContent);
+const click = async (target) => {
+  fireEvent.click(target);
+  await act(async () => {});
+};
+
+const openReported = async (...questions) => {
+  await openQueue(questions);
+  global.fetch.mockResolvedValue(json({}));
+};
+
+beforeEach(signInAdmin);
+
+describe("reported questions in the review queue", () => {
+  it("asks the server for them", async () => {
+    await openReported(live);
+
+    expect(callsTo("/fetch-classic")[0][0]).toMatch(
+      /\/api\/questions\/fetch-classic\?reported=1$/
+    );
+  });
+
+  it("shows each one's report count and reasons", async () => {
+    await openReported(live, waiting);
+
+    expect(
+      rowOf(live).getByText("Wrong answer 2, Unclear 1")
+    ).toBeInTheDocument();
+    expect(rowOf(live).getByText("3")).toBeInTheDocument();
+    expect(rowOf(waiting).queryByText(/Unclear/)).not.toBeInTheDocument();
+  });
+
+  it("offers Keep and Delete for a question already in play", async () => {
+    await openReported(live);
+
+    expect(actionsOf(live)).toEqual(["Keep", "Delete"]);
+  });
+
+  it("offers Keep beside Approve and Reject for a waiting one", async () => {
+    await openReported(reportedWaiting);
+
+    expect(actionsOf(reportedWaiting)).toEqual(["Approve", "Reject", "Keep"]);
+  });
+
+  it("takes a kept question in play out of the queue", async () => {
+    await openReported(live, waiting);
+
+    await click(rowOf(live).getByText("Keep"));
+
+    const [url, init] = callsTo("/keep-")[0];
+    expect(url).toMatch(/\/api\/question-reports\/keep-classic\/9$/);
+    expect(init.method).toBe("PUT");
+    expect(screen.queryByText(live.question)).not.toBeInTheDocument();
+    expect(screen.getByText(waiting.question)).toBeInTheDocument();
+  });
+
+  it("keeps a kept waiting question in the queue without its reports", async () => {
+    await openReported(reportedWaiting);
+
+    await click(rowOf(reportedWaiting).getByText("Keep"));
+
+    expect(actionsOf(reportedWaiting)).toEqual(["Approve", "Reject"]);
+    expect(screen.queryByText("Not suitable 1")).not.toBeInTheDocument();
+  });
+
+  it("takes a deleted question in play out of the queue", async () => {
+    await openReported(live, waiting);
+
+    await click(rowOf(live).getByText("Delete"));
+    await click(screen.getByTestId("delete-button"));
+
+    expect(callsTo("/delete-classic/9")).toHaveLength(1);
+    expect(screen.queryByText(live.question)).not.toBeInTheDocument();
+  });
+});

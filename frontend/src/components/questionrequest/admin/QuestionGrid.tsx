@@ -18,6 +18,8 @@ interface QuestionGridProps {
   onApprove: (questionId: string) => void;
   onReject: (questionId: string) => void;
   onOpen: (question: Question) => void;
+  onKeep: (question: Question) => void;
+  onDelete: (question: Question) => void;
 }
 
 const CENTERED = {
@@ -37,21 +39,24 @@ const categoryColumn = ({
   maxWidth: 180,
   flex: 2,
   cellStyle: { ...CENTERED, gap: "8px" },
-  cellRenderer: ({ data }: Cell) => (
-    <div>
-      <CategorySelect
-        className="category-select"
-        categories={categories}
-        value={
-          selectedCategories[data._id] ??
-          listedCategory(categories, (data as ClassicQuestion).category)
-        }
-        onChange={(e) =>
-          setSelectedCategories(withKey(data._id, e.target.value))
-        }
-      />
-    </div>
-  )
+  cellRenderer: ({ data }: Cell) =>
+    data.approved ? (
+      <span>{(data as ClassicQuestion).category}</span>
+    ) : (
+      <div>
+        <CategorySelect
+          className="category-select"
+          categories={categories}
+          value={
+            selectedCategories[data._id] ??
+            listedCategory(categories, (data as ClassicQuestion).category)
+          }
+          onChange={(e) =>
+            setSelectedCategories(withKey(data._id, e.target.value))
+          }
+        />
+      </div>
+    )
 });
 
 const KNOWLEDGE_COLUMNS: ColDef<Question>[] = [
@@ -89,6 +94,7 @@ const difficultyColumn = ({
   flex: 1,
   cellStyle: CENTERED,
   cellRenderer: ({ data }: Cell) => {
+    if (data.approved) return <span>{data.difficulty}</span>;
     const text = editedDifficulties[data._id] ?? String(data.difficulty);
     return (
       <input
@@ -111,38 +117,69 @@ const difficultyColumn = ({
   }
 });
 
+const reportsColumn: ColDef<Question> = {
+  headerName: "Reports",
+  field: "reportCount",
+  sortable: false,
+  maxWidth: 220,
+  flex: 1.5,
+  autoHeight: true,
+  cellClass: "reports-cell",
+  cellRenderer: ({ data }: Cell) =>
+    data.reportCount ? (
+      <>
+        <strong>{data.reportCount}</strong>
+        <span>
+          {data.reportReasons
+            ?.map(({ reason, count }) => `${reason} ${count}`)
+            .join(", ")}
+        </span>
+      </>
+    ) : null
+};
+
 const actionsColumn = ({
   queue: { busyIds },
   onApprove,
-  onReject
+  onReject,
+  onKeep,
+  onDelete
 }: QuestionGridProps): ColDef<Question> => ({
   headerName: "Actions",
-  maxWidth: 250,
+  maxWidth: 320,
   sortable: false,
   flex: 1,
+  autoHeight: true,
   cellStyle: CENTERED,
-  cellRenderer: ({ data }: Cell) => (
-    <div style={{ display: "flex", gap: "8px" }}>
+  cellRenderer: ({ data }: Cell) => {
+    const button = (look: string, label: string, onClick: () => void) => (
       <ActionButton
-        className="approve-button loading-button"
-        onClick={() => onApprove(data._id)}
+        className={`${look}-button loading-button`}
+        onClick={onClick}
         busy={busyIds.has(data._id)}
       >
-        Approve
+        {label}
       </ActionButton>
-
-      <ActionButton
-        className="reject-button loading-button"
-        onClick={() => onReject(data._id)}
-        busy={busyIds.has(data._id)}
-      >
-        Reject
-      </ActionButton>
-    </div>
-  )
+    );
+    return (
+      <div className="queue-actions">
+        {!data.approved && (
+          <>
+            {button("approve", "Approve", () => onApprove(data._id))}
+            {button("reject", "Reject", () => onReject(data._id))}
+          </>
+        )}
+        {data.reportCount > 0 && button("approve", "Keep", () => onKeep(data))}
+        {data.approved && button("reject", "Delete", () => onDelete(data))}
+      </div>
+    );
+  }
 });
 
-const columnsOf = (props: QuestionGridProps): ColDef<Question>[] => [
+const columnsOf = (
+  props: QuestionGridProps,
+  reported: boolean
+): ColDef<Question>[] => [
   {
     headerName: "Question",
     field: "question",
@@ -157,14 +194,15 @@ const columnsOf = (props: QuestionGridProps): ColDef<Question>[] => [
     wrapText: true,
     filter: true
   },
+  ...(reported ? [reportsColumn] : []),
   ...(props.mode === "Classic" ? [categoryColumn(props)] : KNOWLEDGE_COLUMNS),
   difficultyColumn(props),
   actionsColumn(props)
 ];
 
 /**
- * The unapproved questions of one game type, with the moderator's inputs and the approve and reject
- * actions, or why there are none to show.
+ * The questions of one game type to review (unapproved, or reported by players), with the
+ * moderator's inputs and actions, or why there are none to show.
  */
 const QuestionGrid: React.FC<QuestionGridProps> = (props) => {
   const { mode, queue, onOpen } = props;
@@ -191,7 +229,10 @@ const QuestionGrid: React.FC<QuestionGridProps> = (props) => {
       <p>{queue.waitingTotal} waiting for review</p>
       <AgGridReact
         rowData={waiting}
-        columnDefs={columnsOf(props)}
+        columnDefs={columnsOf(
+          props,
+          waiting.some((question) => question.reportCount > 0)
+        )}
         pagination={true}
         paginationPageSize={10}
         paginationPageSizeSelector={[10, 20, 50]}
