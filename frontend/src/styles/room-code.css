@@ -102,6 +102,10 @@ div.game-mainpage .mode-description {
   background: var(--color-panel-settings);
 }
 
+.invite-card + .game-lobby-users-list {
+  margin-top: var(--space-5);
+}
+
 .invite-row {
   display: flex;
   flex-wrap: wrap;
