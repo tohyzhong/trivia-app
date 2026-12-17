@@ -11,7 +11,7 @@ interface ActionButtonProps {
   disabled?: boolean;
   type?: "button" | "submit";
   /** A look of the button's own, by role; without one the page styles it. */
-  variant?: "primary" | "success" | "plain";
+  variant?: "primary" | "success" | "danger" | "plain";
   className?: string;
   style?: React.CSSProperties;
   children: React.ReactNode;

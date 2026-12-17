@@ -83,7 +83,7 @@ const SignupPage: React.FC = () => {
           </p>
           <div className="buttons-container">
             <ReturnButton />
-            <ActionButton type="submit" className="register-button" busy={busy}>
+            <ActionButton type="submit" variant="success" busy={busy}>
               Register
             </ActionButton>
           </div>

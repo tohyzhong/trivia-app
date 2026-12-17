@@ -26,6 +26,10 @@ button.action-button.success {
   background: var(--color-green);
 }
 
+button.action-button.danger {
+  background: var(--color-red);
+}
+
 button.action-button.plain {
   background: var(--color-panel-scores);
   border-color: var(--color-outline);

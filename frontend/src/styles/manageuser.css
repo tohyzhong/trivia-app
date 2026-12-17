@@ -88,7 +88,12 @@
 .role-update-actions {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--space-4);
+}
+
+.game-ban-change button,
+.chat-ban-change button {
+  width: 100%;
 }
 
 /* Ban Update Actions */
@@ -148,40 +153,6 @@
   padding: 8px;
   margin-bottom: 10px;
   font-size: 16px;
-}
-
-.chat-ban-change button {
-  padding: 10px;
-  color: white;
-  border: none;
-  cursor: pointer;
-}
-
-.game-ban-change button {
-  padding: 10px;
-  color: white;
-  border: none;
-  cursor: pointer;
-}
-
-.game-ban-change button.disabled,
-.chat-ban-change button.disabled {
-  cursor: not-allowed;
-  filter: grayscale(0.6);
-}
-
-.unban-button {
-  background-color: #4caf50;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.ban-button {
-  background-color: #f44336;
-  display: flex;
-  justify-content: center;
-  align-items: center;
 }
 
 .loading-icon-container {

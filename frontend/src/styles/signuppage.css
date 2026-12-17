@@ -32,26 +32,6 @@
   border-color: #4caf50;
 }
 
-.signup-form-container form .register-button {
-  width: 100%;
-  padding: 10px 20px;
-  background-color: #4caf50;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  font-size: 16px;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-}
-
-.signup-form-container form .register-button:hover {
-  background-color: #45a049;
-}
-
-.signup-form-container form .register-button:active {
-  background-color: #388e3c;
-}
-
 .signup-form-container .error-message p {
   color: red;
   text-shadow: none;
@@ -63,4 +43,19 @@
   .signup-form-container form {
     padding: 20px;
   }
+}
+
+/* Back and the submit button: one height, a control's gap apart. */
+.signup-form-container .buttons-container {
+  gap: var(--space-4);
+}
+
+.signup-form-container .buttons-container .back-button {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+.signup-form-container .buttons-container .action-button {
+  flex: 1;
 }

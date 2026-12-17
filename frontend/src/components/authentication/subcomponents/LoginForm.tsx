@@ -29,7 +29,7 @@ const LoginForm: React.FC<{ login: ReturnType<typeof useLogin> }> = ({
     </Link>
     <div className="buttons-container">
       <ReturnButton />
-      <ActionButton type="submit" className="submit-button" busy={login.busy}>
+      <ActionButton type="submit" variant="success" busy={login.busy}>
         Login
       </ActionButton>
     </div>
