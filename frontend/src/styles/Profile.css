@@ -358,6 +358,13 @@
     min-height: 44px;
   }
 
+  div.profile-container :is(.friends-list, .friends-list ul) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
   div.profile-container .friends-list li {
     margin: 0;
   }

@@ -130,3 +130,64 @@
     font-size: 14px;
   }
 }
+
+/* A phone gives each form the whole width, its back button above the title. */
+@media (max-width: 767px) {
+  div.question-submission-page.phone-card {
+    margin: var(--space-5) 0 0;
+    padding: var(--space-5);
+  }
+
+  div.question-submission-page .back-button {
+    position: static;
+  }
+
+  div.question-submission-page > a {
+    align-self: flex-start;
+  }
+
+  div.question-submission-page h2 {
+    font-size: 24px;
+  }
+
+  div.question-submission-page .type-selection-buttons {
+    gap: var(--space-4);
+  }
+
+  div.question-submission-page .type-selection-buttons > a {
+    align-self: stretch;
+  }
+
+  div.question-submission-page form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  div.question-submission-page .option-input-wrapper input[type="text"] {
+    margin: 0;
+  }
+
+  /* 8 between a label and its field, 16 from one field to the next. */
+  div.question-submission-page
+    form
+    > :is(
+      label,
+      button[type="submit"],
+      .option-input-wrapper + .option-input-wrapper
+    ) {
+    margin-top: var(--space-2);
+  }
+
+  div.question-submission-page > a {
+    text-decoration: none;
+  }
+
+  div.question-submission-page button.admin-dashboard-btn {
+    margin: 0;
+  }
+
+  div.question-submission-page .picture-field {
+    margin: var(--space-2) 0;
+  }
+}
