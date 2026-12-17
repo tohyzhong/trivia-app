@@ -59,16 +59,11 @@
     order: 2;
   }
 
-  .game-lobby-full .players-display {
-    order: 4;
-  }
-
   .game-lobby-full .advance-lobby-button {
     order: 3;
   }
 
-  .game-lobby-full .advance-lobby-button,
-  .game-lobby-full .players-display {
+  .game-lobby-full .advance-lobby-button {
     width: 100%;
     margin: 0;
     font-size: 16px;
@@ -244,39 +239,6 @@
   .game-lobby-full .input-dropdown li {
     min-height: 44px;
     padding: var(--space-3);
-  }
-
-  .game-lobby-full .players-display {
-    flex: none;
-    gap: var(--space-4);
-    max-width: 100%;
-    height: auto;
-    padding: var(--space-5);
-    border-radius: var(--radius-card);
-  }
-
-  .game-lobby-full .player-display-item {
-    flex: none;
-    gap: var(--space-4);
-    padding: 0;
-  }
-
-  .game-lobby-full .player-display-item img {
-    position: static;
-    width: 40px;
-    height: 40px;
-  }
-
-  .game-lobby-full .speech-bubble {
-    position: static;
-    flex: 1;
-    max-width: none;
-    margin: 0;
-    padding: var(--space-5);
-  }
-
-  .game-lobby-full .speech-bubble::after {
-    display: none;
   }
 
   .game-lobby-full .explanation-popup-full {
