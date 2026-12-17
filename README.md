@@ -1,173 +1,81 @@
-# trivia-app
+# The Rizz Quiz
 
-**Team ID:** `7444`  
-**Team Name:** _Sigma Squad_
+A web quiz about memes, played alone or with friends.
 
-- Si Wen Xuan, Terry
-- Toh Yi Zhong
+- **Modes:** solo, co-op and versus, each as Classic (multiple choice) or Knowledge (type the answer),
+  all against the clock.
+- **Around the matches:** public and invite lobbies with chat, leaderboards, friends, coins and
+  power-ups, and player-submitted questions that staff approve.
 
----
+The web app is React and Vite (`frontend/`); the server is Express, Socket.IO and MongoDB
+(`backend/`).
 
-# Development
+## Quick start
 
-## 1. Clone the repository
+You need Node.js 22 and MongoDB (`mongod`) and [mongosh](https://www.mongodb.com/try/download/shell). On Windows, run the commands in Git Bash.
+No mail or Stripe account is needed.
+[Getting started](docs/development/getting-started.md) explains each step.
 
 ```bash
 git clone https://github.com/tohyzhong/trivia-app.git
-```
-
----
-
-## 2. Install required dependencies
-
-```bash
+cd trivia-app
 npm run setup
+mkdir -p ~/mongo-dev
+mongod --replSet rs0 --port 27018 --dbpath ~/mongo-dev   # keeps this terminal
 ```
 
----
-
-## 3. Set up `.env` files in the root folder, frontend, and backend subfolders
-
-### Root
-
-```env
-USER1 = <Username 1>
-PASSWORD1 = <Password for User1>
-USER2 = <Username 2>
-PASSWORD2 = <Password for User2>
-USER3 = <Username 3>
-PASSWORD3 = <Password for User3>
-```
-
-### Frontend
-
-```env
-VITE_API_URL = <Backend API URL> # (Testing: "http://localhost:8080")
-```
-
-### Backend
-
-```env
-CONNECTION_STRING = <MongoDB Connection String>
-JWT_SECRET = <Random string of at least 32 bytes; a shorter one stops the server in development and test, and only logs a warning in production>
-FRONTEND_URL = <Link to development frontend URL> # (Testing: "http://localhost:5173")
-EMAIL_USER = <Email>
-EMAIL_PASS = <App password (16 characters)>
-STRIPE_SECRET_KEY = <Stripe Sandbox/Business Secret Key>
-STRIPE_WEBHOOK_SECRET = <Stripe Sandbox/Business Webhook Secret>
-NODE_ENV = "development"
-PORT = 8080
-TRUST_PROXY_HOPS = <Optional: number of reverse proxies in front of the server, default 1; 0 when none. Set it to the real count: too low lets clients spoof their IP past the rate limits, too high makes every player share one limit>
-```
-
-The Stripe webhook endpoint (`/api/shop/webhook`) must be subscribed to `checkout.session.completed`, `charge.refunded` and `charge.dispute.created`; without the last two, refunded and disputed coin purchases are never taken back.
-
----
-
-## 4. Run the development server
-
-```bash
-npm run dev
-```
-
-A new development database starts without questions: `npm run seed` (from `backend/`) loads the question bank, replacing any stored questions.
-
----
-
-# Testing
-
-## 1. Install Playwright (required for E2E Game Testing)
-
-```bash
-npx playwright install
-```
-
----
-
-## 2. Run unit tests for frontend and backend
-
-```bash
-npm run test
-```
-
-**Alternatively**, to open the Vitest UI:
-
-```bash
-npm run test:ui
-```
-
----
-
-## 3. Run the end-to-end tests
-
-MongoDB must run as a replica set, with `mongod` and `mongosh` installed. Create a data folder and
-start the server, which keeps this terminal:
-
-```bash
-mkdir -p ~/mongo-e2e
-mongod --replSet rs0 --port 27018 --dbpath ~/mongo-e2e
-```
-
-In a second terminal, initiate the set, once per data folder:
+In a second terminal, from the repository folder:
 
 ```bash
 mongosh --port 27018 --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27018"}]})'
+sed 's/27017/27018/' backend/.env.example > backend/.env
+echo "VITE_API_URL=http://localhost:8080" > frontend/.env
+cd backend
+npm run seed
+node --import ../scripts/e2e/mail-outbox.mjs index.js    # keeps this terminal
 ```
 
-Then run the tests in that terminal:
+`rs.initiate` prints `already initialized` when you run it again on the same data folder; that is fine.
+The database is named by `CONNECTION_STRING` plus `NODE_ENV`, so `development`. `npm run seed` replaces
+its question collections; if you share this MongoDB with other work, end `CONNECTION_STRING` with a
+prefix of your own (see [getting started](docs/development/getting-started.md)).
+
+In a third terminal, from the repository folder:
 
 ```bash
-export E2E_PASSWORD=<any password; every seeded account gets it>
-npm run e2e:core   # only the tests tagged @core
-npm run e2e:full   # every spec
+cd frontend
+npm run dev
 ```
 
-`scripts/e2e-local.sh` builds the frontend, starts the backend on a freshly seeded disposable
-database and runs Playwright in the `desktop-1080` and `phone-390` projects. It needs MongoDB
-reachable at `E2E_MONGO_URL` (default `mongodb://127.0.0.1:27018/`). Narrow a run with
-`--grep <pattern>` or `--project <name>`, for example
-`bash scripts/e2e-local.sh --core --project desktop-1080`. The header of the script lists every option.
+Open `http://localhost:5173`, sign up, then open the verification link that the backend terminal
+prints.
 
-Each test fails on console errors, failed requests and serious axe violations that
-`tests/ui-baseline.json` does not list, and when a screen has more spacing findings of one rule
-than the count recorded there. The spacing audit is measured with Windows fonts; on another
-platform set `UI_AUDIT_SPACING=off`, and the axe, console and request checks still run.
-`UI_BASELINE_MODE=update` after a full run drops the entries that no longer occur and lowers the
-spacing counts that fell.
+## Daily commands
 
----
+Run these from the repository root.
 
-## 4. Quality gates
+| Command            | What it does                                                                  |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `npm run dev`      | Starts both servers (needs a real mail account to send sign-up mail)          |
+| `npm run test`     | Unit tests of both packages                                                   |
+| `npm run lint`     | Lint, no warnings allowed                                                     |
+| `npm run format`   | Formats the repository                                                        |
+| `npm run e2e:core` | Core browser journeys ([setup](docs/development/testing.md#end-to-end-tests)) |
 
-CI (`.github/workflows/ci.yml`) runs these on every pull request and on pushes to `main` (the
-ratchet check on pull requests into `main` only; the coverage thresholds on pull requests into
-`main` and on `main`); run
-them locally with the same commands.
+## Folders
 
-| Gate                  | Command                                                             |
-| --------------------- | ------------------------------------------------------------------- |
-| Formatting            | `npm run format:check` (root; `npm run format` fixes it)            |
-| Script tests          | `npm run test:scripts` (root)                                       |
-| Types                 | `npm run typecheck` in `frontend` and `backend`                     |
-| Lint                  | `npm run lint` (root runs both packages and the root code)          |
-| Unit tests + coverage | `npm run test:coverage` in `frontend` and `backend`                 |
-| Ratchets              | `node scripts/ratchet-check.mjs main` (needs `origin/main` fetched) |
+| Folder      | Holds                                                                                |
+| ----------- | ------------------------------------------------------------------------------------ |
+| `frontend/` | Web app and its unit tests                                                           |
+| `backend/`  | API, sockets, match rules (`game/`), question banks (`questiondata/`) and unit tests |
+| `tests/`    | Playwright browser tests                                                             |
+| `scripts/`  | End-to-end runner, spacing audit and ratchet check                                   |
+| `docs/`     | Documentation                                                                        |
 
-**End to end.** The core end-to-end journeys run in CI on pull requests into `main` and on
-pushes to `main`, and locally with `npm run e2e:core`.
+## Documentation
 
-**Lint.** ESLint runs with `--max-warnings` set to today's count, so a new warning fails the
-build. The size, complexity, depth and parameter limits hold for every file, with no per-file
-exemption, and inline `eslint-disable` comments are switched off.
+- [Documentation index](docs/README.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
 
-**Coverage.** The thresholds in each `vitest.config.ts` sit at the measured value. Raise them when
-coverage rises; lowering one is refused by the ratchet check. CI enforces them on pull requests into
-`main` and on `main`; a pull request into another branch reports coverage without them.
-
-**Ratchets.** `scripts/ratchet-check.mjs` compares the coverage thresholds,
-`tests/ui-baseline.json` and `tests/phone-known.json` with the base branch and fails on a lower
-threshold, a new baseline or known-failure entry, or a higher spacing count. Shrinking is always
-allowed.
-
-**Install.** The root `.npmrc` sets `legacy-peer-deps` (as `frontend/.npmrc` does), so a plain
-`npm ci` works in the root and in `frontend`.
+Made by [@Blerargh](https://github.com/Blerargh) and [@tohyzhong](https://github.com/tohyzhong).

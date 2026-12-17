@@ -6,3 +6,10 @@ dispatch.yaml
 **/convert-coverage.mjs
 test-results/
 playwright-report/
+
+# Local agent notes and settings
+.claude/context/
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+**/__pycache__/
