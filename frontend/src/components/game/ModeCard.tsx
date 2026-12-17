@@ -1,10 +1,12 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { playClickSound } from "../../utils/soundManager";
+import "../../styles/first-visit.css";
 
 interface ModeCardProps {
   name: string;
   description: string;
+  rule?: string;
   logo: string;
   buttonText: string;
   disabled: boolean;
@@ -16,6 +18,7 @@ interface ModeCardProps {
 const ModeCard: React.FC<ModeCardProps> = ({
   name,
   description,
+  rule,
   logo,
   buttonText,
   disabled,
@@ -26,6 +29,7 @@ const ModeCard: React.FC<ModeCardProps> = ({
     <img src={logo} alt={`${name} logo`} className="mode-logo" />
     <h2 className="mode-name">{name}</h2>
     <p className="mode-description">{description}</p>
+    {rule && <p className="mode-rule">{rule}</p>}
     {name === "Leaderboard" ? (
       <Link to="/leaderboard">
         <button
