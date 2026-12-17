@@ -58,6 +58,7 @@ const LobbyButtons: React.FC<{
 
 interface GameUsersProps {
   lobbyId: string;
+  code?: string;
   usernames: { [key: string]: { [key: string]: boolean | string } };
   profilePictures: { [key: string]: string };
   joinRequests: { [key: string]: { [key: string]: boolean | string } };
@@ -72,6 +73,7 @@ interface GameUsersProps {
 const GameUsers: React.FC<GameUsersProps> = (props) => {
   const {
     lobbyId,
+    code,
     usernames,
     profilePictures,
     joinRequests,
@@ -95,6 +97,7 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
     <div className="game-lobby-users">
       <PlayersHeader
         lobbyId={lobbyId}
+        code={code}
         gameType={gameType}
         fold={fold}
         players={alreadyIn.length}

@@ -435,27 +435,6 @@
   translate: 105px;
 }
 
-.invite-link {
-  background-color: var(--color-blue);
-  color: white;
-  cursor: pointer;
-}
-
-.game-lobby-users-header .invite-link {
-  width: 150px;
-  justify-content: center;
-  border-radius: 4px;
-}
-
-.invite-link:hover {
-  background-color: #1a5a96;
-  transition: background-color 0.2s;
-}
-
-.invite-link:active {
-  background-color: #3478b8;
-}
-
 .game-lobby-users h1 {
   margin: 0;
   font-size: 1.5rem;

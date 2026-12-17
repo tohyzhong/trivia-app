@@ -1,0 +1,229 @@
+/* The play page's join box and the lobby's code and invite link. */
+
+.join-code,
+.invite-card {
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  color: #fff;
+}
+
+.join-code {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  width: calc(100% - 2 * var(--space-5));
+  max-width: 1200px;
+  margin: var(--space-5) auto;
+  padding: var(--space-6);
+  background: var(--color-panel-scores);
+}
+
+/* The mode cards share the join box's column, so their outer edges line up with it. */
+div.game-mainpage .mode-selection {
+  gap: var(--space-5);
+  width: calc(100% - 2 * var(--space-5));
+  max-width: 1200px;
+}
+
+div.game-mainpage .mode-card {
+  flex: 1;
+  margin: 0;
+}
+
+/* Room for two lines on every card, so the buttons under them stay level. */
+div.game-mainpage .mode-description {
+  min-height: 2lh;
+}
+
+.join-code-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.join-code h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.join-code p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 16px;
+}
+
+.join-code-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.join-code input {
+  width: 240px;
+  height: 48px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--space-2);
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 8px;
+  text-align: center;
+}
+
+.join-code input:focus-visible {
+  outline: 2px solid var(--color-search);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.join-code button.action-button {
+  width: 120px;
+  min-width: 0;
+  height: 48px;
+  border-radius: var(--radius-card);
+  background: var(--color-teal);
+}
+
+.invite-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-panel-settings);
+}
+
+.invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.invite-row p {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 16px;
+  text-align: left;
+}
+
+.invite-row strong {
+  color: #fff;
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: 4px;
+}
+
+@media (max-width: 767px) {
+  .join-code {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-5);
+  }
+
+  .join-code-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .join-code input,
+  .join-code button.action-button {
+    width: 100%;
+  }
+
+  /* The phone's lobby already puts its own gap between the cards. */
+  .invite-card {
+    margin-top: 0;
+  }
+
+  .invite-card button.action-button {
+    width: 128px;
+  }
+
+  /* With the join box above them, the modes no longer fit side by side on one screen: the page
+     scrolls, the modes stack and leave out their pictures and descriptions. The space below keeps
+     the last button clear of the icons fixed to the bottom. */
+  div.game-mainpage {
+    justify-content: flex-start;
+    gap: var(--space-5);
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    padding-bottom: var(--space-8);
+  }
+
+  div.game-mainpage .welcome-message {
+    flex: none;
+    text-align: center;
+  }
+
+  div.game-mainpage .join-code {
+    margin: 0;
+  }
+
+  div.game-mainpage .mode-selection {
+    flex: none;
+    flex-direction: column;
+  }
+
+  div.game-mainpage .mode-card {
+    flex: none;
+    max-width: none;
+    height: auto;
+    padding: var(--space-5);
+    gap: var(--space-4);
+    transform: none;
+  }
+
+  div.game-mainpage :is(.mode-logo, .mode-description) {
+    display: none;
+  }
+
+  div.game-mainpage .mode-name {
+    margin: 0;
+  }
+
+  /* One width for all three: the leaderboard's button sits in a link, which stretches too. */
+  div.game-mainpage .mode-card a,
+  div.game-mainpage .mode-play-button {
+    align-self: stretch;
+  }
+
+  div.game-mainpage .mode-play-button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 var(--space-4);
+  }
+
+  /* The navigation bar lies over the top of the page: its height is a border, so the content starts
+     below it. */
+  div:has(> div.game-mainpage) {
+    border-top: var(--space-8) solid transparent;
+    background: #554040;
+  }
+
+  /* The wallet fixed to the right edge would lie over the join box: here it is a row above it. */
+  div:has(> div.game-mainpage) > .currency-bar-container {
+    position: static;
+    flex-flow: row wrap;
+    justify-content: center;
+    padding: var(--space-4) var(--space-5) 0;
+  }
+}

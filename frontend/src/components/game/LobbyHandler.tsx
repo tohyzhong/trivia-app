@@ -53,6 +53,7 @@ const LobbyHandler: React.FC = () => {
   return session.status === "waiting" ? (
     <GameLobby
       lobbyId={lobbyId}
+      code={session.code}
       lobbySettings={session.gameSettings}
       lobbyUsers={session.users}
       joinRequests={session.joinRequests}

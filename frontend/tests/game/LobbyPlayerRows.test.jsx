@@ -98,7 +98,7 @@ describe("The lobby's player rows", () => {
       screen.getByRole("heading", { name: "Players" })
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Copy Invite Link" })
+      screen.queryByRole("button", { name: "Copy link" })
     ).not.toBeInTheDocument();
   });
 

@@ -9,6 +9,7 @@ import CurrencyBar from "./subcomponents/CurrencyBar";
 import { modes, multiplayerSubmodes, soloSubmodes } from "./gameModes";
 import ModeCard from "./ModeCard";
 import MainpageLinks from "./MainpageLinks";
+import JoinWithCode from "./gamelobby/JoinWithCode";
 
 export const GameMainpage: React.FC = () => {
   useInitSound("Lobby");
@@ -46,6 +47,7 @@ export const GameMainpage: React.FC = () => {
           <h1>Welcome to The Rizz Quiz</h1>
           <p>Select a game mode below</p>
         </div>
+        <JoinWithCode />
         <div className="mode-selection">
           {modes.map((mode) => (
             <ModeCard

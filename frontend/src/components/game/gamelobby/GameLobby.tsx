@@ -18,7 +18,7 @@ import { useSelector } from "react-redux";
 import type { RootState } from "../../../redux/store";
 import ResultsScreen from "../results/ResultsScreen";
 import { useIsPhone } from "../../../hooks/useIsPhone";
-import { InviteLinkButton } from "./PlayersHeader";
+import InviteCard from "./InviteCard";
 import type { Fold } from "./FoldToggle";
 import "../../../styles/phone-shell.css";
 
@@ -55,8 +55,24 @@ const PhoneTop = ({ leaveRef }: { leaveRef: React.Ref<HTMLDivElement> }) => (
   </>
 );
 
+/** A phone reads the lobby's name, and how to invite, above the players. */
+const PhoneHeading = (props: {
+  name: string;
+  lobbyId: string;
+  code?: string;
+  solo: boolean;
+}) => (
+  <>
+    <div className="lobby-name-row">
+      <p>{props.name}</p>
+    </div>
+    {!props.solo && <InviteCard lobbyId={props.lobbyId} code={props.code} />}
+  </>
+);
+
 interface GameLobbyProps {
   lobbyId: string;
+  code?: string;
   lobbySettings: GameSetting;
   lobbyUsers: { [key: string]: { [key: string]: boolean | string } };
   joinRequests: { [key: string]: { [key: string]: boolean | string } };
@@ -74,6 +90,7 @@ const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
   // Lobby details
   const {
     lobbyId,
+    code,
     lobbySettings,
     lobbyUsers,
     joinRequests,
@@ -99,6 +116,7 @@ const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
     <GameUsers
       key="users"
       lobbyId={lobbyId}
+      code={code}
       usernames={lobbyUsers}
       profilePictures={profilePictures}
       joinRequests={joinRequests}
@@ -124,12 +142,12 @@ const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
         <div className="game-lobby-container">
           {phone && <PhoneTop leaveRef={setLeaveSlot} />}
           {playersFirst && (
-            <div className="lobby-name-row">
-              <p>{lobbySettings.name}</p>
-              {!gameType.includes("solo") && (
-                <InviteLinkButton lobbyId={lobbyId} />
-              )}
-            </div>
+            <PhoneHeading
+              name={lobbySettings.name}
+              lobbyId={lobbyId}
+              code={code}
+              solo={gameType.includes("solo")}
+            />
           )}
           {sections}
           {phone && <div className="game-lobby-buttons" ref={setPlaySlot} />}

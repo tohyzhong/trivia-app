@@ -95,7 +95,7 @@ describe("Lobby sections on a phone", () => {
       screen.getByText("Classic · 10 questions · 30 s · difficulty 3")
     ).toBeVisible();
     expect(screen.getByText("host1's Lobby")).toBeVisible();
-    expect(button("Copy Invite Link")).toBeVisible();
+    expect(button("Copy link")).toBeVisible();
   });
 
   it("folds one section when the other opens", () => {
@@ -121,7 +121,7 @@ describe("Lobby sections on a phone", () => {
 
     expectInReadingOrder(button("Players"), button("Settings"));
     expect(screen.getByText("host1's Lobby")).toBeVisible();
-    expect(button("Copy Invite Link")).toBeVisible();
+    expect(button("Copy link")).toBeVisible();
   });
 
   it("reads Leave, then the players, then Ready and Start", () => {
@@ -129,7 +129,7 @@ describe("Lobby sections on a phone", () => {
 
     expectInReadingOrder(
       button("Leave"),
-      button("Copy Invite Link"),
+      button("Copy link"),
       button("Players"),
       screen.getByText("guest2"),
       button("Settings"),

@@ -136,10 +136,6 @@
     inset: 0;
   }
 
-  .game-lobby-full .invite-link {
-    flex: none;
-  }
-
   /* The red of the wide screen's mark is under 3 to 1 on the players' panel; it is set inline. */
   .game-lobby-full .report-button svg {
     color: var(--color-not-ready) !important;

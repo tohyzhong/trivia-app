@@ -37,6 +37,8 @@ interface LobbyData {
   host: string;
   gameType: string;
   gameSettings: GameSetting;
+  // What a player types to join; a lobby stored before room codes has none.
+  code?: string;
   chat: ChatMessage[];
   joinRequests: Players;
   gameState: GameState;
@@ -254,6 +256,7 @@ function useLobbyDetails(
           joinRequests: details.joinRequests,
           gameType: details.gameType,
           gameSettings: details.gameSettings,
+          code: details.code,
           chat: details.chatMessages,
           serverNow: data.serverNow,
           ...(applied && {

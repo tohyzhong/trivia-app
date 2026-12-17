@@ -219,14 +219,14 @@ describe("Removing a player", () => {
   });
 });
 
-describe("Copy Invite Link", () => {
+describe("Copy link", () => {
   const copyWith = (writeText) => {
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
       configurable: true
     });
     renderUsers("host1");
-    fireEvent.click(screen.getByRole("button", { name: "Copy Invite Link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
   };
 
   it("copies the join link and says so once the copy happened", async () => {
