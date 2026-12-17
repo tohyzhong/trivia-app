@@ -40,7 +40,7 @@ export default [
 
   {
     // callbacks of page.evaluate and addInitScript run in the browser
-    files: ["tests/**", "scripts/ui-audit.mjs"],
+    files: ["tests/**", "scripts/ui-audit-page.mjs"],
     languageOptions: { globals: globals.browser }
   },
 
