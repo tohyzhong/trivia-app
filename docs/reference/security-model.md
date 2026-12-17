@@ -12,6 +12,7 @@ A player signs in with username and password. The server answers with a session 
 - the second-factor steps
 - the account-recovery and verification links
 - the contact form and the payment webhook
+- `POST /api/auth/guest`, which starts a [guest session](#guest-sessions)
 - `GET /api/auth/me`, which answers a visitor with no cookie as a guest and ends a dead session with 401
 
 The cookie holds no role, email or ban state, so a demotion or a deleted account applies to the next request.
@@ -38,12 +39,22 @@ The closing reaches the sockets of this server process only. The game runs as on
 
 The 7-day limit is a product choice: a player who stays active signs in again once a week. Change `MAX_SESSION_AGE` to move it.
 
-The token carries only `typ` (always `session`), `sub` (the user's `_id`), `tv` (the account's `tokenVersion`) and `authAt`. A session that went through the second factor below also carries `amr` (`["pwd", "mfa"]`); a staff session without it is refused.
+An account session token carries only `typ` (`session`), `sub` (the user's `_id`), `tv` (the account's `tokenVersion`) and `authAt`. A session that went through the second factor below also carries `amr` (`["pwd", "mfa"]`); a staff session without it is refused.
 
 A link token (password reset, email verification, change-email, change-password, delete-account) is not a session:
 
 - It carries the issuer `rizzquiz` and an audience of its own.
 - It is signed with the link key and has no `typ: "session"`, so the session check refuses it.
+
+### Guest sessions
+
+A visitor with no account can play as a guest. A guest session:
+
+- lasts 2 hours and is never renewed
+- is a signed token that is not checked against the database, so it cannot be revoked
+- reaches only the routes of a solo game and the socket
+
+One client address can start at most 5 guest sessions and 20 guest lobbies an hour.
 
 ### Signing out everywhere
 
