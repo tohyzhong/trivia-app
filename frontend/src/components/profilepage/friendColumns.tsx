@@ -42,12 +42,7 @@ const usernameColumn: ColDef<Friend> = {
   minWidth: 112,
   cellRenderer: (params: ICellRendererParams<Friend>) => {
     return (
-      <Link
-        to={`/profile/${params.data.username}`}
-        style={{
-          all: "unset"
-        }}
-      >
+      <Link to={`/profile/${params.data.username}`} className="plain-link">
         <span className="username-link">{params.value}</span>
       </Link>
     );

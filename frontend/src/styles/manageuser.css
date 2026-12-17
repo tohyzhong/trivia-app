@@ -177,10 +177,6 @@
 
 /* A phone stacks the account, its role actions and the ban forms. */
 @media (max-width: 767px) {
-  div.manage-container .verification-status {
-    padding: 0;
-  }
-
   div.manage-container .profile-header {
     gap: var(--space-4);
     margin: 0;
@@ -217,23 +213,15 @@
   }
 
   div.manage-container :is(.admin-actions, .ban-info-details, form) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
     width: 100%;
-    margin: 0;
   }
 
-  div.manage-container .admin-actions {
+  div.manage-container .admin-actions.phone-form {
     gap: var(--space-4);
     padding: var(--space-5);
   }
 
   div.manage-container form input {
     margin: 0;
-  }
-
-  div.manage-container form input + button[type="submit"] {
-    margin-top: var(--space-2);
   }
 }

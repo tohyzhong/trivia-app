@@ -240,11 +240,11 @@ h2 {
     padding: 0 var(--space-2);
   }
 
-  div.friendslist-container .ag-cell a {
-    display: flex !important;
-    justify-content: center !important;
-    align-items: center !important;
-    min-width: 44px !important;
-    min-height: 44px !important;
+  div.friendslist-container .ag-cell a.plain-link {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
   }
 }
