@@ -185,11 +185,11 @@ export async function createLobby({
       for (const player of players) await this.lock(player);
     },
     // Marks the player ready for the next round (the Ready button).
-    advance: (player) =>
+    advance: (player, body = {}) =>
       request
         .post(`/api/lobby/intermission-ready/${lobbyId}`)
         .set(as(player))
-        .send({}),
+        .send(body),
     // Answers correctly and locks in: the round closes once every player present has done so.
     async answerAndLock(player) {
       const answered = await this.submit(player, await this.correctOption());

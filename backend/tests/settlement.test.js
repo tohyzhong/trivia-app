@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import Profile from "../models/Profile.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { concurrently } from "./helpers/concurrently.js";
+import { interleave } from "./helpers/interleave.js";
 import { socketFake } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import {
@@ -48,6 +49,46 @@ describe("settling a finished match", () => {
       score: 250,
       totalMatches: 1,
       wonMatches: 1
+    });
+  });
+
+  describe("a finishing request that reads the lobby after another settled and reset the match", () => {
+    async function settleBeforeTheRead(body) {
+      const { lobby, host, guest } = await versusMatch();
+      await lobby.advance(host);
+      interleave("findOne", {
+        matches: (filter) => filter.lobbyId === lobby.lobbyId,
+        during: () => lobby.advance(guest, { round: ROUNDS })
+      });
+      const late = await lobby.advance(guest, body);
+      return {
+        late,
+        winner: await profileOf(host),
+        loser: await profileOf(guest)
+      };
+    }
+
+    it("is refused when it names no round, and each player is paid once", async () => {
+      const { late, winner, loser } = await settleBeforeTheRead(undefined);
+
+      expect(late.status).toBe(409);
+      expect(late.body.message).toBe("The lobby is not in a match.");
+      expect(winner.currency).toBe(BASE_CURRENCY + 2);
+      expect(winner.matchHistory).toHaveLength(1);
+      expect(loser.currency).toBe(BASE_CURRENCY);
+      expect(loser.matchHistory).toHaveLength(1);
+    });
+
+    it("is answered as done when it names the round, and each player is paid once", async () => {
+      const { late, winner, loser } = await settleBeforeTheRead({
+        round: ROUNDS
+      });
+
+      expect(late.status).toBe(200);
+      expect(winner.currency).toBe(BASE_CURRENCY + 2);
+      expect(winner.matchHistory).toHaveLength(1);
+      expect(loser.currency).toBe(BASE_CURRENCY);
+      expect(loser.matchHistory).toHaveLength(1);
     });
   });
 
