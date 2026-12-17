@@ -391,3 +391,97 @@ body {
     height: 44px;
   }
 }
+
+/* A phone stacks the search, the opened question and the queue. */
+@media (max-width: 767px) {
+  div.admin-approval-dashboard.phone-card {
+    margin: var(--space-5) 0 0;
+    padding: var(--space-5);
+  }
+
+  div.admin-approval-dashboard .admin-header {
+    font-size: 24px;
+  }
+
+  div.admin-approval-dashboard br {
+    display: none;
+  }
+
+  div.admin-approval-dashboard .buttons-container {
+    align-self: center;
+    padding: 0;
+  }
+
+  div.admin-approval-dashboard .search-input {
+    margin: 0;
+  }
+
+  div.admin-approval-dashboard .search-results-list {
+    margin: 0;
+  }
+
+  div.admin-approval-dashboard .search-results-list:empty {
+    display: none;
+  }
+
+  div.admin-approval-dashboard .search-result-item {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  div.admin-approval-dashboard .unapproved-questions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  div.admin-approval-dashboard .unapproved-questions-grid {
+    margin: 0;
+  }
+
+  div.admin-approval-dashboard .ag-cell[col-id="question"] .ag-cell-wrapper {
+    padding: var(--space-2);
+  }
+
+  div.admin-approval-dashboard .unapproved-questions-grid > p {
+    text-align: center;
+    color: #000;
+    text-shadow: none;
+  }
+
+  div.admin-approval-dashboard .question-details-request {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-5);
+  }
+
+  /* The panel's rows of buttons set their spacing inline. */
+  div.admin-approval-dashboard
+    .question-details-request
+    :is(div, input)[style] {
+    gap: var(--space-4) !important;
+    margin-top: var(--space-2) !important;
+  }
+
+  div.admin-approval-dashboard .question-details-request span[style] {
+    padding: 0 !important;
+  }
+
+  div.admin-approval-dashboard
+    .popup-actions
+    button:is(.approve-button, .reject-button) {
+    height: auto;
+    padding: 0 var(--space-4);
+    font-size: 16px;
+  }
+
+  div.admin-approval-dashboard .manual-category-popup {
+    width: calc(100% - 48px);
+    padding: var(--space-5);
+  }
+
+  div.admin-approval-dashboard .popup-actions {
+    gap: var(--space-4);
+    margin: var(--space-4) 0 0;
+  }
+}

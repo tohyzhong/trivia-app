@@ -36,6 +36,7 @@ const categoryColumn = ({
   headerName: "Category",
   field: "category",
   sortable: false,
+  minWidth: 176,
   maxWidth: 180,
   flex: 2,
   cellStyle: { ...CENTERED, gap: "8px" },
@@ -65,6 +66,7 @@ const KNOWLEDGE_COLUMNS: ColDef<Question>[] = [
     field: "correctOption",
     sortable: false,
     filter: true,
+    minWidth: 144,
     maxWidth: 180,
     flex: 2,
     cellStyle: { ...CENTERED, gap: "8px" }
@@ -74,6 +76,7 @@ const KNOWLEDGE_COLUMNS: ColDef<Question>[] = [
     field: "createdBy",
     sortable: false,
     filter: true,
+    minWidth: 144,
     maxWidth: 200,
     flex: 1.5,
     cellStyle: {
@@ -90,6 +93,7 @@ const difficultyColumn = ({
 }: QuestionGridProps): ColDef<Question> => ({
   headerName: "Difficulty",
   field: "difficulty",
+  minWidth: 96,
   maxWidth: 100,
   flex: 1,
   cellStyle: CENTERED,
@@ -148,8 +152,8 @@ const actionsColumn = ({
   onDelete
 }: QuestionGridProps): ColDef<Question> => ({
   headerName: "Actions",
-  // Wide enough for one button, so none is cut off on a phone.
-  minWidth: 120,
+  // Wide enough for the buttons, so none is cut off on a phone.
+  minWidth: 208,
   maxWidth: 320,
   sortable: false,
   flex: 2,
@@ -189,6 +193,7 @@ const columnsOf = (
     field: "question",
     minWidth: 180,
     flex: 3,
+    minWidth: 192,
     cellStyle: {
       cursor: "pointer",
       textDecoration: "underline",
@@ -238,6 +243,7 @@ const QuestionGrid: React.FC<QuestionGridProps> = (props) => {
           props,
           waiting.some((question) => question.reportCount > 0)
         )}
+        suppressColumnVirtualisation={true}
         pagination={true}
         paginationPageSize={10}
         paginationPageSizeSelector={[10, 20, 50]}
