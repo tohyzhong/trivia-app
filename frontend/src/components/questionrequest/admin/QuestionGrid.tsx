@@ -7,7 +7,7 @@ import CategorySelect from "./CategorySelect";
 import { listedCategory } from "./listedCategory";
 import type { Queue } from "./moderationTypes";
 import { withKey, type useGridInputs } from "./useGridInputs";
-import type { ClassicQuestion, Question } from "../questionTypes";
+import { inPlay, type ClassicQuestion, type Question } from "../questionTypes";
 
 type Cell = ICellRendererParams<Question>;
 
@@ -40,7 +40,7 @@ const categoryColumn = ({
   flex: 2,
   cellStyle: { ...CENTERED, gap: "8px" },
   cellRenderer: ({ data }: Cell) =>
-    data.approved ? (
+    inPlay(data) ? (
       <span>{(data as ClassicQuestion).category}</span>
     ) : (
       <div>
@@ -94,7 +94,7 @@ const difficultyColumn = ({
   flex: 1,
   cellStyle: CENTERED,
   cellRenderer: ({ data }: Cell) => {
-    if (data.approved) return <span>{data.difficulty}</span>;
+    if (inPlay(data)) return <span>{data.difficulty}</span>;
     const text = editedDifficulties[data._id] ?? String(data.difficulty);
     return (
       <input
@@ -163,14 +163,14 @@ const actionsColumn = ({
     );
     return (
       <div className="queue-actions">
-        {!data.approved && (
+        {!inPlay(data) && (
           <>
             {button("approve", "Approve", () => onApprove(data._id))}
             {button("reject", "Reject", () => onReject(data._id))}
           </>
         )}
         {data.reportCount > 0 && button("approve", "Keep", () => onKeep(data))}
-        {data.approved && button("reject", "Delete", () => onDelete(data))}
+        {inPlay(data) && button("reject", "Delete", () => onDelete(data))}
       </div>
     );
   }

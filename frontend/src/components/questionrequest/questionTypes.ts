@@ -30,3 +30,10 @@ export interface KnowledgeQuestion extends Reports {
 }
 
 export type Question = ClassicQuestion | KnowledgeQuestion;
+
+/**
+ * Whether a queued question is already in play, so it is listed only for its reports. A waiting one
+ * is marked `approved: false`; the questions the game shipped with carry no mark.
+ */
+export const inPlay = ({ reportCount, approved }: Question) =>
+  reportCount > 0 && approved !== false;

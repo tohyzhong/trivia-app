@@ -69,6 +69,17 @@ describe("reported questions in the review queue", () => {
     expect(actionsOf(live)).toEqual(["Keep", "Delete"]);
   });
 
+  // The server leaves `approved` unset on the questions the game shipped with.
+  it("treats a reported question with no approval mark as in play", async () => {
+    const { approved: _mark, ...unmarked } = live;
+    await openReported(unmarked, waiting);
+
+    expect(actionsOf(unmarked)).toEqual(["Keep", "Delete"]);
+    await click(rowOf(unmarked).getByText("Keep"));
+
+    expect(screen.queryByText(unmarked.question)).not.toBeInTheDocument();
+  });
+
   it("offers Keep beside Approve and Reject for a waiting one", async () => {
     await openReported(reportedWaiting);
 

@@ -1,5 +1,5 @@
 import { api, failureOf } from "../../../utils/api";
-import type { Question } from "../questionTypes";
+import { inPlay, type Question } from "../questionTypes";
 import type { Queue, Toast } from "./moderationTypes";
 import type { useRemovals } from "./useRemovals";
 
@@ -30,7 +30,7 @@ export const queueActions = ({ queue, removals, toast }: Deciding) => ({
         });
 
         // A question in play was listed only for its reports; a waiting one still waits.
-        if (question.approved) {
+        if (inPlay(question)) {
           queue.removeQuestion(
             questionId,
             type === "classic" ? "Classic" : "Knowledge"
