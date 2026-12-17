@@ -12,7 +12,7 @@ The web app is React and Vite (`frontend/`); the server is Express, Socket.IO an
 
 ## Quick start
 
-You need Node.js 22 and MongoDB (`mongod` and `mongosh`). On Windows, run the commands in Git Bash.
+You need Node.js 22 and MongoDB (`mongod`) and [mongosh](https://www.mongodb.com/try/download/shell). On Windows, run the commands in Git Bash.
 No mail or Stripe account is needed.
 [Getting started](docs/development/getting-started.md) explains each step.
 
@@ -34,6 +34,11 @@ cd backend
 npm run seed
 node --import ../scripts/e2e/mail-outbox.mjs index.js    # keeps this terminal
 ```
+
+`rs.initiate` prints `already initialized` when you run it again on the same data folder; that is fine.
+The database is named by `CONNECTION_STRING` plus `NODE_ENV`, so `development`. `npm run seed` replaces
+its question collections; if you share this MongoDB with other work, end `CONNECTION_STRING` with a
+prefix of your own (see [getting started](docs/development/getting-started.md)).
 
 In a third terminal, from the repository folder:
 
