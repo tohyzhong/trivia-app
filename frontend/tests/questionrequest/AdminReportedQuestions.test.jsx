@@ -107,6 +107,21 @@ describe("reported questions in the review queue", () => {
     expect(screen.queryByText("Not suitable 1")).not.toBeInTheDocument();
   });
 
+  it("shows the saved text of an edited question in play, still reported", async () => {
+    await openReported(live);
+
+    await click(screen.getByText(live.question));
+    await click(await screen.findByText(/Edit/));
+    fireEvent.change(screen.getByDisplayValue(live.question), {
+      target: { value: "What is 6 + 6?" }
+    });
+    await click(screen.getByText("Save"));
+
+    const edited = { question: "What is 6 + 6?" };
+    expect(rowOf(edited).getByText("3")).toBeInTheDocument();
+    expect(actionsOf(edited)).toEqual(["Keep", "Delete"]);
+  });
+
   it("takes a deleted question in play out of the queue", async () => {
     await openReported(live, waiting);
 
