@@ -88,7 +88,11 @@ describe("a lobby started before matches carried a roster and a start time", () 
       { $unset: { "gameState.startedAt": "", "gameState.roster": "" } }
     );
 
-    const results = await concurrently(5, () => lobby.advance(player));
+    // Each request names the round, as the web client does, so one that arrives after the match
+    // is settled is answered as done whatever the order the server takes them in.
+    const results = await concurrently(5, () =>
+      lobby.advance(player, { round: ROUNDS })
+    );
 
     expect(results.every((res) => res.status === 200)).toBe(true);
     const profile = await profileOf(player);
