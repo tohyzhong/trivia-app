@@ -1,7 +1,7 @@
 """Giveaway scan: the correct answer of one question named in another question's text or explanation.
 
-Usage: python scan_cross_bank.py [folder]    (default: backend/questiondata of this repository)
-       python scan_cross_bank.py --self-check
+Usage: python3 scan_cross_bank.py [folder]    (default: backend/questiondata of this repository)
+       python3 scan_cross_bank.py --self-check
 
 Reads every *.json bank in the folder, test data (*Tests.json) excluded, and compares every question
 that has options with every other one, because one match can mix banks and categories. Matching is

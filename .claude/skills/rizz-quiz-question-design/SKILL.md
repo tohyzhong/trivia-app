@@ -17,7 +17,7 @@ The banks are the JSON files in `backend/questiondata/`; `npm run seed` in `back
 2. **Draft** questions from the facts, following the rules below.
 3. **Review independently.** Someone who did not write the questions checks accuracy against the source, wrong options that are secretly right, giveaways, taste, wording, difficulty and links, and opens a sample of the sources.
 4. **Fix** every accuracy, secretly-right, taste and wording finding; reword giveaways first and drop only what cannot be saved; refill from unused confirmed facts, on new subjects.
-5. **Scan** all banks with `python .claude/skills/rizz-quiz-question-design/scripts/scan_cross_bank.py`. It lists answers that appear in another question; judge every hit your questions are part of. A common word used as context can be a false positive.
+5. **Scan** all banks with `python3 .claude/skills/rizz-quiz-question-design/scripts/scan_cross_bank.py` (Python 3.6 or newer). It lists answers that appear in another question; judge every hit your questions are part of. A common word used as context can be a false positive.
 6. **Sign-off.** A reviewer approves the pull request, which lists the facts with their sources and every judgement call.
 
 ## Writing rules

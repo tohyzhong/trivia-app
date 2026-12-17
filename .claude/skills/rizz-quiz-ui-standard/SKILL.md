@@ -20,7 +20,7 @@ The standard applies to everything a change adds or touches. Older screens still
 7. **Controls can be hit.** A control has a minimum size, larger for touch (44 by 44 from Apple and WCAG 2.5.5; WCAG 2.5.8's floor for any pointer is 24 by 24).
 8. **Colour is never the only cue** (WCAG 1.4.1): a right or wrong answer, a selected option, an error, a disabled or finished state also show a word, an icon or a shape.
 9. **Safe areas and the platform's own controls.** Nothing essential sits under system bars, cut-outs or the platform's on-screen controls.
-10. **Calm by default; noise only where it means something.** Visual noise belongs to celebrations, wins and themed (brainrot) moments, and nowhere else.
+10. **Calm by default; noise only where it means something.** Visual noise belongs to celebrations, wins and themed (brainrot, the game's meme-slang theme) moments, and nowhere else.
     - Noise is welcome at: a correct answer at the reveal, a streak being reached, a win and the podium, a purchase or reward, a themed moment.
     - Outside those moments, motion must carry meaning (a state changing, feedback to an action); motion that only decorates is left out.
     - While a question is open (from its appearance until the reveal) nothing animates in or beside the question and its answers except the countdown and the response to the player's own action, because an effect there competes with the one thing the player must read.
@@ -70,7 +70,7 @@ How to meet them while building:
 
 Run these for every screen a change adds or touches, at 1920 by 1080 and at 390 by 844. Local stack, accounts and screenshots: `rizz-quiz-local-validation`.
 
-1. **Measuring audit.** `scripts/ui-audit.mjs`, run by the browser tests through `auditScreen` in `tests/fixtures.js`, measures five rules on the settled page: two texts in a row closer than 16; a row's left edge off the most common edge of its list; that offset being 1 to 3 px; a spacing value off the scale; card padding under 24. Hidden elements are not measured. The stored counts were measured with Windows fonts, so the spacing rules are skipped on other platforms: run them on Windows before a screen is called accepted. Centred text and a centred picture are not compared by left edge; judge their centre line in step 3, where any offset counts.
+1. **Measuring audit.** `scripts/ui-audit.mjs`, run by the browser tests through `auditScreen` in `tests/fixtures.js`, measures five rules on the settled page: two texts in a row closer than 16; a row's left edge off the most common edge of its list; that offset being 1 to 3 px; a spacing value off the scale; card padding under 24. Hidden elements are not measured. The stored counts were measured with Windows fonts, so the spacing rules are skipped on macOS and Linux. There, do the measured review of step 3 for spacing; a maintainer on Windows runs the audit before merge. Centred text and a centred picture are not compared by left edge; judge their centre line in step 3, where any offset counts.
    - Every element a change adds has zero findings: read the finding list by selector, because a stored count alone can hide a new finding behind one fixed elsewhere.
    - A new or rebuilt screen has zero findings and no entry in `tests/ui-baseline.json`.
    - Never add to the baseline or raise a count to make a run pass.

@@ -27,7 +27,7 @@ It runs inside the browser tests (`auditScreen` in `tests/fixtures.js`) and comp
 bash scripts/e2e-local.sh --grep "screens"
 ```
 
-Run it on Windows; `UI_AUDIT_SPACING=off` elsewhere skips it.
+The stored counts use Windows fonts, so `UI_AUDIT_SPACING=off` skips the spacing rules on macOS and Linux. There, do the measured review in Part 3 step 3 of `rizz-quiz-ui-standard` for spacing instead; a maintainer on Windows runs the audit before merge.
 
 ## Manual alignment review
 
