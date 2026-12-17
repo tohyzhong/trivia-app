@@ -9,6 +9,7 @@ import { motion } from "framer-motion";
 import CurrencyBar from "./subcomponents/CurrencyBar";
 import { usePublicLobbies } from "./usePublicLobbies";
 import { lobbyColumns } from "./lobbyColumns";
+import EmptyState from "../EmptyState";
 
 const LobbyBrowser: React.FC = () => {
   useInitSound("Lobby");
@@ -82,7 +83,13 @@ const LobbyBrowser: React.FC = () => {
           </div>
         )}
         {status === "ready" && rowData.length === 0 && (
-          <h3 style={{ color: "White" }}>No Lobbies Found</h3>
+          <EmptyState
+            icon="🎮"
+            title="No Lobbies Found"
+            hint="Open lobbies show up here. Start one and invite friends."
+            action="Host a game"
+            to="/play"
+          />
         )}
       </div>
     </motion.div>

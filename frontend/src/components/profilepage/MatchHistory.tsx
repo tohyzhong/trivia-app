@@ -6,6 +6,7 @@ import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import { sameUser } from "./sameUser";
 import MatchEntry from "./MatchEntry";
+import EmptyState from "../EmptyState";
 import { useMatchHistory } from "./useMatchHistory";
 
 const MatchHistory: React.FC = () => {
@@ -51,12 +52,12 @@ const MatchHistory: React.FC = () => {
         <div className="match-history-container">
           {failed && <p>Could not load the match history.</p>}
           {!failed && matchHistory.length === 0 && (
-            <p>
-              {sameUser(username, loggedInUser)
-                ? "You have"
-                : `${username} has`}{" "}
-              not played any matches yet.
-            </p>
+            <EmptyState
+              icon="🏆"
+              title={`${sameUser(username, loggedInUser) ? "You have" : `${username} has`} not played any matches yet.`}
+              action="Play now"
+              to="/play"
+            />
           )}
           {matchHistory.map((match, index) => (
             <MatchEntry

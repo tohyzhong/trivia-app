@@ -17,6 +17,8 @@ import { renderList, reply, resetFriendsList } from "./friendsListHarness";
 
 beforeEach(resetFriendsList);
 
+vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
+
 describe("FriendsList states", () => {
   it("asks for the lists once, and switching to requests asks nothing", async () => {
     global.fetch = vi.fn(() => reply(200, { mutual: [], incoming: [] }));
@@ -77,9 +79,19 @@ describe("FriendsList states", () => {
     global.fetch = vi.fn(() => reply(200, { mutual: [], incoming: [] }));
     renderList("me");
 
+    expect(await screen.findByText("No friends yet")).toBeInTheDocument();
+  });
+
+  it("leads from an empty friends list to the players on the leaderboard", async () => {
+    global.fetch = vi.fn(() => reply(200, { mutual: [], incoming: [] }));
+    renderList("me", <Route path="/leaderboard" element={<p>Players</p>} />);
+
     expect(
-      await screen.findByText("You have no friends yet.")
+      await screen.findByText("Add friends to invite them to a match.")
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Find players" }));
+
+    expect(screen.getByText("Players")).toBeInTheDocument();
   });
 
   it("names the other player instead of saying 'You' on their list", async () => {
