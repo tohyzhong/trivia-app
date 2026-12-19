@@ -62,9 +62,7 @@ const QuestionField: React.FC<{
   const prefix = text.match(CONTRIBUTOR_PREFIX)?.[0] ?? "";
   return (
     <div className="editor-question">
-      {prefix && (
-        <span className="editor-contributor">{prefix}</span>
-      )}
+      {prefix && <span className="editor-contributor">{prefix}</span>}
       <textarea
         value={text.replace(prefix, "")}
         onChange={(e) => onChange(prefix + e.target.value)}
