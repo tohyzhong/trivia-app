@@ -29,7 +29,7 @@ describe("a profile picture replaced while the player is in a lobby", () => {
   it("is the one the room, the lobby and the public list show", async () => {
     const lobby = await open();
     const { host } = lobby;
-    await wear(host, GREY);
+    const old = await wear(host, GREY);
 
     const current = await wear(host, RED);
 
@@ -43,6 +43,8 @@ describe("a profile picture replaced while the player is in a lobby", () => {
       listed.body.lobbies[0].players[host.username].profilePicture
     ]).toEqual([current, current, current]);
     expect((await request.get(current)).status).toBe(200);
+    // nothing shows the old one any more
+    expect((await request.get(old)).status).toBe(404);
   });
 
   it("is the one a pending join request carries, and the member it becomes", async () => {
@@ -63,6 +65,24 @@ describe("a profile picture replaced while the player is in a lobby", () => {
       .send({ usernameToApprove: asker.username });
     const view = await viewOf(lobby);
     expect(view.players[asker.username].profilePicture).toBe(current);
+  });
+
+  it("is updated in every lobby the player has asked to join", async () => {
+    const lobbies = [await open(), await open()];
+    const asker = await createUser();
+    await wear(asker, GREY);
+    for (const lobby of lobbies) {
+      await request
+        .post(`/api/lobby/requestjoin/${lobby.lobbyId}`)
+        .set("Cookie", asker.cookie);
+    }
+
+    const current = await wear(asker, RED);
+
+    for (const lobby of lobbies) {
+      const { joinRequests } = await viewOf(lobby);
+      expect(joinRequests[asker.username].profilePicture).toBe(current);
+    }
   });
 
   it("changes no lobby the player is not part of", async () => {
