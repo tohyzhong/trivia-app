@@ -93,6 +93,14 @@ button {
   color: white !important;
   cursor: pointer !important;
   text-decoration: underline !important;
+  /* As wide as the longest new name; an older account's longer one is cut, so the bar still
+     fits. */
+  display: inline-block !important;
+  max-width: 240px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  vertical-align: bottom !important;
 }
 
 .username {
