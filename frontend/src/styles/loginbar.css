@@ -63,7 +63,7 @@ button {
 }
 
 .login-button:active {
-  background-color: #388e3c;
+  background-color: var(--color-green-hover);
 }
 
 .logout-button {
