@@ -5,6 +5,7 @@ import { FaCoins, FaPlus } from "react-icons/fa";
 import { IoClose, IoMenu } from "react-icons/io5";
 import { RootState } from "../../redux/store";
 import Shop from "../game/subcomponents/Shop";
+import { HowToPlayEntry } from "../game/HowToPlay";
 import LoginBar from "./LoginBar";
 import LogoutButton from "./LogoutButton";
 import PlayButton from "./PlayButton";
@@ -86,6 +87,9 @@ const MenuBody = ({
             </NavLink>
           </li>
         ))}
+        <li>
+          <HowToPlayEntry />
+        </li>
       </ul>
       <div className="phone-menu-foot">
         {isAuthenticated ? (

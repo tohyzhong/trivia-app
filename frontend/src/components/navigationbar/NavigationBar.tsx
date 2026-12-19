@@ -9,6 +9,7 @@ import ProfileSearch from "./ProfileSearch";
 import { useProfileSearch } from "./useProfileSearch";
 import PhoneMenu from "./PhoneMenu";
 import GuestBanner from "./GuestBanner";
+import { HowToPlayEntry } from "../game/HowToPlay";
 import { useIsPhone } from "../../hooks/useIsPhone";
 
 const SIGNED_OUT_LINKS = [
@@ -73,6 +74,9 @@ export const NavigationBar = ({ authPending = false }: NavigationBarProps) => {
               </NavLink>
             </li>
           ))}
+          <li className="nav-item">
+            <HowToPlayEntry />
+          </li>
         </ul>
         {isLoggedIn ? <ProfileSearch search={search} /> : null}
       </div>

@@ -5,10 +5,13 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 import NavigationBar from "../src/components/navigationbar/NavigationBar.tsx";
+import HowToPlay from "../src/components/game/HowToPlay.tsx";
 import store from "../src/redux/store";
 import { logout, setUser } from "../src/redux/userSlice";
 import { setCurrency } from "../src/redux/lobbySlice";
 import { stubPhone } from "./utils/phone";
+
+vi.mock("../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
 
 const renderBar = (path = "/") =>
   render(
@@ -200,5 +203,56 @@ describe("Coins in the phone menu", () => {
     openMenu();
 
     expect(screen.queryByRole("button", { name: /open the shop/ })).toBeNull();
+  });
+});
+
+describe("How to play from the phone menu", () => {
+  beforeEach(signIn);
+
+  const entry = () => screen.getByRole("button", { name: "How to play" });
+  const cards = () => screen.queryByRole("dialog", { name: "How to play" });
+
+  it("opens the cards over the menu only when the entry is pressed", () => {
+    localStorage.clear();
+    renderBar("/about");
+    openMenu();
+
+    expect(cards()).not.toBeInTheDocument();
+    fireEvent.click(entry());
+
+    expect(cards()).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Got it", () => fireEvent.click(screen.getByText("Got it"))],
+    // What the browser sends a modal dialog for the Escape key: the key, then "cancel".
+    [
+      "Escape",
+      () => {
+        fireEvent.keyDown(cards(), { key: "Escape" });
+        fireEvent(cards(), new Event("cancel"));
+      }
+    ]
+  ])("closes with %s back to the entry, menu still open", (_way, close) => {
+    renderBar();
+    openMenu();
+    fireEvent.click(entry());
+
+    close();
+
+    expect(cards()).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+    expect(entry()).toHaveFocus();
+  });
+
+  it("counts as seen, so the game page does not show them again", () => {
+    localStorage.clear();
+    renderBar();
+    openMenu();
+    fireEvent.click(entry());
+    fireEvent.click(screen.getByText("Got it"));
+    render(<HowToPlay />);
+
+    expect(cards()).not.toBeInTheDocument();
   });
 });

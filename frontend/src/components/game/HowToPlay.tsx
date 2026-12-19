@@ -46,6 +46,8 @@ const HowToPlayDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       ref={dialog}
       className="how-to-play"
       aria-labelledby="how-to-play-title"
+      // Opened from the phone menu, the keys would reach the menu too: Escape would close both.
+      onKeyDown={(event) => event.stopPropagation()}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -83,15 +85,45 @@ const HowToPlayDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
-/** Three cards on the first visit to the game page, until the player closes them. */
-const HowToPlay: React.FC = () => {
-  const [open, setOpen] = useState(() => !isSeen());
+/** Whether the cards are open; closing them by any way counts as having seen them. */
+const useCards = (openAtFirst: () => boolean) => {
+  const [open, setOpen] = useState(openAtFirst);
 
   const close = () => {
     playClickSound();
     setOpen(false);
     markSeen();
   };
+
+  return { open, setOpen, close };
+};
+
+/** The navigation's way back to the cards, on any page. */
+export const HowToPlayEntry: React.FC = () => {
+  const { open, setOpen, close } = useCards(() => false);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="how-to-play-entry"
+        onClick={(event) => {
+          // Not every browser focuses a pressed button, and the dialog hands the focus back to
+          // whatever had it.
+          event.currentTarget.focus();
+          setOpen(true);
+        }}
+      >
+        How to play
+      </button>
+      {open && <HowToPlayDialog onClose={close} />}
+    </>
+  );
+};
+
+/** Three cards on the first visit to the game page, until the player closes them. */
+const HowToPlay: React.FC = () => {
+  const { open, close } = useCards(() => !isSeen());
 
   return open ? <HowToPlayDialog onClose={close} /> : null;
 };
