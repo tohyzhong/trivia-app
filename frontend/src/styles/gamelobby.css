@@ -1166,6 +1166,12 @@
   border-radius: 25px;
 }
 
+/* At the reveal: the answers below need the height. */
+.knowledge-question-image.small {
+  flex: none;
+  height: 160px;
+}
+
 /* Answer Input */
 .submitted-answer-display {
   height: 2%;
