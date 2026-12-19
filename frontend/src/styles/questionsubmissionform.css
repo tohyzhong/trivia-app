@@ -116,21 +116,6 @@
   background-color: #0056b3;
 }
 
-@media (max-width: 640px) {
-  .question-submission-page {
-    margin: 20px 10px;
-    padding: 20px;
-  }
-
-  .question-submission-page h2 {
-    font-size: 24px;
-  }
-
-  .question-submission-page button:not(.action-button) {
-    font-size: 14px;
-  }
-}
-
 /* A phone gives each form the whole width, its back button above the title. */
 @media (max-width: 767px) {
   div.question-submission-page.phone-card {
