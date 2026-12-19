@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { playClickSound } from "../utils/soundManager";
+import "../styles/ActionButton.css";
 import "../styles/first-visit.css";
 
 interface EmptyStateProps {
@@ -27,7 +28,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
     </span>
     <h2>{title}</h2>
     {hint && <p>{hint}</p>}
-    <Link className="empty-state-action" to={to} onClick={playClickSound}>
+    <Link className="action-button primary" to={to} onClick={playClickSound}>
       {action}
     </Link>
   </div>
