@@ -5,6 +5,7 @@ import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import { motion } from "framer-motion";
 import { useCheckoutConfirmation } from "./useCheckoutConfirmation";
+import VisitorChoices from "./VisitorChoices";
 
 const HomePage: React.FC = () => {
   const user = useSelector((state: RootState) => state.user);
@@ -61,19 +62,7 @@ const HomePage: React.FC = () => {
             </div>
           </section>
 
-          {!user.isAuthenticated && (
-            <section className="progress">
-              <h2>Calling All Rizzlers!</h2>
-              <p>
-                Unlock your inner meme lord! Only legends with accounts can play
-                and flex their trivia skills.
-              </p>
-              <p>Sign up or log in to join the Rizzolution!</p>
-              <Link to="/auth/signup" className="get-started-button">
-                Get Started
-              </Link>
-            </section>
-          )}
+          {!user.isAuthenticated && <VisitorChoices />}
         </main>
         <footer>
           <p>&copy; 2025 The Rizz Quiz</p>

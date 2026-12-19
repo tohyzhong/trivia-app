@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { RootState } from "../redux/store";
 import { setError } from "../redux/errorSlice";
 import { loginUrlFor } from "../utils/returnPath";
+import { isLobbyId } from "../utils/lobbyId";
 
 const AUTH_FREE_ROUTES = [
   "/auth",
@@ -13,9 +14,22 @@ const AUTH_FREE_ROUTES = [
 ];
 const VERIFIED_FREE_ROUTES = AUTH_FREE_ROUTES.concat(["/settings"]);
 
+/** A lobby's own address, `/play/<id>`, which shows the lobby and its match. */
+export const isLobbyPage = (pathname: string) => {
+  const [, section, lobbyId] = pathname.split("/");
+  return section === "play" && isLobbyId(lobbyId);
+};
+
+/** Whether a page takes an account: a guest has the home page, a solo game and what anyone can read. */
+export const isClosedToGuest = (pathname: string) =>
+  pathname !== "/" &&
+  !/^\/play\/?$/.test(pathname) &&
+  !isLobbyPage(pathname) &&
+  !AUTH_FREE_ROUTES.some((route) => pathname.startsWith(route));
+
 /**
  * Moves a player off a page their account may not use: an unverified or game-banned one to the
- * settings, a signed-out visitor to sign in.
+ * settings, a guest to sign up, a signed-out visitor to sign in.
  */
 export const useAccountRedirects = () => {
   const dispatch = useDispatch();
@@ -24,6 +38,20 @@ export const useAccountRedirects = () => {
   const verified = useSelector((state: RootState) => state.user.verified);
   const username = useSelector((state: RootState) => state.user.username);
   const isGameBanned = useSelector((state: RootState) => state.user.gameBan);
+  const isGuest = useSelector(
+    (state: RootState) => state.user.role === "guest"
+  );
+
+  useEffect(() => {
+    if (!isGuest || !isClosedToGuest(location.pathname)) return;
+    dispatch(
+      setError({
+        errorMessage: "Create a free account to use that page.",
+        success: false
+      })
+    );
+    navigate("/auth/signup", { replace: true });
+  }, [isGuest, location.pathname, navigate, dispatch]);
 
   useEffect(() => {
     if (

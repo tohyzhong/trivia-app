@@ -97,23 +97,6 @@
   background-color: #0056b3;
 }
 
-.home-container .get-started-button {
-  display: inline-block;
-  background-color: #4caf50;
-  color: white;
-  padding: 0.8rem 1.5rem;
-  border-radius: 5px;
-  font-size: 1rem;
-  font-weight: 700;
-  text-decoration: none;
-  transition: background-color 0.3s ease;
-  margin-top: 1rem;
-}
-
-.home-container .get-started-button:hover {
-  background-color: #45a049;
-}
-
 .home-container .progress {
   background-color: var(--secondary-color);
   padding: 2rem;
@@ -160,4 +143,50 @@
 .feature-list li {
   margin-bottom: 0.75rem;
   line-height: 1.5;
+}
+
+/* The two ways in: the same size, side by side. */
+.home-container .guest-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.home-container .guest-choice {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 200px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--space-2);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-container .guest-play {
+  background: var(--color-teal);
+}
+
+.home-container .account-choice {
+  background: var(--color-blue);
+}
+
+.home-container .guest-choice:hover {
+  filter: brightness(0.9);
+}
+
+@media (max-width: 767px) {
+  div.home-container .guest-choices {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  div.home-container .guest-choice {
+    width: auto;
+  }
 }

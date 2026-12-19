@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { setUser, logout } from "../redux/userSlice";
+import { setUser, setGuest, logout } from "../redux/userSlice";
 import { RootState } from "../redux/store";
 import { useLocation } from "react-router-dom";
 import { api, ApiError } from "../utils/api";
@@ -10,8 +10,10 @@ import { useLatestTurn } from "./useLatestTurn";
 // While the page stays open, a session that ended (password change, ban, expiry) is noticed within this time.
 const SESSION_CHECK_INTERVAL = 2 * 60 * 1000;
 
-/** What `/api/auth/me` answers: the account, or that the request carried no session. */
-type Me = { guest: true } | ({ guest: false } & Parameters<typeof setUser>[0]);
+/** What `/api/auth/me` answers: the account, the guest, or `guest` with no name for no session. */
+type Me =
+  | { guest: true; username?: string }
+  | ({ guest: false } & Parameters<typeof setUser>[0]);
 
 /**
  * Keeps the signed-in user in step with the server: once on every page change and every 2 minutes.
@@ -36,8 +38,9 @@ const useAuth = () => {
         const me = await api<Me>("/api/auth/me");
         if (!isLatest()) return;
         // A guest answer to a remembered player means the browser has dropped their cookie.
-        if (me.guest === true) onEnded();
-        else dispatch(setUser(me));
+        if (me.guest !== true) dispatch(setUser(me));
+        else if (me.username) dispatch(setGuest(me.username));
+        else onEnded();
       } catch (err) {
         // Only the server ending the session signs the player out. A request that did not get an
         // answer (cancelled by navigation, offline) or a server error says nothing about the session.
