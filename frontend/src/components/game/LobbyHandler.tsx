@@ -26,7 +26,7 @@ const LobbyHandler: React.FC = () => {
   const dispatch = useDispatch();
   const session = useLobbySession(lobbyId);
   // Held here: the lobby screen gives way to the loader while the connection is down.
-  const draft = useSettingsDraft(session.gameSettings);
+  const draft = useSettingsDraft(session.gameSettings, lobbyId);
   const finished = useOpenResults(
     lobbyId,
     session.ready,

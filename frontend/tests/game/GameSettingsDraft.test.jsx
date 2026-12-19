@@ -1,6 +1,12 @@
 import "@testing-library/jest-dom";
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen
+} from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import store from "../../src/redux/store.tsx";
@@ -9,6 +15,7 @@ import { setUser } from "../../src/redux/userSlice.tsx";
 import GameSettings from "../../src/components/game/gamelobby/GameSettings.tsx";
 import { WithDraft } from "./WithDraft";
 import { playClickSound } from "../../src/utils/soundManager";
+import { useSettingsDraft } from "../../src/components/game/gamelobby/useSettingsDraft";
 
 vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
 
@@ -112,6 +119,24 @@ describe("The lobby settings draft", () => {
 
     expect(screen.queryByText(/only the host/i)).not.toBeInTheDocument();
     inputs(container).forEach((input) => expect(input).toBeEnabled());
+  });
+});
+
+describe("The draft of another lobby", () => {
+  it("does not carry over, though the saved settings read the same", () => {
+    const { result, rerender } = renderHook(
+      ({ lobbyId, saved }) => useSettingsDraft(saved, lobbyId),
+      { initialProps: { lobbyId: "L1", saved: SETTINGS } }
+    );
+    act(() =>
+      result.current.handleChange({
+        target: { name: "numQuestions", value: "7", type: "number" }
+      })
+    );
+
+    rerender({ lobbyId: "L2", saved: { ...SETTINGS } });
+
+    expect(result.current.changes).toEqual([]);
   });
 });
 
