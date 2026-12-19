@@ -25,6 +25,8 @@ export const useSignup = ({
   const [errorMessages, setErrorMessages] = useState<string[]>([]);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  // A visitor who came from an invite link keeps it through sign-up and sign-in.
+  const loginUrl = withReturnPath("/auth/login", searchParams.get("next"));
   const dispatch = useDispatch();
 
   const handleRegister = (e: React.FormEvent) => {
@@ -58,9 +60,9 @@ export const useSignup = ({
           success: true
         })
       );
-      navigate(withReturnPath("/auth/login", searchParams.get("next")));
+      navigate(loginUrl);
     });
   };
 
-  return { busy, errorMessages, handleRegister };
+  return { busy, errorMessages, handleRegister, loginUrl };
 };
