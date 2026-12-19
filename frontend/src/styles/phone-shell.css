@@ -109,13 +109,14 @@
     text-align: left;
   }
 
-  .game-lobby-full .game-lobby-settings-header h1 svg {
+  /* Above the fold toggle, which covers the whole title row. */
+  .game-lobby-full .game-lobby-settings-header .rules-button {
     position: relative;
     z-index: 1;
     width: 44px;
     height: 44px;
-    margin: 0 !important;
-    padding: var(--space-3);
+    margin: 0;
+    padding: 0;
   }
 
   .game-lobby-full .player-count {

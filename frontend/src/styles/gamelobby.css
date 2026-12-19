@@ -98,6 +98,21 @@
   color: white;
 }
 
+.game-lobby-settings-header .rules-button {
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 0 0 var(--space-2);
+  padding: 0;
+  vertical-align: middle;
+}
+
+.rules-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 .game-lobby-settings-content {
   display: flex;
   flex-direction: column;
@@ -179,6 +194,7 @@
 }
 
 .undo-settings-button {
+  border: 1px solid var(--color-outline);
   border-radius: 4px;
   background-color: var(--color-line);
   color: white;
@@ -239,14 +255,13 @@
 }
 
 /* The list gives up height first, so the title and the buttons stay on a short screen. Its
-   bullets hang in the body's padding, so its text starts on the edge of the text above it; the
-   list reaches into that padding, or scrolling would cut them off. */
+   bullets are inside it, on the edge of the text above. */
 .unsaved-body ul {
   /* One line: a list of one change takes no more than it needs. */
   min-height: var(--space-5);
-  margin-left: calc(-1 * var(--space-5));
-  padding: 0 0 0 var(--space-5);
+  padding: 0;
   overflow-y: auto;
+  list-style-position: inside;
 }
 
 .unsaved-body ul:focus-visible {
@@ -254,7 +269,6 @@
 }
 
 .unsaved-buttons button.action-button.plain {
-  border-color: transparent;
   background: var(--color-line);
 }
 
@@ -271,8 +285,9 @@
     flex-direction: row;
   }
 
-  /* As wide as their words: three of the shared button's least width overflow the dialog. */
+  /* Equal shares of the row: three of the shared button's least width overflow the dialog. */
   .unsaved-buttons button.action-button {
+    flex: 1 1 0;
     min-width: 0;
   }
 }
