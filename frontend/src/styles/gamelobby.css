@@ -242,7 +242,8 @@
    bullets hang in the body's padding, so its text starts on the edge of the text above it; the
    list reaches into that padding, or scrolling would cut them off. */
 .unsaved-body ul {
-  min-height: 48px;
+  /* One line: a list of one change takes no more than it needs. */
+  min-height: var(--space-5);
   margin-left: calc(-1 * var(--space-5));
   padding: 0 0 0 var(--space-5);
   overflow-y: auto;
