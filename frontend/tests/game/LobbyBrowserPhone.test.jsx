@@ -57,6 +57,8 @@ describe("the lobby grid's width", () => {
     // 30 characters of up to 16 px each on two lines of a row, with 8 px on each side
     expect(name.headerName).toBe("Lobby Name");
     expect(name.minWidth).toBeGreaterThanOrEqual(256);
+    // a short word before a long one takes a third line: the row grows rather than cut it off
+    expect(name.autoHeight).toBe(true);
   });
 
   it("is left to share the space on a wide screen", () => {

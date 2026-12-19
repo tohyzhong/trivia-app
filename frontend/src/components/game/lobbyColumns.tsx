@@ -8,8 +8,9 @@ import type { LobbyRow } from "./usePublicLobbies";
 
 const sortable = { sortable: true, filter: true };
 
-// A 30-character name, the longest allowed, on two lines of a phone's row.
-const PHONE_NAME = { minWidth: 256 };
+// A 30-character name, the longest allowed, fits two lines; a row grows for the odd one that
+// wraps onto a third.
+const PHONE_NAME = { minWidth: 256, autoHeight: true };
 
 /** The lobby grid's columns; `openLobby` runs when a lobby's name is clicked. */
 export const lobbyColumns = (
