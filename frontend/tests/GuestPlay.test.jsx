@@ -76,6 +76,11 @@ const reply = (body, status = 200) =>
   });
 const fakeFetch = vi.fn((url) => {
   const path = new URL(url).pathname;
+  if (path === "/api/auth/logout") {
+    server.guest = undefined;
+    server.account = undefined;
+    return reply({ message: "Logged out successfully" });
+  }
   if (path === "/api/auth/guest") {
     if (server.refusal) return reply({ message: server.refusal }, 429);
     server.guest = NAME;
@@ -304,6 +309,34 @@ describe("a guest", () => {
     await screen.findByText("Game page");
     expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
   });
+
+  it.each(["desktop", "phone"])(
+    "can sign out from the %s navigation and start a new guest",
+    async (size) => {
+      if (size === "phone") {
+        vi.stubGlobal("matchMedia", () => ({
+          matches: true,
+          addEventListener: () => {},
+          removeEventListener: () => {}
+        }));
+      }
+      asGuest();
+      open("/play");
+      await screen.findByText("Game page");
+      if (size === "phone")
+        fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+
+      await press("Logout");
+
+      // The reload that follows in a browser is not run here: the landing page is checked end to end.
+      await waitFor(() => expect(store.getState().user.username).toBeFalsy());
+      expect(server.guest).toBeUndefined();
+
+      await press(/^play as guest$/i);
+      await at("/play");
+      expect(sessionsStarted()).toBe(1);
+    }
+  );
 
   it("leaves their guest lobby behind when they log in", async () => {
     asGuest();
