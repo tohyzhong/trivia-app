@@ -245,6 +245,8 @@
     min-height: 0;
     overflow: hidden;
     clip-path: inset(50%);
+    /* Clipped text still has a size; this says it is not there to be seen. */
+    opacity: 0;
   }
 
   .results-body {
