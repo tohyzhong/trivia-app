@@ -1,7 +1,7 @@
 import { test, expect } from "../fixtures";
 import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
 import { lockIn } from "../utils/round";
-import { openMenu, openSection } from "../utils/phone";
+import { openMenu, openSection, settle } from "../utils/phone";
 
 const QUESTIONS = 3;
 
@@ -41,6 +41,8 @@ async function closeResults(page, auditScreen) {
   await expect(
     page.getByRole("list", { name: "Final standings" }).getByRole("listitem")
   ).toHaveCount(1);
+  // the screen fades in on a phone, and a fading screen fails the contrast check
+  await settle(page);
   await auditScreen(page, "results");
   await page.getByRole("button", { name: "Share" }).click();
   await expect(page.getByRole("dialog", { name: "Copied" })).toContainText(
