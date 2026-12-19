@@ -9,102 +9,124 @@ const open = async (page, url) => {
 };
 
 test.describe("Screens: accessibility, spacing and content", () => {
-  test("player screens", { tag: "@core" }, async ({ page, auditScreen }) => {
-    await loginViaAPI(page, 1);
+  test(
+    "player screens: home, play and lobbies",
+    { tag: "@core" },
+    async ({ page, auditScreen }) => {
+      await loginViaAPI(page, 1);
 
-    await test.step("home", async () => {
-      await open(page, "/");
-      await expect(
-        page.getByRole("heading", { name: "The Rizz Quiz", exact: true })
-      ).toBeVisible();
-      await auditScreen(page, "home");
-    });
+      await test.step("home", async () => {
+        await open(page, "/");
+        await expect(
+          page.getByRole("heading", { name: "The Rizz Quiz", exact: true })
+        ).toBeVisible();
+        await auditScreen(page, "home");
+      });
 
-    await test.step("play", async () => {
-      await open(page, "/play");
-      await expect(
-        page.getByRole("heading", { name: "Welcome to The Rizz Quiz" })
-      ).toBeVisible();
-      await auditScreen(page, "play");
-    });
+      await test.step("play", async () => {
+        await open(page, "/play");
+        await expect(
+          page.getByRole("heading", { name: "Welcome to The Rizz Quiz" })
+        ).toBeVisible();
+        await auditScreen(page, "play");
+      });
 
-    await test.step("mode select", async () => {
-      await page.getByRole("button", { name: "Play Multiplayer!" }).click();
-      await expect(
-        page.getByRole("heading", { name: "Versus - Classic" })
-      ).toBeVisible();
-      await auditScreen(page, "mode-select");
-    });
+      await test.step("mode select", async () => {
+        await page.getByRole("button", { name: "Play Multiplayer!" }).click();
+        await expect(
+          page.getByRole("heading", { name: "Versus - Classic" })
+        ).toBeVisible();
+        await auditScreen(page, "mode-select");
+      });
 
-    await test.step("shop", async () => {
-      await open(page, "/play");
-      // the shop opens from an icon-only button that has no accessible name
-      await page.locator("button.plus-button").click();
-      await expect(
-        page.getByRole("heading", { name: "Currency Shop" })
-      ).toBeVisible();
-      await auditScreen(page, "shop");
-    });
+      await test.step("shop", async () => {
+        await open(page, "/play");
+        // the shop opens from an icon-only button that has no accessible name
+        await page.locator("button.plus-button").click();
+        await expect(
+          page.getByRole("heading", { name: "Currency Shop" })
+        ).toBeVisible();
+        await auditScreen(page, "shop");
+      });
 
-    await test.step("lobby browser", async () => {
-      await open(page, "/play/lobbies");
-      await expect(
-        page.getByRole("heading", { name: "Multiplayer Lobby Browser" })
-      ).toBeVisible();
-      await auditScreen(page, "lobby-browser");
-    });
+      await test.step("lobby browser", async () => {
+        await open(page, "/play/lobbies");
+        await expect(
+          page.getByRole("heading", { name: "Multiplayer Lobby Browser" })
+        ).toBeVisible();
+        await auditScreen(page, "lobby-browser");
+      });
+    }
+  );
 
-    await test.step("leaderboard", async () => {
-      await open(page, "/leaderboard");
-      await expect(
-        page.getByRole("row", { name: /qaplayer1 \(You\)/ })
-      ).toBeVisible();
-      await auditScreen(page, "leaderboard");
-    });
+  test(
+    "player screens: leaderboard and account pages",
+    { tag: "@core" },
+    async ({ page, auditScreen }) => {
+      await loginViaAPI(page, 1);
 
-    await test.step("profile", async () => {
-      await open(page, `/profile/${process.env.USER1}`);
-      await expect(
-        page.getByRole("heading", { name: `${process.env.USER1}'s Profile` })
-      ).toBeVisible();
-      await expect(page.getByText("Total Matches:")).toHaveCount(2);
-      await auditScreen(page, "profile");
-    });
+      await test.step("leaderboard", async () => {
+        await open(page, "/leaderboard");
+        await expect(
+          page.getByRole("row", { name: /qaplayer1 \(You\)/ })
+        ).toBeVisible();
+        await auditScreen(page, "leaderboard");
+      });
 
-    await test.step("match history", async () => {
-      await open(page, `/profile/${process.env.USER1}/matchhistory`);
-      await expect(
-        page.getByRole("heading", { name: /Game History/ })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("heading", { name: "SOLO", exact: true }).first()
-      ).toBeVisible();
+      await test.step("profile", async () => {
+        await open(page, `/profile/${process.env.USER1}`);
+        await expect(
+          page.getByRole("heading", { name: `${process.env.USER1}'s Profile` })
+        ).toBeVisible();
+        await expect(page.getByText("Total Matches:")).toHaveCount(2);
+        await auditScreen(page, "profile");
+      });
 
-      // other journeys add matches to the players' history, so the audited page is the
-      // history of an account that never plays and its layout does not depend on run order
-      await open(page, "/profile/qaplayer4/matchhistory");
-      await expect(
-        page.getByRole("heading", { name: /Game History/ })
-      ).toBeVisible();
-      await auditScreen(page, "match-history");
-    });
+      await test.step("match history", async () => {
+        await open(page, `/profile/${process.env.USER1}/matchhistory`);
+        await expect(
+          page.getByRole("heading", { name: /Game History/ })
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "SOLO", exact: true }).first()
+        ).toBeVisible();
 
-    await test.step("settings", async () => {
-      await open(page, "/settings");
-      await expect(
-        page.getByRole("heading", { name: "Profile Settings" })
-      ).toBeVisible();
-      await auditScreen(page, "settings");
-    });
+        // other journeys add matches to the players' history, so the audited page is the
+        // history of an account that never plays and its layout does not depend on run order
+        await open(page, "/profile/qaplayer4/matchhistory");
+        await expect(
+          page.getByRole("heading", { name: /Game History/ })
+        ).toBeVisible();
+        await auditScreen(page, "match-history");
+      });
 
-    await test.step("question submission", async () => {
-      await open(page, "/question-request");
-      await expect(
-        page.getByRole("heading", { name: "Select a Question Type to Submit" })
-      ).toBeVisible();
-      await auditScreen(page, "question-submission");
-    });
-  });
+      await test.step("settings", async () => {
+        await open(page, "/settings");
+        await expect(
+          page.getByRole("heading", { name: "Profile Settings" })
+        ).toBeVisible();
+        await auditScreen(page, "settings");
+      });
+    }
+  );
+
+  test(
+    "player screens: question submission",
+    { tag: "@core" },
+    async ({ page, auditScreen }) => {
+      await loginViaAPI(page, 1);
+
+      await test.step("question submission", async () => {
+        await open(page, "/question-request");
+        await expect(
+          page.getByRole("heading", {
+            name: "Select a Question Type to Submit"
+          })
+        ).toBeVisible();
+        await auditScreen(page, "question-submission");
+      });
+    }
+  );
 
   test(
     "solo lobby and quiz screens",
