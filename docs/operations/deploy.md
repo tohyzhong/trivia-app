@@ -2,6 +2,9 @@
 
 The web app runs on Google App Engine and the server on Google Cloud Run.
 
+**Already have accounts from an earlier version?** Some steps must be done once, before and after the
+deploy: [Upgrade an existing installation](upgrade.md).
+
 ## Before you begin
 
 - Install the Google Cloud CLI (`gcloud`) and sign in with `gcloud auth login`.
@@ -67,7 +70,8 @@ npm run deploy-frontend
 
 ## Check the deploy
 
-1. Open the web app and sign in.
+1. Open the web app and sign in. If sign-in fails and the browser console reports a CORS error,
+   `FRONTEND_URL` on the server is not the address the page is served from.
 2. Start a solo game and answer one question.
 3. If Stripe is live, confirm that the webhook deliveries succeed in the Stripe dashboard.
 
