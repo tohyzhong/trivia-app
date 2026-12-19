@@ -8,6 +8,8 @@ interface ModeCardProps {
   logo: string;
   buttonText: string;
   disabled: boolean;
+  /** The description says why, so it stays on a phone. */
+  locked?: boolean;
   onSelect: (name: string) => void;
 }
 
@@ -17,9 +19,10 @@ const ModeCard: React.FC<ModeCardProps> = ({
   logo,
   buttonText,
   disabled,
+  locked,
   onSelect
 }) => (
-  <div className="mode-card">
+  <div className={locked ? "mode-card locked" : "mode-card"}>
     <img src={logo} alt={`${name} logo`} className="mode-logo" />
     <h2 className="mode-name">{name}</h2>
     <p className="mode-description">{description}</p>
