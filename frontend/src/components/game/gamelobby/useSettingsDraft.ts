@@ -27,21 +27,20 @@ const withInput = (
   };
 };
 
-const number = (value: number) =>
-  Number.isNaN(value) ? "empty" : String(value);
+const number = (value: number) => (Number.isNaN(value) ? "" : String(value));
 
 // Community is saved alone, and the order in which categories were ticked means nothing.
 const categoriesOf = ({ categories = [] }: GameSetting) =>
   categories.includes("Community") ? ["Community"] : [...categories].sort();
 
-/** What each setting reads as, under the form's own label: two settings differ where these do. */
+/** What each setting reads as, under the form's own label ("" if empty): two settings differ where these do. */
 const FIELDS: [label: string, read: (settings: GameSetting) => string][] = [
-  ["Lobby Name", (s) => s.name || "empty"],
+  ["Lobby Name", (s) => s.name],
   ["Lobby Visibility", (s) => (s.publicVisible ? "Public" : "Not public")],
   ["Number of Questions", (s) => number(s.numQuestions)],
   ["Time Limit", (s) => number(s.timePerQuestion)],
   ["Difficulty", (s) => number(s.difficulty)],
-  ["Categories", (s) => categoriesOf(s).join(", ") || "none"],
+  ["Categories", (s) => categoriesOf(s).join(", ")],
   ["Community Mode", (s) => (s.community ? "Enabled" : "Disabled")]
 ];
 

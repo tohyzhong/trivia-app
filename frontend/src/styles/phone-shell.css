@@ -237,6 +237,7 @@
   }
 
   .game-lobby-full .game-lobby-settings-footer {
+    row-gap: var(--space-4);
     margin: 0;
     padding: 0 var(--space-5) var(--space-5);
   }

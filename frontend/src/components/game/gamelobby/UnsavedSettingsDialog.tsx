@@ -67,7 +67,7 @@ const UnsavedSettingsDialog: React.FC<UnsavedSettingsDialogProps> = ({
             <li key={label}>
               {label}:{" "}
               <strong>
-                {saved} to {draft}
+                {saved || "empty"} to {draft || "empty"}
               </strong>
             </li>
           ))}
