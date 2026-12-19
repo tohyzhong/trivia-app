@@ -213,3 +213,20 @@ describe("results after someone has left the lobby", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("a match that ends while a player is in it", () => {
+  it("gives way to results with a Leave button of their own, which leaves", async () => {
+    await openLobby();
+    await act(async () =>
+      socket.fire("updateStatus", { status: "in-progress" })
+    );
+    const during = screen.getByRole("button", { name: "Leave" });
+
+    await act(async () => socket.fire("updateStatus", { status: "waiting" }));
+
+    expect(onResults()).toBe(true);
+    expect(during.isConnected).toBe(false);
+    await press("Leave");
+    expect(calls).toContain("/api/lobby/leave/abc123");
+  });
+});
