@@ -109,4 +109,42 @@ describe("the result of the last match", () => {
     expect(view.gameState).not.toHaveProperty("lastMatch");
     expect((await lobby.document()).gameState).not.toHaveProperty("lastMatch");
   });
+
+  it("no longer holds the result of a player who leaves, also after a return", async () => {
+    const { lobby, byPlayer } = await finishedMatch();
+    const leaver = lobby.players[1];
+    const as = (player) => ({ Cookie: player.cookie });
+
+    await lobby.leave(leaver);
+    await request
+      .post(`/api/lobby/requestjoin/${lobby.lobbyId}`)
+      .set(as(leaver));
+    await request
+      .post(`/api/lobby/approve/${lobby.lobbyId}`)
+      .set(as(lobby.host))
+      .send({ usernameToApprove: leaver.username });
+
+    const view = await viewOf(lobby, leaver);
+    expect(view.players).toHaveProperty(leaver.username);
+    const others = { ...byPlayer };
+    delete others[leaver.username];
+    expect(view.gameState.lastMatch).toEqual(others);
+  });
+
+  it.each([
+    ["has played no match", false],
+    ["is in a match", true]
+  ])(
+    "stays absent when a player leaves a lobby that %s",
+    async (_, started) => {
+      const lobby = await createLobby({ type: "versus-classic", members: 3 });
+      if (started) await lobby.start();
+
+      await lobby.leave(lobby.players[1]);
+
+      expect((await lobby.document()).gameState).not.toHaveProperty(
+        "lastMatch"
+      );
+    }
+  );
 });

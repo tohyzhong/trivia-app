@@ -51,7 +51,10 @@ async function removePlayer(lobbyId, username) {
         },
         lastActivity: new Date()
       }
-    }
+    },
+    // Whoever leaves is not shown the old results when let back in. An `$unset` stage, because
+    // removing a missing field in `$set` would leave an empty map behind.
+    { $unset: `gameState.lastMatch.${username}` }
   ];
 
   for (let attempt = 0; attempt < 2; attempt++) {
