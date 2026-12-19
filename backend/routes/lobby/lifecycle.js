@@ -9,6 +9,7 @@ import { joinLobbyRoom } from "../../game/membership.js";
 import {
   MAX_PLAYERS,
   PHASE,
+  markLeftResults,
   newPlayerState,
   writeLobby
 } from "../../game/transition.js";
@@ -17,11 +18,7 @@ import { listPublicLobbies } from "../../game/publicLobbies.js";
 import { NOT_SOLO } from "../../game/rules.js";
 import { createLobby } from "./shared.js";
 import { emitChat, emitJoinRequests, emitUsers } from "../../game/roomEmits.js";
-import {
-  boundedChatPipeline,
-  boundedChatPush,
-  systemLine
-} from "../../game/chat.js";
+import { boundedChatPipeline, systemLine } from "../../game/chat.js";
 
 import router, { knowledgeRouter } from "./router.js";
 
@@ -319,16 +316,23 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
           { [`joinRequests.${usernameToKick}`]: { $exists: true } }
         ]
       },
-      {
-        $unset: {
-          [`players.${usernameToKick}`]: "",
-          [`joinRequests.${usernameToKick}`]: "",
-          [`connectAnnounced.${usernameToKick}`]: "",
-          [`gameState.playerStates.${usernameToKick}`]: ""
+      [
+        {
+          $unset: [
+            `players.${usernameToKick}`,
+            `joinRequests.${usernameToKick}`,
+            `connectAnnounced.${usernameToKick}`,
+            `gameState.playerStates.${usernameToKick}`
+          ]
         },
-        $push: { chatMessages: boundedChatPush(chatMsg) },
-        $set: { lastActivity: new Date() }
-      }
+        {
+          $set: {
+            chatMessages: boundedChatPipeline(chatMsg),
+            lastActivity: new Date()
+          }
+        },
+        markLeftResults
+      ]
     );
 
     if (!updatedLobby) {
