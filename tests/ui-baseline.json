@@ -132,7 +132,6 @@
       "off-scale": 160,
       "text-gap": 1
     },
-    "phone-390:lobby-browser": { "card-padding": 1, "off-scale": 15 },
-    "phone-390:shop": { "card-padding": 7, "off-scale": 105 }
+    "phone-390:shop": { "card-padding": 4, "off-scale": 65 }
   }
 }
