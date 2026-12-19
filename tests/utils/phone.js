@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 
 // The phone layout keeps some controls behind the menu button, in a folded lobby section or in the
 // chat sheet. Each step shows them there and does nothing on a wide screen.
-const isPhone = (page) => page.viewportSize().width < 768;
+export const isPhone = (page) => page.viewportSize().width < 768;
 
 async function expand(toggle) {
   if ((await toggle.getAttribute("aria-expanded")) === "false") {
