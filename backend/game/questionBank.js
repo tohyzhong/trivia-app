@@ -111,6 +111,25 @@ export async function removeQuestion(type, filter, req, entry) {
   return before;
 }
 
+// The questions among `questions` whose picture is dealt with; one that failed waits for the next
+// run and does not stop the others.
+async function withoutPictures(questions) {
+  const done = [];
+  for (const question of questions) {
+    try {
+      await removeUnshown(question.question);
+      done.push(question);
+    } catch (error) {
+      console.error(
+        "Could not remove the picture of question %s",
+        question._id,
+        error
+      );
+    }
+  }
+  return done;
+}
+
 /**
  * Deletes the retired questions that no match uses, with their uploaded pictures; answers how many
  * questions went.
@@ -125,10 +144,9 @@ export async function purgeRetiredQuestions() {
     ).lean();
     // Pictures go first, so a failure leaves the question for the next run to retry. A classic
     // question's text is no picture, whatever it spells.
-    if (type === "knowledge")
-      for (const { question } of gone) await removeUnshown(question);
+    const cleared = type === "knowledge" ? await withoutPictures(gone) : gone;
     const { deletedCount } = await Model.deleteMany({
-      _id: { $in: gone.map(({ _id }) => _id) }
+      _id: { $in: cleared.map(({ _id }) => _id) }
     });
     purged += deletedCount;
   }

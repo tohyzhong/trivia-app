@@ -145,13 +145,18 @@ async function shownAmong(paths, session, filter) {
   ];
 }
 
-// A removed question shows its picture only while a match holds it.
-const stillRead = async (session) => ({
-  $or: [
-    { retired: { $ne: true } },
-    { _id: { $in: await heldQuestionIds(session) } }
-  ]
-});
+// A removed question shows its picture only while a match holds it. What matches hold is asked
+// only when a removed question names one of `paths`: it reads every running match.
+const stillRead = async (paths, session) => {
+  const banked = { retired: { $ne: true } };
+  const removed = await KnowledgeQuestion.exists({
+    question: { $in: paths },
+    retired: true
+  }).session(session ?? null);
+  return removed
+    ? { $or: [banked, { _id: { $in: await heldQuestionIds(session) } }] }
+    : banked;
+};
 
 /**
  * Takes down the uploaded picture at `path` unless a profile, a question still in the bank or one a
@@ -168,7 +173,7 @@ export async function removeUnshown(path, session) {
     { $inc: { removalChecks: 1 } },
     { session }
   );
-  const filter = await stillRead(session);
+  const filter = await stillRead([path], session);
   if ((await shownAmong([path], session, filter)).length) return null;
   return Picture.findOneAndDelete({ _id: hash }, { session });
 }
@@ -183,7 +188,8 @@ export async function removeUnsubmitted(uploader, kept) {
     "_id"
   ).lean();
   const ids = others.map(({ _id }) => _id);
-  const shown = await shownAmong(ids.map(pathOf), undefined, await stillRead());
+  const paths = ids.map(pathOf);
+  const shown = await shownAmong(paths, undefined, await stillRead(paths));
   await Picture.deleteMany({
     _id: { $in: ids.filter((id) => !shown.includes(id)) }
   });
