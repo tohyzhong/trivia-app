@@ -39,23 +39,8 @@
   margin-bottom: 8px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 767px) {
   .signup-form-container form {
     padding: 20px;
   }
-}
-
-/* Back and the submit button: one height, a control's gap apart. */
-.signup-form-container .buttons-container {
-  gap: var(--space-4);
-}
-
-.signup-form-container .buttons-container .back-button {
-  display: flex;
-  align-items: center;
-  margin: 0;
-}
-
-.signup-form-container .buttons-container .action-button {
-  flex: 1;
 }

@@ -89,7 +89,9 @@ describe("with a token in the fragment", () => {
     fireEvent.change(screen.getByPlaceholderText(/Confirm New Password/i), {
       target: { value: "Password1234" }
     });
-    fireEvent.click(screen.getByRole("button", { name: /Reset Password/i }));
+    const submit = screen.getByRole("button", { name: /Reset Password/i });
+    expect(submit).toHaveClass("action-button", "success");
+    fireEvent.click(submit);
 
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
     const bodies = fetchSpy.mock.calls.map(([url, init]) => [
