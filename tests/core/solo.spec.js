@@ -108,7 +108,14 @@ test.describe("Solo matches", () => {
         await correct.click();
         await lockIn(page);
         await expect(correct).toHaveClass(/correct/);
-        if (question === 1) await expectReportButtonHeight(page);
+        if (question === 1) {
+          await expectReportButtonHeight(page);
+          // read aloud only: not a text beside the points
+          await expect(page.locator(".reveal-sr").first()).toHaveCSS(
+            "opacity",
+            "0"
+          );
+        }
         await advanceButton(page, question).click();
       }
 
@@ -189,6 +196,13 @@ test.describe("Solo matches", () => {
         .click();
       const first = admin.locator('.ag-row[row-index="0"]');
       await expect(first.getByText("Not suitable 1")).toBeVisible();
+      if (!isPhone(admin)) {
+        // the count and the reasons under it start on one edge
+        const summary = first.locator(".reports-summary");
+        expect((await rectOf(summary.locator("span"))).x).toBe(
+          (await rectOf(summary.locator("strong"))).x
+        );
+      }
       // every action is reachable as the queue stands: inside the screen, nothing scrolled sideways
       const actions = first.getByRole("button");
       await expect(actions).toHaveCount(3);
@@ -266,6 +280,12 @@ test.describe("The scoring rules in a lobby", () => {
       await page.getByRole("button", { name: "Play Solo!" }).click();
       await page.getByRole("heading", { name: "Classic", exact: true }).click();
       await openSection(page, "Settings");
+      await expect(
+        page.getByRole("heading", {
+          name: "Lobby Settings - Classic",
+          exact: true
+        })
+      ).toBeVisible();
 
       const opener = page.getByRole("button", { name: "Scoring rules" });
       const size = await rectOf(opener);
