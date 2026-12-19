@@ -22,7 +22,7 @@ export const useModeCards = (onSelect: (name: string) => void) => {
 
   return modes.map((mode) =>
     isGuest && mode.name === "Multiplayer Mode"
-      ? { ...mode, buttonText: "Needs an account", onSelect: askForAccount }
+      ? { ...mode, buttonText: "Sign up first", onSelect: askForAccount }
       : { ...mode, onSelect }
   );
 };
