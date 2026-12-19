@@ -86,6 +86,14 @@ const privateFields = ({ email, verified, role, chatBan, gameBan }) => ({
   gameBan
 });
 
+const isOwnerOrStaff = ({ username, role }, owner) =>
+  username === owner || isStaff(role);
+
+// A banned player's profile and match history are for the player and staff only.
+const hiddenByBan = (account, viewer, owner) =>
+  Boolean(account?.gameBan) && !isOwnerOrStaff(viewer, owner);
+const BANNED_REPLY = { message: "User is banned" };
+
 // Retrieve friend info of user
 router.get("/:username", async (req, res) => {
   const { username } = req.params;
@@ -107,11 +115,10 @@ router.get("/:username", async (req, res) => {
     }
 
     const viewer = req.user.username;
-    const seesPrivate = viewer === username || isStaff(req.user.role);
+    const seesPrivate = isOwnerOrStaff(req.user, username);
 
-    // A banned player's profile is for the player and staff only.
-    if (account?.gameBan && !seesPrivate)
-      return res.status(403).json({ message: "User is banned" });
+    if (hiddenByBan(account, req.user, username))
+      return res.status(403).json(BANNED_REPLY);
 
     const names = await friendNames(username);
     const friends = await Profile.find(
@@ -149,14 +156,17 @@ router.get("/matchhistory/:username", async (req, res) => {
   try {
     const { username } = req.params;
 
-    const profile = await Profile.findOne(
-      { username },
-      { _id: 0, matchHistory: 1 }
-    );
+    const [profile, account] = await Promise.all([
+      Profile.findOne({ username }, { _id: 0, matchHistory: 1 }),
+      User.findOne({ username }, "gameBan -_id").lean()
+    ]);
 
     if (!profile) {
       return res.status(404).json({ message: "Profile not found." });
     }
+
+    if (hiddenByBan(account, req.user, username))
+      return res.status(403).json(BANNED_REPLY);
 
     return res.status(200).json({
       message: "Successfully retrieved match history.",
