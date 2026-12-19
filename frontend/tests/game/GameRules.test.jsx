@@ -88,7 +88,7 @@ describe("rules text", () => {
         "at least one opponent answered at least half of the questions"
       );
       expect(text).toContain(
-        "Wins against the same opponent count at most 3 times a day"
+        "A win stops counting once you have 3 counted wins that day (UTC) against every opponent who played in it"
       );
       expect(text).toContain("coins and points are not affected");
       expect(leaderboard).toContain("a win for the top half when it counts");

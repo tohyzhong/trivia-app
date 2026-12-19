@@ -58,7 +58,7 @@ const MODE_RULES: Record<Mode, string[]> = {
   versus: [
     "The top half of players by score win; a player with no score never wins",
     "A win counts on the leaderboard's Wins only when at least one opponent answered at least half of the questions",
-    "Wins against the same opponent count at most 3 times a day (UTC); coins and points are not affected"
+    "A win stops counting once you have 3 counted wins that day (UTC) against every opponent who played in it; coins and points are not affected"
   ]
 };
 
