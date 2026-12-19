@@ -98,6 +98,24 @@ describe("the result of the last match", () => {
     expect(readyOf(last("updateUsers"))).toEqual([false, false, false]);
   });
 
+  // The waiting lobby is shown on the change of status, so the results have to be there by then.
+  it("is told to the room before the lobby is said to be waiting", async () => {
+    const { lobby } = await finishedMatch();
+
+    const sent = socketFake.emitted.filter(
+      ({ room }) => room === lobby.lobbyId
+    );
+    const results = sent.findIndex(
+      ({ payload }) => payload.gameState?.lastMatch
+    );
+
+    expect(sent.slice(results, results + 3).map(({ event }) => event)).toEqual([
+      "updateState",
+      "updateUsers",
+      "updateStatus"
+    ]);
+  });
+
   it("is cleared when the next match starts", async () => {
     const { lobby } = await finishedMatch();
     await lobby.readyAll();
