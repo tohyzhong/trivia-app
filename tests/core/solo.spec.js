@@ -263,12 +263,16 @@ async function expectDialogLayout(dialog) {
     "border-top-color",
     OUTLINE
   );
-  const list = dialog.getByRole("list");
-  await expect(list).toHaveCSS("padding-left", "0px");
-  await expect(list).toHaveCSS("list-style-position", "inside");
-  expect((await rectOf(list)).x).toBe(
-    (await rectOf(dialog.getByRole("heading"))).x
-  );
+  // the bullets sit on the heading's edge: an item starts there, and its words after the bullet
+  const edge = (await rectOf(dialog.getByRole("heading"))).x;
+  const item = dialog.getByRole("listitem").first();
+  expect((await rectOf(item)).x).toBe(edge);
+  const words = await item.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().x;
+  });
+  expect(words).toBeGreaterThan(edge);
 }
 
 test.describe("The scoring rules in a lobby", () => {
