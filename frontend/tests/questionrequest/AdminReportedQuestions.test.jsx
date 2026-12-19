@@ -122,6 +122,28 @@ describe("reported questions in the review queue", () => {
     expect(actionsOf(edited)).toEqual(["Keep", "Delete"]);
   });
 
+  // A search result carries the report count without the reasons.
+  it("keeps the reasons when the question is edited from the search results", async () => {
+    const { reportReasons: _reasons, ...found } = live;
+    await openReported(live);
+    global.fetch.mockResolvedValueOnce(json([found]));
+    await act(async () => {
+      fireEvent.change(screen.getByPlaceholderText(/Search by Questions/), {
+        target: { value: "5" }
+      });
+    });
+
+    await click(document.querySelector(".search-result-item"));
+    await click(await screen.findByText(/Edit/));
+    fireEvent.change(screen.getByDisplayValue(live.question), {
+      target: { value: "What is 6 + 6?" }
+    });
+    await click(screen.getByText("Save"));
+
+    // Only the queue shows reasons; the search list shows the question's text alone.
+    expect(screen.getByText("Wrong answer 2, Unclear 1")).toBeInTheDocument();
+  });
+
   it("takes a deleted question in play out of the queue", async () => {
     await openReported(live, waiting);
 

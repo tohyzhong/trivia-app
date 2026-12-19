@@ -33,8 +33,11 @@ export const makeSaveEdit =
           fallback: "Failed to save."
         });
 
+        // Merged: a row opened from a search has no report reasons, and the queue's row has.
         const replace = <T extends Question>(list: T[]) =>
-          list.map((q) => (q._id === questionId ? (saved as T) : q));
+          list.map((q) =>
+            q._id === questionId ? ({ ...q, ...saved } as T) : q
+          );
         search.replace(saved);
         if (edited.type === "classic") {
           queue.setClassicQuestions(replace);
