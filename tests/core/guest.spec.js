@@ -9,17 +9,17 @@ test.describe("Guest play", () => {
   test(
     "a visitor starts as a guest and plays a solo Classic match to the end",
     { tag: "@core" },
-    async ({ page, auditScreen }) => {
+    async ({ page, checkA11y }) => {
       await page.goto("/auth/login");
       await expect(
         page.getByRole("button", { name: "Play as guest" })
       ).toBeVisible();
-      await auditScreen(page, "guest-login");
+      await checkA11y(page);
 
       await page.goto("/");
       const play = page.getByRole("button", { name: "Play as Guest" });
       await expect(play).toBeVisible();
-      await auditScreen(page, "guest-visitor-home");
+      await checkA11y(page);
       await play.click();
 
       await expect(page).toHaveURL(/\/play$/);
@@ -28,12 +28,12 @@ test.describe("Guest play", () => {
         page.getByRole("button", { name: "Play Solo!" })
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Needs an account" })
+        page.getByRole("button", { name: "Sign up first" })
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Shop, needs an account" })
       ).toBeVisible();
-      await auditScreen(page, "guest-play");
+      await checkA11y(page);
 
       await page.getByRole("button", { name: "Play Solo!" }).click();
       await page.getByRole("heading", { name: "Classic", exact: true }).click();
