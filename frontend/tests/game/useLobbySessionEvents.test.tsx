@@ -201,6 +201,25 @@ describe("lobby session wiring", () => {
     expect(result.current.ready).toBe(false);
   });
 
+  it("shows the server's roster, host, settings and requests after a reconnect", async () => {
+    const { result } = await openSession(socket);
+    const lobby = {
+      players: { bob: { ready: false } },
+      host: "bob",
+      gameSettings: { timePerQuestion: 45, numQuestions: 7 },
+      joinRequests: { carol: {} }
+    };
+
+    await dropAndReconnect(socket, snapshot(state(9, 0), lobby));
+
+    expect(result.current).toMatchObject({
+      users: lobby.players,
+      host: "bob",
+      gameSettings: lobby.gameSettings,
+      joinRequests: lobby.joinRequests
+    });
+  });
+
   it("takes the server's clock from a snapshot, and keeps it when a snapshot carries none", async () => {
     const { result } = await openSession(socket);
 
