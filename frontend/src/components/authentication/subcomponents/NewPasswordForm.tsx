@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ActionButton from "../../ActionButton";
 import { useNavigate } from "react-router-dom";
 import PasswordChecklist from "./PasswordChecklist";
 import ReturnButton from "./ReturnButton";
@@ -64,9 +65,9 @@ const NewPasswordForm: React.FC<{ email: string; token: string | null }> = ({
       <ErrorList messages={errorMessages} />
       <div className="buttons-container">
         <ReturnButton />
-        <button type="submit" className="submit-button">
+        <ActionButton type="submit" variant="success">
           Reset Password
-        </button>
+        </ActionButton>
       </div>
     </form>
   );

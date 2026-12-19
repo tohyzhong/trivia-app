@@ -134,21 +134,6 @@
   margin-top: 10px;
 }
 
-/* Back and the submit button: one height, a control's gap apart. */
-.login-page .buttons-container {
-  gap: var(--space-4);
-}
-
-.login-page .buttons-container .back-button {
-  display: flex;
-  align-items: center;
-  margin: 0;
-}
-
-.login-page .buttons-container .action-button {
-  flex: 1;
-}
-
 .login-page .guest-button {
   width: 100%;
   margin-top: var(--space-4);

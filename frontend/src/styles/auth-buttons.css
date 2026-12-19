@@ -1,0 +1,21 @@
+/* Back and the submit button of every sign-in form: one height, a control's gap apart. */
+:is(.login-page, .signup-form-container, .password-reset-page)
+  .buttons-container {
+  gap: var(--space-4);
+}
+
+:is(.login-page, .signup-form-container, .password-reset-page)
+  .buttons-container
+  .back-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: auto;
+  margin: 0;
+}
+
+:is(.login-page, .signup-form-container, .password-reset-page)
+  .buttons-container
+  .action-button {
+  flex: 1;
+}

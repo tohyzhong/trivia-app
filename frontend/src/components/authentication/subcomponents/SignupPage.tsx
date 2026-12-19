@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "../../../styles/signuppage.css";
+import "../../../styles/auth-buttons.css";
 import PasswordChecklist from "./PasswordChecklist";
 import ReturnButton from "./ReturnButton";
 import ErrorList from "./ErrorList";
