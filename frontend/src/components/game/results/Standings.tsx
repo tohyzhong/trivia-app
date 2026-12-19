@@ -1,4 +1,5 @@
 import React from "react";
+import { useIsPhone } from "../../../hooks/useIsPhone";
 import { pictureProps } from "../../../utils/pictureSrc";
 import type { MatchResult } from "../../../types/lobby";
 
@@ -46,6 +47,8 @@ interface StandingsProps {
 /** The podium, then one line for each player of the match. */
 const Standings: React.FC<StandingsProps> = ({ results, profilePictures }) => {
   const players = ranked(results);
+  // "Best" would push one player's figures onto a second line of a phone.
+  const streak = useIsPhone() ? "Streak " : "Best streak ";
   return (
     <>
       <Podium players={players} />
@@ -78,7 +81,7 @@ const Standings: React.FC<StandingsProps> = ({ results, profilePictures }) => {
                     %
                   </span>
                   <span className="results-number">
-                    <span className="results-label">Best streak </span>
+                    <span className="results-label">{streak}</span>
                     {player.bestStreak}
                   </span>
                   <span className="results-number">

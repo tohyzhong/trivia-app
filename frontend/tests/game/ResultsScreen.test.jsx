@@ -251,6 +251,16 @@ describe("end-of-match results", () => {
     expect(calls).toEqual(["/api/lobby/leave/abc123"]);
   });
 
+  // The short label keeps one player's figures on one line of a phone.
+  it("calls the best streak just 'Streak' on a phone", async () => {
+    stubPhone();
+    await openLobby();
+
+    expect(rows("Final standings")[0]).toMatch(
+      /Accuracy 90%Streak 5\+120 coins/
+    );
+  });
+
   it("shows the lobby to a player who was not in the match", async () => {
     resetStore("newcomer");
     await openLobby();
