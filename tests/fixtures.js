@@ -50,7 +50,7 @@ const knownFailure = (testInfo) =>
 const markHowToPlaySeen = (context) =>
   context.addInitScript(() => {
     // A new page starts on about:blank, which has no storage and throws on access.
-    if (location.protocol === "http:") {
+    if (["http:", "https:"].includes(location.protocol)) {
       localStorage.setItem("howToPlaySeen", "1");
     }
   });
