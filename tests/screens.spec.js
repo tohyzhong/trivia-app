@@ -28,6 +28,10 @@ test.describe("Screens: accessibility, spacing and content", () => {
         await expect(
           page.getByRole("heading", { name: "Welcome to The Rizz Quiz" })
         ).toBeVisible();
+        // nothing on the page is wider than the screen, so it never scrolls sideways
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth)
+        ).toBe(page.viewportSize().width);
         await auditScreen(page, "play");
       });
 
