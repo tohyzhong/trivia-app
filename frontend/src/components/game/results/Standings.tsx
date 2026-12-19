@@ -52,7 +52,6 @@ const Standings: React.FC<StandingsProps> = ({ results, profilePictures }) => {
       <div className="results-table">
         {/* Each value below carries its own label; these only head the columns. */}
         <div className="results-row results-head" aria-hidden="true">
-          <span />
           <span>Player</span>
           <span className="results-number">Score</span>
           <span className="results-number">Accuracy</span>
@@ -64,26 +63,28 @@ const Standings: React.FC<StandingsProps> = ({ results, profilePictures }) => {
             <li key={player.name} className="results-row">
               <span className="results-place">{player.place}</span>
               <img {...pictureProps(profilePictures[player.name])} alt="" />
-              <span className="results-name">{player.name}</span>
-              <span className="results-number results-score">
-                <span className="results-hidden">Score </span>
-                {player.score}
-              </span>
-              <span className="results-stats">
-                <span className="results-number">
-                  <span className="results-label">Accuracy </span>
-                  {Math.round(
-                    (100 * player.accuracy.correct) / player.accuracy.played
-                  )}
-                  %
+              <span className="results-player">
+                <span className="results-name">{player.name}</span>
+                <span className="results-number results-score">
+                  <span className="results-hidden">Score </span>
+                  {player.score}
                 </span>
-                <span className="results-number">
-                  <span className="results-label">Best streak </span>
-                  {player.bestStreak}
-                </span>
-                <span className="results-number">
-                  +{player.coins}
-                  <span className="results-label"> coins</span>
+                <span className="results-stats">
+                  <span className="results-number">
+                    <span className="results-label">Accuracy </span>
+                    {Math.round(
+                      (100 * player.accuracy.correct) / player.accuracy.played
+                    )}
+                    %
+                  </span>
+                  <span className="results-number">
+                    <span className="results-label">Best streak </span>
+                    {player.bestStreak}
+                  </span>
+                  <span className="results-number">
+                    +{player.coins}
+                    <span className="results-label"> coins</span>
+                  </span>
                 </span>
               </span>
             </li>

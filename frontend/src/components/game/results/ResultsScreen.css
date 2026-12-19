@@ -23,6 +23,7 @@
 }
 
 .results h2,
+.results p,
 .results ul,
 .results-dialog h2,
 .results-dialog p {
@@ -94,6 +95,16 @@
   height: 64px;
 }
 
+.results .leave-button {
+  min-height: 40px;
+  padding-block: var(--space-2);
+}
+
+/* Takes the spare height, so the buttons sit at the foot of the card. */
+.results .results-table {
+  flex-grow: 1;
+}
+
 .results-table,
 .results-table ul {
   display: flex;
@@ -115,6 +126,11 @@
   color: var(--color-text-muted);
 }
 
+/* "Player" heads the picture and the name. */
+.results-head span:first-child {
+  grid-column: span 2;
+}
+
 .results-row img {
   width: 40px;
   height: 40px;
@@ -122,6 +138,7 @@
   object-fit: cover;
 }
 
+.results-player,
 .results-stats {
   display: contents;
 }
@@ -142,14 +159,18 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  margin-top: auto;
 }
 
 .results-dialog {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 480px;
+  /* Centred without auto margins, which compute to sizes off the spacing scale. */
+  inset: 50% auto auto 50%;
+  width: 480px;
+  max-width: 100%;
+  margin: 0;
+  translate: -50% -50%;
   padding: var(--space-5);
   border: 1px solid var(--color-outline);
   border-radius: var(--radius-card);
@@ -173,7 +194,7 @@
 
 @media (max-width: 767px) {
   .game-lobby-full:has(.results) {
-    border-bottom-width: 160px;
+    border-bottom-width: 176px;
   }
 
   .results {
@@ -210,11 +231,29 @@
     display: none;
   }
 
+  .results-table ul {
+    gap: var(--space-4);
+  }
+
   .results-row {
-    grid-template-columns: 32px 1fr auto;
+    grid-template-columns: 32px 1fr;
+    align-items: start;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  /* A line, not a border: a bordered, padded row would be a card. */
+  .results-row::after {
+    content: "";
+    grid-column: 1 / -1;
+    height: 1px;
+    background: var(--color-line);
+  }
+
+  .results-player {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: var(--space-1) var(--space-4);
-    padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--color-line);
   }
 
   .results-place {
@@ -228,7 +267,7 @@
   .results-stats {
     display: flex;
     flex-wrap: wrap;
-    grid-column: 2 / -1;
+    width: 100%;
     gap: var(--space-1) var(--space-4);
     color: var(--color-text-muted);
   }
@@ -248,7 +287,9 @@
     inset: auto 0 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    padding: var(--space-4) var(--space-5);
+    width: 100%;
+    margin: 0 auto;
+    padding: var(--space-5);
     border-top: 1px solid var(--color-line);
     background: var(--color-screen);
   }
@@ -258,9 +299,9 @@
   }
 
   .results-dialog {
+    inset: auto 0 0;
     width: 100%;
-    max-width: 100%;
-    margin: auto 0 0;
+    translate: none;
     border-radius: var(--radius-card) var(--radius-card) 0 0;
   }
 }
