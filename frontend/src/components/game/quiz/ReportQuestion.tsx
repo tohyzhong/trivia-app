@@ -127,7 +127,9 @@ const ReportMenu: React.FC<{ questionId: string }> = ({ questionId }) => {
         className={`action-button plain ${busy ? "disabled" : ""}`}
         aria-expanded={open}
         aria-busy={busy}
-        onClick={() => setOpen((was) => !was)}
+        // Not `disabled`, which would drop the keyboard focus.
+        aria-disabled={busy || undefined}
+        onClick={() => busy || setOpen((was) => !was)}
       >
         ⚑ Report this question
       </button>

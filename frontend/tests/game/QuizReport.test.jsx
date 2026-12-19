@@ -111,6 +111,18 @@ describe("reporting a question at the reveal", () => {
     expect(trigger()).toHaveFocus();
   });
 
+  it("ignores the button while a report is being sent", async () => {
+    await renderQuiz(revealOf("q1"));
+    global.fetch.mockReturnValueOnce(new Promise(() => {}));
+    await open();
+    await choose("The question is unclear");
+
+    expect(trigger()).toHaveAttribute("aria-disabled", "true");
+    await open();
+
+    expect(screen.queryByText("It is not suitable")).not.toBeInTheDocument();
+  });
+
   it("keeps the button and shows the server's reason when it is refused", async () => {
     store.dispatch(clearError());
     await renderQuiz(revealOf("q1"));
