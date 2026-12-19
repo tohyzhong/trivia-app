@@ -121,6 +121,16 @@
       "text-gap": 1
     },
     "desktop-1080:quiz": { "card-padding": 8, "off-scale": 106, "text-gap": 1 },
+    "desktop-1080:results": {
+      "card-padding": 6,
+      "off-scale": 72,
+      "text-gap": 1
+    },
+    "desktop-1080:results-share": {
+      "card-padding": 6,
+      "off-scale": 72,
+      "text-gap": 1
+    },
     "desktop-1080:settings": {
       "card-padding": 3,
       "off-scale": 68,
