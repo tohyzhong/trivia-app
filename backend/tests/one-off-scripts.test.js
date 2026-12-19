@@ -13,6 +13,10 @@ const ONE_OFF = [
   ["merge-overall-stats.js", "merged 0 of 0 profiles"],
   ["check-case-duplicates.js", "0 case-duplicate group(s) found"]
 ];
+// `spawnSync` blocks, so no test ends while its child runs: a child still going after this is
+// killed, and the test's own limit sits above it so that the child's is the one that applies.
+const CHILD_LIMIT_MS = 30_000;
+const TEST_LIMIT_MS = CHILD_LIMIT_MS + 5_000;
 
 // `unlinkSync` removes the link itself and never what it points at.
 beforeAll(() => {
@@ -38,11 +42,12 @@ function run(script, settings) {
     cwd: CWD,
     env,
     encoding: "utf8",
-    timeout: 30_000
+    timeout: CHILD_LIMIT_MS,
+    killSignal: "SIGKILL"
   });
 }
 
-describe.each(ONE_OFF)("%s", (name, summary) => {
+describe.each(ONE_OFF)("%s", { timeout: TEST_LIMIT_MS }, (name, summary) => {
   it.each(["NODE_ENV", "CONNECTION_STRING"])(
     "fails and says what to set when %s is unset",
     (setting) => {
