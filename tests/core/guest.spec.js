@@ -27,10 +27,21 @@ test.describe("Guest play", () => {
       await expect(
         page.getByRole("button", { name: "Play Solo!" })
       ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Needs an account" })
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Shop, needs an account" })
+      ).toBeVisible();
       await auditScreen(page, "guest-play");
 
       await page.getByRole("button", { name: "Play Solo!" }).click();
       await page.getByRole("heading", { name: "Classic", exact: true }).click();
+
+      await expect(page.getByTitle("Hint Boost")).toHaveCount(0);
+      await expect(
+        page.getByPlaceholder("Type your message here...")
+      ).toHaveCount(0);
 
       await openSection(page, "Settings");
       await page.locator('input[name="numQuestions"]').fill(String(QUESTIONS));
