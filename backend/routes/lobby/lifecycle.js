@@ -18,7 +18,12 @@ import { requireVerifiedOrGuest } from "../authMiddleware.js";
 import { listPublicLobbies } from "../../game/publicLobbies.js";
 import { NOT_SOLO } from "../../game/rules.js";
 import { createLobby } from "./shared.js";
-import { emitChat, emitJoinRequests, emitUsers } from "../../game/roomEmits.js";
+import {
+  emitChat,
+  emitJoinRequests,
+  emitOut,
+  emitUsers
+} from "../../game/roomEmits.js";
 import { boundedChatPipeline, systemLine } from "../../game/chat.js";
 
 import router, { knowledgeRouter } from "./router.js";
@@ -349,7 +354,7 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
     const io = getSocketIO();
     const userRoom = `user:${usernameToKick}`;
     io.to(userRoom).emit(isRejection ? "rejectUser" : "kickUser", lobbyId);
-    io.to(lobbyId).emit("updateKick", usernameToKick);
+    emitOut(usernameToKick, lobbyId);
     // From here on the kicked player's sockets receive nothing of this lobby.
     io.in(userRoom).socketsLeave(lobbyId);
     emitUsers(lobbyId, updatedLobby);

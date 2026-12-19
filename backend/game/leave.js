@@ -1,6 +1,6 @@
 import Lobby from "../models/Lobby.js";
 import { getSocketIO } from "../socket.js";
-import { emitChat, emitJoinRequests, emitUsers } from "./roomEmits.js";
+import { emitChat, emitJoinRequests, emitOut, emitUsers } from "./roomEmits.js";
 import { boundedChatPipeline, systemLine } from "./chat.js";
 import { emitState } from "./clock.js";
 import { tryFinishEarly } from "./earlyFinish.js";
@@ -81,6 +81,7 @@ export async function leaveLobby(lobbyId, username) {
 
   const socketIO = getSocketIO();
   socketIO.in(`user:${username}`).socketsLeave(lobbyId);
+  emitOut(username, lobbyId);
   if (lobby !== "deleted") {
     emitChat(lobbyId, lobby);
     emitUsers(lobbyId, lobby);
