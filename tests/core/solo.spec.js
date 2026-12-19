@@ -85,7 +85,7 @@ async function closeResults(page, auditScreen) {
 
 const advanceButton = (page, question) =>
   page.getByRole("button", {
-    name: question === QUESTIONS ? /Back to Lobby/ : /Next Question/
+    name: question === QUESTIONS ? /Results/ : /Next Question/
   });
 
 test.describe("Solo matches", () => {
