@@ -64,6 +64,14 @@ const summaryStates = (
     ])
   );
 
+// A click that opens a link in another tab or window, or downloads it.
+const opensElsewhere = (event: React.MouseEvent) =>
+  event.button !== 0 ||
+  event.metaKey ||
+  event.ctrlKey ||
+  event.shiftKey ||
+  event.altKey;
+
 interface ResultsScreenProps {
   lobbyId: string;
   gameType: string;
@@ -209,6 +217,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
                   className="action-button primary results-signup"
                   to="/auth/signup"
                   onClick={(event) => {
+                    if (opensElsewhere(event)) return;
                     event.preventDefault();
                     requests.signUp();
                   }}

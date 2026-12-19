@@ -178,7 +178,7 @@
   padding: 0 var(--space-5);
 }
 
-.navbar.collapsed:focus {
+.navbar:focus {
   outline: none;
 }
 
@@ -365,7 +365,6 @@
 /* A phone: a taller bar, and controls a finger can hit. */
 @media (max-width: 767px) {
   .navbar.collapsed {
-    flex-direction: row;
     /* The screen's width, not that of a page which scrolls sideways. */
     width: 100vw;
     height: var(--space-8);
@@ -384,6 +383,11 @@
   .phone-menu .icon-button {
     width: 44px;
     height: 44px;
+  }
+
+  .phone-menu button,
+  .phone-menu input {
+    height: 48px;
   }
 
   .navbar .phone-menu-links :is(a, button) {

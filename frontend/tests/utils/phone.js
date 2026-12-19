@@ -23,12 +23,24 @@ export const stubPhone = () => {
 };
 
 /**
- * Makes media queries answer as for a screen `width` px wide; undone by `vi.unstubAllGlobals`.
+ * Makes media queries answer as for a screen `width` px wide, until `resize` gives another; undone
+ * by `vi.unstubAllGlobals`.
  */
-export const stubWidth = (width) => {
+export const stubWidth = (initial) => {
+  let width = initial;
+  const listeners = new Set();
   vi.stubGlobal("matchMedia", (query) => ({
-    matches: width <= Number(/max-width:\s*([\d.]+)px/.exec(query)[1]),
-    addEventListener: () => {},
-    removeEventListener: () => {}
+    get matches() {
+      // Queries about anything else, such as reduced motion, do not match.
+      const max = /max-width:\s*([\d.]+)px/.exec(query);
+      return max !== null && width <= Number(max[1]);
+    },
+    addEventListener: (_type, listener) => listeners.add(listener),
+    removeEventListener: (_type, listener) => listeners.delete(listener)
   }));
+  const resize = (next) => {
+    width = next;
+    listeners.forEach((listener) => listener());
+  };
+  return { resize };
 };
