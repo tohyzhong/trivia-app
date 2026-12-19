@@ -155,8 +155,8 @@ const stillRead = async (session) => ({
 
 /**
  * Takes down the uploaded picture at `path` unless a profile, a question still in the bank or one a
- * match holds shows it, and answers the removed picture or null. Call it after the write that stopped showing it.
- * Any other stored value is left alone.
+ * match holds shows it, and answers the removed picture or null. Call it after the write that
+ * stopped showing it. Any other stored value is left alone.
  */
 export async function removeUnshown(path, session) {
   const hash = hashOf(path);
