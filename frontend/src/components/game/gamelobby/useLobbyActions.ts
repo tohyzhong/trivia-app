@@ -100,7 +100,8 @@ export const useLobbyActions = (
     readyThen,
     readyUp,
     start,
-    leave: () => run(leave),
+    leave: () => run(() => leave()),
+    leaveThen: (after: () => void) => run(() => leave(after)),
     approve,
     removePlayer
   };
