@@ -157,17 +157,26 @@
     overflow-y: auto;
     border-radius: 0;
     box-shadow: none;
+    padding-top: 0;
   }
 
+  /* The way back stays in one place, on the title's band, while the offers scroll under both. */
   div.shop-window .close-button {
+    position: fixed;
     top: var(--space-5);
     right: var(--space-5);
+    z-index: 1;
   }
 
   div.shop-window .shop-title {
+    position: sticky;
+    top: 0;
+    box-sizing: content-box;
     gap: var(--space-2);
     min-height: 44px;
     margin: 0;
+    padding-top: var(--space-5);
+    background-color: #fff;
     font-size: 24px;
   }
 
