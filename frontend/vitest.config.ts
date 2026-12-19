@@ -16,10 +16,10 @@ export default defineConfig({
       include: ["src/**/*.{js,jsx,ts,tsx}"],
       exclude: ["src/**/*.d.ts"],
       thresholds: {
-        lines: 55,
-        functions: 70,
-        branches: 80,
-        statements: 55
+        lines: 96,
+        functions: 95,
+        branches: 95,
+        statements: 96
       }
     }
   }
