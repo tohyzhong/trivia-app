@@ -30,16 +30,11 @@ const UnsavedSettingsDialog: React.FC<UnsavedSettingsDialogProps> = ({
 
   useLayoutEffect(() => {
     const element = dialog.current!;
-    const opener = document.activeElement as HTMLElement | null;
     // Modal, so the browser keeps focus inside.
     element.showModal();
     // Not on the first button: Enter held on Start would repeat into it and save and start.
     element.querySelector<HTMLElement>(".keep-editing")!.focus();
-    return () => {
-      element.close();
-      // After the page has redrawn: a button that waited for the save is enabled again.
-      queueMicrotask(() => opener?.focus());
-    };
+    return () => element.close();
   }, []);
 
   // Beside the page, not in the panel: it lies over the page and is no part of its layout.

@@ -235,6 +235,19 @@ describe("The other answers to the question", () => {
     await waitFor(() => expect(button("Start")).toHaveFocus());
   });
 
+  // Safari, and Firefox on a Mac, do not focus a button that is clicked.
+  it("returns focus to Start where a click does not focus it", async () => {
+    await openLobby();
+    type("Number of Questions:", "5");
+    await act(async () => {
+      fireEvent.click(button("Start"));
+    });
+
+    await press("Keep editing", within(dialog()));
+
+    await waitFor(() => expect(button("Start")).toHaveFocus());
+  });
+
   it.each([
     [
       "2 questions",

@@ -24,8 +24,9 @@ const LobbyButtons: React.FC<{
   onLeave: () => void;
   onReady: () => void;
   onStart: () => void;
+  startButton: React.Ref<HTMLButtonElement>;
   slots?: Slots;
-}> = ({ busy, canStart, onLeave, onReady, onStart, slots }) => {
+}> = ({ busy, canStart, onLeave, onReady, onStart, startButton, slots }) => {
   const leave = (
     <button className="leave-button" disabled={busy} onClick={onLeave}>
       Leave
@@ -37,7 +38,12 @@ const LobbyButtons: React.FC<{
         Ready
       </button>
       {canStart && (
-        <button className="start-button" disabled={busy} onClick={onStart}>
+        <button
+          ref={startButton}
+          className="start-button"
+          disabled={busy}
+          onClick={onStart}
+        >
           Start
         </button>
       )}
@@ -150,6 +156,7 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
         onLeave={leave}
         onReady={ready}
         onStart={check.onStart}
+        startButton={check.startButton}
         slots={slots}
       />
       {check.question && <UnsavedSettingsDialog {...check.question} />}

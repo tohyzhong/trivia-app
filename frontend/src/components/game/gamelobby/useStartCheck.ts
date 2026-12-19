@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { playClickSound } from "../../../utils/soundManager";
 import { useSaveSettings } from "./useSaveSettings";
 import type { SettingsDraft } from "./useSettingsDraft";
@@ -24,6 +24,16 @@ export const useStartCheck = ({
 }: StartCheck) => {
   const save = useSaveSettings(lobbyId, gameType.split("-")[1]);
   const [asking, setAsking] = useState(false);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const owesFocus = useRef(false);
+
+  // Start takes the focus back once the question is gone and nothing has it disabled. Named here
+  // because a browser that does not focus a clicked button has no opener to return to.
+  useEffect(() => {
+    if (asking || busy || !owesFocus.current) return;
+    owesFocus.current = false;
+    startButton.current?.focus();
+  }, [asking, busy]);
 
   const onSave = async () => {
     // A second press is ignored by `start` and must not close the dialog under the first.
@@ -44,8 +54,10 @@ export const useStartCheck = ({
     onStart: () => {
       if (!draft.changes.length) return start();
       playClickSound();
+      owesFocus.current = true;
       setAsking(true);
     },
+    startButton,
     question: asking
       ? {
           changes: draft.changes,
