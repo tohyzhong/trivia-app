@@ -110,8 +110,13 @@
     transform: none;
   }
 
-  div.game-mainpage :is(.mode-logo, .mode-description) {
+  div.game-mainpage .mode-logo,
+  div.game-mainpage .mode-card:not(.locked) .mode-description {
     display: none;
+  }
+
+  div.game-mainpage .mode-card.locked .mode-description {
+    margin: 0;
   }
 
   div.game-mainpage .mode-name {

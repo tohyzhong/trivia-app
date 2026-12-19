@@ -27,6 +27,7 @@ export const useModeCards = (onSelect: (name: string) => void) => {
           description: "Co-op and versus need an account.",
           // One line: a phone's card is too narrow for a button label that wraps.
           buttonText: "Sign\u00a0up",
+          locked: true,
           onSelect: askForAccount
         }
       : { ...mode, onSelect }
