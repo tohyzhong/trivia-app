@@ -3,7 +3,7 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby, { IN_A_MATCH, heldQuestionIds } from "../models/Lobby.js";
 import QuestionReport from "../models/QuestionReport.js";
 import { audited } from "../utils/audit.js";
-import { removeUnshown } from "../utils/pictures.js";
+import { duePictures, removeUnshown } from "../utils/pictures.js";
 
 export const MODELS = {
   classic: ClassicQuestion,
@@ -150,5 +150,7 @@ export async function purgeRetiredQuestions() {
     });
     purged += deletedCount;
   }
+  // Pictures that were replaced or removed while a round still showed them.
+  await withoutPictures(await duePictures());
   return purged;
 }

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
-import { heldQuestionIds } from "../models/Lobby.js";
+import Lobby, { IN_A_MATCH, heldQuestionIds } from "../models/Lobby.js";
 import Picture from "../models/Picture.js";
 import Profile from "../models/Profile.js";
 import { hashOf, mailCid, pathOf } from "./picturePath.js";
@@ -94,7 +94,9 @@ export async function savePicture({ bytes, declared, kind, uploader }) {
         kind,
         uploader
       },
-      ...(kind === "question" && { $set: { forQuestion: true } })
+      ...(kind === "question" && { $set: { forQuestion: true } }),
+      // Uploaded again, it is wanted again.
+      $unset: { removalDue: "" }
     },
     { upsert: true }
   );
@@ -158,10 +160,28 @@ const stillRead = async (paths, session) => {
     : banked;
 };
 
+// The hashes of those `paths` that the open round of a match shows. A lobby keeps its own copy of
+// the question, so a picture replaced in the bank is still on those screens.
+async function onScreen(paths, session) {
+  const lobbies = await Lobby.find(
+    { ...IN_A_MATCH, "gameState.question.question": { $in: paths } },
+    "gameState.question.question",
+    { session }
+  ).lean();
+  return lobbies.map((l) => hashOf(l.gameState.question.question));
+}
+
+/** The pictures waiting for a round to move on, as `{ _id, question: path }`. */
+export async function duePictures() {
+  const due = await Picture.find({ removalDue: true }, "_id").lean();
+  return due.map(({ _id }) => ({ _id, question: pathOf(_id) }));
+}
+
 /**
  * Takes down the uploaded picture at `path` unless a profile, a question still in the bank or one a
- * match holds shows it, and answers the removed picture or null. Call it after the write that
- * stopped showing it. Any other stored value is left alone.
+ * match holds shows it, and answers the removed picture or null. One the open round of a match
+ * still shows stays, marked for the purge. Call it after the write that stopped showing it. Any
+ * other stored value is left alone.
  */
 export async function removeUnshown(path, session) {
   const hash = hashOf(path);
@@ -174,7 +194,23 @@ export async function removeUnshown(path, session) {
     { session }
   );
   const filter = await stillRead([path], session);
-  if ((await shownAmong([path], session, filter)).length) return null;
+  if ((await shownAmong([path], session, filter)).length) {
+    await Picture.updateOne(
+      { _id: hash },
+      { $unset: { removalDue: "" } },
+      { session }
+    );
+    return null;
+  }
+  if ((await onScreen([path], session)).length) {
+    await Picture.updateOne(
+      { _id: hash },
+      { $set: { removalDue: true } },
+      { session }
+    );
+    return null;
+  }
+  // The mark goes only with the picture, so a failed removal is tried again.
   return Picture.findOneAndDelete({ _id: hash }, { session });
 }
 
@@ -189,7 +225,10 @@ export async function removeUnsubmitted(uploader, kept) {
   ).lean();
   const ids = others.map(({ _id }) => _id);
   const paths = ids.map(pathOf);
-  const shown = await shownAmong(paths, undefined, await stillRead(paths));
+  const shown = [
+    ...(await shownAmong(paths, undefined, await stillRead(paths))),
+    ...(await onScreen(paths))
+  ];
   await Picture.deleteMany({
     _id: { $in: ids.filter((id) => !shown.includes(id)) }
   });
@@ -203,7 +242,10 @@ export async function removeUnsubmitted(uploader, kept) {
 export async function releasePictures(uploader, session) {
   const uploaded = await Picture.find({ uploader }, "_id", { session }).lean();
   const paths = uploaded.map(({ _id }) => pathOf(_id));
-  const shown = await shownAmong(paths, session);
+  const shown = [
+    ...(await shownAmong(paths, session)),
+    ...(await onScreen(paths, session))
+  ];
   await Picture.deleteMany({ uploader, _id: { $nin: shown } }, { session });
   await Picture.updateMany(
     { uploader },
