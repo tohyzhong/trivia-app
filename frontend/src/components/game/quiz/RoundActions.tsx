@@ -34,7 +34,7 @@ const RoundActions: React.FC<RoundActionsProps> = ({
   if (view.revealed) {
     const countdown =
       view.intermissionLeftS === null ? "" : ` (${view.intermissionLeftS}s)`;
-    const next = isLastRound ? "Back to Lobby" : "Next Question";
+    const next = isLastRound ? "Results" : "Next Question";
     return (
       <button
         className="advance-lobby-button"
