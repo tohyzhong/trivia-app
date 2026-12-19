@@ -6,8 +6,9 @@
   justify-content: flex-end;
 }
 
-.login-bar-button {
-  margin: 0 4px;
+.signed-out-bar {
+  display: flex;
+  gap: var(--space-4);
 }
 
 button {
@@ -54,7 +55,7 @@ button {
 }
 
 .login-button {
-  background-color: #4caf50;
+  background-color: var(--color-green);
 }
 
 .login-button:hover {

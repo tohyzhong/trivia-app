@@ -304,6 +304,17 @@
   .phone-menu-foot .logout-button {
     width: 100%;
   }
+
+  /* A guest has all three ways: one row, one width each. */
+  .phone-menu-foot :is(.login-bar, .signed-out-bar):has(.logout-button) {
+    width: 100%;
+  }
+
+  .phone-menu-foot .signed-out-bar:has(> .logout-button) > button {
+    flex: 1 1 0;
+    width: auto;
+    white-space: nowrap;
+  }
 }
 
 /* The one line a guest is shown on the pages around the game. */
