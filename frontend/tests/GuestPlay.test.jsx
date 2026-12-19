@@ -82,6 +82,8 @@ const fakeFetch = vi.fn((url) => {
     return reply({ message: "Logged out successfully" });
   }
   if (path === "/api/auth/guest") {
+    if (server.account)
+      return reply({ message: "You are already signed in." }, 409);
     if (server.refusal) return reply({ message: server.refusal }, 429);
     server.guest = NAME;
     return reply({ username: NAME, guest: true });
@@ -213,6 +215,26 @@ describe("guest entry", () => {
     await at("/play");
     expect(sessionsStarted()).toBe(0);
   });
+
+  it.each([
+    ["home", "/", "Play as Guest"],
+    ["login", "/auth/login", "Play as guest"]
+  ])(
+    "lands a browser that signed in elsewhere on the game modes, from the %s page",
+    async (_, path, button) => {
+      open(path);
+      await screen.findByRole("button", { name: button });
+      // Another tab logs in: this one has not asked since.
+      server.account = ACCOUNT;
+
+      await press(button);
+
+      await at("/play");
+      expect(store.getState().user.username).toBe("player1");
+      expect(store.getState().user.isAuthenticated).toBe(true);
+      expect(socket.connect).toHaveBeenCalled();
+    }
+  );
 
   it("says why no guest session could start", async () => {
     server.refusal = "Too many requests. Try again later.";

@@ -11,7 +11,7 @@ import { useLatestTurn } from "./useLatestTurn";
 const SESSION_CHECK_INTERVAL = 2 * 60 * 1000;
 
 /** What `/api/auth/me` answers: the account, the guest, or `guest` with no name for no session. */
-type Me =
+export type Me =
   | { guest: true; username?: string }
   | ({ guest: false } & Parameters<typeof setUser>[0]);
 

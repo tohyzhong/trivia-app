@@ -1,12 +1,13 @@
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { setGuest } from "../redux/userSlice";
+import { setGuest, setUser } from "../redux/userSlice";
 import { clearLobby } from "../redux/lobbySlice";
 import { clearError, setError } from "../redux/errorSlice";
 import { useSocket } from "../context/useSocket";
-import { api } from "../utils/api";
+import { api, ApiError } from "../utils/api";
 import { useBusy } from "./useBusy";
 import { useIsGuest } from "./useIsGuest";
+import type { Me } from "./useAuth";
 
 /** Starts a guest session, unless one is running, and opens the game modes. */
 export const usePlayAsGuest = () => {
@@ -29,11 +30,22 @@ export const usePlayAsGuest = () => {
     socket?.disconnect().connect();
   };
 
+  // The server refuses a guest session to a browser signed in from another tab: take that sign-in up.
+  const takeUpSignIn = async (refusal: unknown) => {
+    if (!(refusal instanceof ApiError && refusal.status === 409)) throw refusal;
+    const me = await api<Me>("/api/auth/me");
+    if (me.guest !== false) throw refusal;
+    dispatch(clearError());
+    dispatch(clearLobby());
+    dispatch(setUser(me));
+    socket?.disconnect().connect();
+  };
+
   const playAsGuest = () =>
     run(async () => {
       try {
         // A second session would orphan the guest's lobby and count against the hourly limit.
-        if (!isGuest) await startSession();
+        if (!isGuest) await startSession().catch(takeUpSignIn);
         navigate("/play");
       } catch (error) {
         dispatch(
