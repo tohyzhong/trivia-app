@@ -151,9 +151,7 @@ function useLobbyEvents(
   socket: Socket | null,
   { change, applyState, applyStatus }: LobbyStore
 ) {
-  const navigate = useNavigate();
   const dispatch = useDispatch();
-  const loggedInUser = useSelector((state: RootState) => state.user.username);
 
   useEffect(() => {
     if (!socket) return;
@@ -186,14 +184,6 @@ function useLobbyEvents(
         (data: { players: Players; host: string }) =>
           change({ users: data.players, host: data.host })
       ],
-      [
-        "updateKick",
-        (kicked: string) => {
-          if (loggedInUser !== kicked) return;
-          dispatch(clearLobby());
-          navigate("/play");
-        }
-      ],
       ["updateJoinRequests", (data: Players) => change({ joinRequests: data })],
       ["updateCurrency", (data: number) => dispatch(setCurrency(data))]
     ];
@@ -201,15 +191,7 @@ function useLobbyEvents(
     return () => {
       listeners.forEach(([event, handler]) => socket.off(event, handler));
     };
-  }, [
-    socket,
-    change,
-    applyState,
-    applyStatus,
-    dispatch,
-    navigate,
-    loggedInUser
-  ]);
+  }, [socket, change, applyState, applyStatus, dispatch]);
 }
 
 /** Fetches the lobby's details once the lobby and the player are known. */

@@ -1,7 +1,6 @@
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import store from "../../src/redux/store";
-import { setUser } from "../../src/redux/userSlice";
 import { createFakeSocket } from "./fakeSocket";
 import {
   dropAndReconnect,
@@ -157,35 +156,6 @@ describe("lobby events that change what the player sees", () => {
 });
 
 describe("lobby events that remove the player", () => {
-  it("leaves the lobby when the server removes this player", async () => {
-    await openSession(socket);
-
-    await act(async () => socket.fire("updateKick", "alice"));
-
-    expect(where().pathname).toBe("/play");
-    expect(store.getState().lobby.lobbyId).toBeNull();
-  });
-
-  it("stays in the lobby when the server removes another player", async () => {
-    await openSession(socket);
-
-    await act(async () => socket.fire("updateKick", "bob"));
-
-    expect(where().pathname).toBe("/play/abc123");
-    expect(store.getState().lobby.lobbyId).toBe("abc123");
-  });
-
-  it("leaves the lobby when the player who signed in after the page opened is removed", async () => {
-    await openSession(socket);
-    await act(async () =>
-      store.dispatch(setUser({ ...store.getState().user, username: "bob" }))
-    );
-
-    await act(async () => socket.fire("updateKick", "bob"));
-
-    expect(where().pathname).toBe("/play");
-  });
-
   it.each([
     [
       "a players update",
