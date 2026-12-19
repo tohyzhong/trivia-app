@@ -39,15 +39,15 @@ export const LoginBar = ({ authPending = false }: LoginBarProps) => {
           <LogoutButton />
         </div>
       ) : (
-        <div>
+        <div className="signed-out-bar">
           <button
-            className="login-button login-bar-button"
+            className="login-button"
             onClick={() => navigate("/auth/login")}
           >
             Login
           </button>
           <button
-            className="signup-button login-bar-button"
+            className="signup-button"
             onClick={() => navigate("/auth/signup")}
           >
             Sign Up
