@@ -18,6 +18,12 @@
   align-items: center;
 }
 
+/* The font is the system's, so widths differ between machines: everything keeps its own width, and
+   the account's name alone gives way. */
+.navbar:not(.collapsed) > :not(.login-bar) {
+  flex-shrink: 0;
+}
+
 .nav-list {
   display: flex !important;
   align-items: center;

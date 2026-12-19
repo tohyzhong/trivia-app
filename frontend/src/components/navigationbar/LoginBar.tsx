@@ -32,7 +32,7 @@ export const LoginBar = ({ authPending = false }: LoginBarProps) => {
         <div className="logged-in-bar">
           <div className="welcome-text">
             <p>Welcome,&nbsp;</p>
-            <Link to="/profile" className="username">
+            <Link to="/profile" className="username" title={username}>
               {username}
             </Link>
           </div>

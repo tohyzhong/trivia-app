@@ -8,6 +8,18 @@ const WIDEST_NAME = "W".repeat(16);
 const overflow = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
+/** Nothing of the item is cut off, sideways or at the foot. */
+async function expectWhole(item) {
+  const { sideways, below, width } = await item.evaluate((element) => ({
+    sideways: element.scrollWidth - element.clientWidth,
+    below: element.scrollHeight - element.clientHeight,
+    width: element.getBoundingClientRect().width
+  }));
+  const label = `${await item.textContent()}, ${width} px wide`;
+  expect(sideways, `${label}: px cut sideways`).toBeLessThanOrEqual(1);
+  expect(below, `${label}: px cut at the foot`).toBeLessThanOrEqual(1);
+}
+
 /** The sheet's entries: inside the screen, at a desktop control's height, in one centred column. */
 async function expectSheet(page, width) {
   const sheet = page.getByRole("dialog", { name: "Menu" });
@@ -66,17 +78,19 @@ test.describe("Navigation between a phone and a wide screen", () => {
 
       // nothing cut off, nothing wrapped inside its own box, nothing past the edge
       for (const item of await page
-        .locator("nav.navbar :is(a, button):visible")
+        .locator("nav.navbar :is(a, button):visible:not(.username)")
         .all()) {
-        const cut = await item.evaluate((element) => [
-          element.scrollWidth - element.clientWidth,
-          element.scrollHeight - element.clientHeight
-        ]);
-        expect(Math.max(...cut), await item.textContent()).toBeLessThanOrEqual(
-          1
-        );
+        await expectWhole(item);
         expect((await rectOf(item)).right).toBeLessThanOrEqual(width);
       }
+      // The name alone may be cut, sideways and with an ellipsis, on one line. The font is the
+      // system's, so how much differs between machines.
+      await expect(name).toHaveCSS("text-overflow", "ellipsis");
+      const box = await rectOf(name);
+      expect(box.height, "one line").toBeLessThanOrEqual(24);
+      expect(box.width, "width left to the name").toBeGreaterThanOrEqual(160);
+      expect(box.width).toBeLessThanOrEqual(240);
+      expect(box.right).toBeLessThanOrEqual(width);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     }
   );
