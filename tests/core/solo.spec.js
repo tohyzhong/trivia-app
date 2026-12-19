@@ -158,6 +158,22 @@ test.describe("Solo matches", () => {
         .click();
       const first = admin.locator('.ag-row[row-index="0"]');
       await expect(first.getByText("Not suitable 1")).toBeVisible();
+      // every action is reachable as the queue stands: inside the screen, nothing scrolled sideways
+      const actions = first.getByRole("button");
+      await expect(actions).toHaveCount(3);
+      const { width } = admin.viewportSize();
+      for (const action of await actions.all()) {
+        const box = await action.boundingBox();
+        expect.soft(box.x).toBeGreaterThanOrEqual(0);
+        expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      const hidden = await admin
+        .locator(".unapproved-questions-grid .ag-center-cols-viewport")
+        .evaluate((grid) => grid.scrollWidth - grid.clientWidth);
+      expect.soft(hidden, "width the grid scrolls sideways").toBe(0);
+      expect(
+        await admin.evaluate(() => document.documentElement.scrollWidth)
+      ).toBe(width);
       await first.getByRole("button", { name: "Keep" }).click();
       await expect(admin.getByText("Question kept.")).toBeVisible();
       await expect(admin.getByText("Not suitable 1")).toHaveCount(0);

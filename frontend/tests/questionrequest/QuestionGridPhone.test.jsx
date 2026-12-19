@@ -29,11 +29,11 @@ const inputs = {
   setEditedDifficulties: vi.fn()
 };
 
-const columnsOf = (mode) => {
+const columnsOf = (mode, shownQueue = queue) => {
   render(
     <QuestionGrid
       mode={mode}
-      queue={queue}
+      queue={shownQueue}
       inputs={inputs}
       onApprove={vi.fn()}
       onReject={vi.fn()}
@@ -65,6 +65,24 @@ describe("the moderation queue's columns", () => {
     );
     expect(grid.props.suppressColumnVirtualisation).toBe(true);
   });
+
+  it.each(["Classic", "Knowledge"])(
+    "stay the question and its actions when one is reported (%s)",
+    (mode) => {
+      stubPhone();
+      const reported = [{ _id: "q1", question: "Q?", reportCount: 2 }];
+      const columns = columnsOf(mode, {
+        ...queue,
+        classicQuestions: reported,
+        knowledgeQuestions: reported
+      });
+      expect(shown(columns)).toEqual(["Question", "Actions"]);
+      const widths = columns.map((c) => c.minWidth);
+      expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(
+        342
+      );
+    }
+  );
 
   it("stay as they were on a wide screen, with no width floors", () => {
     const columns = columnsOf("Classic");

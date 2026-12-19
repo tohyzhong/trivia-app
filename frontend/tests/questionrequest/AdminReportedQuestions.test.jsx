@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { screen, fireEvent, act, within } from "@testing-library/react";
 import {
   callsTo,
@@ -7,6 +7,7 @@ import {
   signInAdmin,
   waitingClassic
 } from "./adminDashboardHarness";
+import { stubPhone } from "../utils/phone";
 
 const waiting = { ...waitingClassic, approved: false };
 const live = {
@@ -153,4 +154,26 @@ describe("reported questions in the review queue", () => {
     expect(callsTo("/delete-classic/9")).toHaveLength(1);
     expect(screen.queryByText(live.question)).not.toBeInTheDocument();
   });
+});
+
+describe("reported questions on a phone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    [
+      reportedWaiting,
+      "Reported 1 time: Not suitable 1",
+      ["Approve", "Reject", "Keep"]
+    ],
+    [live, "Reported 3 times: Wrong answer 2, Unclear 1", ["Keep", "Delete"]]
+  ])(
+    "says under the question how often and why ($question)",
+    async (question, label, actions) => {
+      stubPhone();
+      await openReported(question);
+
+      expect(rowOf(question).getByText(label)).toBeInTheDocument();
+      expect(actionsOf(question)).toEqual(actions);
+    }
+  );
 });
