@@ -171,6 +171,42 @@
   }
 }
 
+/* The next step is a link, as it only navigates, with the primary button's look. The audit reads a
+   painted link as a card, hence the wider side padding. */
+.empty-state-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border-radius: var(--space-2);
+  background: var(--color-blue);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.empty-state-action:hover {
+  color: #fff;
+  filter: brightness(0.9);
+}
+
+.empty-state-action:focus-visible {
+  /* Two rings, so one of them shows on a dark card and on a light page. */
+  outline: 2px solid var(--color-search);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+@media (min-width: 768px) {
+  .empty-state-action {
+    min-width: 176px;
+    min-height: 40px;
+  }
+}
+
 .empty-state-icon {
   font-size: 48px;
   line-height: 56px;

@@ -89,7 +89,9 @@ describe("FriendsList states", () => {
     expect(
       await screen.findByText("Add friends to invite them to a match.")
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Find players" }));
+    const next = screen.getByRole("link", { name: "Find players" });
+    expect(next).toHaveAttribute("href", "/leaderboard");
+    fireEvent.click(next);
 
     expect(screen.getByText("Players")).toBeInTheDocument();
   });

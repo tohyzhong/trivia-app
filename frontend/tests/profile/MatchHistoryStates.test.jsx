@@ -72,7 +72,9 @@ describe("MatchHistory states", () => {
     global.fetch = vi.fn(() => reply(200, { matchHistory: [] }));
     renderHistory("me");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Play now" }));
+    const next = await screen.findByRole("link", { name: "Play now" });
+    expect(next).toHaveAttribute("href", "/play");
+    fireEvent.click(next);
 
     expect(screen.getByText("Play page")).toBeInTheDocument();
   });

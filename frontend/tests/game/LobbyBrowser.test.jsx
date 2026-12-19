@@ -73,7 +73,9 @@ describe("Lobby browser", () => {
     global.fetch.mockResolvedValue(reply(200, { lobbies: [] }));
     renderBrowser();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Host a game" }));
+    const next = await screen.findByRole("link", { name: "Host a game" });
+    expect(next).toHaveAttribute("href", "/play");
+    fireEvent.click(next);
 
     expect(path).toBe("/play");
   });
