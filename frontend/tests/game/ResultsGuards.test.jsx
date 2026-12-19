@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { within, act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 import store from "../../src/redux/store";
@@ -10,6 +10,8 @@ import { resetStore } from "./lobbySessionHarness";
 import { stubPhone } from "../utils/phone";
 import { LocationSpy } from "./locationSpy";
 import {
+  onLobby,
+  standingRows,
   calls,
   onResults,
   openLobby,
@@ -160,5 +162,54 @@ describe("the focus on the results", () => {
     await act(async () => screenSize.resize(true));
 
     expect(screen.getByRole("navigation")).not.toHaveFocus();
+  });
+});
+
+// A player who leaves keeps their line in the stored match, marked as gone.
+describe("results after someone has left the lobby", () => {
+  const mine = result(780, 7, 4, 90);
+  const theirs = result(780, 8, 3, 90);
+  const match = (lastMatch, v = 5) => ({
+    v,
+    currentQuestion: 0,
+    playerStates: {},
+    lastMatch
+  });
+
+  it("stay closed when another player's line changes", async () => {
+    await openLobby({ gameState: match({ alex: mine, sam: theirs }) });
+    await press("Back to lobby");
+
+    await act(async () =>
+      socket.fire("updateState", {
+        gameState: match({ alex: mine, sam: { ...theirs, left: true } }, 6)
+      })
+    );
+
+    expect(onLobby()).toBe(true);
+    expect(onResults()).toBe(false);
+  });
+
+  it("are not shown again to the player who left and was let back in", async () => {
+    await openLobby({
+      gameState: match({ alex: { ...mine, left: true }, sam: theirs })
+    });
+
+    expect(onLobby()).toBe(true);
+    expect(onResults()).toBe(false);
+  });
+
+  it("still list the player who left for everyone else", async () => {
+    await openLobby({
+      gameState: match({ alex: mine, sam: { ...theirs, left: true } })
+    });
+
+    expect(standingRows()).toHaveLength(2);
+    expect(
+      within(screen.getByRole("table", { name: "Final standings" })).getByRole(
+        "rowheader",
+        { name: "sam" }
+      )
+    ).toBeInTheDocument();
   });
 });
