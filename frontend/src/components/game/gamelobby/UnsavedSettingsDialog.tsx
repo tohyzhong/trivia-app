@@ -59,7 +59,8 @@ const UnsavedSettingsDialog: React.FC<UnsavedSettingsDialogProps> = ({
       <div className="unsaved-body">
         <h2 id={titleId}>You have unsaved settings</h2>
         <p id={textId}>These changes are not part of the lobby yet:</p>
-        <ul>
+        {/* It scrolls on a short screen, so the keyboard must reach it. */}
+        <ul tabIndex={0}>
           {changes.map(({ label, saved, draft }) => (
             <li key={label}>
               {label}:{" "}
