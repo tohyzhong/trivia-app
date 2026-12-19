@@ -1,6 +1,13 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI, loginAdminViaAPI } from "./utils/login";
-import { isPhone, openMenu, openSection, rectOf, settle } from "./utils/phone";
+import {
+  contrastOf,
+  isPhone,
+  openMenu,
+  openSection,
+  rectOf,
+  settle
+} from "./utils/phone";
 
 // settle in-flight requests, because one aborted by the next navigation logs a console error
 const open = async (page, url) => {
@@ -41,30 +48,6 @@ async function expectModeCards(page) {
 
 const expectColumn = async (locator) =>
   expect((await rectOf(locator)).width).toBeLessThanOrEqual(1200);
-
-// The contrast of an element's text against the first painted ground under it.
-const contrastOf = (locator) =>
-  locator.evaluate((element) => {
-    const channels = (colour) => colour.match(/[\d.]+/g).map(Number);
-    const luminance = (colour) => {
-      const [r, g, b] = channels(colour).map((value) =>
-        value / 255 <= 0.03928
-          ? value / 255 / 12.92
-          : ((value / 255 + 0.055) / 1.055) ** 2.4
-      );
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    let ground = element;
-    // an unpainted element lets its parent's ground through
-    while (channels(getComputedStyle(ground).backgroundColor)[3] === 0) {
-      ground = ground.parentElement;
-    }
-    const [light, dark] = [
-      luminance(getComputedStyle(element).color),
-      luminance(getComputedStyle(ground).backgroundColor)
-    ].sort((a, b) => b - a);
-    return (light + 0.05) / (dark + 0.05);
-  });
 
 // Text of 16, a readable count, and each action of a cell as wide as the next.
 async function expectQueueLayout(page) {

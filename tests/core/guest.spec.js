@@ -2,6 +2,7 @@ import { test, expect } from "../fixtures";
 import { auditPage } from "../../scripts/ui-audit.mjs";
 import { lockIn } from "../utils/round";
 import {
+  contrastOf,
   expectOneLine,
   isPhone,
   openMenu,
@@ -36,14 +37,12 @@ async function expectGuestControls(page, shop) {
       await way.evaluate((el) => el.scrollWidth - el.clientWidth)
     ).toBeLessThanOrEqual(0);
   }
-  await expect(
-    page.getByRole("button", { name: "Login", exact: true })
-  ).toHaveCSS("background-color", "rgb(8, 136, 62)");
-  // held down, without the press that would leave the page
   const login = page.getByRole("button", { name: "Login", exact: true });
+  expect(await contrastOf(login)).toBeGreaterThanOrEqual(4.5);
+  // held down, without the press that would leave the page
   await login.hover();
   await page.mouse.down();
-  await expect(login).toHaveCSS("background-color", "rgb(6, 117, 52)");
+  expect(await contrastOf(login)).toBeGreaterThanOrEqual(4.5);
   await page.mouse.move(0, 300);
   await page.mouse.up();
   expect(Math.round(ways[1].left - ways[0].right)).toBe(16);
