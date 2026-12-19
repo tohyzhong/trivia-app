@@ -6,6 +6,7 @@ import GameLoading from "./gamelobby/GameLoading";
 import GameLobby from "./gamelobby/GameLobby";
 import ConnectionProblem from "./gamelobby/ConnectionProblem";
 import QuizDisplay from "./quiz/QuizDisplay";
+import { useOpenResults } from "./results/useOpenResults";
 import { clearLobby } from "../../redux/lobbySlice";
 import { setError } from "../../redux/errorSlice";
 import { useLobbySession } from "../../hooks/useLobbySession";
@@ -23,6 +24,11 @@ const LobbyHandler: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const session = useLobbySession(lobbyId);
+  const finished = useOpenResults(
+    lobbyId,
+    session.ready,
+    session.status === "waiting" ? session.gameState?.lastMatch : undefined
+  );
 
   const leaveWith = (errorMessage: string, success: boolean) => {
     dispatch(clearLobby());
@@ -55,7 +61,8 @@ const LobbyHandler: React.FC = () => {
       profilePictures={session.profilePictures}
       handleLeave={handleLeave}
       host={session.host}
-      lastMatch={session.gameState?.lastMatch}
+      lastMatch={finished.results}
+      onCloseResults={finished.close}
     />
   ) : (
     <QuizDisplay

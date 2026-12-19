@@ -1,5 +1,12 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within
+} from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,6 +72,8 @@ const details = (over = {}) => ({
 
 const calls = [];
 let refused;
+// A request to this path is answered only once the promise settles.
+let held;
 
 async function openLobby(over) {
   vi.stubGlobal(
@@ -72,6 +81,7 @@ async function openLobby(over) {
     vi.fn(async (url) => {
       const path = new URL(url).pathname;
       const ok = path !== refused;
+      if (path === held?.path) await held.answer;
       if (!path.startsWith("/api/lobby/connect/")) calls.push(path);
       const body = path.startsWith("/api/lobby/connect/")
         ? { lobbyDetails: details(over), serverNow: new Date() }
@@ -121,6 +131,8 @@ const stubClipboard = (writeText) =>
 beforeEach(() => {
   calls.length = 0;
   refused = undefined;
+  held = undefined;
+  sessionStorage.clear();
   resetStore("alex");
   HTMLDialogElement.prototype.showModal = function showModal() {
     this.setAttribute("open", "");
@@ -198,6 +210,53 @@ describe("end-of-match results", () => {
     await act(async () =>
       socket.fire("updateStatus", { status: "in-progress" })
     );
+    await act(async () => socket.fire("updateStatus", { status: "waiting" }));
+
+    expect(onResults()).toBe(true);
+  });
+
+  it("keeps the results closed when the screen is loaded again", async () => {
+    await openLobby();
+    await press("Back to lobby");
+
+    cleanup();
+    await openLobby();
+
+    expect(onLobby()).toBe(true);
+    expect(onResults()).toBe(false);
+  });
+
+  it("shows another match's results after the earlier ones were closed", async () => {
+    await openLobby();
+    await press("Back to lobby");
+
+    cleanup();
+    await openLobby({
+      gameState: {
+        v: 9,
+        currentQuestion: 0,
+        playerStates: {},
+        lastMatch: { alex: result(500, 5, 2, 50) }
+      }
+    });
+
+    expect(onResults()).toBe(true);
+  });
+
+  it("shows a solo replay's results when the match began before the start was answered", async () => {
+    let answerStart;
+    held = {
+      path: "/api/lobby/startlobby/abc123",
+      answer: new Promise((resolve) => (answerStart = resolve))
+    };
+    await openLobby({ gameType: "solo-classic" });
+
+    await press("Play again");
+    await act(async () =>
+      socket.fire("updateStatus", { status: "in-progress" })
+    );
+    await act(async () => answerStart());
+    // the replay ended just as the last match did
     await act(async () => socket.fire("updateStatus", { status: "waiting" }));
 
     expect(onResults()).toBe(true);

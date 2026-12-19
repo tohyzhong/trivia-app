@@ -94,10 +94,13 @@ const ResultActions: React.FC<ResultsScreenProps> = ({
         if (!lobbyUsers[me]?.ready) {
           await api(`/api/lobby/ready/${lobbyId}`, { method: "POST" });
         }
+        // A solo match starts here and takes the screen with it. Closing as well could land
+        // after that start and hide the replay's results.
         if (mode === "solo") {
           await api(`/api/lobby/startlobby/${lobbyId}`, { method: "POST" });
+        } else {
+          onClose();
         }
-        onClose();
       } catch (error) {
         dispatch(
           setError({

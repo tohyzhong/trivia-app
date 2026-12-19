@@ -148,15 +148,16 @@ const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
 
 /** A lobby waiting for a match: after one, its results until the player goes back to it. */
 const GameLobby: React.FC<
-  GameLobbyProps & { lastMatch?: Record<string, MatchResult> }
-> = ({ lastMatch, ...props }) => {
+  GameLobbyProps & {
+    lastMatch?: Record<string, MatchResult>;
+    onCloseResults: () => void;
+  }
+> = ({ lastMatch, onCloseResults, ...props }) => {
   useInitSound("Lobby");
   const me = useSelector((state: RootState) => state.user.username);
-  // This screen is left during a match, so the next one's results show again.
-  const [resultsClosed, setResultsClosed] = useState(false);
 
   // Only the players of the match are shown how it went.
-  if (!lastMatch?.[me] || resultsClosed) return <WaitingLobby {...props} />;
+  if (!lastMatch?.[me]) return <WaitingLobby {...props} />;
   return (
     <ResultsScreen
       lobbyId={props.lobbyId}
@@ -167,7 +168,7 @@ const GameLobby: React.FC<
       lobbyChat={props.lobbyChat}
       profilePictures={props.profilePictures}
       handleLeave={props.handleLeave}
-      onClose={() => setResultsClosed(true)}
+      onClose={onCloseResults}
     />
   );
 };
