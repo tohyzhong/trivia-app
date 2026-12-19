@@ -19,6 +19,10 @@
   width: min(1040px, calc(100% - 2 * var(--space-5)));
   max-height: calc(100% - 2 * var(--space-5));
   box-sizing: border-box;
+  /* Centred without the browser's automatic margins, which lay out as off-scale spacing. */
+  inset: 50% auto auto 50%;
+  margin: 0;
+  translate: -50% -50%;
   padding: var(--space-5);
   border: 1px solid var(--color-outline);
   border-radius: var(--radius-card);
@@ -126,11 +130,19 @@
 }
 
 .mode-card .mode-rule {
+  min-height: 24px;
   margin: var(--space-2) 0 0;
   color: #fff;
   font-size: 16px;
   line-height: 24px;
   text-align: center;
+}
+
+/* Equal widths, however long each card's lines are. */
+@media (min-width: 768px) {
+  .mode-selection > .mode-card {
+    flex: 1 1 0;
+  }
 }
 
 /* A phone's mode cards are three narrow columns of fixed height: a fourth block pushes their
@@ -156,6 +168,15 @@
   background: var(--color-panel-scores);
   color: #fff;
   text-align: center;
+}
+
+/* The friends page keeps a narrow column, which on a phone squeezes the card. */
+@media (max-width: 767px) {
+  .friendslist-container:has(.empty-state) {
+    width: 100%;
+    box-sizing: border-box;
+    padding-inline: var(--space-5);
+  }
 }
 
 .empty-state-icon {

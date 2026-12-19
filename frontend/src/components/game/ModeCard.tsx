@@ -29,7 +29,8 @@ const ModeCard: React.FC<ModeCardProps> = ({
     <img src={logo} alt={`${name} logo`} className="mode-logo" />
     <h2 className="mode-name">{name}</h2>
     <p className="mode-description">{description}</p>
-    {rule && <p className="mode-rule">{rule}</p>}
+    {/* Also on a card without a rule, so the buttons under the cards stay level. */}
+    <p className="mode-rule">{rule}</p>
     {name === "Leaderboard" ? (
       <Link to="/leaderboard">
         <button
