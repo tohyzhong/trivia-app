@@ -10,7 +10,7 @@ import { useProfileSearch } from "./useProfileSearch";
 import PhoneMenu from "./PhoneMenu";
 import GuestBanner from "./GuestBanner";
 import { HowToPlayEntry } from "../game/HowToPlay";
-import { useIsPhone } from "../../hooks/useIsPhone";
+import { useIsNavCollapsed } from "../../hooks/useIsPhone";
 
 const SIGNED_OUT_LINKS = [
   { name: "Home", path: "/" },
@@ -35,7 +35,7 @@ export const NavigationBar = ({ authPending = false }: NavigationBarProps) => {
     (state: RootState) => state.user.isAuthenticated
   );
   const search = useProfileSearch();
-  const phone = useIsPhone();
+  const collapsed = useIsNavCollapsed();
 
   const links = isLoggedIn ? SIGNED_IN_LINKS : SIGNED_OUT_LINKS;
   const location = useLocation();
@@ -45,10 +45,10 @@ export const NavigationBar = ({ authPending = false }: NavigationBarProps) => {
 
   if (onAuthPage) return <></>;
 
-  if (phone) {
+  if (collapsed) {
     return (
       // Focusable by script only: a screen that replaces another starts the tab order here.
-      <nav className="navbar" tabIndex={-1}>
+      <nav className="navbar collapsed" tabIndex={-1}>
         <GuestBanner />
         {/* A new page starts with the menu closed. */}
         <PhoneMenu
