@@ -94,6 +94,22 @@ describe("the sign-up offer on a guest's results", () => {
     await act(async () => fireEvent.click(offer()));
   };
 
+  // Such a click opens the page elsewhere and leaves this one as it is.
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Command", { metaKey: true }],
+    ["Shift", { shiftKey: true }],
+    ["the middle button", { button: 1 }]
+  ])("leaves a click with %s to the browser", async (_with, held) => {
+    await openLobby();
+    await act(async () => store.dispatch(setGuest("alex")));
+
+    const followed = fireEvent.click(offer(), held);
+
+    expect(followed).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
   // Or the guest's lobby would stay behind with nobody able to return to it.
   it("leaves the lobby before it opens sign-up", async () => {
     await openAsGuest();
