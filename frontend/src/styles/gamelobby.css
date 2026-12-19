@@ -132,7 +132,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2) var(--space-4);
-  margin-top: 20px;
+  margin-top: var(--space-5);
 }
 
 /* On its own line above the two buttons. */
@@ -188,11 +188,15 @@
 }
 
 /* The question Start asks about unsaved settings. */
+/* Centred without `margin: auto`, so the box has no margins of its own. */
 .unsaved-dialog {
+  inset: 50% auto auto 50%;
   width: min(560px, 100% - 2 * var(--space-5));
+  margin: 0;
+  transform: translate(-50%, -50%);
   padding: 0;
-  border: 1px solid var(--color-outline);
-  border-radius: var(--radius-card);
+  border: 0;
+  border-radius: var(--radius-bubble);
   background: var(--color-panel-scores);
   color: #fff;
 }
@@ -226,8 +230,14 @@
   overflow-wrap: anywhere;
 }
 
+/* The bullets hang in the padding, so the list's text starts on the edge of the text above it. */
 .unsaved-body ul {
-  padding-left: var(--space-5);
+  padding: 0;
+}
+
+.unsaved-buttons button.action-button.plain {
+  border-color: transparent;
+  background: var(--color-line);
 }
 
 .unsaved-buttons {
