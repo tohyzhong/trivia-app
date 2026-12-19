@@ -182,8 +182,7 @@ describe("end-of-match results", () => {
   });
 
   // The short label keeps one player's figures on one line of a phone.
-  it("calls the best streak just 'Streak' on a phone", async () => {
-    stubPhone();
+  it("draws the short label 'Streak' beside the best streak", async () => {
     await openLobby();
 
     expect(standingRows()[0].textContent).toMatch(
