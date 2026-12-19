@@ -5,7 +5,7 @@ import { boundedChatPipeline, systemLine } from "./chat.js";
 import { emitState } from "./clock.js";
 import { tryFinishEarly } from "./earlyFinish.js";
 import { memberOf } from "./membership.js";
-import { PHASE, writeLobby } from "./transition.js";
+import { PHASE, markLeftResults, writeLobby } from "./transition.js";
 
 const playerCount = { $size: { $objectToArray: "$players" } };
 
@@ -16,7 +16,6 @@ const playerCount = { $size: { $objectToArray: "$players" } };
 async function removePlayer(lobbyId, username) {
   const message = systemLine(`${username} has left.`);
   const stateKey = `gameState.playerStates.${username}`;
-  const result = `$gameState.lastMatch.${username}`;
   const others = {
     $filter: {
       input: { $objectToArray: "$players" },
@@ -50,23 +49,10 @@ async function removePlayer(lobbyId, username) {
             "$host"
           ]
         },
-        // The leaver's results stay for the others, marked so the screens can tell who left.
-        // The whole map is written: a dotted path would create one where there is none.
-        "gameState.lastMatch": {
-          $cond: [
-            { $ifNull: [result, false] },
-            {
-              $mergeObjects: [
-                "$gameState.lastMatch",
-                { [username]: { $mergeObjects: [result, { left: true }] } }
-              ]
-            },
-            "$gameState.lastMatch"
-          ]
-        },
         lastActivity: new Date()
       }
-    }
+    },
+    markLeftResults
   ];
 
   for (let attempt = 0; attempt < 2; attempt++) {

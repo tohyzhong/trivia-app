@@ -13,6 +13,7 @@ import {
   PHASE,
   freshPowerups,
   openedRound,
+  markLeftResults,
   resetMatch,
   transitionLobby
 } from "./transition.js";
@@ -164,7 +165,8 @@ async function finishMatch(lobby, here, now) {
         $set: {
           "gameState.lastMatch": { $literal: matchResults(lobby, now) }
         }
-      }
+      },
+      markLeftResults
     ]
   );
   if (!reset) return null;

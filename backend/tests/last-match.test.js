@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeRound } from "../game/clock.js";
+import { closeRound, openNext } from "../game/clock.js";
 import { socketFake } from "./helpers/fakes.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
@@ -47,7 +47,7 @@ async function viewOf(lobby, player) {
 
 const readyOf = ({ players }) => Object.values(players).map((p) => p.ready);
 
-async function playRound(lobby, round) {
+async function answerAndClose(lobby, round) {
   const correct = await lobby.correctOption();
   const option = { right: correct, wrong: (correct % 4) + 1 };
   for (const [i, player] of lobby.players.entries()) {
@@ -57,8 +57,28 @@ async function playRound(lobby, round) {
   // The round opens "now", after the answers, so each of them counts as immediate.
   await lobby.openedSecondsAgo(0);
   await closeRound(await lobby.document());
+}
+
+async function playRound(lobby, round) {
+  await answerAndClose(lobby, round);
   for (const player of lobby.players) await lobby.advance(player);
 }
+
+const flaggedIn = (lastMatch) =>
+  Object.keys(lastMatch).filter((name) => lastMatch[name].left);
+const namesOf = (...players) => players.map((p) => p.username).sort();
+
+const WAYS_OUT = [
+  ["leaves", (lobby, player) => lobby.leave(player)],
+  [
+    "is kicked",
+    (lobby, player) =>
+      request
+        .post(`/api/lobby/kick/${lobby.lobbyId}`)
+        .set("Cookie", lobby.host.cookie)
+        .send({ usernameToKick: player.username })
+  ]
+];
 
 async function finishedMatch() {
   const lobby = await createLobby({ type: "versus-classic", members: 3 });
@@ -142,26 +162,62 @@ describe("the result of the last match", () => {
       .send({ usernameToApprove: player.username });
   }
 
-  it("keeps a leaver's row, flagged as left until the next match starts", async () => {
-    const { lobby, byPlayer } = await finishedMatch();
-    const leaver = lobby.players[1];
-    const flagged = {
-      ...byPlayer,
-      [leaver.username]: { ...byPlayer[leaver.username], left: true }
-    };
+  it.each(WAYS_OUT)(
+    "keeps the row of a player who %s, flagged until the next match",
+    async (_, goes) => {
+      const { lobby, byPlayer } = await finishedMatch();
+      const leaver = lobby.players[1];
+      const flagged = {
+        ...byPlayer,
+        [leaver.username]: { ...byPlayer[leaver.username], left: true }
+      };
 
+      await goes(lobby, leaver);
+
+      expect(await lastMatchSeenBy(lobby, lobby.host)).toEqual(flagged);
+
+      await join(lobby, leaver);
+
+      expect(await lastMatchSeenBy(lobby, leaver)).toEqual(flagged);
+
+      await lobby.readyAll();
+      await lobby.start();
+
+      expect((await lobby.document()).gameState).not.toHaveProperty(
+        "lastMatch"
+      );
+    }
+  );
+
+  it("flags a player who left during the match, and nobody who stayed", async () => {
+    const lobby = await createLobby({ type: "versus-classic", members: 3 });
+    const [host, leaver, stayer] = lobby.players;
+    await lobby.start();
+    await playRound(lobby, 0);
+    await lobby.leave(leaver);
+    for (const round of [1, 2]) await playRound(lobby, round);
+
+    const lastMatch = await lastMatchSeenBy(lobby, host);
+
+    expect(Object.keys(lastMatch).sort()).toEqual(
+      namesOf(host, leaver, stayer)
+    );
+    expect(flaggedIn(lastMatch)).toEqual([leaver.username]);
+  });
+
+  it("flags a player who leaves while the results are being written", async () => {
+    const lobby = await createLobby({ type: "versus-classic", members: 3 });
+    const [host, leaver] = lobby.players;
+    await lobby.start();
+    for (const round of [0, 1]) await playRound(lobby, round);
+    await answerAndClose(lobby, 2);
+    const beforeTheyLeft = await lobby.document();
     await lobby.leave(leaver);
 
-    expect(await lastMatchSeenBy(lobby, lobby.host)).toEqual(flagged);
+    await openNext(beforeTheyLeft);
 
-    await join(lobby, leaver);
-
-    expect(await lastMatchSeenBy(lobby, leaver)).toEqual(flagged);
-
-    await lobby.readyAll();
-    await lobby.start();
-
-    expect((await lobby.document()).gameState).not.toHaveProperty("lastMatch");
+    const lastMatch = await lastMatchSeenBy(lobby, host);
+    expect(flaggedIn(lastMatch)).toEqual([leaver.username]);
   });
 
   it("gets no entry from a player who was not in the match and leaves", async () => {

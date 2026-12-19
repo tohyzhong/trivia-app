@@ -42,7 +42,8 @@ const lobbySchema = new mongoose.Schema(
     // currentQuestion and answerRevealed are derived from phase and round for the screens that
     // read them. playerStates is { username: { score, correctScore, streakBonus, answerHistory,
     // powerups, ready, absent } }. lastMatch is { username: { score, accuracy, bestStreak, coins,
-    // rounds, left } } from the end of a match to the start of the next; left is set by leaving.
+    // rounds, left } } from the end of a match to the start of the next; left marks a player who is
+    // no longer in the lobby.
     gameState: { type: mongoose.Schema.Types.Mixed },
     chatMessages: [
       {
