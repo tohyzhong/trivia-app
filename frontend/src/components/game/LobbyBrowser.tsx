@@ -48,7 +48,7 @@ const LobbyBrowser: React.FC = () => {
   const columnDefs = lobbyColumns((lobbyId) => {
     navigate(`/play/join/${lobbyId}`);
     playClickSound();
-  });
+  }, phone);
 
   return (
     <motion.div

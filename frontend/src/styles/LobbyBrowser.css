@@ -298,9 +298,9 @@
     display: none;
   }
 
-  /* A centred column: the same edge on both sides of the screen. */
+  /* A panel like the other pages' cards, so the text reads over the picture behind. */
   div.lobby-browser-container.phone-card {
-    margin-inline: auto;
+    background: var(--color-panel-scores);
   }
 
   div.lobby-browser-container h1 {

@@ -8,15 +8,20 @@ import type { LobbyRow } from "./usePublicLobbies";
 
 const sortable = { sortable: true, filter: true };
 
+// A 30-character name, the longest allowed, on two lines of a phone's row.
+const PHONE_NAME = { minWidth: 256 };
+
 /** The lobby grid's columns; `openLobby` runs when a lobby's name is clicked. */
 export const lobbyColumns = (
-  openLobby: (lobbyId: string) => void
+  openLobby: (lobbyId: string) => void,
+  phone: boolean
 ): ColDef<LobbyRow>[] => [
   {
     headerName: "Lobby Name",
     field: "gameSettings.name",
     ...sortable,
     flex: 1.5,
+    ...(phone && PHONE_NAME),
     cellRenderer: (params: ICellRendererParams<LobbyRow>) => (
       <span
         className="lobby-open"

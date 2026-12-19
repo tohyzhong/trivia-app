@@ -50,6 +50,15 @@ describe("the lobby grid's width", () => {
     expect(props.suppressColumnVirtualisation).toBe(true);
   });
 
+  it("gives the lobby name room for the longest name on a phone", () => {
+    stubPhone();
+    const [name] = gridProps().columnDefs;
+
+    // 30 characters of up to 16 px each on two lines of a row, with 8 px on each side
+    expect(name.headerName).toBe("Lobby Name");
+    expect(name.minWidth).toBeGreaterThanOrEqual(256);
+  });
+
   it("is left to share the space on a wide screen", () => {
     const props = gridProps();
 
