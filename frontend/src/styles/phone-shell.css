@@ -241,8 +241,10 @@
     padding: 0 var(--space-5) var(--space-5);
   }
 
-  .game-lobby-full .save-settings-button {
+  .game-lobby-full .save-settings-button,
+  .game-lobby-full .undo-settings-button {
     width: 100%;
+    min-height: 48px;
   }
 
   .game-lobby-full .game-lobby-user,

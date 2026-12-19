@@ -8,7 +8,7 @@ import type { GameSetting } from "../../../types/lobby";
 import RulesPopup from "./RulesPopup";
 import SettingsFields from "./SettingsFields";
 import CategorySettings from "./CategorySettings";
-import { useSettingsDraft } from "./useSettingsDraft";
+import type { SettingsDraft } from "./useSettingsDraft";
 import { useSaveSettings } from "./useSaveSettings";
 import FoldToggle, { type Fold } from "./FoldToggle";
 
@@ -17,8 +17,34 @@ interface GameSettingsProps {
   lobbyId: string;
   host: string;
   gameType: string;
+  draft: SettingsDraft;
   fold?: Fold;
 }
+
+const UnsavedNotice = () => <p className="unsaved-notice">Unsaved changes</p>;
+
+/** Update Settings, with the notice and the way back while something is unsaved. */
+const Footer = (props: {
+  unsaved: boolean;
+  hidden: boolean;
+  onSave: () => void;
+  onUndo: () => void;
+}) => (
+  <div className="game-lobby-settings-footer" hidden={props.hidden}>
+    {props.unsaved && <UnsavedNotice />}
+    <button
+      className={`save-settings-button ${props.unsaved ? "" : "disabled"}`}
+      onClick={props.onSave}
+    >
+      Update Settings
+    </button>
+    {props.unsaved && (
+      <button className="undo-settings-button" onClick={props.onUndo}>
+        Undo Changes
+      </button>
+    )}
+  </div>
+);
 
 /** The settings in one line, for the folded section. */
 const Summary = ({
@@ -39,6 +65,7 @@ const GameSettings: React.FC<GameSettingsProps> = ({
   lobbyId,
   host,
   gameType,
+  draft,
   fold
 }) => {
   const folded = fold !== undefined && !fold.open;
@@ -48,15 +75,20 @@ const GameSettings: React.FC<GameSettingsProps> = ({
   const lobbyType = gameType.split("-")[0];
   const gameMode = gameType.split("-")[1];
 
-  const { settings, handleChange, isCommunitySelected, settingsChanged } =
-    useSettingsDraft(gameSettings);
+  const { settings, handleChange, isCommunitySelected } = draft;
+  const unsaved = !readOnly && draft.changes.length > 0;
   const saveSettings = useSaveSettings(lobbyId, gameMode);
   const [isPopupOpen, setIsPopupOpen] = useState<boolean>(false);
 
   const handleSaveSettings = async () => {
-    if (!settingsChanged) return;
+    if (!unsaved) return;
     playClickSound();
     await saveSettings(settings, isCommunitySelected);
+  };
+
+  const handleUndo = () => {
+    playClickSound();
+    draft.undo();
   };
 
   return (
@@ -74,6 +106,7 @@ const GameSettings: React.FC<GameSettingsProps> = ({
             onClick={() => setIsPopupOpen(true)}
           />
         </h1>
+        {folded && unsaved && <UnsavedNotice />}
         {fold && <FoldToggle label="Settings" {...fold} />}
       </div>
       {folded && <Summary settings={gameSettings} gameMode={gameMode} />}
@@ -104,14 +137,12 @@ const GameSettings: React.FC<GameSettingsProps> = ({
           onChange={handleChange}
         />
       </div>
-      <div className="game-lobby-settings-footer" hidden={folded}>
-        <button
-          className={`save-settings-button ${settingsChanged ? "" : "disabled"}`}
-          onClick={handleSaveSettings}
-        >
-          Update Settings
-        </button>
-      </div>
+      <Footer
+        unsaved={unsaved}
+        hidden={folded}
+        onSave={handleSaveSettings}
+        onUndo={handleUndo}
+      />
     </div>
   );
 };

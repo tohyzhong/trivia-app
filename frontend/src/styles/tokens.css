@@ -28,6 +28,7 @@
   /* Text on the dark panels. */
   --color-ready: #4ade80;
   --color-not-ready: #ff9a9a;
+  --color-unsaved: #fcd34d;
   --color-name: #8ecdf7;
   --color-notice: #d00000;
   --color-text-muted: #c9d1da;

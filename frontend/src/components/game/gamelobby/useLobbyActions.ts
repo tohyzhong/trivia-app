@@ -40,9 +40,11 @@ export const useLobbyActions = (
     });
   };
 
-  const start = () => {
+  /** `before` runs under the same guard; the lobby starts only if it answers true. */
+  const start = (before?: () => Promise<boolean>) => {
     playClickSound();
     return run(async () => {
+      if (before && !(await before())) return;
       try {
         await api(`/api/lobby/startlobby/${lobbyId}`, { method: "POST" });
       } catch (error) {
