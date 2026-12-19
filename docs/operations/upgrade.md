@@ -6,6 +6,19 @@ A new installation skips this page: follow [Deploy](deploy.md).
 **Do you need it?** Yes, if your database has accounts and `db.users.getIndexes()` lists no index
 named `username_ci` (step 1 shows how to connect).
 
+An existing index does not mean step 6 is done: after the deploy, always run its `--dry-run`. A
+count above 0 means the merge is still due.
+
+## Prerequisites
+
+- **`mongosh`** installed ([download](https://www.mongodb.com/try/download/shell)).
+- **Node.js** at the version in the `engines` field of
+  [frontend/package.json](../../frontend/package.json).
+- **Network access** from your machine to the database. With MongoDB Atlas, add your address to the
+  project's IP access list.
+- **A backup** you know how to restore. This repository has no restore guide: use your database
+  provider's.
+
 ## What players notice
 
 - **Everyone is signed out once** and signs in again.
@@ -28,11 +41,14 @@ cd backend
 npm ci --omit=dev
 export NODE_ENV=production
 read -rs CONNECTION_STRING && export CONNECTION_STRING   # paste it, then press Enter
-mongosh "$CONNECTION_STRING$NODE_ENV"
+mongosh "mongodb+srv://<host>/$NODE_ENV" --username "<database user>"
 ```
 
-Use the same two values as the server. In `mongosh`, `db.users.countDocuments()` must show the
-number of accounts you expect.
+`CONNECTION_STRING` is the server's value: it ends in `/` and has no `?options`, because the scripts
+append `NODE_ENV` to it as the database name. The `node` scripts read it from the variable.
+`mongosh` is given the same address without the password and asks for the password itself, so the
+password never appears in the process list. Use the same `NODE_ENV` as the server. In `mongosh`,
+`db.users.countDocuments()` must show the number of accounts you expect.
 
 > **Set both variables.** Without `NODE_ENV`, the scripts below open a database named `undefined`.
 > It is empty, so they report success without having checked anything. They also read `backend/.env`
@@ -67,7 +83,8 @@ Decide with the owners which account keeps the name or address. Then, in `mongos
 
 - **A username (`users.username`, usually with `profiles.username`):** rename the other account
   everywhere its name is stored. The new name is 5 to 16 letters and digits, unused in any letter
-  case; tell the owner. Set the two names first:
+  case; tell the owner. Rename only while nobody is playing: the lobby check below can race with a
+  live server. Set the two names first:
 
   ```js
   var from = "<current name>";
@@ -81,8 +98,7 @@ Decide with the owners which account keeps the name or address. Then, in `mongos
   });
   ```
 
-  Go on only when the count is `0`. Otherwise the player leaves the lobby first. Old chat lines keep
-  the old name. Then:
+  Go on only when the count is `0`. Otherwise the player leaves the lobby first. Then:
 
   ```js
   db.users.updateOne({ username: from }, { $set: { username: to } });
@@ -112,6 +128,10 @@ Decide with the owners which account keeps the name or address. Then, in `mongos
     { $set: { createdBy: to } }
   );
   ```
+
+  The old name stays in three places: the audit log (`actor` and `target`), the match history
+  summaries (in every profile that played the match, the renamed one included), and lobby chat lines.
+  To undo a rename, set `from` to the new name and `to` to the old name, then run both blocks again.
 
 - **Only `profiles.username`, with no matching account:** one profile is left over from a removed
   account. Confirm that `db.users.countDocuments({ username: "<name>" })` is `0` for its exact
@@ -173,7 +193,9 @@ and then restart the server by deploying it again.
 
 ### 6. Merge the old overall statistics
 
-Run this once the new server is live. The first command changes nothing.
+Run this once the new server is live. **It cannot be undone**: restoring the step 1 backup would
+also drop everything played since the deploy. The first command changes no data and shows what the
+second would do, so check its output before you run the second.
 
 ```bash
 node scripts/merge-overall-stats.js --dry-run
@@ -183,7 +205,8 @@ node scripts/merge-overall-stats.js
 You should see `would merge X of N profiles`, then `merged X of N profiles`. `N` must equal
 `db.profiles.countDocuments()`. `0 of 0` means the wrong database: check step 1.
 
-Both commands are safe to run again. If one fails, fix what the message names and rerun it.
+Running either command again is safe: a profile with nothing left to merge is not touched. If one
+fails, fix what the message names and rerun it.
 
 ### 7. Watch the first payments
 
