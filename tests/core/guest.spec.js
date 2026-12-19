@@ -28,7 +28,7 @@ test.describe("Guest play", () => {
         page.getByRole("button", { name: "Play Solo!" })
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Sign up first" })
+        page.getByText("Co-op and versus need an account.")
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Shop, needs an account" })

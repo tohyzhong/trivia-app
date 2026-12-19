@@ -53,7 +53,10 @@ describe("a guest on the main page", () => {
     expect(
       screen.queryByRole("button", { name: "Play Multiplayer!" })
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Sign up first" }));
+    expect(
+      screen.getByText("Co-op and versus need an account.")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Sign\sup$/ }));
 
     expect(screen.getByText("Sign-up page")).toBeInTheDocument();
     expect(message()).toBe("Create a free account to play with others.");
