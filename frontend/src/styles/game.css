@@ -83,6 +83,10 @@
 .mode-card .mode-play-button {
   margin-top: 30px;
   padding: 10px 20px;
+}
+
+/* The same button on a guest's locked code box. */
+:is(.mode-card, .join-code) .mode-play-button {
   background-color: #ff5722;
   color: white;
   border: none;
@@ -90,7 +94,7 @@
   cursor: pointer;
 }
 
-.mode-card .mode-play-button:hover {
+:is(.mode-card, .join-code) .mode-play-button:hover {
   background-color: #e64a19;
 }
 
