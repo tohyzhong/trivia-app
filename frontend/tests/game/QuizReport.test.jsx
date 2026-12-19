@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import store from "../../src/redux/store.tsx";
 import { clearError } from "../../src/redux/errorSlice";
@@ -121,6 +121,22 @@ describe("reporting a question at the reveal", () => {
     await open();
 
     expect(screen.queryByText("It is not suitable")).not.toBeInTheDocument();
+  });
+
+  it("sends one report for two quick picks of a reason", async () => {
+    await renderQuiz(revealOf("q1"));
+    await open();
+    const reason = screen.getByRole("button", {
+      name: "The question is unclear"
+    });
+
+    // Both presses land before the sheet has closed.
+    await act(async () => {
+      reason.click();
+      reason.click();
+    });
+
+    expect(reports()).toHaveLength(1);
   });
 
   it("keeps the button and shows the server's reason when it is refused", async () => {
