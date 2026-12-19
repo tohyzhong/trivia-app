@@ -13,10 +13,15 @@ import { friendColumns } from "./friendColumns";
 import { useFriendLists } from "./useFriendLists";
 import { useFriendResponses } from "./useFriendResponses";
 
-// The requests view needs no next step of its own: its way back to the list sits above it.
+// Both views lead to the players: one with no request has friends to find.
 const emptyFor = (incoming: boolean, isOwner: boolean, username: string) =>
   incoming ? (
-    <p>You have no incoming friend requests.</p>
+    <EmptyState
+      icon="📭"
+      title="You have no incoming friend requests."
+      action="Find players"
+      to="/leaderboard"
+    />
   ) : (
     <EmptyState
       icon="👥"

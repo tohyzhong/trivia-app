@@ -8,9 +8,9 @@ import type { LobbyRow } from "./usePublicLobbies";
 
 const sortable = { sortable: true, filter: true };
 
-// A 30-character name, the longest allowed, fits two lines; a row grows for the odd one that
-// wraps onto a third.
-const PHONE_NAME = { minWidth: 256, autoHeight: true };
+// A 30-character name, the longest allowed, fits two lines on a phone; a row grows for one that
+// wraps.
+const PHONE_NAME = { minWidth: 256 };
 
 /** The lobby grid's columns; `openLobby` runs when a lobby's name is clicked. */
 export const lobbyColumns = (
@@ -22,6 +22,7 @@ export const lobbyColumns = (
     field: "gameSettings.name",
     ...sortable,
     flex: 1.5,
+    autoHeight: true,
     ...(phone && PHONE_NAME),
     cellRenderer: (params: ICellRendererParams<LobbyRow>) => (
       <span

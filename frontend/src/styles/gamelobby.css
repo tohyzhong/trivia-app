@@ -7,6 +7,8 @@
   background-color: black;
   align-items: center;
   justify-content: center;
+  padding: 0 var(--space-5);
+  text-align: center;
   z-index: 100;
 }
 
