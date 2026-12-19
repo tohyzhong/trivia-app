@@ -1,5 +1,6 @@
-/* The button's own looks, one per role. A button without a variant takes its page's styles. */
-button.action-button {
+/* The button's own looks, one per role, also for a link that leads on. A button without a
+   variant takes its page's styles. */
+:is(button, a).action-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -18,7 +19,7 @@ button.action-button {
   cursor: pointer;
 }
 
-button.action-button.primary {
+:is(button, a).action-button.primary {
   background: var(--color-blue);
 }
 
@@ -35,7 +36,15 @@ button.action-button.plain {
   border-color: var(--color-outline);
 }
 
-button.action-button:hover {
+/* A link is as high as its least height; its sides take the place of a card's padding. */
+a.action-button {
+  box-sizing: border-box;
+  padding: 0 var(--space-5);
+  color: #fff;
+  text-decoration: none;
+}
+
+:is(button, a).action-button:hover {
   filter: brightness(0.9);
 }
 
@@ -43,7 +52,7 @@ button.action-button.disabled {
   opacity: 0.6;
 }
 
-button.action-button:focus-visible {
+:is(button, a).action-button:focus-visible {
   /* Two rings, so one of them shows on a dark card and on a light page. */
   outline: 2px solid var(--color-search);
   outline-offset: 2px;
@@ -51,7 +60,7 @@ button.action-button:focus-visible {
 }
 
 @media (min-width: 768px) {
-  button.action-button {
+  :is(button, a).action-button {
     min-width: 176px;
     min-height: 40px;
   }

@@ -190,6 +190,7 @@ const GameLobby: React.FC<
       lobbyUsers={props.lobbyUsers}
       lobbyChat={props.lobbyChat}
       profilePictures={props.profilePictures}
+      draft={props.draft}
       handleLeave={props.handleLeave}
       onClose={onCloseResults}
     />

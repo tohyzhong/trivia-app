@@ -171,6 +171,11 @@
   white-space: nowrap;
 }
 
+.results-signup {
+  align-self: center;
+  flex: none;
+}
+
 .results-actions {
   display: flex;
   flex-wrap: wrap;
