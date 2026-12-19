@@ -193,6 +193,26 @@ describe.each([
       ]).toEqual([false, null]);
     });
 
+    // The match can end between the removal's write and its look at whether one still runs.
+    it("goes at once when the match ends during the removal", async () => {
+      const { author, picture, lobby, _id } = await held();
+      const exists = Lobby.exists.bind(Lobby);
+      vi.spyOn(Lobby, "exists").mockImplementationOnce(async (filter) => {
+        await Lobby.deleteOne({ lobbyId: lobby.lobbyId });
+        return exists(filter);
+      });
+
+      const res = await remove(verb, { _id });
+      vi.restoreAllMocks();
+
+      expect(res.status).toBe(200);
+      expectAttachedPicture(mail.to(author.email).at(-1));
+      expect([
+        await isStored(picture),
+        await KnowledgeQuestion.exists({ _id })
+      ]).toEqual([false, null]);
+    });
+
     it("stays when something else stops showing it meanwhile", async () => {
       const { author, picture, _id } = await held();
       await remove(verb, { _id });

@@ -100,7 +100,14 @@ export async function removeQuestion(type, filter, req, entry) {
     ...IN_A_MATCH,
     "gameState.questionIds": before._id
   });
-  if (!inUse) await Model.deleteOne({ _id: before._id, retired: true });
+  if (!inUse) {
+    await Model.deleteOne({ _id: before._id, retired: true });
+    // A match that ended since the write above had the picture kept, and the purge no longer
+    // finds the question: the picture goes here.
+    if (type === "knowledge")
+      before.takenDown =
+        (await removeUnshown(before.question)) ?? before.takenDown;
+  }
   return before;
 }
 
