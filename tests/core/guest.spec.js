@@ -163,7 +163,7 @@ test.describe("Guest play", () => {
       // the finished match shows its results before the lobby comes back
       await expect(
         page.getByRole("link", {
-          name: "Sign up to keep your scores",
+          name: "Sign up to keep your scores from now on",
           exact: true
         })
       ).toHaveAttribute("href", "/auth/signup");
