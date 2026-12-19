@@ -10,10 +10,11 @@ import LobbyHandler from "../../src/components/game/LobbyHandler.tsx";
 
 // The test file that imports this one replaces the socket context, the sounds and the animations.
 
-// jsdom has no modal dialogs.
+// jsdom has no modal dialogs. Like a browser, this one focuses the first control it holds.
 export const stubDialog = () => {
   HTMLDialogElement.prototype.showModal = function showModal() {
     this.setAttribute("open", "");
+    this.querySelector("button, [tabindex]")?.focus();
   };
   HTMLDialogElement.prototype.close = function close() {
     this.removeAttribute("open");
