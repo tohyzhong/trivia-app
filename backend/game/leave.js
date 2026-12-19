@@ -16,6 +16,7 @@ const playerCount = { $size: { $objectToArray: "$players" } };
 async function removePlayer(lobbyId, username) {
   const message = systemLine(`${username} has left.`);
   const stateKey = `gameState.playerStates.${username}`;
+  const result = `$gameState.lastMatch.${username}`;
   const others = {
     $filter: {
       input: { $objectToArray: "$players" },
@@ -49,12 +50,23 @@ async function removePlayer(lobbyId, username) {
             "$host"
           ]
         },
+        // The leaver's results stay for the others, marked so the screens can tell who left.
+        // The whole map is written: a dotted path would create one where there is none.
+        "gameState.lastMatch": {
+          $cond: [
+            { $ifNull: [result, false] },
+            {
+              $mergeObjects: [
+                "$gameState.lastMatch",
+                { [username]: { $mergeObjects: [result, { left: true }] } }
+              ]
+            },
+            "$gameState.lastMatch"
+          ]
+        },
         lastActivity: new Date()
       }
-    },
-    // Whoever leaves is not shown the old results when let back in. An `$unset` stage, because
-    // removing a missing field in `$set` would leave an empty map behind.
-    { $unset: `gameState.lastMatch.${username}` }
+    }
   ];
 
   for (let attempt = 0; attempt < 2; attempt++) {

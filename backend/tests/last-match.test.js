@@ -3,6 +3,7 @@ import { closeRound } from "../game/clock.js";
 import { socketFake } from "./helpers/fakes.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
+import { createUser, loginAs } from "./helpers/users.js";
 
 // Three versus players over three questions: the first is always right, the second is wrong in
 // round 2, the third does not answer round 1.
@@ -128,25 +129,50 @@ describe("the result of the last match", () => {
     expect((await lobby.document()).gameState).not.toHaveProperty("lastMatch");
   });
 
-  it("no longer holds the result of a player who leaves, also after a return", async () => {
-    const { lobby, byPlayer } = await finishedMatch();
-    const leaver = lobby.players[1];
-    const as = (player) => ({ Cookie: player.cookie });
+  const lastMatchSeenBy = async (lobby, player) =>
+    (await viewOf(lobby, player)).gameState.lastMatch;
 
-    await lobby.leave(leaver);
+  async function join(lobby, player) {
     await request
       .post(`/api/lobby/requestjoin/${lobby.lobbyId}`)
-      .set(as(leaver));
+      .set("Cookie", player.cookie);
     await request
       .post(`/api/lobby/approve/${lobby.lobbyId}`)
-      .set(as(lobby.host))
-      .send({ usernameToApprove: leaver.username });
+      .set("Cookie", lobby.host.cookie)
+      .send({ usernameToApprove: player.username });
+  }
 
-    const view = await viewOf(lobby, leaver);
-    expect(view.players).toHaveProperty(leaver.username);
-    const others = { ...byPlayer };
-    delete others[leaver.username];
-    expect(view.gameState.lastMatch).toEqual(others);
+  it("keeps a leaver's row, flagged as left until the next match starts", async () => {
+    const { lobby, byPlayer } = await finishedMatch();
+    const leaver = lobby.players[1];
+    const flagged = {
+      ...byPlayer,
+      [leaver.username]: { ...byPlayer[leaver.username], left: true }
+    };
+
+    await lobby.leave(leaver);
+
+    expect(await lastMatchSeenBy(lobby, lobby.host)).toEqual(flagged);
+
+    await join(lobby, leaver);
+
+    expect(await lastMatchSeenBy(lobby, leaver)).toEqual(flagged);
+
+    await lobby.readyAll();
+    await lobby.start();
+
+    expect((await lobby.document()).gameState).not.toHaveProperty("lastMatch");
+  });
+
+  it("gets no entry from a player who was not in the match and leaves", async () => {
+    const { lobby, byPlayer } = await finishedMatch();
+    const { username } = await createUser();
+    const cookie = await loginAs(request, { username });
+    await join(lobby, { username, cookie });
+
+    await lobby.leave({ username, cookie });
+
+    expect(await lastMatchSeenBy(lobby, lobby.host)).toEqual(byPlayer);
   });
 
   it.each([

@@ -48,7 +48,14 @@ const PLAYER_KEYS = [
   "absent",
   "extraMs"
 ];
-const RESULT_KEYS = ["score", "accuracy", "bestStreak", "coins", "rounds"];
+const RESULT_KEYS = [
+  "score",
+  "accuracy",
+  "bestStreak",
+  "coins",
+  "rounds",
+  "left"
+];
 const QUESTION_KEYS = {
   classic: {
     open: ["_id", "question", "options", "category", "difficulty"],
