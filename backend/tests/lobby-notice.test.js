@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { socketFake } from "./helpers/fakes.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import {
+  collect,
   connectClient,
+  settle,
   startSocketServer,
   waitFor
 } from "./helpers/socketClient.js";
@@ -29,28 +31,37 @@ describe("the notice that an account is out of a lobby", () => {
     await server?.close();
   });
 
+  const connect = async (player) => {
+    const client = await connectClient(server.url, player.cookie);
+    clients.push(client);
+    return client;
+  };
+
   it.each([
     ["leaves", leave],
     ["is kicked", kick]
   ])(
-    "reaches every tab of an account that %s, and names the lobby",
+    "reaches every tab of an account that %s, and no other member",
     async (_, takeOut) => {
       const { lobbyId, players } = await createLobby({ members: 2 });
       const [host, guest] = players;
       server = await startSocketServer();
       socketFake.live = server.io;
-      for (let i = 0; i < 2; i++)
-        clients.push(await connectClient(server.url, guest.cookie));
+      const tabs = [await connect(guest), await connect(guest)];
+      const member = await connect(host);
       // The server joins a socket to its lobby after the connect.
       await vi.waitFor(async () =>
-        expect(await server.io.in(lobbyId).fetchSockets()).toHaveLength(2)
+        expect(await server.io.in(lobbyId).fetchSockets()).toHaveLength(3)
       );
-      const notices = clients.map((tab) => waitFor(tab, "updateKick"));
+      const notices = tabs.map((tab) => waitFor(tab, "updateKick"));
+      const others = collect(member, "updateKick");
 
       const res = await takeOut(lobbyId, host, guest);
 
       expect(res.status).toBe(200);
       expect(await Promise.all(notices)).toEqual([lobbyId, lobbyId]);
+      await settle(member);
+      expect(others).toEqual([]);
     }
   );
 });
