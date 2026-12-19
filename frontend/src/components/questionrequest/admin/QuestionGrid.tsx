@@ -226,12 +226,12 @@ const QuestionGrid: React.FC<QuestionGridProps> = (props) => {
   if (waiting.length === 0)
     return (
       <p style={{ color: "black", textShadow: "none" }}>
-        You have no unapproved questions.
+        No questions to review.
       </p>
     );
   return (
     <div className="ag-theme-alpine unapproved-questions-grid">
-      <p>{queue.waitingTotal} waiting for review</p>
+      <p>{queue.waitingTotal} to review</p>
       <AgGridReact
         rowData={waiting}
         columnDefs={columnsOf(
