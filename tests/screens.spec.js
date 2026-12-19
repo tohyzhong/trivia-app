@@ -8,6 +8,12 @@ const open = async (page, url) => {
   await page.waitForLoadState("networkidle");
 };
 
+// nothing on the page is wider than the screen
+const expectNoSidewaysScroll = async (page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    page.viewportSize().width
+  );
+
 test.describe("Screens: accessibility, spacing and content", () => {
   test(
     "player screens: home, play and mode select",
@@ -28,10 +34,7 @@ test.describe("Screens: accessibility, spacing and content", () => {
         await expect(
           page.getByRole("heading", { name: "Welcome to The Rizz Quiz" })
         ).toBeVisible();
-        // nothing on the page is wider than the screen, so it never scrolls sideways
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth)
-        ).toBe(page.viewportSize().width);
+        await expectNoSidewaysScroll(page);
         await auditScreen(page, "play");
       });
 
