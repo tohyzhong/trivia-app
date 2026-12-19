@@ -1,10 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { purgeRetiredQuestions } from "../game/questionBank.js";
 import AuditLog from "../models/AuditLog.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import Lobby from "../models/Lobby.js";
 import Picture from "../models/Picture.js";
 import { concurrently } from "./helpers/concurrently.js";
-import { gif, jpeg, png, storedPicture, upload } from "./helpers/pictures.js";
+import { mail } from "./helpers/fakes.js";
+import { createLobby } from "./helpers/lobbyBuilder.js";
+import {
+  expectAttachedPicture,
+  gif,
+  jpeg,
+  png,
+  storedPicture,
+  upload
+} from "./helpers/pictures.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
@@ -139,6 +150,60 @@ describe.each([
     expect(await isStored(picture)).toBe(true);
   });
 });
+
+// A running match reads the questions it drew, one a round, so it needs their pictures to its end.
+describe.each([
+  ["rejected", "reject", false],
+  ["deleted", "delete", true]
+])(
+  "the picture of a %s question a running match holds",
+  (_name, verb, approved) => {
+    // A contributed question that a running match shows in its second round.
+    async function held() {
+      const author = await createUser();
+      const picture = await storedPicture(undefined, {
+        uploader: author.username
+      });
+      const lobby = await createLobby({ type: "versus-knowledge" });
+      await lobby.start();
+      const _id = (await lobby.document()).gameState.questionIds[1];
+      await KnowledgeQuestion.updateOne(
+        { _id },
+        { question: picture, approved, createdBy: author.username }
+      );
+      return { author, picture, lobby, _id };
+    }
+
+    it("stays until no match holds it, and goes with the question", async () => {
+      const { author, picture, lobby, _id } = await held();
+
+      const res = await remove(verb, { _id });
+      await purgeRetiredQuestions();
+
+      expect(res.status).toBe(200);
+      expect(await isStored(picture)).toBe(true);
+      expectAttachedPicture(mail.to(author.email).at(-1));
+
+      await Lobby.deleteOne({ lobbyId: lobby.lobbyId });
+      await purgeRetiredQuestions();
+
+      expect([
+        await isStored(picture),
+        await KnowledgeQuestion.exists({ _id })
+      ]).toEqual([false, null]);
+    });
+
+    it("stays when something else stops showing it meanwhile", async () => {
+      const { author, picture, _id } = await held();
+      await remove(verb, { _id });
+
+      await remove("delete", await question(picture, { approved: true }));
+      await upload("question", author, png(4, 4));
+
+      expect(await isStored(picture)).toBe(true);
+    });
+  }
+);
 
 // A classic question shows its text, whatever that text spells, so it holds no picture.
 describe("a classic question whose text is a picture's path", () => {

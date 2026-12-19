@@ -1,6 +1,6 @@
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
-import Lobby from "../models/Lobby.js";
+import Lobby, { IN_A_MATCH, heldQuestionIds } from "../models/Lobby.js";
 import { audited } from "../utils/audit.js";
 import { removeUnshown } from "../utils/pictures.js";
 
@@ -67,14 +67,12 @@ export async function draw({
   };
 }
 
-// A running or finished match (any phase but the waiting lobby) still reads its questions.
-const IN_A_MATCH = { "gameState.phase": { $ne: "LOBBY" } };
-
 /**
  * Takes a question out of the bank: it is retired at once, so no new match draws it, and deleted
  * when no match uses it (otherwise the purge deletes it when the match is gone). `filter` says
  * which question may be taken; answers the document as it was, or null when none matched. An
- * uploaded picture that nothing else shows is removed with it and answered as `takenDown`. The
+ * uploaded picture that nothing else shows is removed with it and answered as `takenDown`, unless a
+ * match holds the question: then the purge removes it. The
  * audit row `entry` of the request `req` commits with both: a row that cannot be written undoes
  * them and throws, and the queries after it cannot lose the row.
  */
@@ -101,14 +99,24 @@ export async function removeQuestion(type, filter, req, entry) {
   return before;
 }
 
-/** Deletes the retired questions that no match uses; answers how many went. */
+/**
+ * Deletes the retired questions that no match uses, with their uploaded pictures; answers how many
+ * questions went.
+ */
 export async function purgeRetiredQuestions() {
-  const inUse = await Lobby.distinct("gameState.questionIds", IN_A_MATCH);
+  const inUse = await heldQuestionIds();
   let purged = 0;
-  for (const Model of Object.values(MODELS)) {
+  for (const [type, Model] of Object.entries(MODELS)) {
+    const gone = await Model.find(
+      { retired: true, _id: { $nin: inUse } },
+      "question"
+    ).lean();
+    // Pictures go first, so a failure leaves the question for the next run to retry. A classic
+    // question's text is no picture, whatever it spells.
+    if (type === "knowledge")
+      for (const { question } of gone) await removeUnshown(question);
     const { deletedCount } = await Model.deleteMany({
-      retired: true,
-      _id: { $nin: inUse }
+      _id: { $in: gone.map(({ _id }) => _id) }
     });
     purged += deletedCount;
   }
