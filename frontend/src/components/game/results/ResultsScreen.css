@@ -37,6 +37,10 @@
   list-style: none;
 }
 
+.results .question-display-lobby-details p {
+  font-size: 16px;
+}
+
 .results h2,
 .results-dialog h2 {
   font-size: 24px;
@@ -46,6 +50,14 @@
 .results-name {
   color: var(--color-name);
   overflow-wrap: anywhere;
+}
+
+/* One line on the podium: a guest's name would break at its hyphen. Cut only when it cannot fit. */
+.results-podium .results-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .results-number {
@@ -217,8 +229,11 @@
     min-height: 44px;
   }
 
+  /* The players share the row, so a name gets all the width there is. */
   .results-podium li {
-    flex-basis: 96px;
+    flex: 1 1 96px;
+    max-width: 160px;
+    min-width: 0;
   }
 
   .results-step.place-1 {
@@ -280,6 +295,7 @@
     height: auto;
     overflow: visible;
     clip-path: none;
+    font-variant-numeric: tabular-nums;
   }
 
   .results-stats {

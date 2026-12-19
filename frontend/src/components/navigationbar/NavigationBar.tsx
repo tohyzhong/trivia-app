@@ -46,7 +46,8 @@ export const NavigationBar = ({ authPending = false }: NavigationBarProps) => {
 
   if (phone) {
     return (
-      <nav className="navbar">
+      // Focusable by script only: a screen that replaces another starts the tab order here.
+      <nav className="navbar" tabIndex={-1}>
         <GuestBanner />
         {/* A new page starts with the menu closed. */}
         <PhoneMenu
