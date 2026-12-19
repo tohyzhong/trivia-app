@@ -47,13 +47,13 @@ beforeEach(() => {
 });
 
 describe("a guest on the main page", () => {
-  it("is told Multiplayer needs an account, and is taken to sign up", () => {
+  it("is told Multiplayer takes an account, and is taken to sign up", () => {
     show(<GameMainpage />);
 
     expect(
       screen.queryByRole("button", { name: "Play Multiplayer!" })
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Needs an account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign up first" }));
 
     expect(screen.getByText("Sign-up page")).toBeInTheDocument();
     expect(message()).toBe("Create a free account to play with others.");
