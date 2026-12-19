@@ -101,13 +101,13 @@
 }
 
 .game-lobby-settings-header .rules-button {
+  flex: none;
   justify-content: center;
   align-items: center;
   width: 40px;
   height: 40px;
   margin: 0 0 0 var(--space-2);
   padding: 0;
-  vertical-align: middle;
 }
 
 .rules-button:focus-visible {
