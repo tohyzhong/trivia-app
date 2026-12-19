@@ -163,6 +163,10 @@
     padding: 0 var(--space-5);
   }
 
+  .navbar:focus {
+    outline: none;
+  }
+
   /* In a game the screen's own top bar holds the other places of the bar. */
   body:has(.game-lobby-full) .navbar {
     left: auto;

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { motion } from "framer-motion";
 import type { RootState } from "../../../redux/store";
@@ -151,6 +151,14 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
   const phone = useIsPhone();
   const leave = useLeaveLobby(lobbyId, props.handleLeave);
   const { run } = useBusy();
+
+  // The screen took the question's place. Tab would go on from where the question's controls were
+  // and reach the menu last, so it starts again at the top bar.
+  useEffect(() => {
+    if (phone && document.activeElement === document.body) {
+      document.querySelector<HTMLElement>("nav.navbar")?.focus();
+    }
+  }, [phone]);
 
   return (
     <motion.div
