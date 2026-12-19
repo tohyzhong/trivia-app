@@ -91,6 +91,10 @@ describe("a removal whose picture cannot be taken down", () => {
       .send({});
 
     expect(res.status).toBe(500);
+    // A second try would be refused as not found: the reply says there is none to make.
+    expect(res.body.message).toBe(
+      "The question is hidden. Its picture is removed shortly."
+    );
     expect(await KnowledgeQuestion.exists({ _id })).not.toBeNull();
     expect(await purgeRetiredQuestions()).toBe(1);
     expect(await isStored(picture)).toBe(false);
