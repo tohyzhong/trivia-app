@@ -197,21 +197,24 @@
 }
 
 @media (max-width: 767px) {
+  /* The buttons stick to the foot of the screen, so no height is reserved for them. */
   .game-lobby-full:has(.results) {
-    border-bottom-width: 176px;
+    padding-bottom: 0;
+    border-bottom-width: 0;
   }
 
-  .results {
-    width: 100%;
-    height: auto;
-    padding: 0;
+  .game-lobby-full:has(.results) .game-lobby-container {
+    flex: 1;
   }
 
+  /* The results join the screen's own column: the buttons can then stick along all of it. */
+  .results,
   .results-card {
-    flex: none;
-    padding: 0;
-    overflow: visible;
-    border: 0;
+    display: contents;
+  }
+
+  .results .leave-button {
+    min-height: 44px;
   }
 
   .results-podium li {
@@ -291,14 +294,21 @@
   }
 
   .results-actions {
-    position: fixed;
+    position: sticky;
     z-index: 2;
-    inset: auto 0 0;
+    bottom: 0;
+    order: 1;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    width: 100%;
-    margin: 0 auto;
-    padding: var(--space-5);
+    padding: var(--space-5) 0 max(var(--space-5), env(safe-area-inset-bottom));
+  }
+
+  /* The bar's ground and line reach both edges, past the screen's padding. */
+  .results-actions::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--space-5));
     border-top: 1px solid var(--color-line);
     background: var(--color-screen);
   }
