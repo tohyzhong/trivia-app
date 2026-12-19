@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { useDispatch } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { setError } from "../../../redux/errorSlice";
 import { hasProfanity } from "../../../utils/textSafety";
 import { api } from "../../../utils/api";
 import { useBusy } from "../../../hooks/useBusy";
+import { withReturnPath } from "../../../utils/returnPath";
 
 interface Signup {
   email: string;
@@ -23,6 +24,7 @@ export const useSignup = ({
   const { busy, run } = useBusy();
   const [errorMessages, setErrorMessages] = useState<string[]>([]);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const dispatch = useDispatch();
 
   const handleRegister = (e: React.FormEvent) => {
@@ -56,7 +58,7 @@ export const useSignup = ({
           success: true
         })
       );
-      navigate("/auth/login");
+      navigate(withReturnPath("/auth/login", searchParams.get("next")));
     });
   };
 

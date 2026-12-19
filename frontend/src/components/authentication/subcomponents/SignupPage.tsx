@@ -6,9 +6,10 @@ import ErrorList from "./ErrorList";
 import { useSignup } from "./useSignup";
 import { RootState } from "../../../redux/store";
 import { useSelector } from "react-redux";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import ActionButton from "../../ActionButton";
+import { withReturnPath } from "../../../utils/returnPath";
 
 const SignupPage: React.FC = () => {
   const [username, setUsername] = useState<string>("");
@@ -23,6 +24,8 @@ const SignupPage: React.FC = () => {
   });
 
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const loginUrl = withReturnPath("/auth/login", searchParams.get("next"));
   const isLoggedIn = useSelector(
     (state: RootState) => state.user.isAuthenticated
   );
@@ -79,7 +82,7 @@ const SignupPage: React.FC = () => {
             />
           </div>
           <p className="register-message">
-            Have an account? <Link to="/auth/login">Log in here!</Link>
+            Have an account? <Link to={loginUrl}>Log in here!</Link>
           </p>
           <div className="buttons-container">
             <ReturnButton />
