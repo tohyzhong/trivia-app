@@ -224,6 +224,9 @@ test.describe("Start with settings that are not saved", () => {
           name: "You have unsaved settings"
         });
         await expect(question).toContainText("Number of Questions: 10 to 5");
+        await expect(
+          question.getByRole("button", { name: "Keep editing" })
+        ).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(question).toBeHidden();
         await expect(start).toBeFocused();

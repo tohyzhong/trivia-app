@@ -71,6 +71,16 @@ describe("Start with settings that are not saved", () => {
     expect(paths()).toEqual([]);
   });
 
+  // Enter held on Start repeats into the dialog: it must land on the choice that changes nothing.
+  it("puts the first focus on Keep editing", async () => {
+    await openLobby();
+    type("Number of Questions:", "5");
+
+    await press("Start");
+
+    expect(button("Keep editing")).toHaveFocus();
+  });
+
   it("lists every change under the form's own label", async () => {
     await openLobby();
     type("Lobby Name:", "Saturday quiz");
