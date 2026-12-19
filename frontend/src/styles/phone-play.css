@@ -18,7 +18,7 @@
     min-height: 100dvh;
     box-sizing: border-box;
     border-top: var(--space-8) solid transparent;
-    background: #554040;
+    background: var(--color-page);
   }
 
   div:has(> div.game-mainpage) > .currency-bar-container {
@@ -28,7 +28,7 @@
     gap: var(--space-4);
     margin: 0;
     padding: var(--space-5) var(--space-5) 0;
-    background: #554040;
+    background: var(--color-page);
   }
 
   div:has(> div.game-mainpage)

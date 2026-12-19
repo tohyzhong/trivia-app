@@ -11,7 +11,7 @@
     height: 48px;
     margin: 0;
     padding: 0 var(--space-4);
-    border-radius: var(--space-2);
+    border-radius: var(--radius-control);
     font-weight: 600;
   }
 
@@ -21,7 +21,7 @@
     margin: 0;
     padding: 0 var(--space-4);
     border: 0;
-    border-radius: var(--space-2);
+    border-radius: var(--radius-control);
     font: inherit;
   }
 
@@ -47,7 +47,7 @@
     height: 44px;
     padding: 0;
     border: 1px solid var(--color-outline);
-    border-radius: var(--space-2);
+    border-radius: var(--radius-control);
     background: var(--color-panel-scores);
     font-size: 24px;
   }
