@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import "../../styles/game.css";
+import "../../styles/phone-play.css";
 import ModeSelect from "./subcomponents/ModeSelect";
 import SoundPage from "./subcomponents/SoundPage";
 
@@ -55,9 +56,13 @@ export const GameMainpage: React.FC = () => {
             <ModeCard key={card.name} {...card} disabled={isSoundPopupOpen} />
           ))}
         </div>
-        <SoundPage hoverClass="hover-text" onOpenChange={setIsSoundPopupOpen} />
-
-        <MainpageLinks />
+        <div className="mainpage-shortcuts">
+          <SoundPage
+            hoverClass="hover-text"
+            onOpenChange={setIsSoundPopupOpen}
+          />
+          <MainpageLinks />
+        </div>
       </div>
     </motion.div>
   );
