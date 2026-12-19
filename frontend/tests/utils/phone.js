@@ -21,3 +21,14 @@ export const stubPhone = () => {
   // Not a bare function: a hook would take one as its own teardown.
   return { resize };
 };
+
+/**
+ * Makes media queries answer as for a screen `width` px wide; undone by `vi.unstubAllGlobals`.
+ */
+export const stubWidth = (width) => {
+  vi.stubGlobal("matchMedia", (query) => ({
+    matches: width <= Number(/max-width:\s*([\d.]+)px/.exec(query)[1]),
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  }));
+};

@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { FaCoins, FaPlus } from "react-icons/fa";
 import { IoClose, IoMenu } from "react-icons/io5";
 import { RootState } from "../../redux/store";
+import { useIsPhone } from "../../hooks/useIsPhone";
 import Shop from "../game/subcomponents/Shop";
 import { HowToPlayEntry } from "../game/HowToPlay";
 import LoginBar from "./LoginBar";
@@ -13,10 +14,15 @@ import ProfileSearch from "./ProfileSearch";
 import type { useProfileSearch } from "./useProfileSearch";
 import "../../styles/phone.css";
 
-/** The balance, which only the game pages read from the server. */
+/**
+ * The balance, which only the game pages read from the server. A wider screen's page shows its own
+ * bar with it.
+ */
 const MenuCoins = ({ onShop }: { onShop: () => void }) => {
   const currency = useSelector((state: RootState) => state.lobby.currency);
-  if (!useLocation().pathname.startsWith("/play")) return null;
+  const onGamePage = useLocation().pathname.startsWith("/play");
+  const phone = useIsPhone();
+  if (!phone || !onGamePage) return null;
 
   return (
     <button
