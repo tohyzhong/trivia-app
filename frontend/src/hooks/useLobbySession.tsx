@@ -120,6 +120,8 @@ function useLobbyData() {
       applyState(reply.gameState);
       change({ ownSelection: reply.ownSelection ?? null });
       // Who is ready or gone, and what was set, may have changed while the connection was down.
+      // shortcut: the roster has no version of its own, so a change in the instant of a reconnect
+      // can be overwritten until the next broadcast; add a counter if that is ever seen.
       const { players: users, host, gameSettings, joinRequests } = reply;
       if (users) change({ users, host, gameSettings, joinRequests });
       if (reply.serverNow) change({ serverNow: reply.serverNow });

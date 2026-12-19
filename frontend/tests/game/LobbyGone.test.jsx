@@ -1,5 +1,7 @@
 import React from "react";
-import { act } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 import store from "../../src/redux/store";
@@ -51,6 +53,24 @@ describe("the notice that this account is out of a lobby", () => {
     expect(place).toBe("/play");
     expect(store.getState().lobby.lobbyId).toBeNull();
   });
+
+  // The router takes a typed or bookmarked address in either form for the lobby page.
+  it.each(["/play/abc123/", "/PLAY/ABC123"])(
+    "leaves the lobby page at %s",
+    async (address) => {
+      render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={[address]}>
+            <App />
+          </MemoryRouter>
+        </Provider>
+      );
+
+      await notice("abc123");
+
+      expect(place).toBe("/play");
+    }
+  );
 
   it("does nothing when it names another lobby", async () => {
     await openResults();

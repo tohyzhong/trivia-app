@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useSocket } from "../context/useSocket";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useMatch, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../redux/store";
 import { clearLobby } from "../redux/lobbySlice";
@@ -12,13 +12,14 @@ export function useLobbySocketRedirect() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const heldLobby = useSelector((state: RootState) => state.lobby.lobbyId);
-  const { pathname } = useLocation();
+  const shownLobby = useMatch("/play/:lobbyId")?.params.lobbyId;
 
   // This account left or was kicked, here or in another tab: every tab forgets that lobby, and one
   // showing it goes where a leave goes.
   useSocketEvent("updateKick", (lobbyId: string) => {
     if (lobbyId === heldLobby) dispatch(clearLobby());
-    if (pathname === `/play/${lobbyId}`) navigate("/play");
+    // A typed address may differ in case, which the router accepts.
+    if (shownLobby?.toLowerCase() === lobbyId.toLowerCase()) navigate("/play");
   });
 
   useEffect(() => {
