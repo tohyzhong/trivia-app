@@ -75,9 +75,11 @@ describe("the currency bar of a guest", () => {
   it("has a locked shop that says why and does not open", () => {
     show(<CurrencyBar />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Shop, needs an account" })
-    );
+    const shop = screen.getByRole("button", {
+      name: "Sign up to use the shop"
+    });
+    expect(shop).toHaveTextContent("Sign up");
+    fireEvent.click(shop);
 
     expect(message()).toBe("Create a free account to use the shop.");
     expect(screen.queryByText("Currency Shop")).not.toBeInTheDocument();
@@ -102,7 +104,7 @@ describe("the currency bar of a guest", () => {
       screen.getByRole("button", { name: /^Hint Boost/ })
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Shop, needs an account" })
+      screen.queryByRole("button", { name: "Sign up to use the shop" })
     ).not.toBeInTheDocument();
   });
 });

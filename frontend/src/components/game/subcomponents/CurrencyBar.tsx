@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
-import { FaCoins, FaLock, FaPlus } from "react-icons/fa";
+import { FaCoins, FaPlus } from "react-icons/fa";
 import { HiOutlineLightBulb } from "react-icons/hi2";
 import { MdOutlineTimer } from "react-icons/md";
 import { TbMultiplier2X } from "react-icons/tb";
@@ -54,12 +54,12 @@ const LockedShop: React.FC = () => {
         </div>
         <button
           type="button"
-          className="plus-button currency-value"
-          title="Shop, needs an account"
-          aria-label="Shop, needs an account"
+          className="locked-shop"
+          title="Sign up to use the shop"
+          aria-label="Sign up to use the shop"
           onClick={explain}
         >
-          <FaLock size={12} />
+          Sign up
         </button>
       </div>
     </div>
