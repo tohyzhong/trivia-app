@@ -248,6 +248,24 @@ describe("The other answers to the question", () => {
     await waitFor(() => expect(button("Start")).toHaveFocus());
   });
 
+  it("closes once nothing is unsaved, and stays closed", async () => {
+    const settings = await openLobby();
+    type("Number of Questions:", "5");
+    await press("Start");
+
+    // Another tab of the host saves the settings while the question is open.
+    await act(async () =>
+      fakeSocket.fire("updateSettings", {
+        gameSettings: { ...settings, numQuestions: 5 }
+      })
+    );
+
+    noDialog();
+    await waitFor(() => expect(button("Start")).toHaveFocus());
+    type("Number of Questions:", "7");
+    noDialog();
+  });
+
   it.each([
     [
       "2 questions",

@@ -27,6 +27,10 @@ export const useStartCheck = ({
   const startButton = useRef<HTMLButtonElement>(null);
   const owesFocus = useRef(false);
 
+  // New saved settings can leave nothing to ask about. Not while a save or a start runs: Start
+  // could not take the focus back, and the run closes the question itself.
+  if (asking && !busy && !draft.changes.length) setAsking(false);
+
   // Start takes the focus back once the question is gone and nothing has it disabled. Named here
   // because a browser that does not focus a clicked button has no opener to return to.
   useEffect(() => {
