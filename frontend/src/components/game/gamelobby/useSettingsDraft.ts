@@ -1,4 +1,7 @@
 import React, { useState } from "react";
+import { useDispatch } from "react-redux";
+import { setError } from "../../../redux/errorSlice";
+import { useIsGuest } from "../../../hooks/useIsGuest";
 import type { GameSetting } from "../../../types/lobby";
 
 const NUMBER_FIELDS = ["difficulty", "numQuestions", "timePerQuestion"];
@@ -28,6 +31,8 @@ const withInput = (
 export const useSettingsDraft = (gameSettings: GameSetting) => {
   const [settings, setSettings] = useState<GameSetting>(gameSettings);
   const [source, setSource] = useState<GameSetting>(gameSettings);
+  const isGuest = useIsGuest();
+  const dispatch = useDispatch();
   if (source !== gameSettings) {
     setSource(gameSettings);
     setSettings(gameSettings);
@@ -36,6 +41,16 @@ export const useSettingsDraft = (gameSettings: GameSetting) => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Read the input now: the updater may run after React has restored a controlled value.
     const { name, value, checked, type } = e.target;
+    // The server refuses Community to a guest: say so here rather than after Update Settings.
+    if (isGuest && checked && (name === "community" || value === "Community")) {
+      dispatch(
+        setError({
+          errorMessage: "Community mode needs an account.",
+          success: false
+        })
+      );
+      return;
+    }
     setSettings((previous) =>
       withInput(previous, { name, value, checked, type })
     );

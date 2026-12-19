@@ -1,7 +1,6 @@
 import React, { lazy, Suspense } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
-import { useSelector } from "react-redux";
-import { RootState } from "../redux/store";
+import { useIsGuest } from "../hooks/useIsGuest";
 import { isClosedToGuest } from "../hooks/useAccountRedirects";
 
 const HomePage = lazy(() => import("./homepage/HomePage"));
@@ -34,9 +33,7 @@ const PAGES = [
 /** Every page of the app by its address, each loaded when first visited. */
 const AppRoutes = () => {
   const { pathname } = useLocation();
-  const isGuest = useSelector(
-    (state: RootState) => state.user.role === "guest"
-  );
+  const isGuest = useIsGuest();
   // The guest is redirected only after a render: the closed page must not call the server first.
   if (isGuest && isClosedToGuest(pathname)) return null;
 

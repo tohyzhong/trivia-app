@@ -1,21 +1,19 @@
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { RootState } from "../redux/store";
 import { setGuest } from "../redux/userSlice";
 import { clearLobby } from "../redux/lobbySlice";
 import { clearError, setError } from "../redux/errorSlice";
 import { useSocket } from "../context/useSocket";
 import { api } from "../utils/api";
 import { useBusy } from "./useBusy";
+import { useIsGuest } from "./useIsGuest";
 
 /** Starts a guest session, unless one is running, and opens the game modes. */
 export const usePlayAsGuest = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const socket = useSocket();
-  const isGuest = useSelector(
-    (state: RootState) => state.user.role === "guest"
-  );
+  const isGuest = useIsGuest();
   const { busy, run } = useBusy();
 
   const startSession = async () => {

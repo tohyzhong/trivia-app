@@ -1,0 +1,166 @@
+import "@testing-library/jest-dom";
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import store from "../../src/redux/store";
+import { setGuest, setUser } from "../../src/redux/userSlice";
+import { setLobby } from "../../src/redux/lobbySlice";
+import { clearError } from "../../src/redux/errorSlice";
+import GameMainpage from "../../src/components/game/GameMainpage.tsx";
+import CurrencyBar from "../../src/components/game/subcomponents/CurrencyBar.tsx";
+import GameChat from "../../src/components/game/gamelobby/GameChat.tsx";
+import GameSettings from "../../src/components/game/gamelobby/GameSettings.tsx";
+
+vi.mock("../../src/hooks/useInitSound", () => ({ useInitSound: vi.fn() }));
+vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
+
+const NAME = "Guest-ABCD2345";
+
+const show = (ui) =>
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={["/play"]}>
+        <Routes>
+          <Route path="/play" element={ui} />
+          <Route path="/auth/signup" element={<div>Sign-up page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>
+  );
+
+const message = () => store.getState().error.errorMessage;
+
+beforeEach(() => {
+  store.dispatch(clearError());
+  store.dispatch(
+    setLobby({
+      lobbyId: "L1",
+      categories: ["General", "Community"],
+      currency: 0,
+      powerups: {},
+      status: "waiting"
+    })
+  );
+  store.dispatch(setGuest(NAME));
+});
+
+describe("a guest on the main page", () => {
+  it("is told Multiplayer needs an account, and is taken to sign up", () => {
+    show(<GameMainpage />);
+
+    expect(
+      screen.queryByRole("button", { name: "Play Multiplayer!" })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Needs an account" }));
+
+    expect(screen.getByText("Sign-up page")).toBeInTheDocument();
+    expect(message()).toBe("Create a free account to play with others.");
+  });
+
+  it("keeps Solo Mode", async () => {
+    show(<GameMainpage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play Solo!" }));
+
+    expect(await screen.findByText("Classic")).toBeInTheDocument();
+  });
+});
+
+describe("the currency bar of a guest", () => {
+  it("has a locked shop that says why and does not open", () => {
+    show(<CurrencyBar />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Shop, needs an account" })
+    );
+
+    expect(message()).toBe("Create a free account to use the shop.");
+    expect(screen.queryByText("Currency Shop")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("shows no power-ups and no counts", () => {
+    const { container } = show(<CurrencyBar />);
+
+    expect(
+      screen.queryByRole("button", { name: /Hint Boost|Add Time|Double/ })
+    ).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent("undefined");
+  });
+
+  it("stays whole for an account", () => {
+    store.dispatch(setUser({ username: "alice", verified: true }));
+
+    show(<CurrencyBar />);
+
+    expect(
+      screen.getByRole("button", { name: /^Hint Boost/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Shop, needs an account" })
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("chat for a guest", () => {
+  const PLAYER = { score: 7, correct: 1 };
+
+  it("is not shown in the lobby", () => {
+    const { container } = show(<GameChat lobbyId="L1" chatMessages={[]} />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("is not shown beside the scores, which stay", () => {
+    show(
+      <GameChat
+        lobbyId="L1"
+        chatMessages={[]}
+        playerStates={{ [NAME]: PLAYER }}
+        gameType="solo-classic"
+      />
+    );
+
+    expect(screen.getByText("Score Summary")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Send" })
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("Community for a guest", () => {
+  const settings = (gameType) => (
+    <GameSettings
+      lobbyId="L1"
+      host={NAME}
+      gameType={gameType}
+      gameSettings={{
+        numQuestions: 5,
+        timePerQuestion: 20,
+        difficulty: 3,
+        categories: ["General"],
+        community: false,
+        name: "Friday",
+        publicVisible: false
+      }}
+    />
+  );
+
+  it.each([
+    ["solo-classic", "Community"],
+    ["solo-knowledge", /Disabled|Enabled/]
+  ])("is refused in %s before anything is saved", (gameType, name) => {
+    show(settings(gameType));
+    const box = screen.getByRole("checkbox", { name });
+
+    fireEvent.click(box);
+
+    expect(box).not.toBeChecked();
+    expect(message()).toBe("Community mode needs an account.");
+    expect(screen.getByRole("button", { name: "Update Settings" })).toHaveClass(
+      "disabled"
+    );
+  });
+});

@@ -5,6 +5,7 @@ import { RootState } from "../redux/store";
 import { setError } from "../redux/errorSlice";
 import { loginUrlFor } from "../utils/returnPath";
 import { isLobbyId } from "../utils/lobbyId";
+import { useIsGuest } from "./useIsGuest";
 
 const AUTH_FREE_ROUTES = [
   "/auth",
@@ -38,9 +39,7 @@ export const useAccountRedirects = () => {
   const verified = useSelector((state: RootState) => state.user.verified);
   const username = useSelector((state: RootState) => state.user.username);
   const isGameBanned = useSelector((state: RootState) => state.user.gameBan);
-  const isGuest = useSelector(
-    (state: RootState) => state.user.role === "guest"
-  );
+  const isGuest = useIsGuest();
 
   useEffect(() => {
     if (!isGuest || !isClosedToGuest(location.pathname)) return;
