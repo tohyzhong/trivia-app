@@ -148,3 +148,8 @@
 .login-page .buttons-container .action-button {
   flex: 1;
 }
+
+.login-page .guest-button {
+  width: 100%;
+  margin-top: var(--space-4);
+}

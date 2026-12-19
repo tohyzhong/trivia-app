@@ -8,6 +8,7 @@ import { RootState } from "../../redux/store";
 import ProfileSearch from "./ProfileSearch";
 import { useProfileSearch } from "./useProfileSearch";
 import PhoneMenu from "./PhoneMenu";
+import GuestBanner from "./GuestBanner";
 import { useIsPhone } from "../../hooks/useIsPhone";
 
 const SIGNED_OUT_LINKS = [
@@ -46,6 +47,7 @@ export const NavigationBar = ({ authPending = false }: NavigationBarProps) => {
   if (phone) {
     return (
       <nav className="navbar">
+        <GuestBanner />
         {/* A new page starts with the menu closed. */}
         <PhoneMenu
           key={location.pathname}
@@ -73,6 +75,8 @@ export const NavigationBar = ({ authPending = false }: NavigationBarProps) => {
         </ul>
         {isLoggedIn ? <ProfileSearch search={search} /> : null}
       </div>
+
+      <GuestBanner />
 
       <LoginBar authPending={authPending} />
     </nav>
