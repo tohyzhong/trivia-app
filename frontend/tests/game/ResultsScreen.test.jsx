@@ -1,21 +1,24 @@
-import React from "react";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within
-} from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 import store from "../../src/redux/store";
-import LobbyHandler from "../../src/components/game/LobbyHandler";
 import { createFakeSocket } from "./fakeSocket";
 import { resetStore } from "./lobbySessionHarness";
 import { stubPhone } from "../utils/phone";
+import {
+  calls,
+  everyone,
+  figures,
+  onLobby,
+  onResults,
+  openLobby,
+  press,
+  result,
+  rows,
+  server,
+  standingRows,
+  spoken
+} from "./resultsHarness";
 
 const socket = createFakeSocket();
 vi.mock("../../src/context/useSocket", () => ({ useSocket: () => socket }));
@@ -25,119 +28,6 @@ vi.mock("../../src/utils/soundManager", () => ({
 }));
 vi.mock("../../src/hooks/useInitSound", () => ({ useInitSound: vi.fn() }));
 
-const result = (score, correct, bestStreak, coins, rounds = []) => ({
-  score,
-  accuracy: { correct, played: 10 },
-  bestStreak,
-  coins,
-  rounds
-});
-
-const R = "right";
-const W = "wrong";
-// Seven right, two wrong and one unanswered.
-const ALEX_ROUNDS = [R, R, W, R, R, R, "none", R, R, W];
-
-// Not in finishing order: the server keys the results by name.
-const lastMatch = {
-  sam: result(780, 8, 3, 90),
-  alex: result(780, 7, 4, 90, ALEX_ROUNDS),
-  mia: result(610, 6, 2, 60),
-  qaplayer5: result(840, 9, 5, 120)
-};
-
-const everyone = (ready) =>
-  Object.fromEntries(
-    ["qaplayer5", "alex", "sam", "mia"].map((name) => [name, { ready }])
-  );
-
-const details = (over = {}) => ({
-  status: "waiting",
-  host: "qaplayer5",
-  players: everyone(false),
-  joinRequests: {},
-  gameType: "versus-classic",
-  gameSettings: {
-    name: "qaplayer5's Lobby",
-    numQuestions: 10,
-    timePerQuestion: 30,
-    difficulty: 3,
-    categories: ["General"],
-    publicVisible: true
-  },
-  gameState: { v: 5, currentQuestion: 0, playerStates: {}, lastMatch },
-  chatMessages: [],
-  ...over
-});
-
-const calls = [];
-let refused;
-// A request to this path is answered only once the promise settles.
-let held;
-
-async function openLobby(over) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url) => {
-      const path = new URL(url).pathname;
-      const ok = path !== refused;
-      if (path === held?.path) await held.answer;
-      if (!path.startsWith("/api/lobby/connect/")) calls.push(path);
-      const body = path.startsWith("/api/lobby/connect/")
-        ? { lobbyDetails: details(over), serverNow: new Date() }
-        : { message: ok ? "Done" : "Lobby is not ready." };
-      return {
-        ok,
-        status: ok ? 200 : 409,
-        json: async () => body,
-        clone: () => ({ text: async () => JSON.stringify(body) })
-      };
-    })
-  );
-  await act(async () => {
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={["/play/abc123"]}>
-          <Routes>
-            <Route path="/play/:lobbyId" element={<LobbyHandler />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
-  });
-}
-
-const press = (name) =>
-  act(async () => {
-    fireEvent.click(screen.getByRole("button", { name }));
-  });
-
-const rows = (label) =>
-  within(screen.getByRole("list", { name: label }))
-    .getAllByRole("listitem")
-    .map((item) => item.textContent);
-
-// The first row holds the column headings.
-const standingRows = () =>
-  within(screen.getByRole("table", { name: "Final standings" }))
-    .getAllByRole("row")
-    .slice(1);
-
-// What a screen reader is given: the labels drawn only for the eye are left out.
-const spoken = (node) => {
-  const copy = node.cloneNode(true);
-  copy.querySelectorAll("[aria-hidden]").forEach((label) => label.remove());
-  return copy.textContent;
-};
-
-const figures = (row) =>
-  [...row.querySelectorAll('[role="rowheader"], [role="cell"]')].map(spoken);
-
-const onResults = () =>
-  screen.queryByRole("table", { name: "Final standings" }) !== null;
-const onLobby = () =>
-  screen.queryByRole("heading", { name: /Lobby Settings/ }) !== null;
-
 const stubClipboard = (writeText) =>
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -146,8 +36,8 @@ const stubClipboard = (writeText) =>
 
 beforeEach(() => {
   calls.length = 0;
-  refused = undefined;
-  held = undefined;
+  server.refused = undefined;
+  server.held = undefined;
   sessionStorage.clear();
   resetStore("alex");
   HTMLDialogElement.prototype.showModal = function showModal() {
@@ -273,7 +163,7 @@ describe("end-of-match results", () => {
   });
 
   it("stays on the results and says why when playing again is refused", async () => {
-    refused = "/api/lobby/startlobby/abc123";
+    server.refused = "/api/lobby/startlobby/abc123";
     await openLobby({ gameType: "solo-classic" });
 
     await press("Play again");
@@ -339,6 +229,38 @@ describe("end-of-match results", () => {
   });
 });
 
+describe("a tie of three for first", () => {
+  it("shares first place, fills the podium in the server's order and skips to fourth", async () => {
+    const level = result(900, 9, 5, 120);
+    await openLobby({
+      gameState: {
+        v: 5,
+        currentQuestion: 0,
+        playerStates: {},
+        lastMatch: {
+          sam: level,
+          alex: level,
+          mia: result(610, 6, 2, 60),
+          qaplayer5: level
+        }
+      }
+    });
+
+    // The first of the level players stands in the middle, as a lone winner would.
+    expect(rows("Podium")).toEqual([
+      "alex9001st",
+      "sam9001st",
+      "qaplayer59001st"
+    ]);
+    expect(standingRows().map((row) => figures(row).slice(0, 2))).toEqual([
+      ["1", "sam"],
+      ["1", "alex"],
+      ["1", "qaplayer5"],
+      ["4", "mia"]
+    ]);
+  });
+});
+
 describe("results a player has closed", () => {
   it("keeps the results closed when the screen is loaded again", async () => {
     await openLobby();
@@ -370,7 +292,7 @@ describe("results a player has closed", () => {
 
   it("shows a solo replay's results when the match began before the start was answered", async () => {
     let answerStart;
-    held = {
+    server.held = {
       path: "/api/lobby/startlobby/abc123",
       answer: new Promise((resolve) => (answerStart = resolve))
     };
