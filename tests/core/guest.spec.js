@@ -30,9 +30,13 @@ test.describe("Guest play", () => {
       await expect(
         page.getByText("Co-op and versus need an account.")
       ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Shop, needs an account" })
-      ).toBeVisible();
+      const shop = page.getByRole("button", {
+        name: "Sign up to use the shop"
+      });
+      await expect(shop).toBeVisible();
+      const { width, height } = await shop.boundingBox();
+      const least = page.viewportSize().width < 768 ? 44 : 24;
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(least);
       await checkA11y(page);
 
       await page.getByRole("button", { name: "Play Solo!" }).click();
