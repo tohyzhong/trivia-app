@@ -1,7 +1,7 @@
 import { test, expect } from "../fixtures";
 import { auditPage } from "../../scripts/ui-audit.mjs";
 import { lockIn } from "../utils/round";
-import { openSection, settle } from "../utils/phone";
+import { openMenu, openSection, settle } from "../utils/phone";
 
 const QUESTIONS = 3;
 const BANNER = "Playing as guest - sign up to keep your scores";
@@ -109,6 +109,13 @@ test.describe("Guest play", () => {
       await expect(
         page.getByRole("heading", { name: /Lobby Settings - Classic/ })
       ).toBeVisible();
+
+      // Signing out ends the guest session: the next visitor on this device starts a new one.
+      await openMenu(page);
+      await page.getByRole("button", { name: "Logout" }).click();
+      await expect(page).toHaveURL(/:\d+\/$/);
+      await page.getByRole("button", { name: "Play as Guest" }).click();
+      await expect(page).toHaveURL(/\/play$/);
     }
   );
 });
