@@ -121,20 +121,22 @@ const reportsColumn: ColDef<Question> = {
   headerName: "Reports",
   field: "reportCount",
   sortable: false,
+  minWidth: 140,
   maxWidth: 220,
   flex: 1.5,
   autoHeight: true,
   cellClass: "reports-cell",
+  // The grid wraps a cell's content in its own elements, so the column needs one of its own.
   cellRenderer: ({ data }: Cell) =>
     data.reportCount ? (
-      <>
+      <div className="reports-summary">
         <strong>{data.reportCount}</strong>
         <span>
           {data.reportReasons
             ?.map(({ reason, count }) => `${reason} ${count}`)
             .join(", ")}
         </span>
-      </>
+      </div>
     ) : null
 };
 
@@ -146,9 +148,11 @@ const actionsColumn = ({
   onDelete
 }: QuestionGridProps): ColDef<Question> => ({
   headerName: "Actions",
+  // Wide enough for one button, so none is cut off on a phone.
+  minWidth: 120,
   maxWidth: 320,
   sortable: false,
-  flex: 1,
+  flex: 2,
   autoHeight: true,
   cellStyle: CENTERED,
   cellRenderer: ({ data }: Cell) => {
@@ -183,6 +187,7 @@ const columnsOf = (
   {
     headerName: "Question",
     field: "question",
+    minWidth: 180,
     flex: 3,
     cellStyle: {
       cursor: "pointer",
@@ -237,6 +242,10 @@ const QuestionGrid: React.FC<QuestionGridProps> = (props) => {
         paginationPageSize={10}
         paginationPageSizeSelector={[10, 20, 50]}
         domLayout="autoHeight"
+        // Columns that do not fit a narrow screen scroll sideways instead of being squeezed; all
+        // stay rendered, so keyboard and screen-reader users reach the off-screen ones.
+        defaultColDef={{ minWidth: 100 }}
+        suppressColumnVirtualisation
         onCellClicked={(params) => {
           if (params.colDef.field === "question") onOpen(params.data);
         }}

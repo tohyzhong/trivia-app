@@ -353,11 +353,18 @@ body {
 }
 
 /* The review queue: who reported a question and why, and what the admin may do with it. */
-.unapproved-questions-grid .reports-cell {
+.unapproved-questions-grid .reports-cell .ag-cell-wrapper {
+  width: 100%;
+}
+
+.unapproved-questions-grid .reports-cell .ag-cell-value {
+  flex: 1;
+}
+
+.reports-summary {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  justify-content: center;
   gap: var(--space-1);
   padding-block: var(--space-3);
   line-height: 24px;
@@ -372,4 +379,15 @@ body {
   justify-content: center;
   gap: var(--space-4);
   padding-block: var(--space-2);
+}
+
+.admin-approval-dashboard .queue-actions button {
+  height: 40px;
+  padding-inline: var(--space-4);
+}
+
+@media (max-width: 767px) {
+  .admin-approval-dashboard .queue-actions button {
+    height: 44px;
+  }
 }
