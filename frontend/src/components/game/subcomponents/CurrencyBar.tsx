@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
-import { FaCoins, FaPlus } from "react-icons/fa";
+import { FaCoins, FaLock, FaPlus } from "react-icons/fa";
 import { HiOutlineLightBulb } from "react-icons/hi2";
 import { MdOutlineTimer } from "react-icons/md";
 import { TbMultiplier2X } from "react-icons/tb";
@@ -12,6 +12,7 @@ import { useLocation } from "react-router-dom";
 import { setError } from "../../../redux/errorSlice";
 import { api } from "../../../utils/api";
 import { useBusy } from "../../../hooks/useBusy";
+import { useIsGuest } from "../../../hooks/useIsGuest";
 
 const POWERUPS = [
   {
@@ -34,7 +35,38 @@ const POWERUPS = [
   }
 ] as const;
 
-const CurrencyBar: React.FC = () => {
+/** A guest has no coins and no power-ups: the shop stays in its place, locked, and says why. */
+const LockedShop: React.FC = () => {
+  const dispatch = useDispatch();
+  const explain = () =>
+    dispatch(
+      setError({
+        errorMessage: "Create a free account to use the shop.",
+        success: false
+      })
+    );
+
+  return (
+    <div className="currency-bar-container">
+      <div className="bar-container-coins currency-bar">
+        <div className="icon-value">
+          <FaCoins className="coin-icon" />
+        </div>
+        <button
+          type="button"
+          className="plus-button currency-value"
+          title="Shop, needs an account"
+          aria-label="Shop, needs an account"
+          onClick={explain}
+        >
+          <FaLock size={12} />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const AccountCurrencyBar: React.FC = () => {
   const currency = useSelector((state: RootState) => state.lobby.currency);
   const powerups = useSelector((state: RootState) => state.lobby.powerups);
   const status = useSelector((state: RootState) => state.lobby.status);
@@ -117,5 +149,8 @@ const CurrencyBar: React.FC = () => {
     </div>
   );
 };
+
+const CurrencyBar: React.FC = () =>
+  useIsGuest() ? <LockedShop /> : <AccountCurrencyBar />;
 
 export default CurrencyBar;
