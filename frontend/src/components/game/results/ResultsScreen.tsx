@@ -29,6 +29,12 @@ const MODE_NAMES: Record<string, string> = {
 
 const SQUARES: Record<string, string> = { right: "🟩", wrong: "🟥" };
 
+/** A mode with no name of its own shows as the server sent it. */
+const modeName = (gameType: string) => {
+  const mode = gameType.split("-")[0];
+  return MODE_NAMES[mode] ?? mode;
+};
+
 /** The card a player sends on: how each round went, and nothing that was asked or answered. */
 const shareText = (mode: string, { accuracy, rounds }: MatchResult) =>
   `The Rizz Quiz - ${mode} - ${accuracy.correct}/${accuracy.played} - ${rounds
@@ -114,7 +120,7 @@ const ResultActions: React.FC<ResultsScreenProps> = ({
 
   const share = async () => {
     playClickSound();
-    const text = shareText(MODE_NAMES[mode], results[me]);
+    const text = shareText(modeName(gameType), results[me]);
     try {
       await navigator.clipboard.writeText(text);
       setShared({ text, copied: true });
@@ -169,9 +175,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
               )}
             </div>
             <div className="results-card">
-              {!phone && (
-                <h2>Results · {MODE_NAMES[gameType.split("-")[0]]}</h2>
-              )}
+              {!phone && <h2>Results · {modeName(gameType)}</h2>}
               <Standings results={results} profilePictures={profilePictures} />
               <ResultActions {...props} />
             </div>

@@ -215,53 +215,6 @@ describe("end-of-match results", () => {
     expect(onResults()).toBe(true);
   });
 
-  it("keeps the results closed when the screen is loaded again", async () => {
-    await openLobby();
-    await press("Back to lobby");
-
-    cleanup();
-    await openLobby();
-
-    expect(onLobby()).toBe(true);
-    expect(onResults()).toBe(false);
-  });
-
-  it("shows another match's results after the earlier ones were closed", async () => {
-    await openLobby();
-    await press("Back to lobby");
-
-    cleanup();
-    await openLobby({
-      gameState: {
-        v: 9,
-        currentQuestion: 0,
-        playerStates: {},
-        lastMatch: { alex: result(500, 5, 2, 50) }
-      }
-    });
-
-    expect(onResults()).toBe(true);
-  });
-
-  it("shows a solo replay's results when the match began before the start was answered", async () => {
-    let answerStart;
-    held = {
-      path: "/api/lobby/startlobby/abc123",
-      answer: new Promise((resolve) => (answerStart = resolve))
-    };
-    await openLobby({ gameType: "solo-classic" });
-
-    await press("Play again");
-    await act(async () =>
-      socket.fire("updateStatus", { status: "in-progress" })
-    );
-    await act(async () => answerStart());
-    // the replay ended just as the last match did
-    await act(async () => socket.fire("updateStatus", { status: "waiting" }));
-
-    expect(onResults()).toBe(true);
-  });
-
   it("readies the player for another match and returns them to the lobby", async () => {
     await openLobby();
 
@@ -320,11 +273,89 @@ describe("end-of-match results", () => {
     );
   });
 
+  it("shows no accuracy, not NaN, for a player who played no question", async () => {
+    await openLobby({
+      gameState: {
+        v: 5,
+        currentQuestion: 0,
+        playerStates: {},
+        lastMatch: {
+          alex: { ...result(0, 0, 0, 0), accuracy: { correct: 0, played: 0 } }
+        }
+      }
+    });
+
+    expect(rows("Final standings")[0]).toMatch(/Accuracy 0%/);
+  });
+
+  it("names a mode it does not know by the value the server sent", async () => {
+    const writeText = vi.fn(async () => {});
+    stubClipboard(writeText);
+    await openLobby({ gameType: "duel-classic" });
+
+    expect(
+      screen.getByRole("heading", { name: "Results · duel" })
+    ).toBeInTheDocument();
+    await press("Share");
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining("The Rizz Quiz - duel - 7/10 - ")
+    );
+  });
+
   it("shows the lobby to a player who was not in the match", async () => {
     resetStore("newcomer");
     await openLobby();
 
     expect(onLobby()).toBe(true);
     expect(onResults()).toBe(false);
+  });
+});
+
+describe("results a player has closed", () => {
+  it("keeps the results closed when the screen is loaded again", async () => {
+    await openLobby();
+    await press("Back to lobby");
+
+    cleanup();
+    await openLobby();
+
+    expect(onLobby()).toBe(true);
+    expect(onResults()).toBe(false);
+  });
+
+  it("shows another match's results after the earlier ones were closed", async () => {
+    await openLobby();
+    await press("Back to lobby");
+
+    cleanup();
+    await openLobby({
+      gameState: {
+        v: 9,
+        currentQuestion: 0,
+        playerStates: {},
+        lastMatch: { alex: result(500, 5, 2, 50) }
+      }
+    });
+
+    expect(onResults()).toBe(true);
+  });
+
+  it("shows a solo replay's results when the match began before the start was answered", async () => {
+    let answerStart;
+    held = {
+      path: "/api/lobby/startlobby/abc123",
+      answer: new Promise((resolve) => (answerStart = resolve))
+    };
+    await openLobby({ gameType: "solo-classic" });
+
+    await press("Play again");
+    await act(async () =>
+      socket.fire("updateStatus", { status: "in-progress" })
+    );
+    await act(async () => answerStart());
+    // the replay ended just as the last match did
+    await act(async () => socket.fire("updateStatus", { status: "waiting" }));
+
+    expect(onResults()).toBe(true);
   });
 });

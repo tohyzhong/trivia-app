@@ -19,6 +19,9 @@ const ranked = (results: Record<string, MatchResult>) => {
 
 type Player = ReturnType<typeof ranked>[number];
 
+const percent = ({ correct, played }: MatchResult["accuracy"]) =>
+  played ? Math.round((100 * correct) / played) : 0;
+
 /** Every player in one of the top three places, the leader in the middle. */
 const Podium = ({ players }: { players: Player[] }) => {
   const [first, second, ...rest] = players.filter(({ place }) => place <= 3);
@@ -75,10 +78,7 @@ const Standings: React.FC<StandingsProps> = ({ results, profilePictures }) => {
                 <span className="results-stats">
                   <span className="results-number">
                     <span className="results-label">Accuracy </span>
-                    {Math.round(
-                      (100 * player.accuracy.correct) / player.accuracy.played
-                    )}
-                    %
+                    {percent(player.accuracy)}%
                   </span>
                   <span className="results-number">
                     <span className="results-label">{streak}</span>
