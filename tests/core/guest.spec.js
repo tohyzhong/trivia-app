@@ -106,6 +106,8 @@ test.describe("Guest play", () => {
           .click();
       }
 
+      // the finished match shows its results before the lobby comes back
+      await page.getByRole("button", { name: "Back to lobby" }).click();
       await expect(
         page.getByRole("heading", { name: /Lobby Settings - Classic/ })
       ).toBeVisible();
