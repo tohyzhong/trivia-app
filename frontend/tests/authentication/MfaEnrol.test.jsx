@@ -55,6 +55,20 @@ describe("MfaEnrol", () => {
     expect(callsTo("/api/mfa/enrol")).toHaveLength(1);
   });
 
+  it("says that opening the emailed link again replaces the secret", async () => {
+    fetch
+      .mockResolvedValueOnce(reply({ username: "qaadmin1" }))
+      .mockResolvedValueOnce(reply({ secret: SECRET, uri: URI }));
+
+    renderAt("/auth/mfa-enrol#token=link-token");
+
+    expect(
+      await screen.findByText(
+        /Opening the emailed link again replaces this secret/
+      )
+    ).toBeInTheDocument();
+  });
+
   it("copies the secret and the address with their buttons", async () => {
     fetch
       .mockResolvedValueOnce(reply({ username: "qaadmin1" }))
