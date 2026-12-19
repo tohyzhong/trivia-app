@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { heldQuestionIds } from "../models/Lobby.js";
 import Picture from "../models/Picture.js";
 import Profile from "../models/Profile.js";
 import { hashOf, mailCid, pathOf } from "./picturePath.js";
@@ -144,12 +145,17 @@ async function shownAmong(paths, session, filter) {
   ];
 }
 
-// A removed question no longer counts as showing its picture.
-const IN_BANK = { retired: { $ne: true } };
+// A removed question shows its picture only while a match holds it.
+const stillRead = async (session) => ({
+  $or: [
+    { retired: { $ne: true } },
+    { _id: { $in: await heldQuestionIds(session) } }
+  ]
+});
 
 /**
- * Takes down the uploaded picture at `path` unless a profile or a question still in the bank shows
- * it, and answers the removed picture or null. Call it after the write that stopped showing it.
+ * Takes down the uploaded picture at `path` unless a profile, a question still in the bank or one a
+ * match holds shows it, and answers the removed picture or null. Call it after the write that stopped showing it.
  * Any other stored value is left alone.
  */
 export async function removeUnshown(path, session) {
@@ -162,7 +168,8 @@ export async function removeUnshown(path, session) {
     { $inc: { removalChecks: 1 } },
     { session }
   );
-  if ((await shownAmong([path], session, IN_BANK)).length) return null;
+  const filter = await stillRead(session);
+  if ((await shownAmong([path], session, filter)).length) return null;
   return Picture.findOneAndDelete({ _id: hash }, { session });
 }
 
@@ -176,7 +183,7 @@ export async function removeUnsubmitted(uploader, kept) {
     "_id"
   ).lean();
   const ids = others.map(({ _id }) => _id);
-  const shown = await shownAmong(ids.map(pathOf), undefined, IN_BANK);
+  const shown = await shownAmong(ids.map(pathOf), undefined, await stillRead());
   await Picture.deleteMany({
     _id: { $in: ids.filter((id) => !shown.includes(id)) }
   });

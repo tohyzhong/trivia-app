@@ -76,4 +76,11 @@ lobbySchema.index({ "gameState.phase": 1, "gameState.intermissionEnd": 1 });
 
 const Lobby = mongoose.model("Lobby", lobbySchema);
 
+// A running or finished match (any phase but the waiting lobby) still reads its questions.
+export const IN_A_MATCH = { "gameState.phase": { $ne: "LOBBY" } };
+
+/** The ids of the questions that matches hold. */
+export const heldQuestionIds = (session) =>
+  Lobby.distinct("gameState.questionIds", IN_A_MATCH).session(session);
+
 export default Lobby;
