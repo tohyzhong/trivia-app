@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { playClickSound } from "../../../utils/soundManager";
-import { useSaveSettings } from "./useSaveSettings";
+import { gameModeOf, useSaveSettings } from "./useSaveSettings";
 import type { SettingsDraft } from "./useSettingsDraft";
 
 interface StartCheck {
@@ -22,7 +22,7 @@ export const useStartCheck = ({
   busy,
   start
 }: StartCheck) => {
-  const save = useSaveSettings(lobbyId, gameType.split("-")[1]);
+  const save = useSaveSettings(lobbyId, gameModeOf(gameType));
   const [asking, setAsking] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
   const owesFocus = useRef(false);
