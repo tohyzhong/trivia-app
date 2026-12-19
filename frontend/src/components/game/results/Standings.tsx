@@ -1,5 +1,4 @@
 import React from "react";
-import { useIsPhone } from "../../../hooks/useIsPhone";
 import { pictureProps } from "../../../utils/pictureSrc";
 import type { MatchResult } from "../../../types/lobby";
 
@@ -42,6 +41,53 @@ const Podium = ({ players }: { players: Player[] }) => {
   );
 };
 
+const FIGURES = ["Score", "Accuracy", "Best streak", "Coins"];
+
+/** One player's line. The short labels are only drawn: the column headings name each figure. */
+const StandingRow = ({
+  player,
+  picture
+}: {
+  player: Player;
+  picture: string;
+}) => (
+  <div className="results-row" role="row">
+    <span className="results-place" role="cell">
+      {player.place}
+    </span>
+    <img {...pictureProps(picture)} alt="" />
+    <span className="results-player">
+      <span className="results-name" role="rowheader">
+        {player.name}
+      </span>
+      <span className="results-number results-score" role="cell">
+        {player.score}
+      </span>
+      <span className="results-stats">
+        <span className="results-number" role="cell">
+          <span className="results-label" aria-hidden="true">
+            Accuracy{" "}
+          </span>
+          {percent(player.accuracy)}%
+        </span>
+        <span className="results-number" role="cell">
+          <span className="results-label" aria-hidden="true">
+            Streak{" "}
+          </span>
+          {player.bestStreak}
+        </span>
+        <span className="results-number" role="cell">
+          +{player.coins}
+          <span className="results-label" aria-hidden="true">
+            {" "}
+            coins
+          </span>
+        </span>
+      </span>
+    </span>
+  </div>
+);
+
 interface StandingsProps {
   results: Record<string, MatchResult>;
   profilePictures: { [username: string]: string };
@@ -50,49 +96,33 @@ interface StandingsProps {
 /** The podium, then one line for each player of the match. */
 const Standings: React.FC<StandingsProps> = ({ results, profilePictures }) => {
   const players = ranked(results);
-  // "Best" would push one player's figures onto a second line of a phone.
-  const streak = useIsPhone() ? "Streak " : "Best streak ";
   return (
     <>
       <Podium players={players} />
-      <div className="results-table">
-        {/* Each value below carries its own label; these only head the columns. */}
-        <div className="results-row results-head" aria-hidden="true">
-          <span>Player</span>
-          <span className="results-number">Score</span>
-          <span className="results-number">Accuracy</span>
-          <span className="results-number">Best streak</span>
-          <span className="results-number">Coins</span>
-        </div>
-        <ul aria-label="Final standings">
-          {players.map((player) => (
-            <li key={player.name} className="results-row">
-              <span className="results-place">{player.place}</span>
-              <img {...pictureProps(profilePictures[player.name])} alt="" />
-              <span className="results-player">
-                <span className="results-name">{player.name}</span>
-                <span className="results-number results-score">
-                  <span className="results-hidden">Score </span>
-                  {player.score}
-                </span>
-                <span className="results-stats">
-                  <span className="results-number">
-                    <span className="results-label">Accuracy </span>
-                    {percent(player.accuracy)}%
-                  </span>
-                  <span className="results-number">
-                    <span className="results-label">{streak}</span>
-                    {player.bestStreak}
-                  </span>
-                  <span className="results-number">
-                    +{player.coins}
-                    <span className="results-label"> coins</span>
-                  </span>
-                </span>
-              </span>
-            </li>
+      {/* A grid with table roles: a phone lays each row out as a block of its own. */}
+      <div className="results-table" role="table" aria-label="Final standings">
+        <div className="results-row results-head" role="row">
+          <span className="results-hidden" role="columnheader">
+            Place
+          </span>
+          <span className="results-player-head" role="columnheader">
+            Player
+          </span>
+          {FIGURES.map((figure) => (
+            <span key={figure} className="results-number" role="columnheader">
+              {figure}
+            </span>
           ))}
-        </ul>
+        </div>
+        <div className="results-body" role="rowgroup">
+          {players.map((player) => (
+            <StandingRow
+              key={player.name}
+              player={player}
+              picture={profilePictures[player.name]}
+            />
+          ))}
+        </div>
       </div>
     </>
   );

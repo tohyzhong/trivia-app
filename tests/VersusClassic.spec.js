@@ -218,7 +218,7 @@ test.describe("Versus Classic Game Flow", { tag: "@core" }, () => {
     await hostPage.click("button.advance-lobby-button");
     await guestPage.click("button.advance-lobby-button");
     await expect(
-      hostPage.getByRole("list", { name: "Final standings" })
+      hostPage.getByRole("table", { name: "Final standings" })
     ).toBeVisible();
     await hostPage.getByRole("button", { name: "Back to lobby" }).click();
     await expect(hostPage.locator(".game-lobby-settings")).toBeVisible();

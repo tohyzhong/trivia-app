@@ -39,7 +39,7 @@ async function startSolo(
 /** The results a finished match leaves in the lobby, and the way back to it. */
 async function closeResults(page, auditScreen) {
   await expect(
-    page.getByRole("list", { name: "Final standings" }).getByRole("listitem")
+    page.getByRole("table", { name: "Final standings" }).getByRole("rowheader")
   ).toHaveCount(1);
   // the screen fades in on a phone, and a fading screen fails the contrast check
   await settle(page);

@@ -117,8 +117,24 @@ const rows = (label) =>
     .getAllByRole("listitem")
     .map((item) => item.textContent);
 
+// The first row holds the column headings.
+const standingRows = () =>
+  within(screen.getByRole("table", { name: "Final standings" }))
+    .getAllByRole("row")
+    .slice(1);
+
+// What a screen reader is given: the labels drawn only for the eye are left out.
+const spoken = (node) => {
+  const copy = node.cloneNode(true);
+  copy.querySelectorAll("[aria-hidden]").forEach((label) => label.remove());
+  return copy.textContent;
+};
+
+const figures = (row) =>
+  [...row.querySelectorAll('[role="rowheader"], [role="cell"]')].map(spoken);
+
 const onResults = () =>
-  screen.queryByRole("list", { name: "Final standings" }) !== null;
+  screen.queryByRole("table", { name: "Final standings" }) !== null;
 const onLobby = () =>
   screen.queryByRole("heading", { name: /Lobby Settings/ }) !== null;
 
@@ -158,18 +174,30 @@ describe("end-of-match results", () => {
     ]);
   });
 
-  it("lists every player's score, accuracy, best streak and coins", async () => {
+  it("reads the standings as a table, each value under its column", async () => {
     await openLobby();
 
-    const standings = rows("Final standings");
-    expect(standings).toHaveLength(4);
-    expect(standings[0]).toMatch(
-      /1.*qaplayer5.*840.*Accuracy 90%.*Best streak 5.*\+120 coins/
-    );
-    expect(standings[2]).toMatch(
-      /2.*alex.*780.*Accuracy 70%.*Best streak 4.*\+90 coins/
-    );
-    expect(standings[3]).toMatch(/4.*mia.*610/);
+    const table = screen.getByRole("table", { name: "Final standings" });
+    expect(within(table).getAllByRole("columnheader").map(spoken)).toEqual([
+      "Place",
+      "Player",
+      "Score",
+      "Accuracy",
+      "Best streak",
+      "Coins"
+    ]);
+    expect(within(table).getAllByRole("rowheader").map(spoken)).toEqual([
+      "qaplayer5",
+      "sam",
+      "alex",
+      "mia"
+    ]);
+    expect(standingRows().map(figures)).toEqual([
+      ["1", "qaplayer5", "840", "90%", "5", "+120"],
+      ["2", "sam", "780", "80%", "3", "+90"],
+      ["2", "alex", "780", "70%", "4", "+90"],
+      ["4", "mia", "610", "60%", "2", "+60"]
+    ]);
   });
 
   it("copies a card of the reader's own rounds, without any answer", async () => {
@@ -268,7 +296,7 @@ describe("end-of-match results", () => {
     stubPhone();
     await openLobby();
 
-    expect(rows("Final standings")[0]).toMatch(
+    expect(standingRows()[0].textContent).toMatch(
       /Accuracy 90%Streak 5\+120 coins/
     );
   });
@@ -285,7 +313,7 @@ describe("end-of-match results", () => {
       }
     });
 
-    expect(rows("Final standings")[0]).toMatch(/Accuracy 0%/);
+    expect(figures(standingRows()[0])[3]).toBe("0%");
   });
 
   it("names a mode it does not know by the value the server sent", async () => {

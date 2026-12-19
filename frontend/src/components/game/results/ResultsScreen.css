@@ -106,7 +106,7 @@
 }
 
 .results-table,
-.results-table ul {
+.results-body {
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
@@ -126,9 +126,9 @@
   color: var(--color-text-muted);
 }
 
-/* "Player" heads the picture and the name. */
-.results-head span:first-child {
-  grid-column: span 2;
+/* "Player" starts where the names do, past the pictures. */
+.results-head .results-player-head {
+  grid-column: 2;
 }
 
 .results-row img {
@@ -143,10 +143,14 @@
   display: contents;
 }
 
-/* Read aloud on every screen, shown only where no column heads the value. */
-.results-hidden,
-.results-place,
+/* The labels beside the values: only a phone, which shows no column headings, draws them. */
 .results-label {
+  display: none;
+}
+
+/* Read aloud only. */
+.results-hidden,
+.results-place {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -226,12 +230,21 @@
     height: 48px;
   }
 
-  .results-head,
   .results-row img {
     display: none;
   }
 
-  .results-table ul {
+  /* Out of sight, and still the headings a screen reader gives each value. */
+  .results-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .results-body {
     gap: var(--space-4);
   }
 
@@ -272,12 +285,8 @@
     color: var(--color-text-muted);
   }
 
-  .results-stats .results-label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
+  .results-label {
+    display: inline;
     white-space: pre;
   }
 
