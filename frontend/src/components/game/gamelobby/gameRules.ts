@@ -56,7 +56,9 @@ const MODE_RULES: Record<Mode, string[]> = {
     "Teammates earn no points of their own: the team is scored once per round"
   ],
   versus: [
-    "The top half of players by score win; a player with no score never wins"
+    "The top half of players by score win; a player with no score never wins",
+    "A win counts on the leaderboard's Wins only when at least one opponent answered at least half of the questions",
+    "Wins against the same opponent count at most 3 times a day (UTC); coins and points are not affected"
   ]
 };
 
@@ -64,7 +66,7 @@ const LEADERBOARD: Record<Mode, string> = {
   solo: "Your score, and every question you answered",
   coop: "Your share of the team score (team score ÷ players still in the game when it ends; a player who leaves earns no share), and every question you answered",
   versus:
-    "Your score and every question you answered, and a win for the top half"
+    "Your score and every question you answered, and a win for the top half when it counts"
 };
 
 const HISTORY: Record<Mode, string> = {
