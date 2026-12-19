@@ -36,12 +36,14 @@ async function startSolo(
   await expect(page.getByText(`Question 1 / ${QUESTIONS}`)).toBeVisible();
 }
 
-/** The report button is as high as the reveal's other buttons. */
+/** The report button is as high as the round's button beside it, and big enough to hit. */
 async function expectReportButtonHeight(page) {
   const report = page.getByRole("button", { name: "Report this question" });
   await expect(report).toBeVisible();
   const { height } = await rectOf(report);
-  expect(Math.round(height)).toBe(isPhone(page) ? 44 : 40);
+  const next = await rectOf(page.getByRole("button", { name: /^Ready/ }));
+  expect(Math.round(height)).toBe(Math.round(next.height));
+  expect(height).toBeGreaterThanOrEqual(isPhone(page) ? 44 : 40);
 }
 
 /** A phone's results are read, and tabbed through, from the top bar down. */
