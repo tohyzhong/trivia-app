@@ -1,25 +1,42 @@
 import { test, expect } from "../fixtures";
+import { auditPage } from "../../scripts/ui-audit.mjs";
 import { lockIn } from "../utils/round";
-import { openSection } from "../utils/phone";
+import { openSection, settle } from "../utils/phone";
 
 const QUESTIONS = 3;
 const BANNER = "Playing as guest - sign up to keep your scores";
+
+// A page fades in, and the audit leaves out what nobody can see yet.
+const fadedIn = (page, content) =>
+  expect(page.locator(`div:has(> ${content})`)).toHaveCSS("opacity", "1");
 
 test.describe("Guest play", () => {
   test(
     "a visitor starts as a guest and plays a solo Classic match to the end",
     { tag: "@core" },
-    async ({ page, checkA11y }) => {
+    async ({ page, checkA11y, auditScreen }) => {
       await page.goto("/auth/login");
       await expect(
         page.getByRole("button", { name: "Play as guest" })
       ).toBeVisible();
       await checkA11y(page);
+      // The login page has no stored spacing count, so its new button alone must be clean.
+      // The audit names an element by its first class: this is the form's own button.
+      await fadedIn(page, ".login-page");
+      const findings = await auditPage(page, "login");
+      expect(
+        findings.filter((f) =>
+          f.selector.includes("form > button.action-button")
+        )
+      ).toEqual([]);
 
       await page.goto("/");
       const play = page.getByRole("button", { name: "Play as Guest" });
       await expect(play).toBeVisible();
-      await checkA11y(page);
+      await page.waitForLoadState("networkidle");
+      await fadedIn(page, ".home-container");
+      // A guest's screens are held to the stored counts of the same pages.
+      await auditScreen(page, "home");
       await play.click();
 
       await expect(page).toHaveURL(/\/play$/);
@@ -37,11 +54,15 @@ test.describe("Guest play", () => {
       const { width, height } = await shop.boundingBox();
       const least = page.viewportSize().width < 768 ? 44 : 24;
       expect(Math.min(width, height)).toBeGreaterThanOrEqual(least);
-      await checkA11y(page);
+      await fadedIn(page, ".game-mainpage");
+      await auditScreen(page, "play");
 
       await page.getByRole("button", { name: "Play Solo!" }).click();
       await page.getByRole("heading", { name: "Classic", exact: true }).click();
 
+      await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+      await settle(page);
+      await auditScreen(page, "waiting-lobby");
       await expect(page.getByTitle("Hint Boost")).toHaveCount(0);
       await expect(
         page.getByPlaceholder("Type your message here...")
@@ -62,6 +83,10 @@ test.describe("Guest play", () => {
         page.getByRole("heading", { name: "Ready", exact: true })
       ).toBeVisible();
       await page.getByRole("button", { name: "Start" }).click();
+
+      await expect(page.locator(".question-display-container")).toBeVisible();
+      await settle(page);
+      await auditScreen(page, "quiz");
 
       for (let question = 1; question <= QUESTIONS; question++) {
         await expect(
