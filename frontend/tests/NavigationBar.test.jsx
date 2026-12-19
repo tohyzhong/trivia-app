@@ -14,6 +14,8 @@ import store from "../src/redux/store";
 import { setUser, logout } from "../src/redux/userSlice";
 import React from "react";
 
+vi.mock("../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
+
 function renderWithRoute(path = "/") {
   return render(
     <Provider store={store}>
@@ -341,5 +343,28 @@ describe("NavigationBar profile search, where it leads", () => {
     fireEvent.click(screen.getByText("qaplayer1", { selector: "li" }));
 
     expect(screen.getByText("Profile of qaplayer1")).toBeInTheDocument();
+  });
+});
+
+describe("How to play in the desktop navigation", () => {
+  beforeEach(() => {
+    store.dispatch(logout());
+  });
+
+  it("opens the cards on any page and hands the focus back", () => {
+    localStorage.clear();
+    renderBar("/about");
+    const entry = screen.getByRole("button", { name: "How to play" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(entry);
+    expect(
+      screen.getByRole("dialog", { name: "How to play" })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(entry).toHaveFocus();
+    expect(screen.getByText("At /about")).toBeInTheDocument();
   });
 });
