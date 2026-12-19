@@ -5,10 +5,10 @@
 // Exits 1 when it finds any, 0 when there are none. Each duplicate must be resolved by hand
 // (rename or remove one account) before the server starts against that database.
 // Env: CONNECTION_STRING and NODE_ENV, joined into the database address as the server does.
-import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import { CASE_INSENSITIVE } from "../models/collation.js";
+import { isMain } from "./isMain.js";
 
 const FIELDS = ["username", "email"];
 
@@ -45,9 +45,12 @@ export async function findCaseDuplicates(collection) {
 
 export async function main() {
   dotenv.config();
-  await mongoose.connect(
-    `${process.env.CONNECTION_STRING}${process.env.NODE_ENV}`
-  );
+  const { CONNECTION_STRING, NODE_ENV } = process.env;
+  if (!CONNECTION_STRING || !NODE_ENV)
+    throw new Error(
+      "Set CONNECTION_STRING and NODE_ENV: together they name the database"
+    );
+  await mongoose.connect(`${CONNECTION_STRING}${NODE_ENV}`);
   try {
     let duplicates = 0;
     for (const name of ["users", "profiles"]) {
@@ -67,7 +70,7 @@ export async function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(err.message);
     process.exitCode = 1;

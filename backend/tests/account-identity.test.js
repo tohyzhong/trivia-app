@@ -305,6 +305,7 @@ describe("check-case-duplicates", () => {
     afterEach(() => {
       process.exitCode = exitCode;
       vi.restoreAllMocks();
+      vi.unstubAllEnvs();
     });
 
     // main() reads scratch collections in place of users and profiles, and keeps the suite's connection.
@@ -319,6 +320,8 @@ describe("check-case-duplicates", () => {
         (name) => scratch[name]
       );
       vi.spyOn(dotenv, "config").mockReturnValue({});
+      // main() refuses to run without it; connect is faked, so the address is never opened.
+      vi.stubEnv("CONNECTION_STRING", "mongodb://unused.invalid/");
       vi.spyOn(mongoose, "connect").mockResolvedValue();
       const disconnect = vi.spyOn(mongoose, "disconnect").mockResolvedValue();
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
