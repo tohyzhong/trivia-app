@@ -9,7 +9,7 @@ import RulesPopup from "./RulesPopup";
 import SettingsFields from "./SettingsFields";
 import CategorySettings from "./CategorySettings";
 import type { SettingsDraft } from "./useSettingsDraft";
-import { useSaveSettings } from "./useSaveSettings";
+import { gameModeOf, useSaveSettings } from "./useSaveSettings";
 import FoldToggle, { type Fold } from "./FoldToggle";
 
 interface GameSettingsProps {
@@ -73,7 +73,7 @@ const GameSettings: React.FC<GameSettingsProps> = ({
   const readOnly = host !== localUsername;
 
   const lobbyType = gameType.split("-")[0];
-  const gameMode = gameType.split("-")[1];
+  const gameMode = gameModeOf(gameType);
 
   const { settings, handleChange, isCommunitySelected } = draft;
   const unsaved = !readOnly && draft.changes.length > 0;

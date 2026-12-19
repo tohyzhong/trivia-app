@@ -24,6 +24,9 @@ const problemWith = (
   return null;
 };
 
+/** The question format of a game type such as "coop-classic". */
+export const gameModeOf = (gameType: string) => gameType.split("-")[1];
+
 /** Checks the draft, sends it to the lobby of that format and reports the outcome: true if saved. */
 export const useSaveSettings = (lobbyId: string, gameMode: string) => {
   const dispatch = useDispatch();
