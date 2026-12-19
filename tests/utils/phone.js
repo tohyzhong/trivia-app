@@ -14,6 +14,30 @@ async function expand(toggle) {
 export const rectOf = (locator) =>
   locator.evaluate((element) => element.getBoundingClientRect().toJSON());
 
+/** The contrast of an element's text against the first painted ground under it. */
+export const contrastOf = (locator) =>
+  locator.evaluate((element) => {
+    const channels = (colour) => colour.match(/[\d.]+/g).map(Number);
+    const luminance = (colour) => {
+      const [r, g, b] = channels(colour).map((value) =>
+        value / 255 <= 0.03928
+          ? value / 255 / 12.92
+          : ((value / 255 + 0.055) / 1.055) ** 2.4
+      );
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    let ground = element;
+    // an unpainted element lets its parent's ground through
+    while (channels(getComputedStyle(ground).backgroundColor)[3] === 0) {
+      ground = ground.parentElement;
+    }
+    const [light, dark] = [
+      luminance(getComputedStyle(element).color),
+      luminance(getComputedStyle(ground).backgroundColor)
+    ].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+  });
+
 /** A name shown whole on one line: no second line, and nothing cut off. */
 export async function expectOneLine(locator) {
   const { height, cut } = await locator.evaluate((element) => ({

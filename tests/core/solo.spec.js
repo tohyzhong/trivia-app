@@ -1,9 +1,16 @@
 import { test, expect } from "../fixtures";
+import { auditPage } from "../../scripts/ui-audit.mjs";
 import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
 import { lockIn } from "../utils/round";
 import { isPhone, openMenu, openSection, rectOf, settle } from "../utils/phone";
 
 const QUESTIONS = 3;
+
+// What the spacing audit finds on the elements of one class.
+const findingsOn = async (page, className) =>
+  (await auditPage(page, className)).filter(({ selector }) =>
+    selector.includes(className)
+  );
 
 // Opens a solo lobby of the given mode, saves the settings and starts the match.
 async function startSolo(
@@ -112,11 +119,10 @@ test.describe("Solo matches", () => {
         await expect(correct).toHaveClass(/correct/);
         if (question === 1) {
           await expectReportButtonHeight(page);
-          // read aloud only: not a text beside the points
-          await expect(page.locator(".reveal-sr").first()).toHaveCSS(
-            "opacity",
-            "0"
-          );
+          // the label read aloud is no text beside the points
+          await expect(page.locator(".reveal-sr").first()).toBeAttached();
+          await settle(page);
+          expect(await findingsOn(page, "reveal-sr")).toEqual([]);
         }
         await advanceButton(page, question).click();
       }
@@ -200,10 +206,8 @@ test.describe("Solo matches", () => {
       await expect(first.getByText("Not suitable 1")).toBeVisible();
       if (!isPhone(admin)) {
         // the count and the reasons under it start on one edge
-        const summary = first.locator(".reports-summary");
-        expect((await rectOf(summary.locator("span"))).x).toBe(
-          (await rectOf(summary.locator("strong"))).x
-        );
+        await expect(first.locator(".reports-summary")).toBeVisible();
+        expect(await findingsOn(admin, "reports-summary")).toEqual([]);
       }
       // every action is reachable as the queue stands: inside the screen, nothing scrolled sideways
       const actions = first.getByRole("button");
