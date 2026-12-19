@@ -186,3 +186,47 @@ test.describe("Solo matches", () => {
     }
   );
 });
+
+test.describe("Start with settings that are not saved", () => {
+  // A new lobby holds 10 questions; the host types 5 and presses Start without saving.
+  for (const [answer, questions] of [
+    ["Save and start", 5],
+    ["Undo and start", 10]
+  ]) {
+    test(
+      `"${answer}" plays a match of ${questions} questions`,
+      { tag: "@core" },
+      async ({ page }) => {
+        await loginViaAPI(page, 1);
+        await page.getByRole("button", { name: "Play Solo!" }).click();
+        await page
+          .getByRole("heading", { name: "Classic", exact: true })
+          .click();
+
+        await openSection(page, "Settings");
+        await page.locator('input[name="numQuestions"]').fill("5");
+        await openSection(page, "Players");
+        await page.getByRole("button", { name: "Ready", exact: true }).click();
+        await expect(
+          page.getByRole("heading", { name: "Ready", exact: true })
+        ).toBeVisible();
+
+        const start = page.getByRole("button", { name: "Start", exact: true });
+        await start.click();
+        const question = page.getByRole("dialog", {
+          name: "You have unsaved settings"
+        });
+        await expect(question).toContainText("Number of Questions: 10 to 5");
+        await page.keyboard.press("Escape");
+        await expect(question).toBeHidden();
+        await expect(start).toBeFocused();
+
+        await start.click();
+        await question.getByRole("button", { name: answer }).click();
+        await expect(page.getByText(`Question 1 / ${questions}`)).toBeVisible();
+
+        await page.getByRole("button", { name: "Leave" }).click();
+      }
+    );
+  }
+});
