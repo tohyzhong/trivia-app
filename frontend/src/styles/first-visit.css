@@ -138,19 +138,7 @@
   text-align: center;
 }
 
-/* Equal widths, however long each card's lines are, and room for a rule on one line. */
-@media (min-width: 768px) {
-  div.game-mainpage > .mode-selection {
-    width: min(1284px, 100%);
-  }
-
-  .mode-selection > .mode-card {
-    flex: 1 1 0;
-  }
-}
-
-/* A phone's mode cards are three narrow columns of fixed height: a fourth block pushes their
-   buttons off the screen. */
+/* A phone's mode cards show their name and button only, as the descriptions are left out too. */
 @media (max-width: 767px) {
   .mode-card .mode-rule {
     display: none;
