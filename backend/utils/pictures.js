@@ -94,9 +94,7 @@ export async function savePicture({ bytes, declared, kind, uploader }) {
         kind,
         uploader
       },
-      ...(kind === "question" && { $set: { forQuestion: true } }),
-      // Uploaded again, it is wanted again.
-      $unset: { removalDue: "" }
+      ...(kind === "question" && { $set: { forQuestion: true } })
     },
     { upsert: true }
   );
@@ -180,7 +178,10 @@ export async function duePictures() {
 /**
  * Takes down the uploaded picture at `path` unless a profile, a question still in the bank or one a
  * match holds shows it, and answers the removed picture or null. One the open round of a match
- * still shows stays, marked for the purge. Call it after the write that stopped showing it. Any
+ * still shows stays, marked for the purge: it can be read by its address until the match that
+ * shows it ends; if that lobby stalls, until the idle clean-up removes the lobby (up to about an
+ * hour); then until the next clean-up run (up to 30 minutes more). Uploading it again does not
+ * lift the mark: a question has to show it. Call this after the write that stopped showing it. Any
  * other stored value is left alone.
  */
 export async function removeUnshown(path, session) {

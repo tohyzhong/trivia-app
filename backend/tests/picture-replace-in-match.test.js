@@ -74,8 +74,11 @@ describe("a question picture replaced while a match shows it", () => {
     ]).toEqual([404, 404, 200]);
   });
 
-  // Uploaded again, it is on its way into another question.
-  it("is kept when somebody uploads it again while it waits", async () => {
+  // An upload alone does not take back a removal: a question has to show the picture.
+  it.each([
+    ["goes when no question takes it", false, 404],
+    ["stays when a saved question takes it", true, 200]
+  ])("uploaded again while it waits, %s", async (_case, saved, status) => {
     const author = await createUser();
     const sendPicture = async () =>
       (await upload("question", author, png(8, 8))).body.picture;
@@ -84,9 +87,13 @@ describe("a question picture replaced while a match shows it", () => {
     await replace(id, await storedPicture("next"));
 
     expect(await sendPicture()).toBe(old);
+    if (saved) {
+      const { _id } = await KnowledgeQuestion.findOne({ _id: { $ne: id } });
+      await replace(_id, old);
+    }
     await endMatch(lobby);
     await purgeRetiredQuestions();
 
-    expect(await served(old)).toBe(200);
+    expect(await served(old)).toBe(status);
   });
 });
