@@ -10,6 +10,20 @@ async function expand(toggle) {
   }
 }
 
+/** A measure of the element as it is drawn now. */
+export const rectOf = (locator) =>
+  locator.evaluate((element) => element.getBoundingClientRect().toJSON());
+
+/** A name shown whole on one line: no second line, and nothing cut off. */
+export async function expectOneLine(locator) {
+  const { height, cut } = await locator.evaluate((element) => ({
+    height: element.getBoundingClientRect().height,
+    cut: element.scrollWidth - element.clientWidth
+  }));
+  expect(height, "height of one line").toBeLessThanOrEqual(32);
+  expect(cut, "width cut off").toBeLessThanOrEqual(0);
+}
+
 /** The navigation: Play, the pages, the profile link and Logout. */
 export async function openMenu(page) {
   if (isPhone(page)) {

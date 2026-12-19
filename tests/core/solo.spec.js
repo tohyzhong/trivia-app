@@ -1,7 +1,7 @@
 import { test, expect } from "../fixtures";
 import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
 import { lockIn } from "../utils/round";
-import { openMenu, openSection, settle } from "../utils/phone";
+import { isPhone, openMenu, openSection, rectOf, settle } from "../utils/phone";
 
 const QUESTIONS = 3;
 
@@ -36,6 +36,35 @@ async function startSolo(
   await expect(page.getByText(`Question 1 / ${QUESTIONS}`)).toBeVisible();
 }
 
+/** The report button is as high as the reveal's other buttons. */
+async function expectReportButtonHeight(page) {
+  const report = page.getByRole("button", { name: "Report this question" });
+  await expect(report).toBeVisible();
+  const { height } = await rectOf(report);
+  expect(Math.round(height)).toBe(isPhone(page) ? 44 : 40);
+}
+
+/** A phone's results are read, and tabbed through, from the top bar down. */
+async function expectTabFromTheTop(page) {
+  if (!isPhone(page)) {
+    for (const text of [/^Lobby ID:/, /^Host:/]) {
+      await expect(page.getByText(text)).toHaveCSS("font-size", "16px");
+    }
+    return;
+  }
+  await expect(page.locator("nav.navbar")).toBeFocused();
+  for (const name of [
+    "Menu",
+    "Leave",
+    "Play again",
+    "Back to lobby",
+    "Share"
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name, exact: true })).toBeFocused();
+  }
+}
+
 /** The results a finished match leaves in the lobby, and the way back to it. */
 async function closeResults(page, auditScreen) {
   await expect(
@@ -43,6 +72,7 @@ async function closeResults(page, auditScreen) {
   ).toHaveCount(1);
   // the screen fades in on a phone, and a fading screen fails the contrast check
   await settle(page);
+  await expectTabFromTheTop(page);
   await auditScreen(page, "results");
   await page.getByRole("button", { name: "Share" }).click();
   await expect(page.getByRole("dialog", { name: "Copied" })).toContainText(
@@ -78,6 +108,7 @@ test.describe("Solo matches", () => {
         await correct.click();
         await lockIn(page);
         await expect(correct).toHaveClass(/correct/);
+        if (question === 1) await expectReportButtonHeight(page);
         await advanceButton(page, question).click();
       }
 
@@ -203,6 +234,59 @@ test.describe("Solo matches", () => {
   );
 });
 
+// --color-outline: at least 3 to 1 on the panel and on the dialog.
+const OUTLINE = "rgb(138, 151, 166)";
+
+/** Three buttons of one width, the list on the text's edge, and a boundary that shows. */
+async function expectDialogLayout(dialog) {
+  const widths = [];
+  for (const name of ["Save and start", "Undo and start", "Keep editing"]) {
+    const { width } = await rectOf(dialog.getByRole("button", { name }));
+    widths.push(Math.round(width));
+  }
+  expect(new Set(widths).size, `widths ${widths}`).toBe(1);
+  await expect(dialog.getByRole("button", { name: "Keep editing" })).toHaveCSS(
+    "border-top-color",
+    OUTLINE
+  );
+  const list = dialog.getByRole("list");
+  await expect(list).toHaveCSS("padding-left", "0px");
+  await expect(list).toHaveCSS("list-style-position", "inside");
+  expect((await rectOf(list)).x).toBe(
+    (await rectOf(dialog.getByRole("heading"))).x
+  );
+}
+
+test.describe("The scoring rules in a lobby", () => {
+  test(
+    "open from a button, scroll and close by keyboard",
+    { tag: "@core" },
+    async ({ page, checkA11y }) => {
+      await loginViaAPI(page, 1);
+      await page.getByRole("button", { name: "Play Solo!" }).click();
+      await page.getByRole("heading", { name: "Classic", exact: true }).click();
+      await openSection(page, "Settings");
+
+      const opener = page.getByRole("button", { name: "Scoring rules" });
+      const size = await rectOf(opener);
+      const least = isPhone(page) ? 44 : 40;
+      expect([size.width, size.height]).toEqual([least, least]);
+      await opener.focus();
+      await page.keyboard.press("Enter");
+      const rules = page.getByRole("dialog", { name: "Scoring rules" });
+      await expect(rules).toBeVisible();
+      await expect(rules.locator(".popup-content")).toBeFocused();
+      await checkA11y(page);
+      await page.keyboard.press("Escape");
+      await expect(rules).toBeHidden();
+      await expect(opener).toBeFocused();
+      await expect(opener).toHaveCSS("outline-style", "solid");
+
+      await page.getByRole("button", { name: "Leave" }).click();
+    }
+  );
+});
+
 test.describe("Start with settings that are not saved", () => {
   // A new lobby holds 10 questions; the host types 5 and presses Start without saving.
   for (const [answer, questions] of [
@@ -228,6 +312,9 @@ test.describe("Start with settings that are not saved", () => {
         // The notice must not move the form under the host's pointer.
         await expect(page.getByText("Unsaved changes")).toBeVisible();
         expect(await field.boundingBox()).toEqual(place);
+        await expect(
+          page.getByRole("button", { name: "Undo Changes" })
+        ).toHaveCSS("border-top-color", OUTLINE);
         await openSection(page, "Players");
         await page.getByRole("button", { name: "Ready", exact: true }).click();
         await expect(
@@ -240,6 +327,7 @@ test.describe("Start with settings that are not saved", () => {
           name: "You have unsaved settings"
         });
         await expect(question).toContainText("Number of Questions: 10 to 5");
+        await expectDialogLayout(question);
         await expect(
           question.getByRole("button", { name: "Keep editing" })
         ).toBeFocused();
