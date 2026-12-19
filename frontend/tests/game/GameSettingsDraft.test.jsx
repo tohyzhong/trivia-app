@@ -126,7 +126,10 @@ describe("The draft of another lobby", () => {
   it("does not carry over, though the saved settings read the same", () => {
     const { result, rerender } = renderHook(
       ({ lobbyId, saved }) => useSettingsDraft(saved, lobbyId),
-      { initialProps: { lobbyId: "L1", saved: SETTINGS } }
+      {
+        initialProps: { lobbyId: "L1", saved: SETTINGS },
+        wrapper: ({ children }) => <Provider store={store}>{children}</Provider>
+      }
     );
     act(() =>
       result.current.handleChange({

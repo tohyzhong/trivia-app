@@ -12,6 +12,7 @@ import GameMainpage from "../../src/components/game/GameMainpage.tsx";
 import CurrencyBar from "../../src/components/game/subcomponents/CurrencyBar.tsx";
 import GameChat from "../../src/components/game/gamelobby/GameChat.tsx";
 import GameSettings from "../../src/components/game/gamelobby/GameSettings.tsx";
+import { WithDraft } from "./WithDraft";
 
 vi.mock("../../src/hooks/useInitSound", () => ({ useInitSound: vi.fn() }));
 vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
@@ -136,21 +137,27 @@ describe("chat for a guest", () => {
 });
 
 describe("Community for a guest", () => {
+  const SAVED = {
+    numQuestions: 5,
+    timePerQuestion: 20,
+    difficulty: 3,
+    categories: ["General"],
+    community: false,
+    name: "Friday",
+    publicVisible: false
+  };
   const settings = (gameType) => (
-    <GameSettings
-      lobbyId="L1"
-      host={NAME}
-      gameType={gameType}
-      gameSettings={{
-        numQuestions: 5,
-        timePerQuestion: 20,
-        difficulty: 3,
-        categories: ["General"],
-        community: false,
-        name: "Friday",
-        publicVisible: false
-      }}
-    />
+    <WithDraft settings={SAVED}>
+      {(draft) => (
+        <GameSettings
+          lobbyId="L1"
+          host={NAME}
+          gameType={gameType}
+          gameSettings={SAVED}
+          draft={draft}
+        />
+      )}
+    </WithDraft>
   );
 
   it.each([
