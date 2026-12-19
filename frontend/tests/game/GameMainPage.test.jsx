@@ -232,16 +232,13 @@ describe("GameMainpage first-visit guidance", () => {
     ).toBeInTheDocument();
   });
 
-  it("states one scoring rule on each mode card", () => {
+  it("states the same scoring rule on both mode cards, as it holds in every mode", () => {
     renderWithRoute();
 
     expect(
-      screen.getByText(
+      screen.getAllByText(
         "Full 100 points within 3 seconds, at least 40 if right."
       )
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Right answers in a row add up to 50 bonus points.")
-    ).toBeInTheDocument();
+    ).toHaveLength(2);
   });
 });
