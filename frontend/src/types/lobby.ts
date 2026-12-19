@@ -78,6 +78,8 @@ export interface MatchResult {
   coins: number;
   // One mark per question, in order.
   rounds: ("right" | "wrong" | "none")[];
+  // Set once the player has left the lobby; their line stays for the others.
+  left?: boolean;
 }
 
 export interface GameState {
