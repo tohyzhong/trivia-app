@@ -125,8 +125,14 @@ describe("FriendsList states", () => {
     );
 
     expect(
-      screen.getByText("You have no incoming friend requests.")
+      screen.getByRole("heading", {
+        name: "You have no incoming friend requests."
+      })
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Find players" })).toHaveAttribute(
+      "href",
+      "/leaderboard"
+    );
   });
 
   it("gives each avatar the friend's own name as its text", async () => {
