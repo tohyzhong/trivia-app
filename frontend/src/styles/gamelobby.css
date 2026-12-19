@@ -196,6 +196,8 @@
 .unsaved-dialog {
   inset: 50% auto auto 50%;
   width: min(560px, 100% - 2 * var(--space-5));
+  max-height: calc(100dvh - 2 * var(--space-5));
+  overflow-y: auto;
   margin: 0;
   transform: translate(-50%, -50%);
   padding: 0;
@@ -210,6 +212,8 @@
 }
 
 .unsaved-body {
+  box-sizing: border-box;
+  max-height: inherit;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -234,9 +238,18 @@
   overflow-wrap: anywhere;
 }
 
-/* The bullets hang in the padding, so the list's text starts on the edge of the text above it. */
+/* The list gives up height first, so the title and the buttons stay on a short screen. Its
+   bullets hang in the body's padding, so its text starts on the edge of the text above it; the
+   list reaches into that padding, or scrolling would cut them off. */
 .unsaved-body ul {
-  padding: 0;
+  min-height: 48px;
+  margin-left: calc(-1 * var(--space-5));
+  padding: 0 0 0 var(--space-5);
+  overflow-y: auto;
+}
+
+.unsaved-body ul:focus-visible {
+  outline: 2px solid #fff;
 }
 
 .unsaved-buttons button.action-button.plain {
@@ -251,7 +264,8 @@
   margin-top: var(--space-2);
 }
 
-@media (min-width: 768px) {
+/* Side by side on a wide screen, and on any landscape one: stacked, they outgrow its height. */
+@media (min-width: 768px), (orientation: landscape) {
   .unsaved-buttons {
     flex-direction: row;
   }
