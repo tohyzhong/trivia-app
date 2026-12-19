@@ -91,6 +91,26 @@ describe("reporting a question at the reveal", () => {
     expect(trigger()).toHaveFocus();
   });
 
+  it.each([
+    ["Tab on the last choice", "Cancel", false],
+    ["Shift+Tab on the first choice", "The answer is wrong", true]
+  ])("closes the reasons on %s", async (_, name, shiftKey) => {
+    await renderQuiz(revealOf("q1"));
+    await open();
+
+    fireEvent.keyDown(screen.getByText("It is not suitable"), { key: "Tab" });
+    expect(screen.getByText("It is not suitable")).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("button", { name }), {
+      key: "Tab",
+      shiftKey
+    });
+    await passTime(0);
+
+    expect(screen.queryByText("It is not suitable")).not.toBeInTheDocument();
+    expect(reports()).toEqual([]);
+    expect(trigger()).toHaveFocus();
+  });
+
   it("keeps the button and shows the server's reason when it is refused", async () => {
     store.dispatch(clearError());
     await renderQuiz(revealOf("q1"));

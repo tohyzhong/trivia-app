@@ -44,6 +44,15 @@ const Reasons: React.FC<{
       className="report-question-menu"
       role="group"
       aria-label="Report this question"
+      // Tab past either end closes the list, so focus cannot move on behind it.
+      onKeyDown={(event) => {
+        const choices = event.currentTarget.querySelectorAll("button");
+        const end = choices[event.shiftKey ? 0 : choices.length - 1];
+        if (event.key === "Tab" && event.target === end) {
+          event.preventDefault();
+          onCancel();
+        }
+      }}
     >
       <strong>Report this question</strong>
       {REASONS.map(([label, reason], index) => (
