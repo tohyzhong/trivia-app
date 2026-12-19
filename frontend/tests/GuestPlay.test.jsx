@@ -81,6 +81,7 @@ const fakeFetch = vi.fn((url) => {
     server.account = undefined;
     return reply({ message: "Logged out successfully" });
   }
+  if (path === "/api/auth/register") return reply({});
   if (path === "/api/auth/guest") {
     if (server.account)
       return reply({ message: "You are already signed in." }, 409);
@@ -119,7 +120,8 @@ const Where = () => {
   useEffect(() => {
     go = navigate;
   });
-  return <output data-testid="location">{useLocation().pathname}</output>;
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{pathname + search}</output>;
 };
 
 const open = (path) =>
@@ -151,6 +153,11 @@ const at = (path) =>
 
 const press = async (name) =>
   fireEvent.click(await screen.findByRole("button", { name }));
+
+const fill = (placeholder, value) =>
+  fireEvent.change(screen.getByPlaceholderText(placeholder), {
+    target: { value }
+  });
 
 beforeEach(() => {
   server = {};
@@ -258,7 +265,8 @@ describe("a guest", () => {
     "/leaderboard",
     "/question-request",
     "/play/lobbies",
-    `/play/join/${LOBBY}`
+    "/PROFILE",
+    "/Play/Lobbies"
   ])(
     "is sent from %s to sign up with the reason, without the page opening",
     async (path) => {
@@ -281,7 +289,11 @@ describe("a guest", () => {
     ["/play", "Game page"],
     [`/play/${LOBBY}`, "Game page"],
     ["/about", "About page"],
-    ["/contact", "Contact page"]
+    ["/contact", "Contact page"],
+    ["/PLAY", "Game page"],
+    ["/settings/verify-action", "Settings page"],
+    ["/noaccess", "Access Denied"],
+    ["/typo", "Access Denied"]
   ])("can open %s", async (path, shown) => {
     asGuest();
 
@@ -330,6 +342,35 @@ describe("a guest", () => {
 
     await screen.findByText("Game page");
     expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+  });
+
+  it("by invite link is told playing with others takes an account, and reaches the lobby once signed up and in", async () => {
+    asGuest();
+    const invite = `/play/join/${LOBBY}`;
+    const next = `next=${encodeURIComponent(invite)}`;
+    open(invite);
+
+    await at(`/auth/signup?${next}`);
+    expect(
+      await screen.findByText("Create a free account to play with others.")
+    ).toBeInTheDocument();
+    expect(opened).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole("link", { name: "Log in here!" })
+    ).toHaveAttribute("href", `/auth/login?${next}`);
+
+    fill("Email", "player1@example.test");
+    fill("Username", "player1");
+    fill("Password", "Password1234!");
+    fill("Confirm Password", "Password1234!");
+    await press("Register");
+    await at(`/auth/login?${next}`);
+
+    fill("Username", "player1");
+    fill("Password", "Password1234!");
+    await press("Login");
+
+    await at(invite);
   });
 
   it.each(["desktop", "phone"])(
