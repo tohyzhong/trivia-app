@@ -90,6 +90,16 @@ describe("Start with settings that are not saved", () => {
     ]);
   });
 
+  it("counts a cleared name, even for a lobby named like the word shown for it", async () => {
+    await openLobby({ named: "empty" });
+    type("Lobby Name:", "");
+
+    await press("Start");
+
+    expect(listed()).toEqual(["Lobby Name: empty to empty"]);
+    expect(paths()).toEqual([]);
+  });
+
   it("names a knowledge lobby's community switch", async () => {
     await openLobby({ gameType: "solo-knowledge" });
     fireEvent.click(screen.getByRole("checkbox", { name: "Disabled" }));

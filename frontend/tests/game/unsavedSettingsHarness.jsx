@@ -60,9 +60,11 @@ export const reply = (ok, body = {}) => ({ ok, json: async () => body });
 export async function openLobby({
   gameType = "coop-classic",
   host = "alice",
-  save = () => reply(true)
+  save = () => reply(true),
+  named
 } = {}) {
-  const gameSettings = gameType.endsWith("classic") ? CLASSIC : KNOWLEDGE;
+  const stored = gameType.endsWith("classic") ? CLASSIC : KNOWLEDGE;
+  const gameSettings = named ? { ...stored, name: named } : stored;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url) => {
