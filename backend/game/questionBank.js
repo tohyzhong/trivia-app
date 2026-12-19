@@ -1,6 +1,7 @@
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby, { IN_A_MATCH, heldQuestionIds } from "../models/Lobby.js";
+import QuestionReport from "../models/QuestionReport.js";
 import { audited } from "../utils/audit.js";
 import { removeUnshown } from "../utils/pictures.js";
 
@@ -72,7 +73,7 @@ export async function draw({
  * when no match uses it (otherwise the purge deletes it when the match is gone). `filter` says
  * which question may be taken; answers the document as it was, or null when none matched. An
  * uploaded picture that nothing else shows is removed with it and answered as `takenDown`, unless a
- * match holds the question: then the purge removes it. The
+ * match holds the question: then the purge removes it. Its reports go too. The
  * audit row `entry` of the request `req` commits with both: a row that cannot be written undoes
  * them and throws, and the queries after it cannot lose the row.
  */
@@ -87,6 +88,10 @@ export async function removeQuestion(type, filter, req, entry) {
     if (!retired) return null;
     const takenDown =
       type === "knowledge" ? await removeUnshown(retired.question, txn) : null;
+    await QuestionReport.deleteMany(
+      { questionId: retired._id },
+      { session: txn }
+    );
     await record(entry);
     return { ...retired, takenDown };
   });
