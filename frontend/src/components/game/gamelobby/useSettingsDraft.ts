@@ -67,17 +67,24 @@ const sameValues = (a: GameSetting | null, b: GameSetting | null) =>
   Boolean(a && b) && !changesBetween(a, b).length;
 
 /**
- * The settings form's draft. It starts over when the lobby's settings change; the same values
- * arriving again leave what the host has typed alone. `null` until the lobby has loaded.
+ * The settings form's draft. It starts over in another lobby and when the lobby's settings change;
+ * the same values arriving again leave what the host has typed alone. `null` until the lobby has
+ * loaded.
  */
-export const useSettingsDraft = (gameSettings: GameSetting | null) => {
+export const useSettingsDraft = (
+  gameSettings: GameSetting | null,
+  lobbyId?: string
+) => {
   const [settings, setSettings] = useState(gameSettings);
-  const [source, setSource] = useState(gameSettings);
+  const [source, setSource] = useState({ lobbyId, gameSettings });
   const isGuest = useIsGuest();
   const dispatch = useDispatch();
-  if (source !== gameSettings) {
-    setSource(gameSettings);
-    if (!sameValues(source, gameSettings)) setSettings(gameSettings);
+  if (source.lobbyId !== lobbyId || source.gameSettings !== gameSettings) {
+    setSource({ lobbyId, gameSettings });
+    const moved = source.lobbyId !== lobbyId;
+    if (moved || !sameValues(source.gameSettings, gameSettings)) {
+      setSettings(gameSettings);
+    }
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
