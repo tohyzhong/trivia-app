@@ -4,6 +4,7 @@ import { getSocketIO } from "../../socket.js";
 import User from "../../models/User.js";
 import { listedCategories } from "../../utils/categories.js";
 import { schemas, validate } from "../../utils/validate.js";
+import { emitState } from "../../game/clock.js";
 import { leaveLobby } from "../../game/leave.js";
 import { joinLobbyRoom } from "../../game/membership.js";
 import {
@@ -354,6 +355,8 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
     emitUsers(lobbyId, updatedLobby);
     emitJoinRequests(lobbyId, updatedLobby.joinRequests);
     emitChat(lobbyId, updatedLobby);
+    // The last match now marks the player as gone, as it does when one leaves.
+    emitState(lobbyId, updatedLobby);
 
     return res.status(200).json({ message: "User kicked." });
   } catch (err) {

@@ -174,6 +174,13 @@ describe("the result of the last match", () => {
 
       await goes(lobby, leaver);
 
+      // the room is told at once, by either way out
+      const told = socketFake.emitted
+        .filter(
+          ({ event, room }) => event === "updateState" && room === lobby.lobbyId
+        )
+        .at(-1);
+      expect(told.payload.gameState.lastMatch).toEqual(flagged);
       expect(await lastMatchSeenBy(lobby, lobby.host)).toEqual(flagged);
 
       await join(lobby, leaver);
@@ -188,6 +195,20 @@ describe("the result of the last match", () => {
       );
     }
   );
+
+  it("flags a host who leaves, and passes the lobby on", async () => {
+    const { lobby, byPlayer } = await finishedMatch();
+    const [host, heir] = lobby.players;
+
+    await lobby.leave(host);
+
+    const view = await viewOf(lobby, heir);
+    expect(view.host).not.toBe(host.username);
+    expect(view.gameState.lastMatch[host.username]).toEqual({
+      ...byPlayer[host.username],
+      left: true
+    });
+  });
 
   it("flags a player who left during the match, and nobody who stayed", async () => {
     const lobby = await createLobby({ type: "versus-classic", members: 3 });
