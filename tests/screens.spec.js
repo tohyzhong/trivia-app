@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI, loginAdminViaAPI } from "./utils/login";
-import { openMenu, openSection, settle } from "./utils/phone";
+import { isPhone, openMenu, openSection, rectOf, settle } from "./utils/phone";
 
 // settle in-flight requests, because one aborted by the next navigation logs a console error
 const open = async (page, url) => {
@@ -13,6 +13,55 @@ const expectNoSidewaysScroll = async (page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     page.viewportSize().width
   );
+
+// Three cards of one width, 24 apart, in a column of at most 1200; a phone stacks them and keeps
+// each mode's one-line rule.
+async function expectModeCards(page) {
+  if (isPhone(page)) {
+    await expect(page.locator(".mode-rule").first()).toBeVisible();
+    return;
+  }
+  // a card under the pointer grows
+  await page.mouse.move(0, 0);
+  const cards = page.locator(".mode-card");
+  await expect(cards).toHaveCount(3);
+  for (const card of await cards.all()) {
+    await expect(card).toHaveCSS("transform", "none");
+  }
+  const [first, second, third] = await Promise.all(
+    (await cards.all()).map(rectOf)
+  );
+  expect([second.width, third.width].map(Math.round)).toEqual(
+    Array(2).fill(Math.round(first.width))
+  );
+  expect(Math.round(second.left - first.right)).toBe(24);
+  expect(Math.round(third.left - second.right)).toBe(24);
+  expect(Math.round(third.right - first.left)).toBeLessThanOrEqual(1200);
+}
+
+const expectColumn = async (locator) =>
+  expect((await rectOf(locator)).width).toBeLessThanOrEqual(1200);
+
+// Text of 16, a readable count, and each action of a cell as wide as the next.
+async function expectQueueLayout(page) {
+  await expectColumn(page.locator(".admin-approval-dashboard"));
+  const grid = page.locator(".unapproved-questions-grid");
+  await expect(grid.getByText(/ to review$/)).toHaveCSS(
+    "color",
+    "rgb(0, 0, 0)"
+  );
+  const row = grid.locator('.ag-row[row-index="0"]');
+  await expect(row.locator(".ag-cell").first()).toHaveCSS("font-size", "16px");
+  const actions = row.getByRole("button");
+  await expect(actions.first()).toHaveCSS("font-size", "16px");
+  const widths = await Promise.all((await actions.all()).map(rectOf));
+  expect(new Set(widths.map(({ width }) => Math.round(width))).size).toBe(1);
+  if (isPhone(page)) return;
+  const cell = await rectOf(row.locator(".grid-cell-category"));
+  const select = await rectOf(row.locator("select"));
+  expect(select.left).toBeGreaterThanOrEqual(cell.left);
+  expect(select.right).toBeLessThanOrEqual(cell.right);
+}
 
 test.describe("Screens: accessibility, spacing and content", () => {
   test(
@@ -183,6 +232,55 @@ test.describe("Screens: accessibility, spacing and content", () => {
     await expect(
       page.getByText("Unapproved Community Questions")
     ).toBeVisible();
+    await expectQueueLayout(page);
     await auditScreen(page, "admin-dashboard");
   });
+});
+
+test.describe("Screens: measured layout", () => {
+  test("mode cards and content columns", { tag: "@core" }, async ({ page }) => {
+    await loginViaAPI(page, 1);
+    await open(page, "/play");
+    await expectModeCards(page);
+
+    await open(page, "/play/lobbies");
+    await expectColumn(page.locator(".lobby-browser-container"));
+
+    await open(page, "/leaderboard");
+    await expectColumn(page.locator(".leaderboard-container"));
+  });
+
+  // The longest name a lobby may have: 30 characters.
+  test(
+    "lobby browser shows a long lobby name whole",
+    { tag: "@core" },
+    async ({ page, browser }) => {
+      const name = "Thirty character lobby name ok";
+      await loginViaAPI(page, 1);
+      await page.getByRole("button", { name: "Play Multiplayer!" }).click();
+      await page.getByRole("heading", { name: "Versus - Classic" }).click();
+      await openSection(page, "Settings");
+      await page.locator('input[name="name"]').fill(name);
+      await page.locator('input[name="publicVisible"]').check();
+      await page.getByRole("button", { name: "Update Settings" }).click();
+      await expect(
+        page.getByText("Settings saved successfully.")
+      ).toBeVisible();
+
+      const other = await (await browser.newContext()).newPage();
+      await loginViaAPI(other, 2);
+      await open(other, "/play/lobbies");
+      const shown = other.getByText(name, { exact: true });
+      await expect(shown).toBeVisible();
+      const cell = await rectOf(
+        other.locator(".ag-cell").filter({ has: shown })
+      );
+      const text = await rectOf(shown);
+      expect(text.left).toBeGreaterThanOrEqual(cell.left);
+      expect(text.right).toBeLessThanOrEqual(cell.right);
+      expect(text.bottom).toBeLessThanOrEqual(cell.bottom);
+
+      await page.getByRole("button", { name: "Leave" }).click();
+    }
+  );
 });

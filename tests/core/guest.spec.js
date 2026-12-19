@@ -1,7 +1,14 @@
 import { test, expect } from "../fixtures";
 import { auditPage } from "../../scripts/ui-audit.mjs";
 import { lockIn } from "../utils/round";
-import { expectOneLine, openMenu, openSection, settle } from "../utils/phone";
+import {
+  expectOneLine,
+  isPhone,
+  openMenu,
+  openSection,
+  rectOf,
+  settle
+} from "../utils/phone";
 
 const QUESTIONS = 3;
 const BANNER = "Playing as guest - sign up to keep your scores";
@@ -9,6 +16,37 @@ const BANNER = "Playing as guest - sign up to keep your scores";
 // A page fades in, and the audit leaves out what nobody can see yet.
 const fadedIn = (page, content) =>
   expect(page.locator(`div:has(> ${content})`)).toHaveCSS("opacity", "1");
+
+// The guest's shop button is full size inside its pill; the three ways in the navigation are 16
+// apart on a wide screen and one row of equal buttons in a phone's menu.
+async function expectGuestControls(page, shop) {
+  const button = await rectOf(shop);
+  const pill = await rectOf(page.locator(".currency-bar.locked"));
+  expect(Math.round(button.height)).toBe(isPhone(page) ? 44 : 40);
+  expect(button.top).toBeGreaterThanOrEqual(pill.top);
+  expect(button.bottom).toBeLessThanOrEqual(pill.bottom);
+  expect(button.right).toBeLessThan(pill.right);
+
+  await openMenu(page);
+  const ways = [];
+  for (const name of ["Login", "Sign Up", "Logout"]) {
+    const way = page.getByRole("button", { name, exact: true });
+    ways.push(await rectOf(way));
+    expect(
+      await way.evaluate((el) => el.scrollWidth - el.clientWidth)
+    ).toBeLessThanOrEqual(0);
+  }
+  await expect(
+    page.getByRole("button", { name: "Login", exact: true })
+  ).toHaveCSS("background-color", "rgb(8, 136, 62)");
+  expect(Math.round(ways[1].left - ways[0].right)).toBe(16);
+  expect(Math.round(ways[2].left - ways[1].right)).toBe(16);
+  if (isPhone(page)) {
+    const widths = ways.map(({ width }) => Math.round(width));
+    expect(new Set(widths).size, `widths ${widths}`).toBe(1);
+    await page.getByRole("button", { name: "Close menu" }).click();
+  }
+}
 
 test.describe("Guest play", () => {
   test(
@@ -40,6 +78,8 @@ test.describe("Guest play", () => {
       await play.click();
 
       await expect(page).toHaveURL(/\/play$/);
+      // the game modes are read from their top, however far down the button was
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await expect(page.getByRole("link", { name: BANNER })).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Play Solo!" })
@@ -51,9 +91,7 @@ test.describe("Guest play", () => {
         name: "Sign up to use the shop"
       });
       await expect(shop).toBeVisible();
-      const { width, height } = await shop.boundingBox();
-      const least = page.viewportSize().width < 768 ? 44 : 24;
-      expect(Math.min(width, height)).toBeGreaterThanOrEqual(least);
+      await expectGuestControls(page, shop);
       await fadedIn(page, ".game-mainpage");
       await auditScreen(page, "play");
 
