@@ -298,6 +298,11 @@
     display: none;
   }
 
+  /* A centred column: the same edge on both sides of the screen. */
+  div.lobby-browser-container.phone-card {
+    margin-inline: auto;
+  }
+
   div.lobby-browser-container h1 {
     font-size: 24px;
     text-align: center;
@@ -307,11 +312,6 @@
     text-align: center;
   }
 
-  /* Room between two cells' texts, and off the cell borders. */
-  div.lobby-browser-container .ag-theme-alpine .ag-cell {
-    padding: 0 var(--space-2);
-  }
-
   /* The name is how a player joins: the whole cell's height answers a finger. */
   div.lobby-browser-container .lobby-open {
     display: flex;
@@ -319,13 +319,17 @@
     align-items: center;
     width: 100%;
     min-height: 44px;
+    box-sizing: border-box;
+    padding: 0 var(--space-2);
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* Last in the column: fixed over a narrow screen it would cover the grid. */
   div.lobby-browser-container .sound-settings-icon {
     position: static;
     order: 1;
-    align-self: flex-end;
+    align-self: center;
     flex: none;
     width: 44px;
     height: 44px;
