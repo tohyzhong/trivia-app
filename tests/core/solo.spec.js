@@ -204,7 +204,14 @@ test.describe("Start with settings that are not saved", () => {
           .click();
 
         await openSection(page, "Settings");
-        await page.locator('input[name="numQuestions"]').fill("5");
+        const field = page.locator('input[name="numQuestions"]');
+        // Focus first, so any scrolling is done before the field's place is taken.
+        await field.focus();
+        const place = await field.boundingBox();
+        await field.fill("5");
+        // The notice must not move the form under the host's pointer.
+        await expect(page.getByText("Unsaved changes")).toBeVisible();
+        expect(await field.boundingBox()).toEqual(place);
         await openSection(page, "Players");
         await page.getByRole("button", { name: "Ready", exact: true }).click();
         await expect(
