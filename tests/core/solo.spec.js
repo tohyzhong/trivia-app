@@ -51,6 +51,7 @@ async function expectReportButtonHeight(page) {
   const next = await rectOf(page.getByRole("button", { name: /^Ready/ }));
   expect(Math.round(height)).toBe(Math.round(next.height));
   expect(height).toBeGreaterThanOrEqual(isPhone(page) ? 44 : 40);
+  expect(Math.round(height)).toBe(isPhone(page) ? 48 : 40);
 }
 
 /** A phone's results are read, and tabbed through, from the top bar down. */
@@ -120,7 +121,10 @@ test.describe("Solo matches", () => {
         if (question === 1) {
           await expectReportButtonHeight(page);
           // the label read aloud is no text beside the points
-          await expect(page.locator(".reveal-sr").first()).toBeAttached();
+          await expect(page.locator(".reveal-sr").first()).toHaveCSS(
+            "opacity",
+            "0"
+          );
           await settle(page);
           expect(await findingsOn(page, "reveal-sr")).toEqual([]);
         }
