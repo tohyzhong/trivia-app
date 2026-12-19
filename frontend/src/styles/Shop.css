@@ -155,6 +155,8 @@
     max-width: none;
     height: 100%;
     overflow-y: auto;
+    /* A swipe past the end must not move the page behind. */
+    overscroll-behavior: contain;
     border-radius: 0;
     box-shadow: none;
     padding-top: 0;
