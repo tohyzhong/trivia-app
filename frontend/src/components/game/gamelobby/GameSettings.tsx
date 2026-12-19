@@ -96,15 +96,14 @@ const GameSettings: React.FC<GameSettingsProps> = ({
       <div className="game-lobby-settings-header">
         <h1>
           Lobby Settings - {gameMode === "classic" ? "Classic " : "Knowledge "}
-          <IoInformationCircleOutline
-            size={20}
-            style={{
-              cursor: "pointer",
-              marginLeft: "10px",
-              verticalAlign: "middle"
-            }}
+          <button
+            type="button"
+            className="rules-button"
+            aria-label="Scoring rules"
             onClick={() => setIsPopupOpen(true)}
-          />
+          >
+            <IoInformationCircleOutline size={20} aria-hidden="true" />
+          </button>
         </h1>
         {folded && unsaved && <UnsavedNotice />}
         {fold && <FoldToggle label="Settings" {...fold} />}
