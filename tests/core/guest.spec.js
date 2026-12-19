@@ -1,7 +1,7 @@
 import { test, expect } from "../fixtures";
 import { auditPage } from "../../scripts/ui-audit.mjs";
 import { lockIn } from "../utils/round";
-import { openMenu, openSection, settle } from "../utils/phone";
+import { expectOneLine, openMenu, openSection, settle } from "../utils/phone";
 
 const QUESTIONS = 3;
 const BANNER = "Playing as guest - sign up to keep your scores";
@@ -99,6 +99,8 @@ test.describe("Guest play", () => {
         await correct.click();
         await lockIn(page);
         await expect(correct).toHaveClass(/correct/);
+        // a generated name has a hyphen, where it must not break
+        await expectOneLine(page.locator(".reveal-name"));
         await page
           .getByRole("button", {
             name: question === QUESTIONS ? /Back to Lobby/ : /Next Question/
@@ -107,6 +109,7 @@ test.describe("Guest play", () => {
       }
 
       // the finished match shows its results before the lobby comes back
+      await expectOneLine(page.locator(".results-podium .results-name"));
       await page.getByRole("button", { name: "Back to lobby" }).click();
       await expect(
         page.getByRole("heading", { name: /Lobby Settings - Classic/ })
