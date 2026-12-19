@@ -23,6 +23,7 @@ const renderUsers = (loggedIn) => {
           profilePictures={{}}
           joinRequests={{ waiting3: {} }}
           gameType="coop-classic"
+          draft={{ changes: [] }}
           handleLeave={handleLeave}
           host="host1"
         />

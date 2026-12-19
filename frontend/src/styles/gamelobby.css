@@ -128,15 +128,31 @@
 
 .game-lobby-settings-footer {
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2) var(--space-4);
   margin-top: 20px;
 }
 
-.save-settings-button {
-  padding: 10px 20px;
-  margin-top: 10px;
+/* On its own line above the two buttons. */
+.game-lobby-settings-footer .unsaved-notice {
+  flex-basis: 100%;
+  text-align: center;
+}
+
+.unsaved-notice {
+  margin: 0;
+  color: var(--color-unsaved);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.save-settings-button,
+.undo-settings-button {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-5);
+  margin: 0;
   border: none;
   border-radius: 4px;
   background-color: var(--color-green);
@@ -156,6 +172,80 @@
 .save-settings-button.disabled {
   cursor: default !important;
   background-color: #555 !important;
+}
+
+.undo-settings-button {
+  border-radius: 4px;
+  background-color: var(--color-line);
+  color: white;
+  cursor: pointer;
+}
+
+.save-settings-button:focus-visible,
+.undo-settings-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* The question Start asks about unsaved settings. */
+.unsaved-dialog {
+  width: min(560px, 100% - 2 * var(--space-5));
+  padding: 0;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-scores);
+  color: #fff;
+}
+
+.unsaved-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.unsaved-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.unsaved-body h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 24px;
+  line-height: 32px;
+  text-shadow: none;
+}
+
+.unsaved-body p,
+.unsaved-body ul {
+  margin: 0;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.unsaved-body ul {
+  padding-left: var(--space-5);
+}
+
+.unsaved-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .unsaved-buttons {
+    flex-direction: row;
+  }
+
+  /* As wide as their words: three of the shared button's least width overflow the dialog. */
+  .unsaved-buttons button.action-button {
+    min-width: 0;
+  }
 }
 
 /* Stats + Chat */

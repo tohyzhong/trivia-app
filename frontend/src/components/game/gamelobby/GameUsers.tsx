@@ -7,6 +7,9 @@ import ReportUser from "./ReportUser";
 import PlayersHeader from "./PlayersHeader";
 import LobbyUserRow from "./LobbyUserRow";
 import { useLobbyActions } from "./useLobbyActions";
+import { useStartCheck } from "./useStartCheck";
+import UnsavedSettingsDialog from "./UnsavedSettingsDialog";
+import type { SettingsDraft } from "./useSettingsDraft";
 import type { Fold } from "./FoldToggle";
 
 interface Slots {
@@ -63,6 +66,7 @@ interface GameUsersProps {
   profilePictures: { [key: string]: string };
   joinRequests: { [key: string]: { [key: string]: boolean | string } };
   gameType: string;
+  draft: SettingsDraft;
   handleLeave: () => void;
   host?: string;
   fold?: Fold;
@@ -78,6 +82,7 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
     profilePictures,
     joinRequests,
     gameType,
+    draft,
     handleLeave,
     host,
     fold,
@@ -90,6 +95,7 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
     handleLeave
   );
   const [reported, setReported] = useState<string | null>(null);
+  const check = useStartCheck({ lobbyId, gameType, draft, busy, start });
 
   const alreadyIn = Object.keys(usernames || {});
 
@@ -143,9 +149,10 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
         canStart={loggedInUser === host}
         onLeave={leave}
         onReady={ready}
-        onStart={start}
+        onStart={check.onStart}
         slots={slots}
       />
+      {check.question && <UnsavedSettingsDialog {...check.question} />}
     </div>
   );
 };

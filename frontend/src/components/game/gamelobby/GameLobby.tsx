@@ -4,6 +4,7 @@ import "../../../styles/gamelobby.css";
 import GameSettings from "./GameSettings";
 import GameUsers from "./GameUsers";
 import GameChat from "./GameChat";
+import type { SettingsDraft } from "./useSettingsDraft";
 
 import { useInitSound } from "../../../hooks/useInitSound";
 import SoundPage from "../subcomponents/SoundPage";
@@ -79,6 +80,7 @@ interface GameLobbyProps {
   lobbyChat: ChatMessage[];
   profilePictures: { [username: string]: string };
   gameType: string;
+  draft: SettingsDraft;
   handleLeave: () => void;
   host: string;
 }
@@ -97,6 +99,7 @@ const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
     lobbyChat,
     profilePictures,
     gameType,
+    draft,
     handleLeave,
     host
   } = props;
@@ -111,6 +114,7 @@ const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
       gameSettings={lobbySettings}
       host={host}
       gameType={gameType}
+      draft={draft}
       fold={foldOf("settings")}
     />,
     <GameUsers
@@ -121,6 +125,7 @@ const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
       profilePictures={profilePictures}
       joinRequests={joinRequests}
       gameType={gameType}
+      draft={draft}
       handleLeave={handleLeave}
       host={host}
       fold={foldOf("players")}

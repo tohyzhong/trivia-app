@@ -24,7 +24,7 @@ const problemWith = (
   return null;
 };
 
-/** Checks the draft, sends it to the lobby of that format and reports the outcome. */
+/** Checks the draft, sends it to the lobby of that format and reports the outcome: true if saved. */
 export const useSaveSettings = (lobbyId: string, gameMode: string) => {
   const dispatch = useDispatch();
   const report = (errorMessage: string, success = false) =>
@@ -34,7 +34,7 @@ export const useSaveSettings = (lobbyId: string, gameMode: string) => {
     const problem = problemWith(settings, gameMode);
     if (problem) {
       report(problem);
-      return;
+      return false;
     }
 
     const communityOnly = gameMode === "classic" && isCommunitySelected;
@@ -51,9 +51,11 @@ export const useSaveSettings = (lobbyId: string, gameMode: string) => {
         }
       );
       report("Settings saved successfully.", true);
+      return true;
     } catch (error) {
       console.error("Error saving settings:", error);
       report("Error saving settings: " + (error as Error).message);
+      return false;
     }
   };
 };
