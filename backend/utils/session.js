@@ -180,12 +180,20 @@ export function readMfaStep(req, typ) {
   }
 }
 
+// The shapes of `sub` the server signs. The claim reaches database lookups and field paths, so a
+// token with any other is no session, although its signature holds.
+const ACCOUNT_ID = /^[0-9a-f]{24}$/;
+const GUEST_NAME = /^Guest-[A-Z2-7]{8}$/;
+const isShaped = (sub, shape) => typeof sub === "string" && shape.test(sub);
+
 /** The guest a session cookie value stands for, or null when it is not a live guest session. */
 export function resolveGuest(token) {
   if (!token) return null;
   try {
     const { typ, sub } = verifyCookieValue(token);
-    return typ === "guest" ? { username: sub, guest: true } : null;
+    return typ === "guest" && isShaped(sub, GUEST_NAME)
+      ? { username: sub, guest: true }
+      : null;
   } catch {
     return null;
   }
@@ -206,6 +214,7 @@ export async function resolveSession(token) {
   }
   if (claims.typ !== "session" || typeof claims.authAt !== "number")
     return null;
+  if (!isShaped(claims.sub, ACCOUNT_ID)) return null;
   if (nowSeconds() - claims.authAt > MAX_SESSION_AGE) return null;
 
   // lean() skips schema defaults: accounts stored before a field existed read as version 0 and role "user".
