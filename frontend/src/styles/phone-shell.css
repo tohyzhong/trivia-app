@@ -241,6 +241,18 @@
     padding: 0 var(--space-5) var(--space-5);
   }
 
+  /* The notice takes its own line under the title, which would otherwise be squeezed. */
+  .game-lobby-full .game-lobby-settings-header:has(.unsaved-notice) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .game-lobby-full .game-lobby-settings-header .unsaved-notice {
+    order: 1;
+    flex-basis: 100%;
+    padding-bottom: var(--space-3);
+  }
+
   .game-lobby-full .save-settings-button,
   .game-lobby-full .undo-settings-button {
     width: 100%;
