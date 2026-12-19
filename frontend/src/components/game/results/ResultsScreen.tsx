@@ -153,17 +153,18 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
       <div className="game-lobby-full">
         <div className="game-lobby-container">
           <div className="results">
-            {phone ? (
-              <h1 className="phone-title">Results</h1>
-            ) : (
-              <div className="question-display-lobby-details">
-                <button className="leave-button" onClick={() => run(leave)}>
-                  Leave
-                </button>
-                <p>Lobby ID: {lobbyId}</p>
-                <p>Host: {host}</p>
-              </div>
-            )}
+            <div className="question-display-lobby-details">
+              {phone && <h1 className="phone-title">Results</h1>}
+              <button className="leave-button" onClick={() => run(leave)}>
+                Leave
+              </button>
+              {!phone && (
+                <>
+                  <p>Lobby ID: {lobbyId}</p>
+                  <p>Host: {host}</p>
+                </>
+              )}
+            </div>
             <div className="results-card">
               {!phone && (
                 <h2>Results · {MODE_NAMES[gameType.split("-")[0]]}</h2>

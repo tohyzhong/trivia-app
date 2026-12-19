@@ -8,6 +8,7 @@ import store from "../../src/redux/store";
 import LobbyHandler from "../../src/components/game/LobbyHandler";
 import { createFakeSocket } from "./fakeSocket";
 import { resetStore } from "./lobbySessionHarness";
+import { stubPhone } from "../utils/phone";
 
 const socket = createFakeSocket();
 vi.mock("../../src/context/useSocket", () => ({ useSocket: () => socket }));
@@ -239,6 +240,15 @@ describe("end-of-match results", () => {
 
     expect(onResults()).toBe(true);
     expect(store.getState().error.errorMessage).toBe("Lobby is not ready.");
+  });
+
+  it("lets a player leave the lobby from the results on a phone", async () => {
+    stubPhone();
+    await openLobby();
+
+    await press("Leave");
+
+    expect(calls).toEqual(["/api/lobby/leave/abc123"]);
   });
 
   it("shows the lobby to a player who was not in the match", async () => {
