@@ -14,6 +14,23 @@ const CARDS = [
   ["Share the result", "Copy it and send it on."]
 ];
 
+// A store that cannot be read counts as seen: the cards could never be remembered as closed.
+const isSeen = () => {
+  try {
+    return !!localStorage.getItem(SEEN_KEY);
+  } catch {
+    return true;
+  }
+};
+
+const markSeen = () => {
+  try {
+    localStorage.setItem(SEEN_KEY, "1");
+  } catch {
+    // The store is full or blocked: the cards show again on the next visit.
+  }
+};
+
 const HowToPlayDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -68,12 +85,12 @@ const HowToPlayDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
 /** Three cards on the first visit to the game page, until the player closes them. */
 const HowToPlay: React.FC = () => {
-  const [open, setOpen] = useState(() => !localStorage.getItem(SEEN_KEY));
+  const [open, setOpen] = useState(() => !isSeen());
 
   const close = () => {
     playClickSound();
     setOpen(false);
-    localStorage.setItem(SEEN_KEY, "1");
+    markSeen();
   };
 
   return open ? <HowToPlayDialog onClose={close} /> : null;
