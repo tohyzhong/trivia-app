@@ -366,4 +366,24 @@ describe("POST /api/lobby/approve/:lobbyId", () => {
     expect([inOther.status, nowhere.status]).toEqual([403, 403]);
     expect(inOther.body).toEqual(nowhere.body);
   });
+
+  it("gives the host one answer for every name that has not asked to join", async () => {
+    const lobby = await createLobby({ members: 1 });
+    const other = await createLobby({ members: 1 });
+
+    const replies = [];
+    for (const usernameToApprove of [other.host.username, "nobodyhere"]) {
+      const { status, body } = await request
+        .post(`/api/lobby/approve/${lobby.lobbyId}`)
+        .set("Cookie", lobby.host.cookie)
+        .send({ usernameToApprove });
+      replies.push({ status, body });
+    }
+
+    const refused = {
+      status: 403,
+      body: { message: "Unauthorized or invalid request." }
+    };
+    expect(replies).toEqual([refused, refused]);
+  });
 });

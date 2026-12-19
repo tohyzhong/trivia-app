@@ -224,11 +224,13 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
     const { usernameToApprove } = req.body;
     const hostUsername = req.user.username;
 
-    if (!(await Lobby.exists({ lobbyId, host: hostUsername }))) {
-      return res
-        .status(403)
-        .json({ message: "Unauthorized or invalid request." });
-    }
+    // Only a name that asked this lobby is looked up elsewhere: a host learns nothing about the rest.
+    const asked = await Lobby.exists({
+      lobbyId,
+      host: hostUsername,
+      [`joinRequests.${usernameToApprove}`]: { $exists: true }
+    });
+    if (!asked) return refuseApproval(res, lobbyId, hostUsername);
 
     // Check if the user is already in another lobby
     const existingLobby = await Lobby.findOne({
