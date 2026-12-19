@@ -5,6 +5,8 @@ import Lobby from "../models/Lobby.js";
 import Picture from "../models/Picture.js";
 import { removeUnshown } from "../utils/pictures.js";
 import { storedPicture } from "./helpers/pictures.js";
+import { request } from "./helpers/testApp.js";
+import { fixtures } from "./helpers/users.js";
 
 const idOf = (path) => path.slice("/api/pictures/".length, -".webp".length);
 const isStored = async (path) =>
@@ -61,5 +63,36 @@ describe("removing the pictures of removed questions", () => {
     await removedQuestion(shown);
     await removeUnshown(shown);
     expect(lookup).toHaveBeenCalled();
+  });
+});
+
+// The route exists to take reported pictures down: a failure must leave one that can be retried.
+describe("a removal whose picture cannot be taken down", () => {
+  it("keeps the question, so the purge can take both", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const picture = await storedPicture("reported");
+    const { _id } = await KnowledgeQuestion.create({
+      question: picture,
+      correctOption: "Sigma",
+      difficulty: 1,
+      approved: true
+    });
+    // A match holds the question as the removal starts, and has ended before the delete.
+    vi.spyOn(Lobby, "distinct").mockReturnValueOnce({
+      session: () => Promise.resolve([_id])
+    });
+    vi.spyOn(Picture, "findOneAndDelete").mockRejectedValueOnce(
+      new Error("db down")
+    );
+
+    const res = await request
+      .delete(`/api/questions/delete-knowledge/${_id}`)
+      .set("Cookie", fixtures.admin.cookie)
+      .send({});
+
+    expect(res.status).toBe(500);
+    expect(await KnowledgeQuestion.exists({ _id })).not.toBeNull();
+    expect(await purgeRetiredQuestions()).toBe(1);
+    expect(await isStored(picture)).toBe(false);
   });
 });
