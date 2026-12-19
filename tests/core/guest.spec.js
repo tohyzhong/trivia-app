@@ -92,6 +92,10 @@ test.describe("Guest play", () => {
       });
       await expect(shop).toBeVisible();
       await expectGuestControls(page, shop);
+      // joining by code takes an account
+      await expect(
+        page.getByRole("textbox", { name: "Join with code" })
+      ).toHaveCount(0);
       await fadedIn(page, ".game-mainpage");
       await auditScreen(page, "play");
 
@@ -137,16 +141,25 @@ test.describe("Guest play", () => {
         await correct.click();
         await lockIn(page);
         await expect(correct).toHaveClass(/correct/);
+        await expect(
+          page.getByRole("button", { name: "Report this question" })
+        ).toHaveCount(0);
         // a generated name has a hyphen, where it must not break
         await expectOneLine(page.locator(".reveal-name"));
         await page
           .getByRole("button", {
-            name: question === QUESTIONS ? /Back to Lobby/ : /Next Question/
+            name: question === QUESTIONS ? /Results/ : /Next Question/
           })
           .click();
       }
 
       // the finished match shows its results before the lobby comes back
+      await expect(
+        page.getByRole("link", {
+          name: "Sign up to keep your scores",
+          exact: true
+        })
+      ).toHaveAttribute("href", "/auth/signup");
       await expectOneLine(page.locator(".results-podium .results-name"));
       await page.getByRole("button", { name: "Back to lobby" }).click();
       await expect(
