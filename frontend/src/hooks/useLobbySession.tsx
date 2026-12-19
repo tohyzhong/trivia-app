@@ -27,6 +27,11 @@ interface ResyncReply {
   gameState?: GameState | null;
   ownSelection?: OwnSelection | null;
   serverNow?: ServerTime;
+  // The roster and the settings: sent only when the player is in a lobby.
+  players?: Players;
+  host?: string;
+  gameSettings?: GameSetting;
+  joinRequests?: Players;
   retryAfter?: number;
   error?: string;
 }
@@ -114,6 +119,9 @@ function useLobbyData() {
       if (typeof v === "number" && v < appliedV.current) return;
       applyState(reply.gameState);
       change({ ownSelection: reply.ownSelection ?? null });
+      // Who is ready or gone, and what was set, may have changed while the connection was down.
+      const { players: users, host, gameSettings, joinRequests } = reply;
+      if (users) change({ users, host, gameSettings, joinRequests });
       if (reply.serverNow) change({ serverNow: reply.serverNow });
       // The change of status may be the one the player missed while the connection was down.
       if (reply.status) applyStatus(reply.status);
