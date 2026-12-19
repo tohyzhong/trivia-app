@@ -57,7 +57,7 @@ export async function adjustAnswerName(answer, delta) {
   if (!change) return;
   const kept = await AnswerName.findOneAndUpdate(change.filter, change.update, {
     upsert: true,
-    new: true
+    returnDocument: "after"
   }).lean();
   if (kept.count === 0)
     await AnswerName.deleteOne({ ...change.filter, count: 0 });

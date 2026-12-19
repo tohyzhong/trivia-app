@@ -125,7 +125,7 @@ const debit = (username, name) =>
   Profile.findOneAndUpdate(
     { username, [stockField(name)]: { $gte: 1 } },
     { $inc: { [stockField(name)]: -1 } },
-    { new: true }
+    { returnDocument: "after" }
   );
 
 const refund = (username, name) =>
