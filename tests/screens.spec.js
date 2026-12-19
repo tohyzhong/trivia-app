@@ -10,7 +10,7 @@ const open = async (page, url) => {
 
 test.describe("Screens: accessibility, spacing and content", () => {
   test(
-    "player screens: home, play and lobbies",
+    "player screens: home, play and mode select",
     { tag: "@core" },
     async ({ page, auditScreen }) => {
       await loginViaAPI(page, 1);
@@ -38,6 +38,14 @@ test.describe("Screens: accessibility, spacing and content", () => {
         ).toBeVisible();
         await auditScreen(page, "mode-select");
       });
+    }
+  );
+
+  test(
+    "player screens: shop and lobby browser",
+    { tag: "@core" },
+    async ({ page, auditScreen }) => {
+      await loginViaAPI(page, 1);
 
       await test.step("shop", async () => {
         await open(page, "/play");
