@@ -50,7 +50,7 @@
   margin: 0;
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--space-2);
+  border-radius: var(--radius-control);
   background: #fff;
   color: #111;
   font: inherit;

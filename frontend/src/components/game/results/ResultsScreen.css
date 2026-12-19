@@ -88,7 +88,7 @@
   display: grid;
   place-items: center;
   width: 100%;
-  border-radius: var(--space-2) var(--space-2) 0 0;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
   background: var(--color-panel-players);
   font-size: 24px;
   font-weight: 600;

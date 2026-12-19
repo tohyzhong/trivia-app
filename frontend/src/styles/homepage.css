@@ -217,7 +217,7 @@
   height: 48px;
   margin: 0;
   padding: 0;
-  border-radius: var(--space-2);
+  border-radius: var(--radius-control);
   color: #fff;
   font: inherit;
   font-weight: 700;

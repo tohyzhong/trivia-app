@@ -95,7 +95,7 @@
 .currency-value {
   font-size: 14px;
   font-weight: 600;
-  color: #92400e;
+  color: var(--color-hint);
   cursor: default;
 }
 
@@ -121,7 +121,7 @@
 
 .powerup-hint .plus-button:hover {
   background-color: #ffe58f;
-  color: #92400e;
+  color: var(--color-hint);
 }
 
 .powerup-freeze .plus-button:hover {
@@ -151,7 +151,7 @@ div.currency-bar-container > div.currency-bar.bar-container-coins.locked {
   padding: 0;
   border: none;
   background: none;
-  color: #92400e;
+  color: var(--color-hint);
   font: inherit;
   font-size: 16px;
   font-weight: 600;
