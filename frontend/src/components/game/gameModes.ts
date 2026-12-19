@@ -11,10 +11,11 @@ import BrowseLogo from "../../assets/browse.png";
 import {
   FAST_ANSWER_SECONDS,
   MAX_ANSWER_POINTS,
-  MIN_ANSWER_POINTS,
-  STREAK_POINTS,
-  STREAK_ROUNDS
+  MIN_ANSWER_POINTS
 } from "./gamelobby/gameRules";
+
+// One line on both mode cards: the speed score holds in every mode.
+const SCORING_RULE = `Full ${MAX_ANSWER_POINTS} points within ${FAST_ANSWER_SECONDS} seconds, at least ${MIN_ANSWER_POINTS} if right.`;
 
 export interface SubMode {
   name: string;
@@ -29,14 +30,14 @@ export const modes = [
     description: "Play alone and test your meme knowledge!",
     logo: SoloModeLogo,
     buttonText: "Play Solo!",
-    rule: `Full ${MAX_ANSWER_POINTS} points within ${FAST_ANSWER_SECONDS} seconds, at least ${MIN_ANSWER_POINTS} if right.`
+    rule: SCORING_RULE
   },
   {
     name: "Multiplayer Mode",
     description: "Compete with friends or players worldwide!",
     logo: MultiplayerModeLogo,
     buttonText: "Play Multiplayer!",
-    rule: `Right answers in a row add up to ${STREAK_POINTS * STREAK_ROUNDS} bonus points.`
+    rule: SCORING_RULE
   },
   {
     name: "Leaderboard",

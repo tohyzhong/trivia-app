@@ -183,15 +183,13 @@ describe("the mode cards' scoring rules", () => {
     vi.doMock("../../src/components/game/gamelobby/gameRules.ts", () => ({
       FAST_ANSWER_SECONDS: 7,
       MAX_ANSWER_POINTS: 900,
-      MIN_ANSWER_POINTS: 11,
-      STREAK_POINTS: 3,
-      STREAK_ROUNDS: 4
+      MIN_ANSWER_POINTS: 11
     }));
     const { modes } = await import("../../src/components/game/gameModes.ts");
 
     expect(modes.map((mode) => mode.rule).filter(Boolean)).toEqual([
       "Full 900 points within 7 seconds, at least 11 if right.",
-      "Right answers in a row add up to 12 bonus points."
+      "Full 900 points within 7 seconds, at least 11 if right."
     ]);
   });
 });
