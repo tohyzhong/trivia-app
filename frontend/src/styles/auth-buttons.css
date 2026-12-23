@@ -19,7 +19,7 @@
   padding: 0 var(--space-5);
   border: none;
   border-radius: 4px;
-  background-color: #f44336;
+  background-color: var(--color-red);
   color: white;
   font-size: 16px;
   cursor: pointer;
@@ -29,7 +29,7 @@
 :is(.login-page, .signup-form-container, .password-reset-page)
   .buttons-container
   .back-button:hover {
-  background-color: #e53935;
+  background-color: var(--color-red-hover);
 }
 
 :is(.login-page, .signup-form-container, .password-reset-page)
