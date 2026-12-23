@@ -17,7 +17,7 @@
 .profile-header .back-button {
   position: absolute;
   color: white;
-  background-color: #f44336;
+  background-color: var(--color-red);
   border: none;
   cursor: pointer;
   top: 4%;
