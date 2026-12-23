@@ -256,14 +256,25 @@
   overflow-wrap: anywhere;
 }
 
-/* The list gives up height first, so the title and the buttons stay on a short screen. Its
-   bullets hang in its own padding, so every line of a change shares one left edge. */
+/* The list gives up height first, so the title and the buttons stay on a short screen. The
+   bullet hangs on the list's own edge, and every line of a change starts right of it. */
 .unsaved-body ul {
   /* One line: a list of one change takes no more than it needs. */
   min-height: var(--space-5);
-  padding-left: var(--space-5);
+  padding: 0;
   overflow-y: auto;
-  list-style-position: outside;
+  list-style: none;
+}
+
+.unsaved-body li {
+  position: relative;
+  padding-left: var(--space-5);
+}
+
+.unsaved-body li::before {
+  content: "•";
+  position: absolute;
+  left: 0;
 }
 
 .unsaved-body ul:focus-visible {
