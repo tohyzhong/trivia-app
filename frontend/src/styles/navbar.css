@@ -282,10 +282,22 @@
   min-height: 44px;
 }
 
+/* The sentence can lose width, and the name alone gives way inside it, as in the bar. */
+.phone-menu-account p {
+  flex: 1;
+  min-width: 0;
+}
+
 .navbar .phone-menu-account a {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
   padding: var(--space-3) 0;
   color: var(--color-name);
   text-decoration: underline;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .phone-menu .phone-menu-coins {
