@@ -213,6 +213,21 @@
   user-select: all;
 }
 
+/* Between the phone and the wide screen the six fixed columns no longer fit: the figures take
+   only the width their words need, and the name takes what is left (it may wrap anywhere). */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .results-row {
+    grid-template-columns:
+      32px minmax(0, 1fr) max-content max-content max-content
+      max-content;
+  }
+
+  .results-row img {
+    width: 32px;
+    height: 32px;
+  }
+}
+
 @media (max-width: 767px) {
   /* The buttons stick to the foot of the screen, so no height is reserved for them. */
   .game-lobby-full:has(.results) {
