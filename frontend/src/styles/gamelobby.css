@@ -257,13 +257,13 @@
 }
 
 /* The list gives up height first, so the title and the buttons stay on a short screen. Its
-   bullets are inside it, on the edge of the text above. */
+   bullets hang in its own padding, so every line of a change shares one left edge. */
 .unsaved-body ul {
   /* One line: a list of one change takes no more than it needs. */
   min-height: var(--space-5);
-  padding: 0;
+  padding-left: var(--space-5);
   overflow-y: auto;
-  list-style-position: inside;
+  list-style-position: outside;
 }
 
 .unsaved-body ul:focus-visible {
