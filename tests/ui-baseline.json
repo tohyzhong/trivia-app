@@ -7,7 +7,6 @@
       "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)"
     ],
     "/auth/login": ["axe:color-contrast"],
-    "/auth/mfa-enrol": ["axe:color-contrast"],
     "/auth/signup": [
       "axe:color-contrast",
       "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)"
@@ -52,7 +51,6 @@
       "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)"
     ],
     "/auth/login": ["axe:color-contrast"],
-    "/auth/mfa-enrol": ["axe:color-contrast"],
     "/auth/signup": [
       "axe:color-contrast",
       "console:Failed to load resource: the server responded with a status of 401 (Unauthorized)"
