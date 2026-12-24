@@ -250,7 +250,11 @@ describe("How to play from the phone menu", () => {
     openMenu();
     fireEvent.click(entry());
     fireEvent.click(screen.getByText("Got it"));
-    render(<HowToPlay />);
+    render(
+      <MemoryRouter initialEntries={["/play"]}>
+        <HowToPlay />
+      </MemoryRouter>
+    );
 
     expect(cards()).not.toBeInTheDocument();
   });
