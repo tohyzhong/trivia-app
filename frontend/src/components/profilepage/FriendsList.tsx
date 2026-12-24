@@ -19,16 +19,14 @@ const emptyFor = (incoming: boolean, isOwner: boolean, username: string) =>
     <EmptyState
       icon="📭"
       title="You have no incoming friend requests."
-      action="Find players"
-      to="/leaderboard"
+      next={{ label: "Find players", to: "/leaderboard" }}
     />
   ) : (
     <EmptyState
       icon="👥"
       title={isOwner ? "No friends yet" : `${username} has no friends yet.`}
       hint={isOwner ? "Add friends to invite them to a match." : undefined}
-      action="Find players"
-      to="/leaderboard"
+      next={{ label: "Find players", to: "/leaderboard" }}
     />
   );
 

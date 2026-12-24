@@ -80,6 +80,16 @@ const COINS: Record<Mode, string> = {
   versus: `1 coin for every ${POINTS_PER_COIN} points of your score`
 };
 
+/** The display name of a game type such as "coop-knowledge"; a type with no name of its own shows as sent. */
+export function modeDisplayName(gameType: string | null | undefined): string {
+  if (!gameType) return "";
+  const [mode, format] = gameType.split("-");
+  if (!Object.hasOwn(MODES, mode) || !Object.hasOwn(FORMATS, format)) {
+    return gameType;
+  }
+  return `${MODES[mode as Mode].label} ${FORMATS[format as Format].label}`;
+}
+
 /** The rules, stats and coins text of a game type such as "coop-knowledge"; null for an unknown type. */
 export function gameDescription(gameType: string): GameDescription | null {
   const [mode, format] = gameType.split("-");

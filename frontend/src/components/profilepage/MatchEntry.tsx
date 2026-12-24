@@ -1,5 +1,6 @@
 import React from "react";
 import MatchExpanded from "./MatchExpanded";
+import { modeDisplayName } from "../game/gamelobby/gameRules";
 import type { MatchDetails } from "./useMatchHistory";
 
 const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -11,18 +12,6 @@ const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
   hour12: true
 };
-
-const MODE_DISPLAY_NAMES: Record<string, string> = {
-  "solo-classic": "Solo Classic",
-  "solo-knowledge": "Solo Knowledge",
-  "coop-classic": "Co-op Classic",
-  "coop-knowledge": "Co-op Knowledge",
-  "versus-classic": "Versus Classic",
-  "versus-knowledge": "Versus Knowledge"
-};
-
-/** A mode with no display name of its own shows as the server sent it. */
-const modeDisplayName = (type: string) => MODE_DISPLAY_NAMES[type] ?? type;
 
 const formatDate = (value: Date | string | null | undefined) => {
   // new Date(null) is the 1970 epoch, not an invalid date.
