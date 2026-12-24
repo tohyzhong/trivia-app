@@ -1,68 +1,43 @@
-"""Giveaway scan: the correct answer of one question named in another question's text or explanation.
+"""Cross-bank giveaway scan: a correct answer of one bank named in another bank's question text or explanation.
 
-Usage: python3 scan_cross_bank.py [folder]    (default: backend/questiondata of this repository)
-       python3 scan_cross_bank.py --self-check
-
-Reads every *.json bank in the folder, test data (*Tests.json) excluded, and compares every question
-that has options with every other one, because one match can mix banks and categories. Matching is
-whole words, case-insensitive, for answers of 4+ characters; plain numbers and link targets are
-ignored. Exit code 1 when there is a hit.
+Same rule as the per-bank scans (whole words, case-insensitive, answers of 4+ characters,
+plain numbers ignored, link targets stripped), applied across all banks (any bank size).
 """
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
-# Words that are answers somewhere but give nothing away, because questions use them as context:
-# months, big platforms and the game's own theme words.
-EXEMPT = set(
-    "january february march april may june july august september october november december "
-    "four tiktok facebook instagram tumblr youtube 4chan fortnite minecraft brainrot views".split()
-)
+Q = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[4] / ".claude" / "context" / "research" / "content-banks" / "questions"  # the local context folder (git-excluded: pass the folder when run elsewhere)
+banks = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(Q.glob("*.json"))}
+assert banks, f"no banks in {Q}"  # sizes are each bank's own check; this scan works at any size
 
 
 def text(q):
-    return q["question"] + " " + re.sub(r"\]\([^)]*\)", "]", q.get("explanation", ""))
+    return q["question"] + " " + re.sub(r"\]\([^)]*\)", "]", q["explanation"])
 
 
-def scan(banks):
-    """banks: {name: [question]}. Returns [(source, answer, target)] with ids as name#index."""
-    questions = [
-        (f"{name}#{i}", q) for name, qs in banks.items() for i, q in enumerate(qs) if "options" in q
-    ]
-    assert len(questions) > 1, "nothing to compare: no banks with options"
-    hits = []
-    for source, q in questions:
-        answer = q["options"][q["correctOption"] - 1].strip()
-        if len(answer) < 4 or re.fullmatch(r"[\d.,%\s]+", answer) or answer.lower() in EXEMPT:
+EXEMPT = {m.lower() for m in "January February March April May June July August September October November December Four TikTok Facebook Instagram Tumblr YouTube 4chan Fortnite Minecraft Brainrot Views".split()}
+hits = []
+for a_bank, qs in banks.items():
+    for i, q in enumerate(qs):
+        ans = q["options"][q["correctOption"] - 1].strip()
+        if len(ans) < 4 or re.fullmatch(r"[\d.,%\s]+", ans):
             continue
-        pattern = re.compile(r"(?<!\w)" + re.escape(answer) + r"(?!\w)", re.I)
-        hits += [(source, answer, target) for target, t in questions if target != source and pattern.search(text(t))]
-    return hits
+        if ans.lower() in EXEMPT:
+            continue
+        pat = re.compile(r"(?<!\w)" + re.escape(ans) + r"(?!\w)", re.I)
+        for t_bank, tqs in banks.items():
+            if t_bank == a_bank:
+                continue
+            for j, t in enumerate(tqs):
+                if pat.search(text(t)):
+                    hits.append((a_bank, i, ans, t_bank, j))
 
-
-def self_check():
-    q = lambda question, answer: {"question": question, "options": [answer, "b"], "correctOption": 1}
-    assert scan({"a": [q("Which dog?", "Doge")], "b": [q("Who drew Doge?", "Nobody")]}) == [("a#0", "Doge", "b#0")]
-    assert scan({"a": [q("Which dog?", "Doge"), q("Name a Dogecoin", "Nobody")]}) == []
-    print("self-check ok")
-
-
-def main(argv):
-    if argv == ["--self-check"]:
-        return self_check()
-    folder = Path(argv[0]) if argv else Path(__file__).resolve().parents[4] / "backend" / "questiondata"
-    banks = {
-        p.stem: json.loads(p.read_text(encoding="utf-8"))
-        for p in sorted(folder.glob("*.json"))
-        if not p.stem.endswith("Tests")
-    }
-    hits = scan(banks)
-    print(f"giveaway hits: {len(hits)}")
-    for source, answer, target in hits:
-        print(f"  {source} '{answer}' appears in {target}")
-    return 1 if hits else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+by_answer = Counter((h[0], h[1], h[2]) for h in hits)
+print(f"cross-bank hits {len(hits)} over {len(by_answer)} answers")
+for (b, i, ans), n in by_answer.most_common():
+    where = sorted({f"{h[3]}#{h[4]}" for h in hits if (h[0], h[1]) == (b, i)})
+    print(f"  {b}#{i} '{ans}': {n} -> {', '.join(where[:6])}{' ...' if len(where) > 6 else ''}")
+sys.exit(1 if hits else 0)
