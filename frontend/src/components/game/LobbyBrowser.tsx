@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { AgGridReact } from "ag-grid-react";
 import { useNavigate } from "react-router-dom";
 import "../../styles/LobbyBrowser.css";
@@ -15,7 +15,28 @@ const LobbyBrowser: React.FC = () => {
 
   const { rowData, status, refresh } = usePublicLobbies();
   const gridRef = useRef<AgGridReact>(null);
+  const gridWrapRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+
+  // ag-grid 33 puts role="presentation" on .ag-header-viewport, which axe rejects as a child of
+  // role="grid" (aria-required-children). Strip it, and strip it again if the grid re-renders.
+  useEffect(() => {
+    const wrap = gridWrapRef.current;
+    if (!wrap) return;
+    const strip = () =>
+      wrap
+        .querySelectorAll('.ag-header-viewport[role="presentation"]')
+        .forEach((el) => el.removeAttribute("role"));
+    strip();
+    const observer = new MutationObserver(strip);
+    observer.observe(wrap, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["role"]
+    });
+    return () => observer.disconnect();
+  }, []);
 
   const columnDefs = lobbyColumns((lobbyId) => {
     navigate(`/play/join/${lobbyId}`);
@@ -30,7 +51,7 @@ const LobbyBrowser: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <CurrencyBar />
-      <div className="lobby-browser-container">
+      <div className="lobby-browser-container" ref={gridWrapRef}>
         <SoundPage />
 
         <h1>Multiplayer Lobby Browser</h1>
