@@ -1,6 +1,8 @@
+import { afterEach, vi } from "vitest";
 import supertest from "supertest";
 import app from "../server.js";
 import { signSession } from "../utils/session.js";
+import { request } from "./helpers/testApp.js";
 import { DEFAULT_PASSWORD, createUser } from "./helpers/users.js";
 
 const raw = supertest(app);
@@ -12,6 +14,8 @@ const login = (headers = {}) =>
     .set("Origin", PAGE)
     .set(headers)
     .send({ username: "csrf-player", password: DEFAULT_PASSWORD });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("CSRF protection", () => {
   it("refuses a write with no CSRF token", async () => {
@@ -78,6 +82,21 @@ describe("CSRF protection", () => {
     const res = await raw
       .post("/api/shop/webhook")
       .set("Content-Type", "application/json")
+      .set("stripe-signature", "invalid")
+      .send("{}");
+
+    expect(res.status).toBe(400);
+    expect(res.text).toContain("Invalid webhook signature");
+  });
+
+  it("sends a helper write without throwing when the token route is rate-limited", async () => {
+    vi.stubEnv("RATE_LIMIT_FACTOR", "0.01");
+    // Exhaust the per-address allowance so the helper's token fetch is refused.
+    for (let i = 0; i < 8; i++)
+      await raw.get("/api/auth/me").set("Origin", PAGE);
+
+    const res = await request
+      .post("/api/shop/webhook")
       .set("stripe-signature", "invalid")
       .send("{}");
 

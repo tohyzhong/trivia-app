@@ -19,12 +19,14 @@ let cachedCsrfToken;
 async function csrfToken() {
   if (cachedCsrfToken) return cachedCsrfToken;
   const res = await agent.get("/api/csrf-token").set("Origin", PAGE_ORIGIN);
-  cachedCsrfToken =
+  const token =
     res.headers["set-cookie"]
       ?.find((cookie) => cookie.startsWith("csrfToken="))
       ?.split(";")[0]
-      .split("=")[1] ?? res.body.csrfToken;
-  return cachedCsrfToken;
+      .split("=")[1] ?? res.body?.csrfToken;
+  // Only a real token is cached: a refused fetch (429) must not poison it.
+  if (token) cachedCsrfToken = token;
+  return token;
 }
 
 // Unsafe requests echo the CSRF cookie in the header. The token is fetched on
@@ -56,13 +58,18 @@ function withCsrf(test) {
     then(onFulfilled, onRejected) {
       pending ??= (async () => {
         const token = await csrfToken();
-        test.set(
-          "Cookie",
-          cookieValue && !cookieValue.includes("csrfToken=")
-            ? `${cookieValue}; csrfToken=${token}`
-            : `csrfToken=${token}`
-        );
-        test.set("x-csrf-token", token);
+        if (token) {
+          test.set(
+            "Cookie",
+            cookieValue && !cookieValue.includes("csrfToken=")
+              ? `${cookieValue}; csrfToken=${token}`
+              : `csrfToken=${token}`
+          );
+          test.set("x-csrf-token", token);
+        } else if (cookieValue) {
+          // No token (e.g. the token route was rate-limited): send the caller's cookies as-is.
+          test.set("Cookie", cookieValue);
+        }
         return test;
       })();
       return pending.then(onFulfilled, onRejected);
