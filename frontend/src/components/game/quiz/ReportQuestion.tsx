@@ -126,6 +126,7 @@ const ReportMenu: React.FC<{ questionId: string }> = ({ questionId }) => {
         ref={trigger}
         type="button"
         className={`action-button plain ${busy ? "disabled" : ""}`}
+        aria-label="Report this question"
         aria-expanded={open}
         aria-busy={busy}
         // Not `disabled`, which would drop the keyboard focus.

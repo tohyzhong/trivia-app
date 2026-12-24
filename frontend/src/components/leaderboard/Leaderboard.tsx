@@ -9,6 +9,7 @@ import { motion } from "framer-motion";
 import { Board, boardPath, resolveBoard } from "./boards";
 import { useCategories } from "./useCategories";
 import BoardSoundSettings from "./BoardSoundSettings";
+import BackLink from "../BackLink";
 
 const headerTitle = ({ gameFormat, mode, category }: Board) => {
   const formatTitle = gameFormat === "classic" ? "Classic" : "Knowledge";
@@ -46,6 +47,7 @@ const Leaderboard: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="leaderboard-container-full phone-page">
+        <BackLink to="/" />
         <h1 className="leaderboard-header">{headerTitle(board)}</h1>
 
         <LeaderboardDropdown

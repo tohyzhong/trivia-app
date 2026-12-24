@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
+import { useDialogClose } from "../../../hooks/useDialogClose";
 
 interface ReasonPopupProps {
   /** What the moderator is asked for, e.g. "Reason for Rejection". */
@@ -22,11 +23,25 @@ const ReasonPopup: React.FC<ReasonPopupProps> = ({
   onCancel
 }) => {
   const [reason, setReason] = useState("");
+  const titleId = useId();
+  const dialogRef = useDialogClose<HTMLDivElement>(onCancel);
 
   return (
-    <div className="manual-category-popup-overlay">
-      <div className="manual-category-popup" role="dialog" aria-label={title}>
-        <h3>{title}</h3>
+    <div
+      className="manual-category-popup-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="manual-category-popup"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <h3 id={titleId}>{title}</h3>
         <textarea
           className="reason-popup-text"
           value={reason}

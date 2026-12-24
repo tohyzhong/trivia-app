@@ -9,6 +9,7 @@ import { sameUser } from "./sameUser";
 import MatchEntry from "./MatchEntry";
 import EmptyState from "../EmptyState";
 import { useMatchHistory } from "./useMatchHistory";
+import BackLink from "../BackLink";
 
 const MatchHistory: React.FC = () => {
   // User details
@@ -43,6 +44,7 @@ const MatchHistory: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="match-history-div-full phone-page phone-card">
+        <BackLink to={`/profile/${username}`} />
         <div className="match-history-div-header">
           <h1>
             <Link className="user-name" to={`/profile/${username}`}>

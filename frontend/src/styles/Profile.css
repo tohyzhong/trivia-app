@@ -23,82 +23,112 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px;
+  gap: var(--space-5);
+  padding: var(--space-5);
   font-family: "Arial", sans-serif;
   max-width: 800px;
   margin: auto;
-  background-color: #f9f9f9;
-  color: black;
-  border-radius: 8px;
+  background-color: var(--color-panel-settings);
+  color: #fff;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   margin-top: 100px;
 }
 
-.profile-header-container {
-  max-width: 55%;
+.profile-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.profile-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .profile-name {
-  text-align: center;
   word-break: break-word;
   overflow-wrap: break-word;
   text-wrap: pretty;
   font-size: 28px;
   font-weight: bold;
   line-height: 1.2;
-  padding: 0 10px;
-  max-height: 200px;
-  overflow-y: auto;
+  margin: 0;
 }
 
-.role-container {
-  display: flex;
-  flex-direction: column;
-  position: absolute;
-  top: 0;
-  left: 0;
-  margin-left: 50px;
-  justify-content: center;
-  align-content: center;
-  gap: 20px;
-}
-
-.role-container p {
-  font-size: 20px;
-  color: #ff0000;
-  margin: 22px 0px 0px 0px;
-  text-align: left;
-}
-
-.role-container .report-button {
-  background-color: #f44336;
-  justify-content: center;
-  width: fit-content;
-  align-self: center;
+.profile-role-chip {
+  display: inline-flex;
   align-items: center;
+  min-height: 24px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-pill);
+  background: var(--color-panel-scores);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.role-container .report-button:hover {
-  background-color: #e53935;
-  transition: background-color 0.3s ease;
+.profile-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-left: auto;
 }
 
-.role-container .report-button.disabled {
+.profile-header-actions
+  :is(
+    .report-button,
+    .manage-button,
+    .add-friend-button,
+    .remove-friend-button
+  ) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-control);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.profile-header-actions .report-button,
+.profile-header-actions .remove-friend-button {
+  background-color: var(--color-red);
+}
+
+.profile-header-actions .manage-button {
+  background-color: var(--color-blue);
+}
+
+.profile-header-actions .add-friend-button {
+  background-color: var(--color-green);
+}
+
+.profile-header-actions
+  :is(
+    .report-button,
+    .manage-button,
+    .add-friend-button,
+    .remove-friend-button
+  ):hover {
+  filter: brightness(0.9);
+}
+
+.profile-header-actions .report-button.disabled {
   cursor: not-allowed;
   filter: grayscale(0.6);
-}
-
-.role-container .manage-button {
-  background-color: #1976d2;
-  justify-content: center;
-  width: fit-content;
-  align-self: center;
-  align-items: center;
-}
-
-.role-container .manage-button:hover {
-  background-color: #1565c0;
-  transition: background-color 0.3s ease;
 }
 
 .loading-icon-container {
@@ -115,11 +145,11 @@
 
 .profile-image {
   border-radius: 50%;
-  border: 3px solid #4caf50;
+  border: 3px solid var(--color-green);
   width: 120px;
   height: 120px;
   object-fit: cover;
-  margin-top: 10px;
+  flex: none;
 }
 
 .profile-details-container {
@@ -127,7 +157,10 @@
   display: flex;
   justify-content: space-between;
   width: 100%;
-  margin-top: 20px;
+}
+
+.profile-details-container.no-friends .stats-container {
+  width: 100%;
 }
 
 .stats-container {
@@ -144,15 +177,15 @@
 .profile-details p {
   font-size: 16px;
   line-height: 1.5;
-  margin-bottom: 10px;
-  color: black;
+  margin-bottom: var(--space-2);
+  color: #fff;
 }
 
 .profile-details h3 {
   font-size: 18px;
   font-weight: bold;
-  margin-top: 20px;
-  margin-bottom: 10px;
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-2);
 }
 
 .friends-list-container {
@@ -196,140 +229,41 @@
   text-decoration: none;
 }
 
-.profile-header h1 {
-  color: black !important;
-  margin-top: 20px;
-}
-
-.header-buttons {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  width: 100%;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
-}
-
-.profile-header-container {
-  flex-grow: 1;
-  display: flex;
-  justify-content: center;
-}
-
-.profile-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-.friend-buttons-container {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  position: absolute;
-  top: 0;
-  right: 0;
-  margin-top: 20px;
-  margin-right: 20px;
-  max-width: 140px;
-}
-
-.add-friend-button {
-  text-align: center;
-  margin: auto;
-  background-color: #4caf50;
-  color: white;
-  padding: 10px 15px;
-  border: none;
-  border-radius: 5px;
-  font-size: 16px;
-  cursor: pointer;
-  margin-bottom: 10px;
-  transition: background-color 0.3s ease;
-  height: auto;
-}
-
-.add-friend-button:hover {
-  background-color: #45a049;
-}
-
-.remove-friend-button {
-  background-color: #f44336;
-  color: white;
-  padding: 10px 15px;
-  border: none;
-  border-radius: 5px;
-  font-size: 16px;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-  height: auto;
-  align-items: center;
-}
-
-.remove-friend-button:hover {
-  background-color: #e53935;
-}
-
 .see-match-history {
-  background-color: #1976d2;
-  color: #fff;
-  font-size: 1rem;
-  padding: 10px 20px;
-  border: none;
-  border-radius: 5px;
-  margin-top: 15px;
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    box-shadow 0.2s;
-  font-weight: 500;
-  box-shadow: 0 2px 6px rgba(25, 118, 210, 0.08);
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-5);
+  background-color: var(--color-blue);
+  color: #fff;
+  font-size: 16px;
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-weight: 600;
 }
 
 .see-match-history:hover {
-  background-color: #1565c0;
-  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.15);
+  filter: brightness(0.9);
   text-decoration: none;
 }
 
 /* A phone stacks the name, the actions, both stat cards and the friends. */
 @media (max-width: 767px) {
-  div.profile-container .header-buttons {
+  div.profile-container .profile-header {
     flex-direction: column;
-    gap: var(--space-4);
-    margin: 0;
-  }
-
-  div.profile-container .profile-header-container {
-    max-width: 100%;
-  }
-
-  div.profile-container :is(.profile-header, .profile-details) {
-    gap: var(--space-2);
-    margin: 0;
-  }
-
-  div.profile-container .profile-name {
-    padding: 0;
-  }
-
-  div.profile-container .profile-image {
-    margin: 0;
-  }
-
-  div.profile-container :is(.role-container, .friend-buttons-container) {
-    position: static;
     align-items: center;
     gap: var(--space-4);
-    max-width: none;
-    margin: 0;
   }
 
-  div.profile-container .friend-buttons-container:empty {
-    display: none;
+  div.profile-container .profile-title {
+    align-items: center;
+  }
+
+  div.profile-container .profile-header-actions {
+    margin-left: 0;
+    justify-content: center;
   }
 
   div.profile-container > a {

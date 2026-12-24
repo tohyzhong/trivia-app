@@ -11,6 +11,7 @@ import EmailSection from "./EmailSection";
 import PasswordSection from "./PasswordSection";
 import ProfilePictureChange from "./ProfilePictureChange";
 import { useOwnProfile } from "./useOwnProfile";
+import BackLink from "../BackLink";
 
 const Settings: React.FC = () => {
   const stateUser = useSelector((state: RootState) => state.user);
@@ -48,6 +49,7 @@ const Settings: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="settings-container phone-page phone-card">
+        <BackLink to={`/profile/${username}`} />
         <h1>Profile Settings</h1>
         <AccountSection user={user} username={username} />
 

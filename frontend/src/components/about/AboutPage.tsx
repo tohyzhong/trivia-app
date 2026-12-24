@@ -1,6 +1,7 @@
 import React from "react";
 import "../../styles/homepage.css";
 import { motion } from "framer-motion";
+import BackLink from "../BackLink";
 
 const AboutPage: React.FC = () => {
   return (
@@ -11,6 +12,7 @@ const AboutPage: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="home-container">
+        <BackLink to="/" />
         <header>
           <h1>About The Rizz Quiz</h1>
         </header>

@@ -42,24 +42,20 @@ const Profile: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="profile-container phone-page phone-card">
-        <div className="header-buttons">
-          <div className="profile-header-container">
-            <div className="profile-header">
-              <h1 className="profile-name">{user.username}&apos;s Profile</h1>
-              <img
-                {...pictureProps(user.profilePicture)}
-                alt={`${user.username}'s profile`}
-                className="profile-image"
-              />
-            </div>
-          </div>
-
-          <div className="role-container">
+        <div className="profile-header">
+          <img
+            {...pictureProps(user.profilePicture)}
+            alt={`${user.username}'s profile`}
+            className="profile-image"
+          />
+          <div className="profile-title">
+            <h1 className="profile-name">{user.username}&apos;s Profile</h1>
             {user.role && (
-              <p className="profile-role">{roleLabel(user.role)}</p>
+              <span className="profile-role-chip">{roleLabel(user.role)}</span>
             )}
-
-            {isOther && (
+          </div>
+          {isOther && (
+            <div className="profile-header-actions">
               <ProfileModeration
                 viewerRole={userFromRedux.role}
                 viewerGameBanned={userFromRedux.gameBan}
@@ -68,11 +64,6 @@ const Profile: React.FC = () => {
                 busy={actions.reportBusy}
                 onReport={() => actions.report(user.username)}
               />
-            )}
-          </div>
-
-          <div className="friend-buttons-container">
-            {isOther && (
               <FriendButtons
                 user={user}
                 viewerGameBanned={userFromRedux.gameBan}
@@ -80,8 +71,8 @@ const Profile: React.FC = () => {
                 onAdd={actions.addFriend}
                 onDelete={actions.deleteFriend}
               />
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         <Link to={`/profile/${username}/matchhistory`}>
