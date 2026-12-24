@@ -26,31 +26,35 @@ const StatsCard: React.FC<{ title: string; stats: Stats }> = ({
   </div>
 );
 
-// The stats of both game types, beside the friends.
+// The stats of both game types, beside the friends when there are any.
 const ProfileSummary: React.FC<{ user: UserProfile }> = ({ user }) => (
-  <div className="profile-details-container">
+  <div
+    className={`profile-details-container${user.friends.length ? "" : " no-friends"}`}
+  >
     <div className="stats-container">
       <StatsCard title="Classic Stats:" stats={user.classicStats} />
       <StatsCard title="Knowledge Stats:" stats={user.knowledgeStats} />
     </div>
 
-    <div className="friends-list-container">
-      <div className="friends-list">
-        <h3>
-          <Link to={`/profile/${user.username}/friends`}>Friends:</Link>
-        </h3>
-        <ul>
-          {user.friends.map((friend, index) => (
-            <li key={friend.username}>
-              <Link to={`/profile/${friend.username}`}>
-                <span>{index + 1}. </span>
-                {friend.username}
-              </Link>
-            </li>
-          ))}
-        </ul>
+    {user.friends.length > 0 && (
+      <div className="friends-list-container">
+        <div className="friends-list">
+          <h3>
+            <Link to={`/profile/${user.username}/friends`}>Friends:</Link>
+          </h3>
+          <ul>
+            {user.friends.map((friend, index) => (
+              <li key={friend.username}>
+                <Link to={`/profile/${friend.username}`}>
+                  <span>{index + 1}. </span>
+                  {friend.username}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
-    </div>
+    )}
   </div>
 );
 
