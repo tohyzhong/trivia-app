@@ -8,10 +8,10 @@ interface EmptyStateProps {
   icon: string;
   title: string;
   hint?: string;
-  /** The label of the next step. */
-  action: string;
+  /** The label of the next step. Omit with `to` for an empty state with no next step. */
+  action?: string;
   /** Where the next step leads. */
-  to: string;
+  to?: string;
 }
 
 /** A list with nothing in it: says what is missing and offers the next step. */
@@ -28,9 +28,11 @@ const EmptyState: React.FC<EmptyStateProps> = ({
     </span>
     <h2>{title}</h2>
     {hint && <p>{hint}</p>}
-    <Link className="action-button primary" to={to} onClick={playClickSound}>
-      {action}
-    </Link>
+    {action && to && (
+      <Link className="action-button primary" to={to} onClick={playClickSound}>
+        {action}
+      </Link>
+    )}
   </div>
 );
 

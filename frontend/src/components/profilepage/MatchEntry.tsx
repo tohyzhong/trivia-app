@@ -12,6 +12,18 @@ const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   hour12: true
 };
 
+const MODE_DISPLAY_NAMES: Record<string, string> = {
+  "solo-classic": "Solo Classic",
+  "solo-knowledge": "Solo Knowledge",
+  "coop-classic": "Co-op Classic",
+  "coop-knowledge": "Co-op Knowledge",
+  "versus-classic": "Versus Classic",
+  "versus-knowledge": "Versus Knowledge"
+};
+
+/** A mode with no display name of its own shows as the server sent it. */
+const modeDisplayName = (type: string) => MODE_DISPLAY_NAMES[type] ?? type;
+
 const formatDate = (value: Date | string | null | undefined) => {
   // new Date(null) is the 1970 epoch, not an invalid date.
   const date = new Date(value ?? NaN);
@@ -64,7 +76,7 @@ const MatchEntry: React.FC<MatchEntryProps> = ({
         <div className="match-type">
           <h3>
             Mode: <br />
-            {match.type}
+            {modeDisplayName(match.type)}
           </h3>
         </div>
         <div className="match-stats">

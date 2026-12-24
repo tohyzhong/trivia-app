@@ -86,6 +86,9 @@ describe("MatchHistory states", () => {
     expect(
       await screen.findByText("someone has not played any matches yet.")
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Play now" })
+    ).not.toBeInTheDocument();
   });
 
   it("says the history could not be loaded, not that it is empty, when the request fails", async () => {
@@ -122,6 +125,14 @@ describe("MatchHistory states", () => {
 
     expect(screen.getByTitle("Q1: correct")).toBeInTheDocument();
     expect(screen.getByTitle("Q2: wrong")).toBeInTheDocument();
+  });
+
+  it("shows a match's mode as a display name, not its internal id", async () => {
+    global.fetch = vi.fn(() => reply(200, { matchHistory: [coopMatch] }));
+    renderHistory("me");
+
+    expect(await screen.findByText(/Mode: Co-op Classic/)).toBeInTheDocument();
+    expect(screen.queryByText(/coop-classic/)).not.toBeInTheDocument();
   });
 
   it("says the history is loading until the reply arrives", () => {

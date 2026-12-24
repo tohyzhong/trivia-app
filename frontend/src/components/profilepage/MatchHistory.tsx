@@ -56,8 +56,9 @@ const MatchHistory: React.FC = () => {
             <EmptyState
               icon="🏆"
               title={`${sameUser(username, loggedInUser) ? "You have" : `${username} has`} not played any matches yet.`}
-              action="Play now"
-              to="/play"
+              {...(sameUser(username, loggedInUser)
+                ? { action: "Play now", to: "/play" }
+                : {})}
             />
           )}
           {matchHistory.map((match, index) => (
