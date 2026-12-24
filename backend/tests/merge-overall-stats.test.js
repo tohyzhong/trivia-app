@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import Profile from "../models/Profile.js";
-import { mergeOverallStats } from "../scripts/merge-overall-stats.js";
+import {
+  mergeOverallStats,
+  planMerge
+} from "../scripts/merge-overall-stats.js";
 import { createUser } from "./helpers/users.js";
 
 const stored = (username) => Profile.collection.findOne({ username });
@@ -40,10 +43,11 @@ async function profileWithLegacyBuckets() {
 describe("merge-overall-stats", () => {
   it("moves Overall into overall without adding the two together", async () => {
     await profileWithLegacyBuckets();
+    const scanned = await Profile.collection.countDocuments();
 
     const result = await mergeOverallStats();
 
-    expect(result).toEqual({ scanned: expect.any(Number), merged: 1 });
+    expect(result).toEqual({ scanned, merged: 1 });
     const { classic, knowledge } = (await stored("legacy")).leaderboardStats;
     expect(knowledge.solo).toEqual({
       overall: {
@@ -80,5 +84,16 @@ describe("merge-overall-stats", () => {
 
     expect(result.merged).toBe(1);
     expect(await stored("legacy")).toEqual(before);
+  });
+
+  it("ignores a legacy counter that is not a number", () => {
+    expect(
+      planMerge({
+        knowledge: { solo: { Overall: { correct: "bad", total: 2 } } }
+      })
+    ).toEqual({
+      $max: { "leaderboardStats.knowledge.solo.overall.total": 2 },
+      $unset: { "leaderboardStats.knowledge.solo.Overall": "" }
+    });
   });
 });

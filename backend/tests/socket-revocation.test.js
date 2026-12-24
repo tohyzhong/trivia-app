@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AuditLog from "../models/AuditLog.js";
+import { closeUserSockets } from "../utils/revoke.js";
 import { passwordTail, signLink } from "../utils/links.js";
 import { mail, socketFake, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
@@ -118,5 +119,18 @@ describe("a session that is revoked", () => {
 
     expect(res.status).toBe(200);
     expect(revoked(user.username)).toHaveLength(1);
+  });
+
+  it("keeps going when there is no Socket.IO instance to close", () => {
+    const inRoom = socketFake.io.in;
+    socketFake.io.in = () => {
+      throw new Error("Socket.IO not initialized.");
+    };
+
+    try {
+      expect(() => closeUserSockets("anyone")).not.toThrow();
+    } finally {
+      socketFake.io.in = inRoom;
+    }
   });
 });
