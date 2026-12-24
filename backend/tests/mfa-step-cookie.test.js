@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import User from "../models/User.js";
-import { readMfaStep } from "../utils/session.js";
+import { mfaCookieName, readMfaStep } from "../utils/session.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { login, verify } from "./helpers/mfaSteps.js";
 import { request } from "./helpers/testApp.js";
@@ -79,5 +79,9 @@ describe("the second-factor step cookie", () => {
     expect(readMfaStep(req, "mfa-enrol")).toBeNull();
     expect(readMfaStep(req, "mfa-pending")).not.toBeNull();
     expect(readMfaStep({}, "mfa-pending")).toBeNull();
+    // A cookie that is no token at all reads as exactly null, like any other refusal.
+    expect(
+      readMfaStep({ cookies: { [mfaCookieName()]: "garbage" } }, "mfa-pending")
+    ).toBeNull();
   });
 });
