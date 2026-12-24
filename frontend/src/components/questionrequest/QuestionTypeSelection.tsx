@@ -6,6 +6,7 @@ import "../../styles/phone-pages.css";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { isStaffRole } from "./admin/staffRole";
+import BackLink from "../BackLink";
 
 const QuestionTypeSelection: React.FC = () => {
   const role = useSelector((state: RootState) => state.user.role);
@@ -17,6 +18,7 @@ const QuestionTypeSelection: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="question-submission-page phone-page phone-card">
+        <BackLink to="/" />
         <h2>Select a Question Type to Submit</h2>
         <div className="type-selection-buttons">
           <Link to="/question-request/classic">

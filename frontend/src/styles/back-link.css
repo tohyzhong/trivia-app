@@ -1,0 +1,22 @@
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-control);
+  background: var(--color-panel-scores);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  filter: brightness(1.2);
+}
+
+.back-link:focus-visible {
+  outline: 2px solid var(--color-search);
+  outline-offset: 2px;
+}

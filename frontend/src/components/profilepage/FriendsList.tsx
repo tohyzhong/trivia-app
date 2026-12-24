@@ -12,6 +12,7 @@ import EmptyState from "../EmptyState";
 import { friendColumns } from "./friendColumns";
 import { useFriendLists } from "./useFriendLists";
 import { useFriendResponses } from "./useFriendResponses";
+import BackLink from "../BackLink";
 
 // Both views lead to the players: one with no request has friends to find.
 const emptyFor = (incoming: boolean, isOwner: boolean, username: string) =>
@@ -80,6 +81,7 @@ const FriendsList: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="friendslist-container phone-page phone-card">
+        <BackLink to={`/profile/${username}`} />
         <h2 ref={headingRef} tabIndex={-1}>
           {" "}
           {username}&apos;s Friends

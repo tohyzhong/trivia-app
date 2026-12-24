@@ -12,6 +12,7 @@ import CurrencyBar from "./subcomponents/CurrencyBar";
 import { usePublicLobbies } from "./usePublicLobbies";
 import { lobbyColumns } from "./lobbyColumns";
 import EmptyState from "../EmptyState";
+import BackLink from "../BackLink";
 
 // Eight columns cannot share a phone's width; with this floor the grid scrolls inside itself.
 const PHONE_COLUMN = { minWidth: 128 };
@@ -68,6 +69,7 @@ const LobbyBrowser: React.FC = () => {
       >
         <SoundPage />
 
+        <BackLink to="/play" />
         <h1>Multiplayer Lobby Browser</h1>
         <button
           className="lobby-refresh-button"

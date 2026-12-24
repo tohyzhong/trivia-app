@@ -6,6 +6,7 @@ import { RootState } from "../../redux/store";
 import { useRequestAction } from "../../hooks/useRequestAction";
 import ActionButton from "../ActionButton";
 import ContactFields from "./ContactFields";
+import BackLink from "../BackLink";
 
 const SUPPORT_EMAIL = "therizzquiz@gmail.com";
 
@@ -51,6 +52,7 @@ const ContactForm = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="contact-form-container">
+        <BackLink to="/" />
         <h2>Contact Us</h2>
         <div className="send-email-container">
           <a>Email us at:&nbsp;</a>

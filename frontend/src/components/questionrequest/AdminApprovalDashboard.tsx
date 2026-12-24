@@ -21,6 +21,7 @@ import { useGridInputs } from "./admin/useGridInputs";
 import { useRemovals } from "./admin/useRemovals";
 import { makeSaveEdit } from "./admin/makeSaveEdit";
 import type { ClassicQuestion, KnowledgeQuestion } from "./questionTypes";
+import BackLink from "../BackLink";
 
 const MODES = ["Classic", "Knowledge"];
 
@@ -57,12 +58,9 @@ const AdminApprovalDashboard: React.FC = () => {
   const removals = useRemovals({ currentMode, queue, search, panel, toast });
 
   return isStaffRole(role) ? (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.3 }}
-    >
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="admin-approval-dashboard phone-page phone-card">
+        <BackLink to="/question-request" />
         <h2 className="admin-header">Admin Question Approval Dashboard</h2>
         <SearchPanel
           modes={MODES}
@@ -77,14 +75,12 @@ const AdminApprovalDashboard: React.FC = () => {
           results={search.results}
           onOpen={panel.openOrClose}
         />
-
         <QuestionDetails
           panel={panel}
           queue={queue}
           removals={removals}
           onSave={saveEdit}
         />
-
         <div className="unapproved-questions">
           <DecisionPopups
             inputs={inputs}
