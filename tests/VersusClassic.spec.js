@@ -43,15 +43,15 @@ async function readyAndStart({ hostPage, guestPage }, expectRefusal) {
     hostPage.locator("text=At least 50% must be ready to start.")
   ).toBeVisible();
 
-  // Check Powerup Quantity before start
+  // Check Powerup Quantity before start; the coin count's "coins" word is not a count.
   const allValuesHost = await hostPage
-    .locator(".icon-value span")
+    .locator(".icon-value span:not(.currency-word)")
     .allInnerTexts();
   for (const value of allValuesHost) {
     expect(parseInt(value, 10)).toBeGreaterThanOrEqual(5);
   }
   const allValuesGuest = await guestPage
-    .locator(".icon-value span")
+    .locator(".icon-value span:not(.currency-word)")
     .allInnerTexts();
   for (const value of allValuesGuest) {
     expect(parseInt(value, 10)).toBeGreaterThanOrEqual(5);
