@@ -87,6 +87,9 @@ describe("computeSettlements", () => {
   });
 });
 
+// Two of the three rounds answered: enough for a win against this player to count.
+const PLAYED = { 1: "wrong", 2: "wrong" };
+
 describe("computeSettlements ranking", () => {
   it("ranks ties together and counts the top half as wins", () => {
     const settlements = computeSettlements(
@@ -94,9 +97,9 @@ describe("computeSettlements ranking", () => {
         gameType: "versus-knowledge",
         roster: ["a", "b", "c"],
         playerStates: {
-          a: { score: 300 },
-          b: { score: 300 },
-          c: { score: 100 }
+          a: { score: 300, answerHistory: PLAYED },
+          b: { score: 300, answerHistory: PLAYED },
+          c: { score: 100, answerHistory: PLAYED }
         }
       }),
       NOW
@@ -130,7 +133,10 @@ describe("computeSettlements ties at zero", () => {
           gameType: "versus-knowledge",
           roster: Object.keys(scores),
           playerStates: Object.fromEntries(
-            Object.entries(scores).map(([name, score]) => [name, { score }])
+            Object.entries(scores).map(([name, score]) => [
+              name,
+              { score, answerHistory: PLAYED }
+            ])
           )
         }),
         NOW

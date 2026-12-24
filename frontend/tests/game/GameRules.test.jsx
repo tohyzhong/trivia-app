@@ -78,6 +78,23 @@ describe("rules text", () => {
     }
   );
 
+  it.each(["versus-classic", "versus-knowledge"])(
+    "states which wins of %s the leaderboard counts",
+    (gameType) => {
+      const { rules, leaderboard } = gameDescription(gameType);
+      const text = rules.join("\n");
+
+      expect(text).toContain(
+        "at least one opponent answered at least half of the questions"
+      );
+      expect(text).toContain(
+        "A win stops counting once you have 3 counted wins that day (UTC) against every opponent who played in it"
+      );
+      expect(text).toContain("coins and points are not affected");
+      expect(leaderboard).toContain("a win for the top half when it counts");
+    }
+  );
+
   it.each(["solo-classic", "solo-knowledge"])(
     "has no vote or team wording in %s",
     (gameType) => {

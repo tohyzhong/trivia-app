@@ -30,6 +30,7 @@ import { coinsFor, formatOf, modeOf, versusPlacing } from "./rules.js";
  * @property {number} currency Coins credited.
  * @property {Record<string, number>} inc Leaderboard counters to add, by dotted path.
  * @property {Record<string, unknown>} entry The match history entry.
+ * @property {string[]} rivals The opponents a win is counted against; empty when there is no win.
  */
 /** @typedef {Record<string, { correct: number, score: number }>} Summary */
 /**
@@ -42,8 +43,12 @@ import { coinsFor, formatOf, modeOf, versusPlacing } from "./rules.js";
 // The newest keys are kept: a settlement is only ever repeated soon after it was first tried.
 const SETTLED_KEYS_KEPT = 50;
 const MATCH_HISTORY_KEPT = 10;
+// A versus win is counted only against an opponent who played, and at most this many times a day
+// (UTC) against the same one, so that a second account cannot be used to collect wins. Coins,
+// points, match history and the number of matches do not depend on it.
+const DAILY_WINS_PER_OPPONENT = 3;
 
-/** @typedef {{ username: string, currency: number, leaderboardStats: object | null, settledKeys: string[], matchHistory: object[] }} ProfileDoc */
+/** @typedef {{ username: string, currency: number, leaderboardStats: object | null, settledKeys: string[], matchHistory: object[], dailyWins?: { day: string, against: Record<string, number> } }} ProfileDoc */
 // The schema is loose, so the collection is typed by the fields settlement reads and writes.
 const profiles =
   /** @type {import("mongoose").mongo.Collection<ProfileDoc>} */ (
@@ -57,6 +62,34 @@ const profiles =
  */
 export const settlementKey = (lobbyId, startedAt) =>
   `${lobbyId}:${new Date(/** @type {Date} */ (startedAt)).getTime()}`;
+
+/**
+ * Whether a player played a match: a right or wrong answer in at least half of its rounds,
+ * rounded up.
+ * @param {PlayerState} state
+ * @param {number} numQuestions
+ */
+const played = ({ answerHistory = {} }, numQuestions) =>
+  Object.values(answerHistory).filter((v) => v === "correct" || v === "wrong")
+    .length >= Math.ceil(numQuestions / 2);
+
+/**
+ * The opponents a placed win can be counted against: those who played. A rival's name is a field
+ * of the daily counts; one that cannot be is left out.
+ * @param {boolean} isWin
+ * @param {string} username
+ * @param {string[]} roster
+ * @param {Record<string, PlayerState>} playerStates
+ * @param {number} numQuestions
+ */
+const playedRivals = (isWin, username, roster, playerStates, numQuestions) =>
+  roster.filter(
+    (other) =>
+      isWin &&
+      other !== username &&
+      isPathSafe(other) &&
+      played(stateOf(playerStates, other), numQuestions)
+  );
 
 /** @param {number} rank */
 const rankLabel = (rank) =>
@@ -225,11 +258,20 @@ export function computeSettlements(lobby, now) {
       stayers.includes(username) ? teamScore / stayers.length : null
     );
     const bucket = community ? "Community" : "overall";
-    addScoreCounters(inc, scopes, { bucket, points, versus, won });
+    const rivals = playedRivals(
+      versus && won,
+      username,
+      roster,
+      gameState.playerStates,
+      gameSettings.numQuestions
+    );
+    const counted = rivals.length > 0;
+    addScoreCounters(inc, scopes, { bucket, points, versus, won: counted });
     return {
       username,
       currency: coins,
       inc,
+      rivals,
       entry: {
         type: gameType,
         state: versus ? rankLabel(rank) : mode,
@@ -249,19 +291,16 @@ export function computeSettlements(lobby, now) {
 }
 
 /**
- * The only writer of the match counters, per mode and for all modes. Credits one player in one
- * conditional update; null for a player already settled under `key`, or with no profile.
+ * Adds one player's settlement in one conditional update; null for a player already settled under
+ * `key`, with no profile, or not matching `condition`.
  * @param {string} key
  * @param {Settlement} settlement
+ * @param {Record<string, number>} inc
+ * @param {import("mongoose").mongo.Filter<ProfileDoc>} [condition]
  */
-async function recordMatch(key, { username, currency, inc, entry }) {
-  // Counters can only be added to an object, and a profile from before stats existed has none.
-  await profiles.updateOne(
-    { username, leaderboardStats: null },
-    { $set: { leaderboardStats: {} } }
-  );
-  return profiles.findOneAndUpdate(
-    { username, settledKeys: { $ne: key } },
+const credit = (key, { username, currency, entry }, inc, condition) =>
+  profiles.findOneAndUpdate(
+    { username, settledKeys: { $ne: key }, ...condition },
     {
       $inc: { currency, ...inc },
       $push: {
@@ -271,6 +310,64 @@ async function recordMatch(key, { username, currency, inc, entry }) {
     },
     { returnDocument: "after", projection: { currency: 1 } }
   );
+
+/** @param {Record<string, number>} inc */
+const withoutWin = (inc) =>
+  Object.fromEntries(
+    Object.entries(inc).map(([path, n]) => [
+      path,
+      path.endsWith(".wonMatches") ? 0 : n
+    ])
+  );
+
+/**
+ * Credits the match with its win while at least one of the rivals has been beaten fewer than
+ * DAILY_WINS_PER_OPPONENT times on the UTC day of `now`, and counts it against each of them in
+ * the same write.
+ * @param {string} key
+ * @param {Settlement} settlement
+ * @param {Date} now
+ */
+async function creditWin(key, settlement, now) {
+  const day = now.toISOString().slice(0, 10);
+  // Only one day's counts are kept. The day never moves back, so a settlement that lags behind
+  // midnight cannot clear the new day's counts; its own win is not counted.
+  await profiles.updateOne(
+    { username: settlement.username, "dailyWins.day": { $not: { $gte: day } } },
+    { $set: { dailyWins: { day, against: {} } } }
+  );
+  const counts = settlement.rivals.map((name) => `dailyWins.against.${name}`);
+  return credit(
+    key,
+    settlement,
+    { ...settlement.inc, ...Object.fromEntries(counts.map((c) => [c, 1])) },
+    {
+      "dailyWins.day": day,
+      // Not `$lt`: a rival never beaten has no count yet.
+      $or: counts.map((c) => ({
+        [c]: { $not: { $gte: DAILY_WINS_PER_OPPONENT } }
+      }))
+    }
+  );
+}
+
+/**
+ * The only writer of the match counters, per mode and for all modes. A win that is not counted
+ * leaves the rest of the settlement as it is.
+ * @param {string} key
+ * @param {Settlement} settlement
+ * @param {Date} now
+ */
+async function recordMatch(key, settlement, now) {
+  // Counters can only be added to an object, and a profile from before stats existed has none.
+  await profiles.updateOne(
+    { username: settlement.username, leaderboardStats: null },
+    { $set: { leaderboardStats: {} } }
+  );
+  const won = settlement.rivals.length
+    ? await creditWin(key, settlement, now)
+    : null;
+  return won ?? credit(key, settlement, withoutWin(settlement.inc));
 }
 
 /**
@@ -285,7 +382,7 @@ export async function settleMatch(lobby, now) {
   const key = settlementKey(lobby.lobbyId, lobby.gameState.startedAt);
   const credited = [];
   for (const settlement of computeSettlements(lobby, now)) {
-    const profile = await recordMatch(key, settlement);
+    const profile = await recordMatch(key, settlement, now);
     if (profile)
       credited.push({
         username: settlement.username,

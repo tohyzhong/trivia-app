@@ -10,6 +10,8 @@ const profileSchema = new mongoose.Schema(
     leaderboardStats: mongoose.Schema.Types.Mixed,
     // Match settlements already credited, newest last: a settlement run again skips these.
     settledKeys: { type: [String], default: [] },
+    // { day, against: { opponent: wins counted } } of the latest UTC day with a versus win.
+    dailyWins: mongoose.Schema.Types.Mixed,
     reports: { type: mongoose.Schema.Types.Mixed },
     // Stripe session ids credited before purchases were recorded in Payment; no longer written, still read so such a session is not credited again.
     stripeSessions: { type: [String], default: [] },

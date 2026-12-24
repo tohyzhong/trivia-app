@@ -378,7 +378,8 @@ export function scoreTeamRound(players, answers, question, round, team) {
 /**
  * Where each player placed in a versus match: competition ranking (a player ranks one above
  * the number of players with a higher score) and a win for the top half of the field. A player
- * who scored nothing never wins, so a tie at zero credits no one.
+ * who scored nothing never wins, so a tie at zero credits no one. Settlement decides which of
+ * these wins the leaderboard counts.
  * @param {Record<string, number>} scores
  * @returns {Record<string, { rank: number, won: boolean }>}
  */
