@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import Picture from "../models/Picture.js";
 import Profile from "../models/Profile.js";
 import {
@@ -179,6 +179,32 @@ describe("what is refused", () => {
 
     expect(res.status).toBe(415);
     expect(res.body.message).toMatch(/JPEG, PNG, WebP or GIF/);
+  });
+
+  // A RIFF container holds more than WebP: a sound file must be refused by the sniff, before any
+  // decode is spent on it.
+  it("answers 415 to a RIFF file that is not a WebP, without decoding it", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const wav = Buffer.concat([
+      Buffer.from("RIFF", "latin1"),
+      Buffer.from([0x24, 0, 0, 0]),
+      Buffer.from("WAVE", "latin1"),
+      Buffer.from("fmt ", "latin1"),
+      Buffer.from([0x10, 0, 0, 0]),
+      Buffer.from([
+        0x01, 0, 0x01, 0, 0x40, 0x1f, 0, 0, 0x40, 0x1f, 0, 0, 0x01, 0, 0x08, 0
+      ]),
+      Buffer.from("data", "latin1"),
+      Buffer.from([0x04, 0, 0, 0]),
+      Buffer.from([0, 0, 0, 0])
+    ]);
+
+    const asWebp = await upload("profile", player, wav, "image/webp");
+    const asPng = await upload("profile", player, wav, "image/png");
+
+    expect([asWebp.status, asPng.status]).toEqual([415, 415]);
+    expect(errors).not.toHaveBeenCalled();
+    expect(await Picture.countDocuments({})).toBe(0);
   });
 
   it("answers 413 above 4 MB and stores nothing, and reads 4 MB", async () => {
