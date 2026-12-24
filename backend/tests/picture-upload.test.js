@@ -198,6 +198,7 @@ describe("who may upload", () => {
     const res = await upload("profile", player, png(9, 9));
 
     expect(res.status).toBe(404);
+    expect(res.body).toEqual({ message: "Profile not found." });
     expect(await Profile.exists({ username: player.username })).toBeNull();
     expect(await Picture.countDocuments({})).toBe(0);
   });
