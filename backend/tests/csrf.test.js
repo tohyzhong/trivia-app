@@ -1,5 +1,6 @@
 import supertest from "supertest";
 import app from "../server.js";
+import { signSession } from "../utils/session.js";
 import { DEFAULT_PASSWORD, createUser } from "./helpers/users.js";
 
 const raw = supertest(app);
@@ -45,5 +46,52 @@ describe("CSRF protection", () => {
       (await login({ Cookie: `csrfToken=${token}`, "x-csrf-token": token }))
         .status
     ).toBe(200);
+  });
+
+  it("sets exactly one csrfToken cookie on a first visit, matching the body", async () => {
+    const res = await raw.get("/api/csrf-token").set("Origin", PAGE);
+
+    expect(res.status).toBe(200);
+    const cookies = (res.headers["set-cookie"] ?? []).filter((c) =>
+      c.startsWith("csrfToken=")
+    );
+    expect(cookies).toHaveLength(1);
+    expect(res.body.csrfToken).toBe(cookies[0].split(";")[0].split("=")[1]);
+  });
+
+  it("sets no csrfToken cookie when one already exists", async () => {
+    const res = await raw
+      .get("/api/csrf-token")
+      .set("Origin", PAGE)
+      .set("Cookie", "csrfToken=existing-token");
+
+    expect(res.status).toBe(200);
+    expect(res.body.csrfToken).toBe("existing-token");
+    expect(
+      (res.headers["set-cookie"] ?? []).filter((c) =>
+        c.startsWith("csrfToken=")
+      )
+    ).toHaveLength(0);
+  });
+
+  it("lets the signed webhook reach its handler without a CSRF token", async () => {
+    const res = await raw
+      .post("/api/shop/webhook")
+      .set("Content-Type", "application/json")
+      .set("stripe-signature", "invalid")
+      .send("{}");
+
+    expect(res.status).toBe(400);
+    expect(res.text).toContain("Invalid webhook signature");
+  });
+
+  it("refuses a valid but cleartext session cookie", async () => {
+    const { user } = await createUser();
+
+    const res = await raw
+      .get("/api/auth/me")
+      .set("Cookie", `token=${signSession(user)}`);
+
+    expect(res.status).toBe(401);
   });
 });
