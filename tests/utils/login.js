@@ -104,9 +104,11 @@ export async function loginViaAPI(page, userIndex) {
   await openMenu(page);
   await page.click("button.play-button");
   await page.waitForTimeout(2000);
-  let leaveButton = await page.$(".leave-button");
-  if (leaveButton) {
-    await leaveButton.click();
+  // A locator re-resolves on every action, so a leave button the lobby screen re-renders
+  // between the check and the click does not fail as a detached ElementHandle.
+  const leaveButton = page.locator(".leave-button").first();
+  if ((await leaveButton.count()) > 0) {
+    await leaveButton.click({ timeout: 5000 });
   }
 }
 
