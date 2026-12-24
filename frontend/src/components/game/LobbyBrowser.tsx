@@ -16,6 +16,24 @@ import EmptyState from "../EmptyState";
 // Eight columns cannot share a phone's width; with this floor the grid scrolls inside itself.
 const PHONE_COLUMN = { minWidth: 128 };
 
+// ag-grid 33 puts role="presentation" on .ag-header-viewport, which axe rejects as a child of
+// role="grid" (aria-required-children). Strip it, and strip it again if the grid re-renders.
+function watchGridHeaderRoles(wrap: HTMLDivElement): () => void {
+  const strip = () =>
+    wrap
+      .querySelectorAll('.ag-header-viewport[role="presentation"]')
+      .forEach((el) => el.removeAttribute("role"));
+  strip();
+  const observer = new MutationObserver(strip);
+  observer.observe(wrap, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["role"]
+  });
+  return () => observer.disconnect();
+}
+
 const LobbyBrowser: React.FC = () => {
   useInitSound("Lobby");
 
@@ -25,24 +43,10 @@ const LobbyBrowser: React.FC = () => {
   const navigate = useNavigate();
   const phone = useIsPhone();
 
-  // ag-grid 33 puts role="presentation" on .ag-header-viewport, which axe rejects as a child of
-  // role="grid" (aria-required-children). Strip it, and strip it again if the grid re-renders.
   useEffect(() => {
     const wrap = gridWrapRef.current;
     if (!wrap) return;
-    const strip = () =>
-      wrap
-        .querySelectorAll('.ag-header-viewport[role="presentation"]')
-        .forEach((el) => el.removeAttribute("role"));
-    strip();
-    const observer = new MutationObserver(strip);
-    observer.observe(wrap, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["role"]
-    });
-    return () => observer.disconnect();
+    return watchGridHeaderRoles(wrap);
   }, []);
 
   const columnDefs = lobbyColumns((lobbyId) => {
