@@ -38,7 +38,7 @@ For a change to behaviour a player sees, also `npm run e2e:core`
 
 ## Skills
 
-Load the matching one from `.claude/skills/`, or open its `SKILL.md` and follow it:
+Load the matching one - `.claude/skills/` for Claude Code, `.agents/skills/` for other agents (Codex, Cursor, Copilot, Gemini and the rest) - or open its `SKILL.md` and follow it:
 
 | Work                                                | Skill                        |
 | --------------------------------------------------- | ---------------------------- |
