@@ -4,11 +4,13 @@ import ReturnButton from "./ReturnButton";
 import ActionButton from "../../ActionButton";
 import type { useLogin } from "./useLogin";
 import { usePlayAsGuest } from "../../../hooks/usePlayAsGuest";
+import { useIsGuest } from "../../../hooks/useIsGuest";
 
 const LoginForm: React.FC<{ login: ReturnType<typeof useLogin> }> = ({
   login
 }) => {
   const guest = usePlayAsGuest();
+  const isGuest = useIsGuest();
 
   return (
     <form onSubmit={login.handleLogin}>
@@ -40,14 +42,17 @@ const LoginForm: React.FC<{ login: ReturnType<typeof useLogin> }> = ({
       <p className="register-message">
         Don&apos;t have an account? <Link to="/auth/signup">Sign up here!</Link>
       </p>
-      <ActionButton
-        variant="primary"
-        className="guest-button"
-        busy={guest.busy}
-        onClick={guest.playAsGuest}
-      >
-        Play as guest
-      </ActionButton>
+      {/* A guest is already in a session: only a visitor starts one here. */}
+      {!isGuest && (
+        <ActionButton
+          variant="primary"
+          className="guest-button"
+          busy={guest.busy}
+          onClick={guest.playAsGuest}
+        >
+          Play as guest
+        </ActionButton>
+      )}
     </form>
   );
 };

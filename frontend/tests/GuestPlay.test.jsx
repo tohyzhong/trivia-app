@@ -110,13 +110,18 @@ describe("guest entry", () => {
     }
   );
 
-  it("goes on with the session a guest already has", async () => {
+  it("shows a guest the guest-session copy on the home page, not Play as Guest", async () => {
     asGuest();
     open("/");
 
-    await press("Play as Guest");
-
-    await at("/play");
+    expect(
+      await screen.findByText(
+        "You are playing as a guest — sign up to keep your scores."
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /play as guest/i })
+    ).not.toBeInTheDocument();
     expect(sessionsStarted()).toBe(0);
   });
 
