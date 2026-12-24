@@ -18,6 +18,8 @@ The cookie holds no role, email or ban state, so a demotion or a deleted account
 
 A game ban is checked when a lobby is created, joined or started, not on every in-game request. Setting one also ends the player's sessions and takes them out of every lobby they are in.
 
+A game-banned player's profile and match history are shown only to that player and to staff. The ban does not hide the player elsewhere: their name and score still appear in the match history of the players they played with, and they still appear in friends lists and in profile search. The leaderboard leaves them out.
+
 A socket that is already connected is not checked again until it reconnects. These events close that user's open sockets at once:
 
 - a password reset or change

@@ -10,7 +10,7 @@ import {
   stripeSessionsApi
 } from "./helpers/stripeWebhook.js";
 import { request } from "./helpers/testApp.js";
-import { createUser, loginAs } from "./helpers/users.js";
+import { createUser, fixtures, loginAs } from "./helpers/users.js";
 
 const BAN_MESSAGE =
   "Your account is banned from the game. Contact support if you think this is a mistake.";
@@ -139,6 +139,46 @@ describe.each(ACTIONS)("$name", ({ send, okStatus, happened }) => {
     await ban();
 
     expect((await send(cookie)).status).toBe(403);
+  });
+});
+
+describe("the match history of an account", () => {
+  const history = (cookie) =>
+    request.get("/api/profile/matchhistory/player").set("Cookie", cookie);
+
+  beforeEach(async () => {
+    await Profile.collection.updateOne(
+      { username: "player" },
+      { $set: { matchHistory: [{ type: "solo-classic" }] } }
+    );
+  });
+
+  it("is open to another player while the account is not banned", async () => {
+    const res = await history(fixtures.basic.cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.matchHistory).toEqual([{ type: "solo-classic" }]);
+  });
+
+  it("is refused to another player once the account is banned", async () => {
+    await ban();
+
+    const res = await history(fixtures.basic.cookie);
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ message: "User is banned" });
+  });
+
+  it.each([
+    ["the banned player", () => player.cookie],
+    ["staff", () => fixtures.admin.cookie]
+  ])("stays open to %s after a ban", async (_, cookie) => {
+    await ban();
+
+    const res = await history(cookie());
+
+    expect(res.status).toBe(200);
+    expect(res.body.matchHistory).toEqual([{ type: "solo-classic" }]);
   });
 });
 
