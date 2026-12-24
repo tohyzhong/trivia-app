@@ -1,6 +1,15 @@
 # Sources behind the UI standard
 
-Checked against the pages below on 2026-12-13. Recheck a number against its page before quoting it elsewhere.
+Read on 2026-12-13 from the primary pages. "Not re-opened" marks a statement that was not read from its page on that day. Recheck a number against its page before quoting it outside the project.
+
+## The maintainer's rulings
+
+| Date       | Ruling                                    | Words                                                                                                                                                                                                                                                                                                                                    |
+| ---------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-08 | Reference size, breathing room, alignment | "deduce the expected design style, in terms of spacing, margins, paddings, etc. based on the view that you can see on a typical wide-screen (1080p) device in full screen, not the phone layout"; each component has "space to breathe"; alignment judged "from the POV of someone who has extreme OCD with regards to alignment issues" |
+| 2026-12-08 | Game shell                                | "let's try to keep positioning of the content wise similar to what we already had"                                                                                                                                                                                                                                                       |
+| 2026-12-13 | Visual noise                              | "if there are any visual clutter/noise, it should be limited to cases of such, like celebrations, wins, brainrot-themed noise, and anything similar where visual clutter would make sense, otherwise the UI standards, based on reserach, should be followed as appropriate instead"                                                     |
+| 2026-12-13 | One standard                              | "adhere to UI/UX and spacing consistency throughout the application by following a single design principle"                                                                                                                                                                                                                              |
 
 ## Published standards
 
@@ -22,7 +31,7 @@ Checked against the pages below on 2026-12-13. Recheck a number against its page
 | Text spacing            | Content survives line height 1.5, paragraph spacing 2, letter spacing 0.12 em, word spacing 0.16 em                     | WCAG 2.2, 1.4.12: https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html                                                             |
 | Text contrast           | 4.5 to 1; large text (18 pt, or 14 pt bold) 3 to 1                                                                      | WCAG 2.2, 1.4.3: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html                                                          |
 | Non-text contrast       | 3 to 1 for the parts of a control and for required graphics                                                             | WCAG 2.2, 1.4.11: https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html                                                        |
-| Colour as the only cue  | Colour is not the only means of conveying information                                                                   | WCAG 2.2, 1.4.1: https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html                                                              |
+| Colour as the only cue  | Colour is not the only means of conveying information                                                                   | WCAG 2.2, 1.4.1 (not re-opened): https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html                                              |
 | Flashing                | Nothing flashes more than three times in any one second                                                                 | WCAG 2.2, 2.3.1: https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html                                          |
 | Moving content          | Content that starts by itself, lasts more than 5 seconds and runs beside other content can be paused, stopped or hidden | WCAG 2.2, 2.2.2: https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html                                                           |
 | Motion from interaction | Can be switched off unless essential (level AAA)                                                                        | WCAG 2.2, 2.3.3: https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html                                               |
@@ -33,8 +42,12 @@ Checked against the pages below on 2026-12-13. Recheck a number against its page
 ## Project choices that rest on these, not copied from one page
 
 - Running text at least 16 px on the web: the browser's default size, between Android's 12 sp floor and Apple's 17 pt default. Badges and counters at least 12 px: Android's floor.
-- The minimum distances (16 between texts and between controls, 24 inside and between cards, 24 from the screen edge, 48 between sections), the 1200 px content column and the 1 to 3 px near-miss rule: project numbers, consistent with the grouping guidance above but not copied from a page. The inside-an-item gaps (8, and 4 or 8) are the lower steps of the same scale.
-- Buttons at least 40 px high on desktop: a project choice. 44 by 44 on the phone: Apple and WCAG 2.5.5.
-- "No screen shake", "an effect plays once and never covers text, scores or controls" and "nothing animates beside an open question": project rules.
+- The minimum distances (16 between texts and between controls, 24 inside and between cards, 24 from the screen edge, 48 between sections), the 1200 px content column and the 1 to 3 px near-miss rule: the numbers proposed after the maintainer's ruling of 2026-12-08 and accepted with the sketches built on them (no quote on file for the numbers themselves); they are consistent with the grouping guidance above but are not copied from a page. The inside-an-item gaps (8, and 4 or 8) are the lower steps of the same scale.
+- Buttons at least 40 px high on desktop: the size the accepted game shell uses; 44 by 44 on the phone: Apple and WCAG 2.5.5.
+- The 768 px breakpoint: the plan's phone-layout task.
+- "No screen shake", "an effect plays once and never overlaps text, scores or controls" and "nothing animates beside an open question": project rules; the last is the project's reading of the maintainer's ruling on visual noise.
 - Feedback transitions at most 400 ms: the upper end of Carbon's durations (70 ms for a button up to 400 ms for a large expansion).
-- "Motion that only decorates is left out": Apple's motion page; Nielsen Norman Group's minimal-design sentence is about information, applied here to motion.
+- "Motion that only decorates is left out": Apple's page says "Add motion purposefully" and "Don't add motion for the sake of adding motion"; Nielsen Norman Group's sentence is about information, applied here to motion by the project.
+- Colour never the only cue: WCAG 1.4.1, stated from the criterion's well-known text; its page was not re-opened on 2026-12-13.
+
+Not found on 2026-12-13: Material Design's own pages on its spacing grid, touch targets and motion durations could not be opened, so nothing here is attributed to them.
