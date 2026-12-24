@@ -12,14 +12,14 @@ import {
 } from "../utils/phone";
 
 const QUESTIONS = 3;
-const BANNER = "Playing as guest - sign up to keep your scores";
+const BANNER = "Guest — scores not saved.";
 
 // A page fades in, and the audit leaves out what nobody can see yet.
 const fadedIn = (page, content) =>
   expect(page.locator(`div:has(> ${content})`)).toHaveCSS("opacity", "1");
 
-// The guest's shop button is full size inside its pill; the three ways in the navigation are 16
-// apart on a wide screen and one row of equal buttons in a phone's menu.
+// The guest's shop button is full size inside its pill; the two header ways are 16 apart on a
+// wide screen and one row of equal buttons in a phone's menu. Sign up lives only in the banner.
 async function expectGuestControls(page, shop) {
   const button = await rectOf(shop);
   const pill = await rectOf(page.locator(".currency-bar.locked"));
@@ -29,8 +29,14 @@ async function expectGuestControls(page, shop) {
   expect(button.right).toBeLessThan(pill.right);
 
   await openMenu(page);
+  await expect(
+    page.getByRole("button", { name: "Sign Up", exact: true })
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Sign up", exact: true })
+  ).toHaveAttribute("href", "/auth/signup");
   const ways = [];
-  for (const name of ["Login", "Sign Up", "Logout"]) {
+  for (const name of ["Login", "Leave guest"]) {
     const way = page.getByRole("button", { name, exact: true });
     ways.push(await rectOf(way));
     expect(
@@ -49,7 +55,6 @@ async function expectGuestControls(page, shop) {
   await page.mouse.move(0, 300);
   await page.mouse.up();
   expect(Math.round(ways[1].left - ways[0].right)).toBe(16);
-  expect(Math.round(ways[2].left - ways[1].right)).toBe(16);
   if (isPhone(page)) {
     const widths = ways.map(({ width }) => Math.round(width));
     expect(new Set(widths).size, `widths ${widths}`).toBe(1);
@@ -89,7 +94,7 @@ test.describe("Guest play", () => {
       await expect(page).toHaveURL(/\/play$/);
       // the game modes are read from their top, however far down the button was
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-      await expect(page.getByRole("link", { name: BANNER })).toBeVisible();
+      await expect(page.getByText(BANNER, { exact: true })).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Play Solo!" })
       ).toBeVisible();
@@ -175,9 +180,9 @@ test.describe("Guest play", () => {
         page.getByRole("heading", { name: /Lobby Settings - Classic/ })
       ).toBeVisible();
 
-      // Signing out ends the guest session: the next visitor on this device starts a new one.
+      // Leaving ends the guest session: the next visitor on this device starts a new one.
       await openMenu(page);
-      await page.getByRole("button", { name: "Logout" }).click();
+      await page.getByRole("button", { name: "Leave guest" }).click();
       await expect(page).toHaveURL(/:\d+\/$/);
       await page.getByRole("button", { name: "Play as Guest" }).click();
       await expect(page).toHaveURL(/\/play$/);

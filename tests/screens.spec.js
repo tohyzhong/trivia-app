@@ -87,7 +87,7 @@ test.describe("Screens: accessibility, spacing and content", () => {
       await test.step("play", async () => {
         await open(page, "/play");
         await expect(
-          page.getByRole("heading", { name: "Welcome to The Rizz Quiz" })
+          page.getByRole("heading", { name: "Play", exact: true })
         ).toBeVisible();
         await expectNoSidewaysScroll(page);
         await auditScreen(page, "play");
@@ -111,8 +111,7 @@ test.describe("Screens: accessibility, spacing and content", () => {
 
       await test.step("shop", async () => {
         await open(page, "/play");
-        // the shop opens from an icon-only button that has no accessible name
-        await page.locator("button.plus-button").click();
+        await page.getByRole("button", { name: "Open coin shop" }).click();
         await expect(
           page.getByRole("heading", { name: "Currency Shop" })
         ).toBeVisible();
