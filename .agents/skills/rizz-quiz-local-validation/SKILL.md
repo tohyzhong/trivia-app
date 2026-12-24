@@ -114,6 +114,8 @@ Credentials for the Playwright specs: `tests/utils/login.js` reads `USER1`..`USE
 
 Quick local smoke test (about 5 minutes, when the question is only "does it still work"): host-load check, start the stack, seed, readiness checks, log in as `qaplayer1` in a 1920x1080 browser, load Home, Play, Leaderboard and Profile, start one solo Classic game and answer one question, then repeat the page loads at 390x844. Report console errors and failed requests. A smoke test is not a closure run: it never closes a subphase.
 
+**UI evidence.** A UI change is not accepted until it is captured at 1920 by 1080 and 390 by 844 for every touched screen and state (loading, empty, error, disabled, done), including guest and staff views. Record the sticky header's computed values, any sideways scroll, every phone control under 44 by 44 px, and dialog rects, with one findings row per deviation (screen, measured, expected, rule, severity). The capture script and screenshots live under the change's evidence folder, outside the repository, and no screenshot is accepted from a stale build: the capture must name the checkout and commit under test.
+
 ## 4. Reporting
 
 Report what you ran (exact commands), the checkout and commit under test, the specs and projects, pass and fail counts per project, wall time, the paths of screenshots and logs, and every failure with its cause. Failures are reported as failures: a failing closure run blocks closure and goes back into the plan's fix loop like a critical review finding. Do not edit a spec, an expected value, `tests/ui-baseline.json` or `tests/phone-known.json` to make a run pass. When the result is ready for review, say which local URLs or screenshots can be opened.
@@ -133,4 +135,5 @@ Report what you ran (exact commands), the checkout and commit under test, the sp
 - Failures are reported as failures and re-enter the plan's fix loop; nothing was edited to turn a red run green.
 - The stack was stopped: the runner stopped what it started, and any dev stack process you started was stopped by you.
 - Accounts were reseeded after runs that spent coins, power-ups or history.
+- A UI change carries captures at 1920 by 1080 and 390 by 844 for every touched screen and state, taken from the checkout under test.
 - When the result is ready for review, the report names the local URLs or screenshots that can be opened.

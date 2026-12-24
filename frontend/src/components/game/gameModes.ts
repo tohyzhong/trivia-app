@@ -43,7 +43,7 @@ export const modes = [
     name: "Leaderboard",
     description: "Check out the top memers and their scores!",
     logo: LeaderboardLogo,
-    buttonText: "View"
+    buttonText: "Leaderboard"
   }
 ];
 

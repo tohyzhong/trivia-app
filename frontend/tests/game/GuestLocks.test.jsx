@@ -96,7 +96,7 @@ describe("a guest on the main page", () => {
 });
 
 describe("the currency bar of a guest", () => {
-  it("has a locked shop that says why and does not open", () => {
+  it("has a locked shop that says why and takes the guest to sign up", () => {
     show(<CurrencyBar />);
 
     const shop = screen.getByRole("button", {
@@ -106,8 +106,8 @@ describe("the currency bar of a guest", () => {
     fireEvent.click(shop);
 
     expect(message()).toBe("Create a free account to use the shop.");
+    expect(screen.getByText("Sign-up page")).toBeInTheDocument();
     expect(screen.queryByText("Currency Shop")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 
   it("shows no power-ups and no counts", () => {

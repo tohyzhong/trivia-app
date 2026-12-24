@@ -102,8 +102,7 @@ const LobbyBrowser: React.FC = () => {
             icon="🎮"
             title="No Lobbies Found"
             hint="Open lobbies show up here. Start one and invite friends."
-            action="Host a game"
-            to="/play"
+            next={{ label: "Host a game", to: "/play" }}
           />
         )}
       </div>

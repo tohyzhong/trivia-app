@@ -76,7 +76,12 @@ describe("GameMainpage", () => {
     expect(screen.getByText(/Welcome to The Rizz Quiz/i)).toBeInTheDocument();
     expect(screen.getByText("Solo Mode")).toBeInTheDocument();
     expect(screen.getByText("Multiplayer Mode")).toBeInTheDocument();
-    expect(screen.getByText("Leaderboard")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Leaderboard" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Leaderboard" })
+    ).toBeInTheDocument();
   });
 
   it("opens Solo Mode submode popup and renders Classic/Knowledge", async () => {
@@ -104,7 +109,7 @@ describe("GameMainpage", () => {
 
   it("navigates to Leaderboard when button is clicked", async () => {
     renderWithRoute();
-    fireEvent.click(screen.getByText("View"));
+    fireEvent.click(screen.getByRole("button", { name: "Leaderboard" }));
     await waitFor(() => {
       expect(screen.getByText("Leaderboard Page")).toBeInTheDocument();
     });

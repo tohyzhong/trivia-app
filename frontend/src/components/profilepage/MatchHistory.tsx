@@ -14,6 +14,7 @@ const MatchHistory: React.FC = () => {
   // User details
   const { username } = useParams<{ username: string }>();
   const loggedInUser = useSelector((state: RootState) => state.user.username);
+  const own = sameUser(username, loggedInUser);
   const { loading, failed, matchHistory } = useMatchHistory(username);
 
   const [expandedIndexes, setExpandedIndexes] = useState<Set<number>>(
@@ -55,9 +56,8 @@ const MatchHistory: React.FC = () => {
           {!failed && matchHistory.length === 0 && (
             <EmptyState
               icon="🏆"
-              title={`${sameUser(username, loggedInUser) ? "You have" : `${username} has`} not played any matches yet.`}
-              action="Play now"
-              to="/play"
+              title={`${own ? "You have" : `${username} has`} not played any matches yet.`}
+              {...(own ? { next: { label: "Play now", to: "/play" } } : {})}
             />
           )}
           {matchHistory.map((match, index) => (

@@ -1,5 +1,6 @@
 import React from "react";
 import MatchExpanded from "./MatchExpanded";
+import { modeDisplayName } from "../game/gamelobby/gameRules";
 import type { MatchDetails } from "./useMatchHistory";
 
 const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -64,7 +65,7 @@ const MatchEntry: React.FC<MatchEntryProps> = ({
         <div className="match-type">
           <h3>
             Mode: <br />
-            {match.type}
+            {modeDisplayName(match.type)}
           </h3>
         </div>
         <div className="match-stats">

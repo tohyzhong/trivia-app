@@ -86,6 +86,9 @@ describe("MatchHistory states", () => {
     expect(
       await screen.findByText("someone has not played any matches yet.")
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Play now" })
+    ).not.toBeInTheDocument();
   });
 
   it("says the history could not be loaded, not that it is empty, when the request fails", async () => {
@@ -122,6 +125,32 @@ describe("MatchHistory states", () => {
 
     expect(screen.getByTitle("Q1: correct")).toBeInTheDocument();
     expect(screen.getByTitle("Q2: wrong")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["solo-classic", "Solo Classic"],
+    ["solo-knowledge", "Solo Knowledge"],
+    ["coop-classic", "Co-op Classic"],
+    ["coop-knowledge", "Co-op Knowledge"],
+    ["versus-classic", "Versus Classic"],
+    ["versus-knowledge", "Versus Knowledge"],
+    ["duo-classic", "duo-classic"],
+    ["", ""],
+    [undefined, ""]
+  ])("shows a %s mode as %s, not its internal id", async (type, expected) => {
+    global.fetch = vi.fn(() =>
+      reply(200, { matchHistory: [{ ...coopMatch, type }] })
+    );
+    renderHistory("me");
+
+    await screen.findByText(/Sat, 19 Jul 2025, 4:36 PM/);
+    if (expected) {
+      expect(
+        screen.getByText(new RegExp(`Mode: ${expected}`))
+      ).toBeInTheDocument();
+    } else {
+      expect(screen.queryByText(/Mode: \S/)).not.toBeInTheDocument();
+    }
   });
 
   it("says the history is loading until the reply arrives", () => {
