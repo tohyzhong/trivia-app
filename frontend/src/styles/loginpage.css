@@ -60,9 +60,13 @@
 }
 
 .forgot-password {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
   color: #2196f3;
   text-decoration: none;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .forgot-password:hover {

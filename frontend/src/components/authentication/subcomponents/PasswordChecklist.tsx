@@ -1,34 +1,28 @@
 import React from "react";
+import { IoCheckmark, IoClose } from "react-icons/io5";
 import "../../../styles/passwordchecklist.css";
 
-// The same limits as the server's password policy (backend/utils/passwordPolicy.js).
+// The length rule the server also enforces; its byte cap stays silent here.
 const MIN_LENGTH = 12;
-const MAX_BYTES = 72;
 
 interface PasswordChecklistProps {
   password: string;
 }
 
-/** The password rules, each ticked once the typed password meets it. */
+/** The one password rule a player can act on, ticked once the typed password meets it. */
 const PasswordChecklist: React.FC<PasswordChecklistProps> = ({ password }) => {
-  const rules = [
-    {
-      label: `At least ${MIN_LENGTH} characters`,
-      met: [...password].length >= MIN_LENGTH
-    },
-    {
-      label: `At most ${MAX_BYTES} bytes (accented letters and emoji take more than one)`,
-      met: new TextEncoder().encode(password).length <= MAX_BYTES
-    }
-  ];
+  const met = [...password].length >= MIN_LENGTH;
 
   return (
     <ul className="password-checklist" aria-label="Password rules">
-      {rules.map(({ label, met }) => (
-        <li key={label} className={met ? "met" : "unmet"}>
-          {met ? "✓" : "✗"} {label}
-        </li>
-      ))}
+      <li className={met ? "met" : "unmet"}>
+        {met ? (
+          <IoCheckmark aria-hidden="true" />
+        ) : (
+          <IoClose aria-hidden="true" />
+        )}{" "}
+        At least {MIN_LENGTH} characters
+      </li>
     </ul>
   );
 };

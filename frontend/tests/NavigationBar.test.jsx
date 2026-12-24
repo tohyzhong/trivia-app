@@ -11,7 +11,7 @@ import {
 } from "react-router-dom";
 import NavigationBar from "../src/components/navigationbar/NavigationBar.tsx";
 import store from "../src/redux/store";
-import { setUser, logout } from "../src/redux/userSlice";
+import { setUser, setGuest, logout } from "../src/redux/userSlice";
 import React from "react";
 
 vi.mock("../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
@@ -72,6 +72,18 @@ describe("NavigationBar + LoginBar rendering", () => {
 
     expect(screen.getByText("Welcome,")).toBeInTheDocument();
     expect(screen.getByText("testuser")).toBeInTheDocument();
+  });
+
+  it("offers Leave guest, not Logout, for a guest session", () => {
+    store.dispatch(setGuest("Guest-ABCD2345"));
+    renderWithRoute("/");
+
+    expect(
+      screen.getByRole("button", { name: "End the guest session" })
+    ).toHaveTextContent("Leave guest");
+    expect(
+      screen.queryByRole("button", { name: "Logout" })
+    ).not.toBeInTheDocument();
   });
 
   it("does not render navbar on /auth routes", () => {

@@ -3,25 +3,30 @@
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background-color: #f4f4f4;
+  background-color: var(--color-screen);
 }
 
 .signup-form-container form {
-  background: white;
-  padding: 30px;
-  border-radius: 8px;
+  background: var(--color-panel-settings);
+  padding: var(--space-6);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
   width: 100%;
   max-width: 400px;
   box-sizing: border-box;
+  color: #fff;
 }
 
 .signup-form-container form input {
   width: 100%;
-  padding: 12px;
-  margin-bottom: 20px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-control);
+  background: var(--color-panel-scores);
+  color: #fff;
   font-size: 16px;
   box-sizing: border-box;
   outline: none;
@@ -29,18 +34,27 @@
 }
 
 .signup-form-container form input:focus {
-  border-color: #4caf50;
+  border-color: var(--color-search);
+}
+
+.signup-form-container .register-message {
+  color: var(--color-text-muted);
+  font-size: 16px;
+}
+
+.signup-form-container .register-message a {
+  color: var(--color-name);
 }
 
 .signup-form-container .error-message p {
-  color: red;
+  color: var(--color-not-ready);
   text-shadow: none;
-  font-size: 14px;
-  margin-bottom: 8px;
+  font-size: 16px;
+  margin-bottom: var(--space-2);
 }
 
 @media (max-width: 767px) {
   .signup-form-container form {
-    padding: 20px;
+    padding: var(--space-5);
   }
 }

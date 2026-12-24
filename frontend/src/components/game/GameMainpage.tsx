@@ -49,15 +49,15 @@ export const GameMainpage: React.FC = () => {
           />
         )}
         <div className="welcome-message">
-          <h1>Welcome to The Rizz Quiz</h1>
+          <h1>Play</h1>
           <p>Select a game mode below</p>
         </div>
-        <JoinWithCode />
         <div className="mode-selection">
           {cards.map((card) => (
             <ModeCard key={card.name} {...card} disabled={isSoundPopupOpen} />
           ))}
         </div>
+        <JoinWithCode />
         <div className="mainpage-shortcuts">
           <SoundPage
             hoverClass="hover-text"

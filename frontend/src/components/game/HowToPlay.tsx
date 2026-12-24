@@ -1,20 +1,43 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useLocation } from "react-router-dom";
 import { IoClose } from "react-icons/io5";
 import ActionButton from "../ActionButton";
 import { playClickSound } from "../../utils/soundManager";
+import { multiplayerSubmodes, soloSubmodes } from "./gameModes";
+import { gameDescription, modeDisplayName } from "./gamelobby/gameRules";
 import "../../styles/first-visit.css";
 
-/** Set in this browser once the cards have been closed. */
+/** Set in this browser once the dialog has been closed. */
 const SEEN_KEY = "howToPlaySeen";
 
-const CARDS = [
-  ["Pick a mode", "Play solo, or with friends."],
-  ["Answer fast", "Quicker answers score more."],
-  ["Share the result", "Copy it and send it on."]
-];
+interface HowToPlayEntry {
+  gameType: string;
+  tab: string;
+  goal: string;
+  controls: string[];
+  scoring: string[];
+}
 
-// A store that cannot be read counts as seen: the cards could never be remembered as closed.
+// One tab per real mode, from the same definitions the game uses: the goal from the
+// submode list, the rest from the rules text generated for that game type.
+const ENTRIES: HowToPlayEntry[] = [...soloSubmodes, ...multiplayerSubmodes]
+  .filter((submode) => gameDescription(submode.gameType) !== null)
+  .map((submode) => {
+    const description = gameDescription(submode.gameType)!;
+    const answering = description.rules[0].includes("Enter your answer")
+      ? description.rules.slice(0, 2)
+      : description.rules.slice(0, 1);
+    return {
+      gameType: submode.gameType,
+      tab: modeDisplayName(submode.gameType),
+      goal: submode.description,
+      controls: answering,
+      scoring: description.rules.slice(answering.length)
+    };
+  });
+
+// A store that cannot be read counts as seen: the dialog could never be remembered as closed.
 const isSeen = () => {
   try {
     return !!localStorage.getItem(SEEN_KEY);
@@ -27,12 +50,15 @@ const markSeen = () => {
   try {
     localStorage.setItem(SEEN_KEY, "1");
   } catch {
-    // The store is full or blocked: the cards show again on the next visit.
+    // The store is full or blocked: the dialog shows again on the next visit.
   }
 };
 
 const HowToPlayDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [selected, setSelected] = useState(ENTRIES[0].gameType);
+  const entry =
+    ENTRIES.find((candidate) => candidate.gameType === selected) ?? ENTRIES[0];
 
   // Modal, so the browser keeps focus inside; closed before removal, so it hands focus back.
   useLayoutEffect(() => {
@@ -64,19 +90,43 @@ const HowToPlayDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <IoClose aria-hidden="true" />
         </button>
       </div>
-      <ol className="how-to-play-cards">
-        {CARDS.map(([title, text], index) => (
-          <li key={title}>
-            <span className="how-to-play-step" aria-hidden="true">
-              {index + 1}
-            </span>
-            <div>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </div>
-          </li>
+      <div className="how-to-play-tabs" role="tablist" aria-label="Game modes">
+        {ENTRIES.map((candidate) => (
+          <button
+            key={candidate.gameType}
+            type="button"
+            role="tab"
+            id={`how-to-play-tab-${candidate.gameType}`}
+            aria-selected={candidate.gameType === selected}
+            aria-controls={`how-to-play-panel-${candidate.gameType}`}
+            tabIndex={candidate.gameType === selected ? 0 : -1}
+            className="how-to-play-tab"
+            onClick={() => setSelected(candidate.gameType)}
+          >
+            {candidate.tab}
+          </button>
         ))}
-      </ol>
+      </div>
+      <div
+        role="tabpanel"
+        id={`how-to-play-panel-${entry.gameType}`}
+        aria-labelledby={`how-to-play-tab-${entry.gameType}`}
+      >
+        <h3>{entry.tab}</h3>
+        <p>{entry.goal}</p>
+        <h3>How to answer</h3>
+        <ul>
+          {entry.controls.map((control) => (
+            <li key={control}>{control}</li>
+          ))}
+        </ul>
+        <h3>Scoring</h3>
+        <ul>
+          {entry.scoring.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </ul>
+      </div>
       <ActionButton variant="success" onClick={onClose}>
         Got it
       </ActionButton>
@@ -85,7 +135,7 @@ const HowToPlayDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
-/** Whether the cards are open; closing them by any way counts as having seen them. */
+/** Whether the dialog is open; closing it by any way counts as having seen it. */
 const useCards = (openAtFirst: () => boolean) => {
   const [open, setOpen] = useState(openAtFirst);
 
@@ -98,7 +148,7 @@ const useCards = (openAtFirst: () => boolean) => {
   return { open, setOpen, close };
 };
 
-/** The navigation's way back to the cards, on any page. */
+/** The navigation's way back to the dialog, on any page. */
 export const HowToPlayEntry: React.FC = () => {
   const { open, setOpen, close } = useCards(() => false);
 
@@ -121,9 +171,12 @@ export const HowToPlayEntry: React.FC = () => {
   );
 };
 
-/** Three cards on the first visit to the game page, until the player closes them. */
+/** On the first visit to the game page only, never over the home page. */
 const HowToPlay: React.FC = () => {
-  const { open, close } = useCards(() => !isSeen());
+  const { pathname } = useLocation();
+  const { open, close } = useCards(
+    () => pathname.startsWith("/play") && !isSeen()
+  );
 
   return open ? <HowToPlayDialog onClose={close} /> : null;
 };

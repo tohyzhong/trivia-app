@@ -116,7 +116,7 @@
   }
 
   div.game-mainpage .mode-card.locked .mode-description {
-    margin: 0;
+    margin: 0 0 var(--space-4);
   }
 
   div.game-mainpage .mode-name {

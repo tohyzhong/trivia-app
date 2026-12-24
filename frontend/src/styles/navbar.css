@@ -2,7 +2,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: rgba(0, 0, 0, 0.7);
+  background-color: rgba(0, 0, 0, 0.97);
 
   padding: 10px 20px;
   position: fixed;
@@ -289,7 +289,9 @@
 }
 
 .navbar .phone-menu-account a {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   max-width: 100%;
   overflow: hidden;
   padding: var(--space-3) 0;
@@ -407,29 +409,32 @@
   }
 }
 
-/* The one line a guest is shown on the pages around the game. */
-.navbar a.guest-banner {
+/* The one row a guest is shown on the pages around the game: plain text, one button. */
+.navbar .guest-banner {
   display: flex;
   align-items: center;
-  min-height: 40px;
+  gap: var(--space-4);
+  min-height: 44px;
   margin: 0;
-  padding: 0 var(--space-5);
-  border: 1px solid var(--color-outline);
-  border-radius: var(--radius-control);
+  color: #fff;
   font-size: 16px;
-  line-height: 20px;
-  text-decoration: underline;
+  line-height: 24px;
+  text-decoration: none;
+}
+
+.navbar .guest-banner .guest-banner-signup {
+  flex: none;
+  min-height: 44px;
 }
 
 /* Beside the menu button. */
-.navbar.collapsed a.guest-banner {
+.navbar.collapsed .guest-banner {
   margin-right: var(--space-4);
 }
 
 /* A phone's sentence takes the width the button leaves, and may take two lines. */
 @media (max-width: 767px) {
-  .navbar.collapsed a.guest-banner {
+  .navbar.collapsed .guest-banner {
     flex: 1;
-    min-height: 44px;
   }
 }

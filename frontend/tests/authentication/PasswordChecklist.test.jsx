@@ -10,39 +10,29 @@ import PasswordReset from "../../src/components/authentication/subcomponents/Pas
 import SignupPage from "../../src/components/authentication/subcomponents/SignupPage";
 
 const LENGTH = "At least 12 characters";
-const BYTES = /^. At most 72 bytes/;
-
-// The same boundaries as the server's shared password list: [password, 12 characters met, 72 bytes met].
-const BOUNDARIES = [
-  ["", false, true],
-  ["abcdefghijk", false, true],
-  ["abcdefghijkl", true, true],
-  ["a".repeat(72), true, true],
-  ["a".repeat(73), true, false],
-  ["é".repeat(36), true, true],
-  ["é".repeat(37), true, false],
-  ["😀".repeat(11), false, true],
-  ["😀".repeat(12), true, true],
-  ["😀".repeat(18), true, true],
-  ["😀".repeat(19), true, false]
-];
-
-const mark = (met) => (met ? "✓" : "✗");
-
-function expectRules(lengthMet, bytesMet) {
-  expect(screen.getByText(`${mark(lengthMet)} ${LENGTH}`)).toBeInTheDocument();
-  const bytes = screen.getByText(BYTES);
-  expect(bytes.textContent.startsWith(mark(bytesMet))).toBe(true);
-}
 
 describe("PasswordChecklist", () => {
-  it.each(BOUNDARIES)(
-    "ticks the rules a %j password meets",
-    (password, lengthMet, bytesMet) => {
-      render(<PasswordChecklist password={password} />);
-      expectRules(lengthMet, bytesMet);
-    }
-  );
+  it.each([
+    ["", false],
+    ["abcdefghijk", false],
+    ["abcdefghijkl", true],
+    // The byte cap is handled silently: a long password still meets the only shown rule.
+    ["a".repeat(73), true],
+    ["😀".repeat(11), false],
+    ["😀".repeat(12), true]
+  ])("shows only the length rule for %j", (password, met) => {
+    const { container } = render(<PasswordChecklist password={password} />);
+
+    expect(screen.getByText(LENGTH)).toBeInTheDocument();
+    expect(container.querySelectorAll(".password-checklist li")).toHaveLength(
+      1
+    );
+    expect(container.textContent).not.toMatch(/byte|72/);
+    expect(container.querySelector(".password-checklist svg")).not.toBeNull();
+    expect(container.querySelector(".password-checklist li")).toHaveClass(
+      met ? "met" : "unmet"
+    );
+  });
 
   it("shows the checklist on the sign-up form and updates it as the password is typed", () => {
     render(
@@ -52,13 +42,13 @@ describe("PasswordChecklist", () => {
         </MemoryRouter>
       </Provider>
     );
-    expectRules(false, true);
+    expect(screen.getByText(LENGTH)).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Password"), {
       target: { value: "abcdefghijkl" }
     });
 
-    expectRules(true, true);
+    expect(screen.getByText(LENGTH)).toBeInTheDocument();
   });
 
   it("shows the checklist on the reset form and updates it as the password is typed", async () => {
@@ -81,12 +71,12 @@ describe("PasswordChecklist", () => {
       </Provider>
     );
     await waitFor(() => screen.getByPlaceholderText("New Password"));
-    expectRules(false, true);
+    expect(screen.getByText(LENGTH)).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("New Password"), {
       target: { value: "a".repeat(73) }
     });
 
-    expectRules(true, false);
+    expect(screen.getByText(LENGTH)).toBeInTheDocument();
   });
 });

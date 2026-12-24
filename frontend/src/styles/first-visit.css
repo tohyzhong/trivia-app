@@ -69,6 +69,45 @@
   outline-offset: 2px;
 }
 
+.how-to-play-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.how-to-play-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-control);
+  background: var(--color-panel-scores);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.how-to-play-tab[aria-selected="true"] {
+  background: var(--color-teal);
+  border-color: var(--color-teal);
+}
+
+.how-to-play [role="tabpanel"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.how-to-play [role="tabpanel"] ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
 .how-to-play-cards {
   display: flex;
   flex-direction: column;
@@ -131,7 +170,7 @@
 
 .mode-card .mode-rule {
   min-height: 24px;
-  margin: var(--space-2) 0 0;
+  margin: var(--space-2) 0 var(--space-5);
   color: #fff;
   font-size: 16px;
   line-height: 24px;
