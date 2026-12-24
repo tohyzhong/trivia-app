@@ -38,6 +38,7 @@ import {
 } from "./utils/http.js";
 import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
 import { requireCurrentClient } from "./utils/clientVersion.js";
+import { csrfTokenRoute, requireCsrf } from "./utils/csrf.js";
 import { ALLOWED_ORIGINS, requireAllowedOrigin } from "./utils/origin.js";
 import { securityEvents } from "./utils/logger.js";
 
@@ -92,6 +93,9 @@ app.use("/api", limits.anyRequest);
 app.use(express.json({ limit: "20kb" }));
 app.use(defaultBody);
 app.use(cookieParser());
+// CSRF tokens are checked before any router reads a cookie; safe calls issue one.
+app.use("/api", requireCsrf);
+app.get("/api/csrf-token", csrfTokenRoute);
 app.use(mailRefusalScope);
 
 let isConnected = false;

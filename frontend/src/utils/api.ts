@@ -31,6 +31,33 @@ interface ApiOptions {
   signal?: AbortSignal;
 }
 
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/** The CSRF token the server issued in a readable cookie, or undefined. */
+export const csrfTokenFromCookie = (): string | undefined =>
+  document.cookie
+    .split("; ")
+    .find((entry) => entry.startsWith("csrfToken="))
+    ?.slice("csrfToken=".length);
+
+/** Fetches a fresh CSRF token when none is stored yet; returns it or undefined. */
+export async function ensureCsrfToken(): Promise<string | undefined> {
+  const stored = csrfTokenFromCookie();
+  if (stored) return stored;
+  try {
+    const res = await fetch(`${API_URL}/api/csrf-token`, {
+      credentials: "include"
+    });
+    if (!res.ok) return undefined;
+    const body = (await res.json().catch(() => undefined)) as
+      | { csrfToken?: string }
+      | undefined;
+    return body?.csrfToken ?? csrfTokenFromCookie();
+  } catch {
+    return undefined;
+  }
+}
+
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_FAILURE_TEXT = 200;
 
@@ -112,12 +139,23 @@ export const api = async <T = unknown>(
 ): Promise<T> => {
   let res: Response;
   try {
+    // Writes echo the CSRF cookie in a header; without one the server refuses.
+    const csrf = UNSAFE_METHODS.has(method.toUpperCase())
+      ? await ensureCsrfToken()
+      : undefined;
+    if (UNSAFE_METHODS.has(method.toUpperCase()) && !csrf)
+      throw new ApiError(0, "Could not reach the server. Try again.");
+    const payload = body !== undefined ? payloadOf(body) : undefined;
     res = await fetch(`${API_URL}${path}`, {
       method,
       credentials: "include",
       // A hung request must not keep a busy guard locked for ever.
       signal: limitedBy(signal),
-      ...(body !== undefined && payloadOf(body))
+      ...(payload ?? {}),
+      headers: {
+        ...(payload?.headers ?? {}),
+        ...(csrf && { "x-csrf-token": csrf })
+      }
     });
   } catch (error) {
     throw noAnswer(error);

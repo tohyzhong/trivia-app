@@ -6,6 +6,7 @@ import { RootState } from "../redux/store";
 import { clearLobby, setCurrency, setStatusRedux } from "../redux/lobbySlice";
 import { setError } from "../redux/errorSlice";
 import { useSocket } from "../context/useSocket";
+import { ensureCsrfToken } from "../utils/api";
 import { useConnection, useResync } from "./useLobbyConnection";
 import type {
   ChatMessage,
@@ -232,11 +233,15 @@ function useLobbyDetails(
     };
     (async () => {
       try {
+        const csrf = await ensureCsrfToken();
         const response = await fetch(
           `${import.meta.env.VITE_API_URL}/api/lobby/connect/${encodeURIComponent(lobbyId)}`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              ...(csrf && { "x-csrf-token": csrf })
+            },
             credentials: "include",
             body: JSON.stringify({ player: loggedInUser })
           }
