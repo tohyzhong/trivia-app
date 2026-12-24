@@ -28,9 +28,7 @@ export const UsernameCell = (
   const own = params.value === params.loggedInUser;
   return (
     <Link to={`/profile/${params.data.username}`} className="plain-link">
-      <span
-        className={own ? "username-link own-username" : "username-link"}
-      >
+      <span className={own ? "username-link own-username" : "username-link"}>
         {params.value} {own ? "(You)" : ""}
       </span>
     </Link>
