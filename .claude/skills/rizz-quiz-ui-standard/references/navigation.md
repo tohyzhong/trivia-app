@@ -18,7 +18,7 @@ Counted from the code and the accepted sketches on 2026-12-19, not yet on render
 | Shop               | Play, coin button                       | 2     | Play Now, coin button                       | 2     | built                                       |
 | Buy coins          | Play, coin button, pack                 | 3     | Play Now, coin button, pack                 | 3     | built                                       |
 | Shop cosmetics tab | Play, coin button, Cosmetics            | 3     | Play Now, coin button, Cosmetics            | 3     | sketch                                      |
-| Leaderboard        | Play, View                              | 2     | Play Now, View                              | 2     | built                                       |
+| Leaderboard        | Play, Leaderboard                       | 2     | Play Now, Leaderboard                       | 2     | built                                       |
 | Submit a question  | Play, submit icon, question type        | 3     | Play Now, submit icon, question type        | 3     | built                                       |
 | Profile            | Profile                                 | 1     | Menu, Profile                               | 2     | built                                       |
 | Settings           | Settings                                | 1     | Menu, Settings                              | 2     | built                                       |
@@ -31,7 +31,6 @@ Counted from the code and the accepted sketches on 2026-12-19, not yet on render
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | The Shop opens only from the game pages: from the profile on a phone, buying coins or the cosmetics tab is 4 taps (Menu, Play, coin button, then the tab or the pack). | A Shop button on the profile's collection, added with the cosmetics screens. |
 | The coin button shows a number and a plus sign, with no word.                                                                                                          | The word "Shop" on the button, added with the Shop's cosmetics tab.          |
-| The Leaderboard button reads "View".                                                                                                                                   | Rename when the play page is next changed.                                   |
 | The header has a "Home" link but no logo that links home; sign-in pages hide the menu and offer only "Back".                                                           | Not scheduled.                                                               |
 
 ## Named exceptions
