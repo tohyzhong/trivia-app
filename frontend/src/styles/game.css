@@ -3,6 +3,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: var(--space-5);
+  box-sizing: border-box;
+  /* Below the fixed 60 px navigation bar. */
+  padding-top: var(--space-8);
   height: 100vh;
   width: 100vw;
   background-color: var(--color-page);
@@ -63,14 +67,14 @@
 .mode-name {
   font-size: 1.5rem;
   font-weight: bold;
-  margin-top: 20px;
+  margin-top: var(--space-5);
   color: #ffffff;
 }
 
 .mode-description {
   font-size: 1.11rem;
   color: #ffffff;
-  margin-top: 5px;
+  margin-top: var(--space-2);
   text-align: center;
 }
 
@@ -80,9 +84,19 @@
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
 }
 
+/* Pushed to the card's foot, so every card's button sits on one baseline. */
+.mode-card > a,
+.mode-card > .mode-play-button {
+  display: flex;
+  align-self: stretch;
+  justify-content: center;
+  margin-top: auto;
+  min-height: 44px;
+}
+
 .mode-card .mode-play-button {
-  margin-top: 30px;
-  padding: 10px 20px;
+  align-items: center;
+  padding: 0 var(--space-5);
 }
 
 /* The same button on a guest's locked code box. */

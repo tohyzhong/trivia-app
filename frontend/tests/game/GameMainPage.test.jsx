@@ -22,7 +22,7 @@ vi.mock("../../src/utils/soundManager", async () => {
   };
 });
 
-const renderWithRoute = (initialRoute = "/game") => {
+const renderWithRoute = (initialRoute = "/play") => {
   window.localStorage.clear();
   window.localStorage.setItem("token", "valid");
   store.dispatch(
@@ -33,7 +33,7 @@ const renderWithRoute = (initialRoute = "/game") => {
     <Provider store={store}>
       <MemoryRouter initialEntries={[initialRoute]}>
         <Routes>
-          <Route path="/game" element={<GameMainpage />} />
+          <Route path="/play" element={<GameMainpage />} />
           <Route path="/leaderboard" element={<div>Leaderboard Page</div>} />
           <Route
             path="/question-request"
@@ -73,7 +73,10 @@ describe("GameMainpage", () => {
 
   it("renders welcome message and all mode buttons", () => {
     renderWithRoute();
-    expect(screen.getByText(/Welcome to The Rizz Quiz/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Play" })).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Welcome to The Rizz Quiz/i)
+    ).not.toBeInTheDocument();
     expect(screen.getByText("Solo Mode")).toBeInTheDocument();
     expect(screen.getByText("Multiplayer Mode")).toBeInTheDocument();
     expect(
@@ -235,6 +238,16 @@ describe("GameMainpage first-visit guidance", () => {
     expect(
       screen.getByRole("dialog", { name: "How to play" })
     ).toBeInTheDocument();
+  });
+
+  it("puts the mode cards before the join-by-code row", () => {
+    renderWithRoute();
+
+    const solo = screen.getByText("Solo Mode");
+    const join = screen.getByRole("heading", { name: "Join with code" });
+    expect(
+      solo.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("states the same scoring rule on both mode cards, as it holds in every mode", () => {
