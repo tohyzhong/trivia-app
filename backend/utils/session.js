@@ -2,6 +2,9 @@ import jwt from "jsonwebtoken";
 import { signingKeys } from "../config.js";
 import User from "../models/User.js";
 import { isStaff } from "./roles.js";
+import { decryptCookieValue, encryptCookieValue } from "./cookieCrypto.js";
+
+export { decryptCookieValue, encryptCookieValue } from "./cookieCrypto.js";
 
 export const ISSUER = "rizzquiz";
 const AUDIENCE = "rizzquiz-session";
@@ -72,10 +75,14 @@ export function signSession(user, authAt = nowSeconds(), mfa = false) {
 
 /** Sets the session cookie. A renewal passes the `authAt` and `mfa` of the session it replaces. */
 export function issueSession(res, user, authAt, mfa) {
-  res.cookie(sessionCookieName(), signSession(user, authAt, mfa), {
-    ...COOKIE_OPTS,
-    maxAge: SESSION_TTL * 1000
-  });
+  res.cookie(
+    sessionCookieName(),
+    encryptCookieValue(signSession(user, authAt, mfa)),
+    {
+      ...COOKIE_OPTS,
+      maxAge: SESSION_TTL * 1000
+    }
+  );
 }
 
 export function clearSession(res) {
@@ -102,7 +109,7 @@ export function issueGuestSession(res, username) {
     AUDIENCE,
     GUEST_TTL
   );
-  res.cookie(sessionCookieName(), token, {
+  res.cookie(sessionCookieName(), encryptCookieValue(token), {
     ...COOKIE_OPTS,
     maxAge: GUEST_TTL * 1000
   });
@@ -125,6 +132,13 @@ function verifyToken(token, audience = AUDIENCE) {
   throw failure;
 }
 
+/** Verifies a sealed cookie value: decrypt first, then check the signature. */
+const verifyCookieValue = (sealed, audience) => {
+  const plain = decryptCookieValue(sealed);
+  if (!plain) throw new Error("Sealed cookie value is unreadable");
+  return verifyToken(plain, audience);
+};
+
 const MFA_AUDIENCE = "rizzquiz-mfa";
 /** How long the second-factor step lasts: a sign-in waiting for its code, or an enrolment. */
 const MFA_TTL = { "mfa-pending": 5 * 60, "mfa-enrol": 30 * 60 };
@@ -144,7 +158,7 @@ export function issueMfaStep(res, typ, user, jti) {
     MFA_AUDIENCE,
     MFA_TTL[typ]
   );
-  res.cookie(mfaCookieName(), token, {
+  res.cookie(mfaCookieName(), encryptCookieValue(token), {
     ...COOKIE_OPTS,
     maxAge: MFA_TTL[typ] * 1000
   });
@@ -159,7 +173,7 @@ export function readMfaStep(req, typ) {
   const token = req.cookies?.[mfaCookieName()];
   if (!token) return null;
   try {
-    const claims = verifyToken(token, MFA_AUDIENCE);
+    const claims = verifyCookieValue(token, MFA_AUDIENCE);
     return claims.typ === typ ? claims : null;
   } catch {
     return null;
@@ -170,7 +184,7 @@ export function readMfaStep(req, typ) {
 export function resolveGuest(token) {
   if (!token) return null;
   try {
-    const { typ, sub } = verifyToken(token);
+    const { typ, sub } = verifyCookieValue(token);
     return typ === "guest" ? { username: sub, guest: true } : null;
   } catch {
     return null;
@@ -186,7 +200,7 @@ export async function resolveSession(token) {
   if (!token) return null;
   let claims;
   try {
-    claims = verifyToken(token);
+    claims = verifyCookieValue(token);
   } catch {
     return null;
   }

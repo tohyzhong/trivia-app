@@ -32,24 +32,26 @@ async function csrfToken() {
 function withCsrf(test) {
   let cookieValue;
   let pending;
+  let proxy;
   const wrap = {
     set(key, value) {
       if (typeof key === "string" && key.toLowerCase() === "cookie")
         cookieValue = value;
       else if (key && typeof key === "object" && "Cookie" in key) {
         cookieValue = key.Cookie;
-        const { Cookie, ...rest } = key;
+        const rest = { ...key };
+        delete rest.Cookie;
         if (Object.keys(rest).length) test.set(rest);
       } else test.set(key, value);
-      return wrap;
+      return proxy;
     },
     send(...args) {
       test.send(...args);
-      return wrap;
+      return proxy;
     },
     query(...args) {
       test.query(...args);
-      return wrap;
+      return proxy;
     },
     then(onFulfilled, onRejected) {
       pending ??= (async () => {
@@ -72,7 +74,20 @@ function withCsrf(test) {
       return wrap.then().finally(onFinally);
     }
   };
-  return wrap;
+  // Any other chainable call (.timeout, .expect, ...) forwards and stays wrapped.
+  proxy = new Proxy(wrap, {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      const value = test[prop];
+      return typeof value === "function"
+        ? (...args) => {
+            value.apply(test, args);
+            return proxy;
+          }
+        : value;
+    }
+  });
+  return proxy;
 }
 
 /** Every request carries the current build id and the page's origin, like a browser's. */

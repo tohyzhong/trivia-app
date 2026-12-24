@@ -41,6 +41,9 @@ describe("CSRF protection", () => {
     expect(cookie).toBeDefined();
     const token = cookie.split(";")[0].split("=")[1];
 
-    expect((await login({ Cookie: `csrfToken=${token}`, "x-csrf-token": token })).status).toBe(200);
+    expect(
+      (await login({ Cookie: `csrfToken=${token}`, "x-csrf-token": token }))
+        .status
+    ).toBe(200);
   });
 });

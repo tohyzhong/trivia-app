@@ -50,8 +50,7 @@ export async function ensureCsrfToken(): Promise<string | undefined> {
     });
     if (!res.ok) return undefined;
     const body = (await res.json().catch(() => undefined)) as
-      | { csrfToken?: string }
-      | undefined;
+      { csrfToken?: string } | undefined;
     return body?.csrfToken ?? csrfTokenFromCookie();
   } catch {
     return undefined;
@@ -133,31 +132,54 @@ const readReply = async <T>(res: Response, fallback: string): Promise<T> => {
  * Calls the API with the session cookie and returns the parsed body (null for an empty success).
  * A failure throws an ApiError.
  */
+/** Writes echo the CSRF cookie in a header; a missing token fails before any call.
+ * Synchronous when the cookie is already there, so the call still starts at once. */
+const csrfHeaders = (
+  method: string
+): Record<string, string> | Promise<Record<string, string>> => {
+  if (!UNSAFE_METHODS.has(method.toUpperCase())) return {};
+  const stored = csrfTokenFromCookie();
+  if (stored) return { "x-csrf-token": stored };
+  return ensureCsrfToken().then((csrf) => {
+    if (!csrf) throw new ApiError(0, "Could not reach the server. Try again.");
+    return { "x-csrf-token": csrf };
+  });
+};
+
+const requestInit = (
+  method: string,
+  body: unknown,
+  signal: AbortSignal | undefined
+): RequestInit | Promise<RequestInit> => {
+  const payload = body !== undefined ? payloadOf(body) : undefined;
+  const build = (csrf: Record<string, string>): RequestInit => {
+    const headers = { ...(payload?.headers ?? {}), ...csrf };
+    return {
+      method,
+      credentials: "include",
+      // A hung request must not keep a busy guard locked for ever.
+      signal: limitedBy(signal),
+      ...(payload ?? {}),
+      ...(Object.keys(headers).length > 0 && { headers })
+    };
+  };
+  const extra = csrfHeaders(method);
+  return extra instanceof Promise ? extra.then(build) : build(extra);
+};
+
 export const api = async <T = unknown>(
   path: string,
   { method = "GET", body, fallback = "Request failed", signal }: ApiOptions = {}
 ): Promise<T> => {
   let res: Response;
   try {
-    // Writes echo the CSRF cookie in a header; without one the server refuses.
-    const csrf = UNSAFE_METHODS.has(method.toUpperCase())
-      ? await ensureCsrfToken()
-      : undefined;
-    if (UNSAFE_METHODS.has(method.toUpperCase()) && !csrf)
-      throw new ApiError(0, "Could not reach the server. Try again.");
-    const payload = body !== undefined ? payloadOf(body) : undefined;
-    res = await fetch(`${API_URL}${path}`, {
-      method,
-      credentials: "include",
-      // A hung request must not keep a busy guard locked for ever.
-      signal: limitedBy(signal),
-      ...(payload ?? {}),
-      headers: {
-        ...(payload?.headers ?? {}),
-        ...(csrf && { "x-csrf-token": csrf })
-      }
-    });
+    const init = requestInit(method, body, signal);
+    res = await fetch(
+      `${API_URL}${path}`,
+      init instanceof Promise ? await init : init
+    );
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     throw noAnswer(error);
   }
 

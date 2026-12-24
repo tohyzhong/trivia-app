@@ -9,5 +9,9 @@ provideGlobalGridOptions({ animateRows: false });
 // Every module that reaches the server reads the address from `utils/api`, which refuses to load without one.
 vi.stubEnv("VITE_API_URL", "http://api.test");
 
+// Writes echo this readable CSRF cookie, as a browser that loaded the app holds it.
+if (typeof document !== "undefined")
+  document.cookie = "csrfToken=test-csrf-token";
+
 // A screen that loads on demand can need more than the default second on a busy machine.
 configure({ asyncUtilTimeout: 5000 });

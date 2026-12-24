@@ -136,7 +136,9 @@ describe("starting a guest session", () => {
     const me = await request.get("/api/auth/me").set(as(guest));
 
     expect([late.status, over.status, me.status]).toEqual([200, 401, 401]);
-    expect(late.headers["set-cookie"]).toBeUndefined();
+    expect(
+      late.headers["set-cookie"]?.some((c) => c.startsWith("token="))
+    ).toBeFalsy();
   });
 
   it("is refused a sixth time within an hour from one address", async () => {

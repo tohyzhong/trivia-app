@@ -104,6 +104,8 @@ describe("deny by default", () => {
       "jsonParser",
       "defaultBody",
       "cookieParser",
+      "requireCsrf",
+      "handle",
       "mailRefusalScope",
       "logger",
       "router",

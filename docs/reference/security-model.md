@@ -17,6 +17,12 @@ A player signs in with username and password. The server answers with a session 
 
 The cookie holds no role, email or ban state, so a demotion or a deleted account applies to the next request.
 
+The signed token is stored AES-256-GCM encrypted (`kid.iv.tag.data`, key derived with HKDF-SHA256 from `COOKIE_ENCRYPTION_KEY` when set, else the newest `JWT_SECRETS` entry; `backend/utils/cookieCrypto.js`), so a copied cookie value does not reveal the token. The server decrypts before verifying the signature. Session, guest and second-factor step cookies all use the same sealing.
+
+## CSRF
+
+Cookie-authenticated writes need a CSRF token as well as an allowed origin. Safe requests issue a random per-client token in a readable `csrfToken` cookie (or `GET /api/csrf-token` hands it out); every unsafe request must echo it in the `x-csrf-token` header, compared timing-safely. The origin allowlist (`requireAllowedOrigin`) and the JSON-body rule run first and stay as a second layer; the Stripe webhook is signed, not cookie-authenticated, and is exempt. Socket handshakes check origin and the session, not a CSRF token.
+
 A game ban is checked when a lobby is created, joined or started, not on every in-game request. Setting one also ends the player's sessions and takes them out of every lobby they are in.
 
 A socket that is already connected is not checked again until it reconnects. These events close that user's open sockets at once:
