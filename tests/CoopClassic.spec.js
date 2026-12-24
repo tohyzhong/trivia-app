@@ -113,8 +113,16 @@ async function playDoublePointsRound(
   expectRefusal
 ) {
   // Round 2
-  // Guest uses double points
-  await hostPage.locator(".powerup-double").click();
+  // The host's use must land first, or the guest's could win the race and succeed.
+  const [hostResponse] = await Promise.all([
+    hostPage.waitForResponse(
+      (res) =>
+        res.request().method() === "POST" &&
+        /\/api\/lobby\/use-powerup\//.test(res.url())
+    ),
+    hostPage.locator(".powerup-double").click()
+  ]);
+  expect(hostResponse.status()).toBe(200);
   await expectRefusal(
     guestPage,
     { method: "POST", path: /^\/api\/lobby\/use-powerup\//, status: 409 },
