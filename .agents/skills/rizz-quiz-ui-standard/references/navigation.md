@@ -6,7 +6,7 @@ A step is one tap or click that opens something. Scrolling and closing do not co
 
 The home page is the first screen after sign-in. Path entries are the words on the buttons ("Play" in the desktop top bar, "Play Now" on the home page's mode cards); the coin button is the coin balance with a plus sign, and the submit icon is the fixed icon at the bottom right of the play page. State: built = in the game now; being built = on a branch; sketch = accepted drawing, not coded; planned = no drawing yet.
 
-Counted from the code and the accepted sketches on 2026-12-19, not yet on rendered screens. Count each row again on the page when its screen is accepted.
+Counted from the code and the accepted sketches on 2026-12-19, not yet on rendered screens. Count each row again on the page when its screen is accepted. Update a row in the same change that adds, moves or renames its entry, and record the rendered step count at both sizes. Remove stale planned or sketch rows when they are resolved, and empty the known-gaps list as gaps close.
 
 ## Player destinations
 
