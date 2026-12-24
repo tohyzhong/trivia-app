@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import User from "../models/User.js";
-import { schemas } from "../utils/validate.js";
+import { isPathSafe, schemas } from "../utils/validate.js";
 import { mail } from "./helpers/fakes.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
@@ -283,5 +283,15 @@ describe("profile search", () => {
 
   it("rejects an oversized query", async () => {
     expect((await search("a".repeat(101))).status).toBe(400);
+  });
+});
+
+describe("path-safe category allow-list", () => {
+  it.each(["General", "Cash$Money"])("accepts %j", (name) => {
+    expect(isPathSafe(name)).toBe(true);
+  });
+
+  it.each(["", "Math.correct", "a\u0000b", "$ne"])("rejects %j", (name) => {
+    expect(isPathSafe(name)).toBe(false);
   });
 });

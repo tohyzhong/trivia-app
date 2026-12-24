@@ -10,6 +10,16 @@ describe("isHttpsUrl", () => {
       "https://user:pw@cdn.example.test/a",
       false
     ],
+    [
+      "an https address with only a username",
+      "https://user@cdn.example.test/a",
+      false
+    ],
+    [
+      "an https address with only a password",
+      "https://:pw@cdn.example.test/a",
+      false
+    ],
     ["a script address", "javascript:alert(1)", false],
     ["a bare file name", "meme.jpg", false],
     ["an empty string", "", false]

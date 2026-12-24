@@ -15,6 +15,7 @@ const Probe = ({ go }) => {
       <output data-testid="token">{token ?? "none"}</output>
       <output data-testid="location">{pathname + search + hash}</output>
       <button onClick={() => navigate(go)}>open</button>
+      <button onClick={() => navigate(-1)}>back</button>
     </>
   );
 };
@@ -66,5 +67,21 @@ describe("useLinkToken", () => {
     fireEvent.click(screen.getByText("open"));
 
     expect(screen.getByTestId("token")).toHaveTextContent("second");
+  });
+
+  it("replaces the token entry so going back skips the token address", () => {
+    render(
+      <MemoryRouter
+        initialEntries={["/before", "/settings/verify-action#token=abc"]}
+        initialIndex={1}
+      >
+        <Probe go="/x" />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId("token")).toHaveTextContent("abc");
+
+    fireEvent.click(screen.getByText("back"));
+
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/before$/);
   });
 });
