@@ -54,6 +54,60 @@ const markSeen = () => {
   }
 };
 
+const PANEL_ID = "how-to-play-panel";
+
+// Standard horizontal tablist: one reachable tab, arrows move focus and selection.
+const ModeTabs: React.FC<{
+  selected: string;
+  onSelect: (gameType: string) => void;
+}> = ({ selected, onSelect }) => {
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const select = (index: number) => {
+    onSelect(ENTRIES[index].gameType);
+    tabs.current[index]?.focus();
+  };
+
+  const handleKey = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    const last = ENTRIES.length - 1;
+    const next: Record<string, number> = {
+      ArrowRight: index === last ? 0 : index + 1,
+      ArrowLeft: index === 0 ? last : index - 1,
+      Home: 0,
+      End: last
+    };
+    if (!(event.key in next)) return;
+    event.preventDefault();
+    select(next[event.key]);
+  };
+
+  return (
+    <div className="how-to-play-tabs" role="tablist" aria-label="Game modes">
+      {ENTRIES.map((candidate, index) => (
+        <button
+          key={candidate.gameType}
+          ref={(element) => {
+            tabs.current[index] = element;
+          }}
+          type="button"
+          role="tab"
+          id={`how-to-play-tab-${candidate.gameType}`}
+          aria-selected={candidate.gameType === selected}
+          aria-controls={PANEL_ID}
+          tabIndex={candidate.gameType === selected ? 0 : -1}
+          className="how-to-play-tab"
+          onClick={() => onSelect(candidate.gameType)}
+          onKeyDown={(event) => handleKey(event, index)}
+        >
+          {candidate.tab}
+        </button>
+      ))}
+    </div>
+  );
+};
+
 const HowToPlayDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState(ENTRIES[0].gameType);
@@ -90,27 +144,12 @@ const HowToPlayDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <IoClose aria-hidden="true" />
         </button>
       </div>
-      <div className="how-to-play-tabs" role="tablist" aria-label="Game modes">
-        {ENTRIES.map((candidate) => (
-          <button
-            key={candidate.gameType}
-            type="button"
-            role="tab"
-            id={`how-to-play-tab-${candidate.gameType}`}
-            aria-selected={candidate.gameType === selected}
-            aria-controls={`how-to-play-panel-${candidate.gameType}`}
-            tabIndex={candidate.gameType === selected ? 0 : -1}
-            className="how-to-play-tab"
-            onClick={() => setSelected(candidate.gameType)}
-          >
-            {candidate.tab}
-          </button>
-        ))}
-      </div>
+      <ModeTabs selected={selected} onSelect={setSelected} />
       <div
         role="tabpanel"
-        id={`how-to-play-panel-${entry.gameType}`}
+        id={PANEL_ID}
         aria-labelledby={`how-to-play-tab-${entry.gameType}`}
+        tabIndex={0}
       >
         <h3>{entry.tab}</h3>
         <p>{entry.goal}</p>

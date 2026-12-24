@@ -118,10 +118,12 @@ const AccountCurrencyBar: React.FC = () => {
           <span className="currency-word">coins</span>
         </div>
         <button
+          type="button"
           className="plus-button currency-value"
+          aria-label="Open coin shop"
           onClick={() => setShowShop(true)}
         >
-          <FaPlus size={12} />
+          <FaPlus size={12} aria-hidden="true" />
         </button>
       </div>
 

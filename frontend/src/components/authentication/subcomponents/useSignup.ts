@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { setError } from "../../../redux/errorSlice";
 import { hasProfanity } from "../../../utils/textSafety";
 import { api } from "../../../utils/api";
+import { isPasswordTooLong } from "./passwordLimits";
 import { useBusy } from "../../../hooks/useBusy";
 import { withReturnPath } from "../../../utils/returnPath";
 
@@ -39,6 +40,12 @@ export const useSignup = ({
 
     if (password !== passwordConfirmation) {
       setErrorMessages(["Passwords do not match"]);
+      return;
+    }
+
+    // The checklist already says this in plain words; the server's byte wording never reaches a player.
+    if (isPasswordTooLong(password)) {
+      setErrorMessages([]);
       return;
     }
 

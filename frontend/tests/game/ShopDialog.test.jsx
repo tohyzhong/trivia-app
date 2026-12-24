@@ -32,7 +32,7 @@ describe("Shop dialog", () => {
         </MemoryRouter>
       </Provider>
     );
-    const plus = screen.getByRole("button", { name: "" });
+    const plus = screen.getByRole("button", { name: "Open coin shop" });
     plus.focus();
     fireEvent.click(plus);
     expect(
@@ -51,7 +51,7 @@ describe("Shop dialog", () => {
         </MemoryRouter>
       </Provider>
     );
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
     const overlay = screen
       .getByRole("heading", { name: "Currency Shop" })
       .closest(".shop-overlay");

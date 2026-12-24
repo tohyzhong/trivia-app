@@ -10,14 +10,16 @@ import PasswordReset from "../../src/components/authentication/subcomponents/Pas
 import SignupPage from "../../src/components/authentication/subcomponents/SignupPage";
 
 const LENGTH = "At least 12 characters";
+const TOO_LONG = "That password is too long — try a shorter one.";
+const stateOf = (container) =>
+  container.querySelector(".password-checklist-state");
 
 describe("PasswordChecklist", () => {
   it.each([
     ["", false],
     ["abcdefghijk", false],
     ["abcdefghijkl", true],
-    // The byte cap is handled silently: a long password still meets the only shown rule.
-    ["a".repeat(73), true],
+    ["a".repeat(72), true],
     ["😀".repeat(11), false],
     ["😀".repeat(12), true]
   ])("shows only the length rule for %j", (password, met) => {
@@ -32,10 +34,22 @@ describe("PasswordChecklist", () => {
     expect(container.querySelector(".password-checklist li")).toHaveClass(
       met ? "met" : "unmet"
     );
+    expect(stateOf(container)).toHaveTextContent(met ? /^met$/ : /^not met$/);
+    expect(screen.queryByText(TOO_LONG)).not.toBeInTheDocument();
   });
 
+  it.each(["a".repeat(73), "é".repeat(37), "😀".repeat(19)])(
+    "says in plain words when the password is too long (%s...)",
+    (password) => {
+      render(<PasswordChecklist password={password} />);
+
+      expect(screen.getByText(TOO_LONG)).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/byte|72/);
+    }
+  );
+
   it("shows the checklist on the sign-up form and updates it as the password is typed", () => {
-    render(
+    const { container } = render(
       <Provider store={store}>
         <MemoryRouter>
           <SignupPage />
@@ -43,12 +57,13 @@ describe("PasswordChecklist", () => {
       </Provider>
     );
     expect(screen.getByText(LENGTH)).toBeInTheDocument();
+    expect(stateOf(container)).toHaveTextContent("not met");
 
     fireEvent.change(screen.getByPlaceholderText("Password"), {
       target: { value: "abcdefghijkl" }
     });
 
-    expect(screen.getByText(LENGTH)).toBeInTheDocument();
+    expect(stateOf(container)).toHaveTextContent(/^met$/);
   });
 
   it("shows the checklist on the reset form and updates it as the password is typed", async () => {
@@ -61,7 +76,7 @@ describe("PasswordChecklist", () => {
         })
       )
     );
-    render(
+    const { container } = render(
       <Provider store={store}>
         <MemoryRouter
           initialEntries={["/auth/forgotpassword#token=valid-token"]}
@@ -72,11 +87,44 @@ describe("PasswordChecklist", () => {
     );
     await waitFor(() => screen.getByPlaceholderText("New Password"));
     expect(screen.getByText(LENGTH)).toBeInTheDocument();
+    expect(stateOf(container)).toHaveTextContent("not met");
+
+    fireEvent.change(screen.getByPlaceholderText("New Password"), {
+      target: { value: "abcdefghijkl" }
+    });
+
+    expect(stateOf(container)).toHaveTextContent(/^met$/);
+  });
+
+  it("keeps a too-long password off the server and says so in plain words on the reset form", async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ email: "test@example.com" })
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <Provider store={store}>
+        <MemoryRouter
+          initialEntries={["/auth/forgotpassword#token=valid-token"]}
+        >
+          <PasswordReset />
+        </MemoryRouter>
+      </Provider>
+    );
+    await waitFor(() => screen.getByPlaceholderText("New Password"));
+    fetchMock.mockClear();
 
     fireEvent.change(screen.getByPlaceholderText("New Password"), {
       target: { value: "a".repeat(73) }
     });
+    fireEvent.change(screen.getByPlaceholderText("Confirm New Password"), {
+      target: { value: "a".repeat(73) }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reset Password" }));
 
-    expect(screen.getByText(LENGTH)).toBeInTheDocument();
+    expect(screen.getByText(TOO_LONG)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

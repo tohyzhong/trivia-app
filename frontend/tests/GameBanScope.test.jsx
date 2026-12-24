@@ -64,7 +64,7 @@ beforeEach(() => {
 describe("shop", () => {
   const openShop = () => {
     renderAt("/play/abc123", "/play/:id", <CurrencyBar />);
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
   };
 
   it("offers top-ups and power-ups to an account that is not banned", async () => {

@@ -79,7 +79,7 @@ describe("NavigationBar + LoginBar rendering", () => {
     renderWithRoute("/");
 
     expect(
-      screen.getByRole("button", { name: "End the guest session" })
+      screen.getByRole("button", { name: "Leave guest" })
     ).toHaveTextContent("Leave guest");
     expect(
       screen.queryByRole("button", { name: "Logout" })

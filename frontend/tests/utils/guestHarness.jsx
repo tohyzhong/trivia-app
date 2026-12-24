@@ -14,7 +14,7 @@ import { clearError } from "../../src/redux/errorSlice";
 
 export const NAME = "Guest-ABCD2345";
 export const LOBBY = "1c9e4a52-5d0b-4f3a-9a57-2b8f6d0e1c44";
-export const BANNER = "Playing as guest — scores are not saved.";
+export const BANNER = "Guest — scores not saved.";
 
 export const ACCOUNT = {
   username: "player1",

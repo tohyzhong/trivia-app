@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import ActionButton from "../../ActionButton";
 import { useNavigate } from "react-router-dom";
 import PasswordChecklist from "./PasswordChecklist";
+import { isPasswordTooLong } from "./passwordLimits";
 import ReturnButton from "./ReturnButton";
 import ErrorList from "./ErrorList";
 import { api, ApiError } from "../../../utils/api";
@@ -21,6 +22,12 @@ const NewPasswordForm: React.FC<{ email: string; token: string | null }> = ({
 
     if (newPassword !== confirmPassword) {
       setErrorMessages(["Passwords do not match"]);
+      return;
+    }
+
+    // The checklist already says this in plain words; the server's byte wording never reaches a player.
+    if (isPasswordTooLong(newPassword)) {
+      setErrorMessages([]);
       return;
     }
 

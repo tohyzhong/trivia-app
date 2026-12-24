@@ -40,7 +40,7 @@ afterEach(() => vi.unstubAllGlobals());
 // The desktop bar needs about 1490 px for a 16-character name, so below 1536 the menu takes over.
 describe.each([
   ["an account", account, "Logout"],
-  ["a guest", guest, "End the guest session"]
+  ["a guest", guest, "Leave guest"]
 ])("the navigation for %s", (_who, who, exitLabel) => {
   it.each([768, 1000, 1535])("is behind the menu button at %i px", (width) => {
     show(width, who);

@@ -67,6 +67,37 @@ describe("SignupPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps a too-long password off the server and says so in plain words", async () => {
+    const fetchMock = vi.fn();
+    global.fetch = fetchMock;
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <SignupPage />
+        </MemoryRouter>
+      </Provider>
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("Username"), {
+      target: { value: "longpass" }
+    });
+    fireEvent.change(screen.getByPlaceholderText("Email"), {
+      target: { value: "longpass@example.com" }
+    });
+    fireEvent.change(screen.getByPlaceholderText("Password"), {
+      target: { value: "a".repeat(73) }
+    });
+    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+      target: { value: "a".repeat(73) }
+    });
+    fireEvent.click(screen.getByText("Register"));
+
+    expect(
+      screen.getByText("That password is too long — try a shorter one.")
+    ).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("blocks profane usernames", async () => {
     render(
       <Provider store={store}>

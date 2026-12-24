@@ -41,7 +41,6 @@ const LogoutButton: React.FC = () => {
       onClick={handleLogout}
       className="logout-button"
       title={isGuest ? "End the guest session" : undefined}
-      aria-label={isGuest ? "End the guest session" : undefined}
     >
       {label}
     </button>

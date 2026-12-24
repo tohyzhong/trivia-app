@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import "../../../styles/userreport.css";
 import { IoClose } from "react-icons/io5";
 import Spinner from "../../Spinner";
@@ -31,6 +31,8 @@ const ReportUser: React.FC<ReportUserProps> = ({
   const { reportSending, submit } = useReportUser(username, lobbyId, () =>
     setActive?.(false)
   );
+  const titleId = useId();
+  const reasonPrefix = useId();
 
   // Handle report reason selections
   const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
@@ -51,7 +53,7 @@ const ReportUser: React.FC<ReportUserProps> = ({
           className="report-content"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="report-user-title"
+          aria-labelledby={titleId}
           tabIndex={-1}
         >
           <button
@@ -62,7 +64,7 @@ const ReportUser: React.FC<ReportUserProps> = ({
           >
             <IoClose aria-hidden="true" />
           </button>
-          <h2 id="report-user-title" className="report-header">
+          <h2 id={titleId} className="report-header">
             Report User {username}
           </h2>
           <div className="report-reasons">
@@ -70,11 +72,13 @@ const ReportUser: React.FC<ReportUserProps> = ({
               <div key={index} className="report-reason">
                 <input
                   type="checkbox"
-                  id={`reason-${index}`}
+                  id={`${reasonPrefix}-reason-${index}`}
                   value={type}
                   onChange={handleChange}
                 />
-                <label htmlFor={`reason-${index}`}>{type}</label>
+                <label htmlFor={`${reasonPrefix}-reason-${index}`}>
+                  {type}
+                </label>
               </div>
             ))}
           </div>

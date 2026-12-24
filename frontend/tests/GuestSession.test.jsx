@@ -65,7 +65,7 @@ describe("a guest session", () => {
       if (size === "phone")
         fireEvent.click(screen.getByRole("button", { name: "Menu" }));
 
-      await press("End the guest session");
+      await press("Leave guest");
 
       // The reload that follows in a browser is not run here: the landing page is checked end to end.
       await waitFor(() => expect(store.getState().user.username).toBeFalsy());
