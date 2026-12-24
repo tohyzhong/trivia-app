@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import "../../../styles/modeselect.css";
 import { IoClose } from "react-icons/io5";
 import { useBackdropClose } from "../useBackdropClose";
+import { useDialogClose } from "../../../hooks/useDialogClose";
 import type { SubMode } from "../gameModes";
 import { useHorizontalWheel } from "./useHorizontalWheel";
 import { useSubmodeClick } from "./useSubmodeClick";
@@ -24,6 +25,7 @@ const SubmodeSelect: React.FC<ModeSelectProps> = ({
     ".submode-select-container",
     () => setActive(false)
   );
+  const dialogRef = useDialogClose<HTMLDivElement>(() => setActive(false));
   const handleSubmodeClick = useSubmodeClick();
 
   return (
@@ -33,13 +35,24 @@ const SubmodeSelect: React.FC<ModeSelectProps> = ({
         initial={{ opacity: 0, y: "-20%" }}
         animate={{ opacity: 1, y: "0%", transition: { duration: 0.3 } }}
       >
-        <div className="submode-select-container">
+        <div
+          ref={dialogRef}
+          className="submode-select-container"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="submode-select-title"
+          tabIndex={-1}
+        >
           <div className="submode-select-header">
-            <h3>{mode}</h3>
-            <IoClose
+            <h3 id="submode-select-title">{mode}</h3>
+            <button
+              type="button"
               className="submode-select-close"
+              aria-label="Close"
               onClick={() => setActive(false)}
-            />
+            >
+              <IoClose aria-hidden="true" />
+            </button>
           </div>
           <div className="submode-select-content" ref={scrollRef}>
             {submodes.map((submode, index) => (

@@ -3,6 +3,7 @@ import "../../../styles/userreport.css";
 import { IoClose } from "react-icons/io5";
 import Spinner from "../../Spinner";
 import { useBackdropClose } from "../useBackdropClose";
+import { useDialogClose } from "../../../hooks/useDialogClose";
 import { useReportUser } from "./useReportUser";
 
 const REPORT_TYPES = [
@@ -26,6 +27,7 @@ const ReportUser: React.FC<ReportUserProps> = ({
   useBackdropClose(".report-user-container-full", ".report-content", () =>
     setActive?.(false)
   );
+  const dialogRef = useDialogClose<HTMLDivElement>(() => setActive?.(false));
   const { reportSending, submit } = useReportUser(username, lobbyId, () =>
     setActive?.(false)
   );
@@ -44,12 +46,25 @@ const ReportUser: React.FC<ReportUserProps> = ({
   return (
     <div className="report-user-container-full">
       <div className="report-overlay">
-        <div className="report-content">
-          <IoClose
+        <div
+          ref={dialogRef}
+          className="report-content"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="report-user-title"
+          tabIndex={-1}
+        >
+          <button
+            type="button"
             className="report-close-button"
+            aria-label="Close"
             onClick={() => setActive(false)}
-          />
-          <h2 className="report-header">Report User {username}</h2>
+          >
+            <IoClose aria-hidden="true" />
+          </button>
+          <h2 id="report-user-title" className="report-header">
+            Report User {username}
+          </h2>
           <div className="report-reasons">
             {REPORT_TYPES.map((type, index) => (
               <div key={index} className="report-reason">
