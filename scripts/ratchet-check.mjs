@@ -43,26 +43,28 @@ function thresholdDrops(file, base, head) {
     );
 }
 
+function pageGrowth(project, page, entries, known) {
+  // A brand-new screen may be recorded, but never with axe entries: the exception covers
+  // the stored spacing counts of the older shared parts around it, nothing else.
+  if (known == null) {
+    return entries.map(
+      (entry) => `${UI_BASELINE}: ${project} ${page} ${entry} (new page)`
+    );
+  }
+  return entries
+    .filter((entry) => !known.includes(entry))
+    .map((entry) => `${UI_BASELINE}: ${project} ${page} ${entry}`);
+}
+
 function uiBaselineGrowth(base, head) {
   const { spacing: headSpacing = {}, ...headPages } = head;
   const { spacing: baseSpacing = {}, ...basePages } = base;
   const problems = [];
   for (const [project, pages] of Object.entries(headPages)) {
     for (const [page, entries] of Object.entries(pages)) {
-      const known = basePages[project]?.[page];
-      if (known == null) {
-        // A brand-new screen may be recorded, but never with axe entries: the exception covers
-        // the stored spacing counts of the older shared parts around it, nothing else.
-        for (const entry of entries) {
-          problems.push(
-            `${UI_BASELINE}: ${project} ${page} ${entry} (new page)`
-          );
-        }
-        continue;
-      }
-      for (const entry of entries.filter((e) => !known.includes(e))) {
-        problems.push(`${UI_BASELINE}: ${project} ${page} ${entry}`);
-      }
+      problems.push(
+        ...pageGrowth(project, page, entries, basePages[project]?.[page])
+      );
     }
   }
   for (const g of grownCounts(headSpacing, baseSpacing)) {
