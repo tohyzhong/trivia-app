@@ -13,6 +13,7 @@ import { setError } from "../../../redux/errorSlice";
 import { api } from "../../../utils/api";
 import { useBusy } from "../../../hooks/useBusy";
 import { useIsGuest } from "../../../hooks/useIsGuest";
+import { useAskForAccount } from "../../../hooks/useAskForAccount";
 
 const POWERUPS = [
   {
@@ -37,14 +38,8 @@ const POWERUPS = [
 
 /** A guest has no coins and no power-ups: the shop stays in its place, locked, and says why. */
 const LockedShop: React.FC = () => {
-  const dispatch = useDispatch();
-  const explain = () =>
-    dispatch(
-      setError({
-        errorMessage: "Create a free account to use the shop.",
-        success: false
-      })
-    );
+  const askForAccount = useAskForAccount();
+  const explain = () => askForAccount("Create a free account to use the shop.");
 
   return (
     <div className="currency-bar-container">
