@@ -2,8 +2,9 @@ import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useIsGuest } from "../../hooks/useIsGuest";
 import { isLobbyPage } from "../../hooks/useAccountRedirects";
+import "../../styles/ActionButton.css";
 
-/** Tells a guest what they are missing. */
+/** One row for a guest: plain text, and the shared secondary sign-up button. */
 const GuestBanner: React.FC = () => {
   const isGuest = useIsGuest();
   const { pathname } = useLocation();
@@ -11,9 +12,15 @@ const GuestBanner: React.FC = () => {
   if (!isGuest || isLobbyPage(pathname)) return null;
 
   return (
-    <Link className="guest-banner" to="/auth/signup">
-      Playing as guest - sign up to keep your scores
-    </Link>
+    <div className="guest-banner">
+      <span>Playing as guest — scores are not saved.</span>
+      <Link
+        className="action-button plain guest-banner-signup"
+        to="/auth/signup"
+      >
+        Sign up
+      </Link>
+    </div>
   );
 };
 

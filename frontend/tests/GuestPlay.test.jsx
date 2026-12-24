@@ -187,10 +187,9 @@ describe("a guest", () => {
 
       open(path);
 
-      expect(await screen.findByRole("link", { name: BANNER })).toHaveAttribute(
-        "href",
-        "/auth/signup"
-      );
+      expect(
+        await screen.findByRole("link", { name: "Sign up" })
+      ).toHaveAttribute("href", "/auth/signup");
     }
   );
 
@@ -204,7 +203,7 @@ describe("a guest", () => {
     opened.mockClear();
     asGuest();
     open("/");
-    await screen.findByRole("link", { name: BANNER });
+    await screen.findByRole("link", { name: "Sign up" });
 
     act(() => move("/leaderboard"));
 

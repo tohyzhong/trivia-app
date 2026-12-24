@@ -39,18 +39,18 @@ afterEach(() => vi.unstubAllGlobals());
 
 // The desktop bar needs about 1490 px for a 16-character name, so below 1536 the menu takes over.
 describe.each([
-  ["an account", account],
-  ["a guest", guest]
-])("the navigation for %s", (_who, who) => {
+  ["an account", account, "Logout"],
+  ["a guest", guest, "End the guest session"]
+])("the navigation for %s", (_who, who, exitLabel) => {
   it.each([768, 1000, 1535])("is behind the menu button at %i px", (width) => {
     show(width, who);
     expect(homeLink()).not.toBeInTheDocument();
-    expect(button("Logout")).not.toBeInTheDocument();
+    expect(button(exitLabel)).not.toBeInTheDocument();
 
     fireEvent.click(menuButton());
 
     expect(homeLink()).toBeInTheDocument();
-    expect(button("Logout")).toBeInTheDocument();
+    expect(button(exitLabel)).toBeInTheDocument();
     expect(button("How to play")).toBeInTheDocument();
   });
 
@@ -59,7 +59,7 @@ describe.each([
 
     expect(menuButton()).not.toBeInTheDocument();
     expect(homeLink()).toBeInTheDocument();
-    expect(button("Logout")).toBeInTheDocument();
+    expect(button(exitLabel)).toBeInTheDocument();
     expect(button("How to play")).toBeInTheDocument();
   });
 });

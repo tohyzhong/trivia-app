@@ -5,10 +5,13 @@ import { clearLobby } from "../../redux/lobbySlice";
 import { useDispatch } from "react-redux";
 import { setError } from "../../redux/errorSlice";
 import { api, ApiError, failureOf } from "../../utils/api";
+import { useIsGuest } from "../../hooks/useIsGuest";
 
 const LogoutButton: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const isGuest = useIsGuest();
+  const label = isGuest ? "Leave guest" : "Logout";
   const handleLogout = async () => {
     try {
       await api("/api/auth/logout", {
@@ -34,8 +37,13 @@ const LogoutButton: React.FC = () => {
   };
 
   return (
-    <button onClick={handleLogout} className="logout-button">
-      Logout
+    <button
+      onClick={handleLogout}
+      className="logout-button"
+      title={isGuest ? "End the guest session" : undefined}
+      aria-label={isGuest ? "End the guest session" : undefined}
+    >
+      {label}
     </button>
   );
 };

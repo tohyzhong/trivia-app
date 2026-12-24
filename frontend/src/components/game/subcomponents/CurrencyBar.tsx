@@ -115,6 +115,7 @@ const AccountCurrencyBar: React.FC = () => {
         <div className="icon-value">
           <FaCoins className="coin-icon" />
           <span className="currency-value">{currency}</span>
+          <span className="currency-word">coins</span>
         </div>
         <button
           className="plus-button currency-value"

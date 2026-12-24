@@ -124,3 +124,11 @@ button {
 .username:hover {
   color: #0073e6;
 }
+
+/* A phone's bar buttons take a finger's height. */
+@media (max-width: 767px) {
+  .login-bar button {
+    height: 44px;
+    min-height: 44px;
+  }
+}

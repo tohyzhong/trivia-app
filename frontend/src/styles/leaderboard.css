@@ -533,6 +533,12 @@
     min-height: 44px;
   }
 
+  div.leaderboard-container-full .username-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   /* In the column: fixed over a narrow screen it would cover the table. */
   div.leaderboard-container-full .sound-settings-icon {
     position: static;
