@@ -8,12 +8,14 @@ import { useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
 import { motion } from "framer-motion";
 import GameBanNotice from "../../GameBanNotice";
+import { useDialogClose } from "../../../hooks/useDialogClose";
 import { powerups, topups } from "./shopItems";
 import { useShopActions } from "./useShopActions";
 
 const Shop = ({ onClose }: { onClose: () => void }) => {
   const gameBanned = useSelector((state: RootState) => state.user.gameBan);
   const { busy, handleTopUp, handlePurchase } = useShopActions();
+  const dialogRef = useDialogClose<HTMLDivElement>(onClose);
 
   // At the end of the body, and fading as the layer itself: inside a page that is still fading in,
   // or inside a faded wrapper of its own, no z-index would lift the Shop above the navigation.
@@ -24,8 +26,18 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
-      <div className="shop-window">
+      <div
+        ref={dialogRef}
+        className="shop-window"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shop-title"
+        tabIndex={-1}
+      >
         <button
           className="close-button"
           aria-label="Close shop"
@@ -34,7 +46,7 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
           <IoClose />
         </button>
 
-        <h2 className="shop-title">
+        <h2 id="shop-title" className="shop-title">
           <GiShoppingCart /> Currency Shop
         </h2>
 
