@@ -28,6 +28,14 @@ Point a webhook at `<API address>/api/shop/webhook` and subscribe it to these ev
 
 Without the last two, refunded and disputed purchases are never taken back.
 
+**The key decides which payments count.** Live payments are credited only when `STRIPE_SECRET_KEY`
+contains `_live_`, and test payments only when it does not. With the wrong kind of key every payment
+is logged as `ignored` and no coins are credited, while Stripe shows the delivery as successful. Set
+the right key, then resend those events from the Stripe dashboard; a purchase is never credited twice.
+
+**A payment must match a shop price** (`TOP_UP_PRICES` in `backend/utils/validate.js`), or it is
+logged with `refund it` and not credited. Change prices only when no checkout is open.
+
 ## Create the first superadmin
 
 No script or API call creates one, because only a superadmin can promote another account.
