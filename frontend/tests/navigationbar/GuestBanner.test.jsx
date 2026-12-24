@@ -26,7 +26,7 @@ describe("GuestBanner", () => {
   it("shows plain text and a Sign up button that goes to sign-up", () => {
     show();
 
-    expect(screen.getByText(/Playing as guest/)).toBeInTheDocument();
+    expect(screen.getByText("Guest — scores not saved.")).toBeInTheDocument();
     const signUp = screen.getByRole("link", { name: "Sign up" });
     expect(signUp).toHaveAttribute("href", "/auth/signup");
     expect(signUp).toHaveClass("action-button", "plain");

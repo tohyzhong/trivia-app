@@ -46,7 +46,7 @@ describe("Currency Bar + Shop", () => {
   it("draws the shop over the whole page, outside the page it opens from", () => {
     renderWithProviders();
 
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
 
     expect(shopLayer().parentElement).toBe(document.body);
   });
@@ -54,7 +54,7 @@ describe("Currency Bar + Shop", () => {
   it("opens when plus button is clicked", async () => {
     renderWithProviders();
 
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
 
     await waitFor(() => {
       expect(screen.getByText("Currency Shop")).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe("Currency Bar + Shop", () => {
 
     renderWithProviders();
 
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
     await screen.findByText("Currency Shop");
 
     fireEvent.click(screen.getByText(/\$1.49/));
@@ -91,7 +91,7 @@ describe("Currency Bar + Shop", () => {
 
     renderWithProviders();
 
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
     await screen.findByText("Currency Shop");
 
     fireEvent.click(screen.getByText(/\$1.49/));
@@ -119,7 +119,7 @@ describe("Currency Bar + Shop", () => {
     async (_, buyButton, words) => {
       global.fetch.mockResolvedValueOnce({ ok: true, json: async () => null });
       renderWithProviders();
-      fireEvent.click(screen.getByRole("button", { name: "" }));
+      fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
       await screen.findByText("Currency Shop");
 
       fireEvent.click(buyButton());
@@ -144,7 +144,7 @@ describe("Currency Bar + Shop", () => {
 
     renderWithProviders();
 
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
     await screen.findByText("Currency Shop");
 
     const hintButton = screen.getAllByRole("button", {
@@ -168,7 +168,7 @@ describe("Currency Bar + Shop", () => {
 
     renderWithProviders();
 
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
     await screen.findByText("Currency Shop");
 
     const hintButton = screen.getAllByRole("button", {

@@ -159,10 +159,6 @@
   width: 100%;
 }
 
-.profile-details-container.no-friends .stats-container {
-  width: 100%;
-}
-
 .stats-container {
   display: flex;
   flex-direction: row;

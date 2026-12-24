@@ -82,6 +82,61 @@ describe("How to play, on the first visit to the game page", () => {
     ).toBeInTheDocument();
   });
 
+  it("points every tab at the one rendered panel", () => {
+    renderAt("/play");
+    const panel = screen.getByRole("tabpanel");
+
+    for (const tab of screen.getAllByRole("tab")) {
+      expect(tab).toHaveAttribute("aria-controls", panel.id);
+    }
+    expect(panel).toHaveAttribute(
+      "aria-labelledby",
+      "how-to-play-tab-solo-classic"
+    );
+  });
+
+  it.each([
+    ["ArrowRight", "Solo Knowledge"],
+    ["End", "Versus Knowledge"]
+  ])("moves to the next mode with %s", (key, expected) => {
+    renderAt("/play");
+    const first = screen.getByRole("tab", { name: "Solo Classic" });
+    first.focus();
+
+    fireEvent.keyDown(first, { key });
+
+    const tab = screen.getByRole("tab", { name: expected });
+    expect(tab).toHaveAttribute("aria-selected", "true");
+    expect(tab).toHaveFocus();
+    expect(screen.getByRole("tabpanel")).toHaveAttribute(
+      "aria-labelledby",
+      tab.id
+    );
+  });
+
+  it("wraps both ways and jumps to the ends with Home and End", () => {
+    renderAt("/play");
+    const first = screen.getByRole("tab", { name: "Solo Classic" });
+    const last = screen.getByRole("tab", { name: "Versus Knowledge" });
+    first.focus();
+
+    fireEvent.keyDown(first, { key: "ArrowLeft" });
+    expect(last).toHaveAttribute("aria-selected", "true");
+    expect(last).toHaveFocus();
+
+    fireEvent.keyDown(last, { key: "ArrowRight" });
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(first).toHaveFocus();
+
+    fireEvent.keyDown(first, { key: "End" });
+    expect(last).toHaveAttribute("aria-selected", "true");
+    expect(last).toHaveFocus();
+
+    fireEvent.keyDown(last, { key: "Home" });
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(first).toHaveFocus();
+  });
+
   it("does not auto-open over the home page", () => {
     renderAt("/");
 

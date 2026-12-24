@@ -44,8 +44,7 @@ test.describe("Shop", () => {
       });
 
       await loginViaAPI(page, 1);
-      // the shop opens from an icon-only button that has no accessible name
-      await page.locator("button.plus-button").click();
+      await page.getByRole("button", { name: "Open coin shop" }).click();
 
       await expect(
         page.getByRole("heading", { name: "Currency Shop" })
@@ -64,7 +63,8 @@ test.describe("Shop", () => {
     async ({ page }) => {
       await loginViaAPI(page, 1);
       const openers = {
-        "the plus button": () => page.locator("button.plus-button").click()
+        "the plus button": () =>
+          page.getByRole("button", { name: "Open coin shop" }).click()
       };
       // a phone also opens the shop from the menu
       if (isPhone(page)) {

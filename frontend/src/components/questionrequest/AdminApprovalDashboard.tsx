@@ -25,6 +25,12 @@ import BackLink from "../BackLink";
 
 const MODES = ["Classic", "Knowledge"];
 
+const FADE = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  transition: { duration: 0.3 }
+};
+
 // A popup left open would act on a question of the type being left.
 const closePopups = (
   inputs: ReturnType<typeof useGridInputs>,
@@ -58,7 +64,7 @@ const AdminApprovalDashboard: React.FC = () => {
   const removals = useRemovals({ currentMode, queue, search, panel, toast });
 
   return isStaffRole(role) ? (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.div {...FADE}>
       <div className="admin-approval-dashboard phone-page phone-card">
         <BackLink to="/question-request" />
         <h2 className="admin-header">Admin Question Approval Dashboard</h2>

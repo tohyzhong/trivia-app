@@ -13,7 +13,7 @@ const GuestBanner: React.FC = () => {
 
   return (
     <div className="guest-banner">
-      <span>Playing as guest — scores are not saved.</span>
+      <span>Guest — scores not saved.</span>
       <Link
         className="action-button plain guest-banner-signup"
         to="/auth/signup"

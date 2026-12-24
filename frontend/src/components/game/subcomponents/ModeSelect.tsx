@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { motion } from "framer-motion";
 import "../../../styles/modeselect.css";
 import { IoClose } from "react-icons/io5";
@@ -27,6 +27,7 @@ const SubmodeSelect: React.FC<ModeSelectProps> = ({
   );
   const dialogRef = useDialogClose<HTMLDivElement>(() => setActive(false));
   const handleSubmodeClick = useSubmodeClick();
+  const titleId = useId();
 
   return (
     <>
@@ -40,11 +41,11 @@ const SubmodeSelect: React.FC<ModeSelectProps> = ({
           className="submode-select-container"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="submode-select-title"
+          aria-labelledby={titleId}
           tabIndex={-1}
         >
           <div className="submode-select-header">
-            <h3 id="submode-select-title">{mode}</h3>
+            <h3 id={titleId}>{mode}</h3>
             <button
               type="button"
               className="submode-select-close"

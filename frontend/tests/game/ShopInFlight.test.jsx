@@ -34,7 +34,7 @@ const renderWithProviders = () =>
 
 const openShop = async () => {
   renderWithProviders();
-  fireEvent.click(screen.getByRole("button", { name: "" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open coin shop" }));
   await screen.findByText("Currency Shop");
 };
 

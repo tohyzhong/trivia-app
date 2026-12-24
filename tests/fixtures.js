@@ -45,8 +45,8 @@ const knownFailure = (testInfo) =>
     testInfo.titlePath.join(" > ").replace(/\\/g, "/").replace(/\s+/g, " ")
   ];
 
-// The first visit's How to play cards cover the game page, so every context starts as one that has
-// closed them. A spec about the cards sets `test.use({ howToPlaySeen: false })`.
+// The first visit's How to play dialog covers the game page, so every context starts as one that
+// has closed it. A spec about the dialog sets `test.use({ howToPlaySeen: false })`.
 const markHowToPlaySeen = (context) =>
   context.addInitScript(() => {
     // A new page starts on about:blank, which has no storage and throws on access.

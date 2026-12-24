@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { createPortal } from "react-dom";
 import { FaCoins } from "react-icons/fa";
 import { GiShoppingCart } from "react-icons/gi";
@@ -16,6 +16,7 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
   const gameBanned = useSelector((state: RootState) => state.user.gameBan);
   const { busy, handleTopUp, handlePurchase } = useShopActions();
   const dialogRef = useDialogClose<HTMLDivElement>(onClose);
+  const titleId = useId();
 
   // At the end of the body, and fading as the layer itself: inside a page that is still fading in,
   // or inside a faded wrapper of its own, no z-index would lift the Shop above the navigation.
@@ -35,7 +36,7 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
         className="shop-window"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="shop-title"
+        aria-labelledby={titleId}
         tabIndex={-1}
       >
         <button
@@ -46,7 +47,7 @@ const Shop = ({ onClose }: { onClose: () => void }) => {
           <IoClose />
         </button>
 
-        <h2 id="shop-title" className="shop-title">
+        <h2 id={titleId} className="shop-title">
           <GiShoppingCart /> Currency Shop
         </h2>
 

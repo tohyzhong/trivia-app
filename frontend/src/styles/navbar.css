@@ -432,7 +432,7 @@
   margin-right: var(--space-4);
 }
 
-/* A phone's sentence takes the width the button leaves, and may take two lines. */
+/* A phone's short sentence takes the width the button leaves, on one line. */
 @media (max-width: 767px) {
   .navbar.collapsed .guest-banner {
     flex: 1;

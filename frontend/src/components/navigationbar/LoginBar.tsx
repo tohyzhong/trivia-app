@@ -46,12 +46,15 @@ export const LoginBar = ({ authPending = false }: LoginBarProps) => {
           >
             Login
           </button>
-          <button
-            className="signup-button"
-            onClick={() => navigate("/auth/signup")}
-          >
-            Sign Up
-          </button>
+          {/* The guest banner's shared button is the one sign-up action for a guest. */}
+          {!isGuest && (
+            <button
+              className="signup-button"
+              onClick={() => navigate("/auth/signup")}
+            >
+              Sign Up
+            </button>
+          )}
           {/* A guest session ends the way an account's does; a shared device starts afresh. */}
           {isGuest && <LogoutButton />}
         </div>

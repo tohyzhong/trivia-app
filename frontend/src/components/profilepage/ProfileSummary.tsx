@@ -26,22 +26,20 @@ const StatsCard: React.FC<{ title: string; stats: Stats }> = ({
   </div>
 );
 
-// The stats of both game types, beside the friends when there are any.
+// The stats of both game types, beside the friends list (the Friends link always stays reachable).
 const ProfileSummary: React.FC<{ user: UserProfile }> = ({ user }) => (
-  <div
-    className={`profile-details-container${user.friends.length ? "" : " no-friends"}`}
-  >
+  <div className="profile-details-container">
     <div className="stats-container">
       <StatsCard title="Classic Stats:" stats={user.classicStats} />
       <StatsCard title="Knowledge Stats:" stats={user.knowledgeStats} />
     </div>
 
-    {user.friends.length > 0 && (
-      <div className="friends-list-container">
-        <div className="friends-list">
-          <h3>
-            <Link to={`/profile/${user.username}/friends`}>Friends:</Link>
-          </h3>
+    <div className="friends-list-container">
+      <div className="friends-list">
+        <h3>
+          <Link to={`/profile/${user.username}/friends`}>Friends:</Link>
+        </h3>
+        {user.friends.length > 0 ? (
           <ul>
             {user.friends.map((friend, index) => (
               <li key={friend.username}>
@@ -52,9 +50,11 @@ const ProfileSummary: React.FC<{ user: UserProfile }> = ({ user }) => (
               </li>
             ))}
           </ul>
-        </div>
+        ) : (
+          <p>No friends yet</p>
+        )}
       </div>
-    )}
+    </div>
   </div>
 );
 

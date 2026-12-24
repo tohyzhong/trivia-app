@@ -1,27 +1,33 @@
+/* The sign-in and reset pages use the same dark surface as sign-up. */
 .login-page .form-container {
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background-color: #f4f4f4;
+  background-color: var(--color-screen);
 }
 
 .login-page form {
-  background: white;
-  padding: 30px;
-  border-radius: 8px;
+  background: var(--color-panel-settings);
+  padding: var(--space-6);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
   width: 100%;
   max-width: 400px;
   box-sizing: border-box;
+  color: #fff;
 }
 
 .login-page input {
   width: 100%;
-  padding: 12px;
-  margin-bottom: 20px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-control);
+  background: var(--color-panel-scores);
+  color: #fff;
   font-size: 16px;
   box-sizing: border-box;
   outline: none;
@@ -29,7 +35,7 @@
 }
 
 .login-page input:focus {
-  border-color: #4caf50;
+  border-color: var(--color-search);
 }
 
 .login-page .submit-button {
@@ -54,9 +60,10 @@
 }
 
 .login-page .error {
-  color: red;
-  font-size: 14px;
+  color: var(--color-not-ready);
+  font-size: 16px;
   margin-bottom: 10px;
+  text-shadow: none;
 }
 
 .forgot-password {
@@ -64,7 +71,7 @@
   align-items: center;
   min-height: 44px;
   padding: 0 var(--space-2);
-  color: #2196f3;
+  color: var(--color-name);
   text-decoration: none;
   font-size: 16px;
 }
@@ -74,25 +81,32 @@
 }
 
 .register-message {
-  font-size: 14px;
-  color: #555;
+  font-size: 16px;
+  color: var(--color-text-muted);
+}
+
+.login-page .register-message a {
+  color: var(--color-name);
 }
 
 /* Staff second factor: the code step and the enrolment page */
 .login-page .notice {
-  color: #333;
-  font-size: 14px;
+  color: var(--color-text-muted);
+  font-size: 16px;
   margin-bottom: 10px;
+  text-shadow: none;
 }
 
 .login-page .mfa-secret,
 .login-page .mfa-codes code {
   display: block;
-  padding: 8px;
-  margin-bottom: 6px;
-  background: #f4f4f4;
-  border-radius: 4px;
-  font-size: 14px;
+  padding: var(--space-2);
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-control);
+  background: var(--color-panel-scores);
+  color: #fff;
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
 
@@ -103,11 +117,13 @@
 }
 
 .login-page .copy-button {
+  min-height: 40px;
   margin-bottom: 14px;
-  padding: 4px 12px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  background: white;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-control);
+  background: var(--color-panel-scores);
+  color: #fff;
   cursor: pointer;
 }
 
@@ -118,4 +134,10 @@
 .login-page .guest-button {
   width: 100%;
   margin-top: var(--space-4);
+}
+
+@media (max-width: 767px) {
+  .login-page form {
+    padding: var(--space-5);
+  }
 }

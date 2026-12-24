@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, it, beforeEach, expect, vi } from "vitest";
 import "@testing-library/jest-dom";
 import store from "../../src/redux/store";
@@ -63,17 +63,24 @@ describe("profile header", () => {
       username: "target",
       role: "admin"
     });
+    const actions = document.querySelector(".profile-header-actions");
+    expect(actions).not.toBeNull();
     expect(
-      screen.getByRole("button", { name: "Report Username" })
+      within(actions).getByRole("button", { name: "Report Username" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Add Friend" })
+      within(actions).getByRole("button", { name: "Add Friend" })
     ).toBeInTheDocument();
   });
 
-  it("drops the Friends column when there are no friends", async () => {
+  it("keeps the Friends link when there are no friends, with an empty-state line", async () => {
     await showProfile({ ...mockProfileData, username: "target", friends: [] });
-    expect(screen.queryByText("Friends:")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Friends:" })).toHaveAttribute(
+      "href",
+      "/profile/target/friends"
+    );
+    expect(screen.getByText("No friends yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /friend1/ })).toBeNull();
   });
 
   it("lists friends when the payload provides them", async () => {
