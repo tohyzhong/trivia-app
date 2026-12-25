@@ -54,6 +54,15 @@ describe("round clock on the quiz screen", () => {
     expect(barWidth()).toBeCloseTo(100 / 3, 1);
   });
 
+  // The results screen comes next, and its own button leads back to the lobby.
+  it("names the results on the last round's button", async () => {
+    await renderQuiz(closedRound({ currentQuestion: 3 }));
+
+    expect(
+      screen.getByRole("button", { name: /^Ready → Results/ })
+    ).toBeInTheDocument();
+  });
+
   it("counts the intermission down from its end and sends no reveal or advance request", async () => {
     await renderQuiz(closedRound());
     await passTime(3000);

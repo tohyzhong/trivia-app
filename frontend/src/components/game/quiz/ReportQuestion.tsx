@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { useBusy } from "../../../hooks/useBusy";
 import { useReportError } from "../../../hooks/useReportError";
+import { useIsGuest } from "../../../hooks/useIsGuest";
 import { api } from "../../../utils/api";
 import "../../../styles/ActionButton.css";
 import "./ReportQuestion.css";
@@ -141,7 +142,9 @@ const ReportMenu: React.FC<{ questionId: string }> = ({ questionId }) => {
 /** "Report this question" with its fixed reasons; a report is sent once. */
 const ReportQuestion: React.FC = () => {
   const questionId = useContext(QuestionId);
-  return questionId ? (
+  // Reports are for accounts: the server refuses a guest's.
+  const guest = useIsGuest();
+  return questionId && !guest ? (
     <ReportMenu key={questionId} questionId={questionId} />
   ) : null;
 };

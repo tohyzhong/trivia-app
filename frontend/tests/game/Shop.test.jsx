@@ -35,7 +35,22 @@ const renderWithProviders = () =>
     </Provider>
   );
 
+// A page fading in is a layer of its own, under the navigation: the Shop must be outside it, and the
+// element that fades must be the layer that holds its place above the bar.
+const shopLayer = () =>
+  screen
+    .getByRole("heading", { name: "Currency Shop" })
+    .closest(".shop-overlay");
+
 describe("Currency Bar + Shop", () => {
+  it("draws the shop over the whole page, outside the page it opens from", () => {
+    renderWithProviders();
+
+    fireEvent.click(screen.getByRole("button", { name: "" }));
+
+    expect(shopLayer().parentElement).toBe(document.body);
+  });
+
   it("opens when plus button is clicked", async () => {
     renderWithProviders();
 

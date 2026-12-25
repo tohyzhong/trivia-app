@@ -47,6 +47,8 @@ export const usePlayAsGuest = () => {
         // A second session would orphan the guest's lobby and count against the hourly limit.
         if (!isGuest) await startSession().catch(takeUpSignIn);
         navigate("/play");
+        // The page keeps the scroll of the one the button was on.
+        window.scrollTo(0, 0);
       } catch (error) {
         dispatch(
           setError({
