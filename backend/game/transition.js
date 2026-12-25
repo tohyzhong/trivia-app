@@ -113,7 +113,7 @@ export const newPlayerState = () => ({
 
 // An object with one entry per player still in the lobby, keyed like `players`.
 /** @param {Record<string, unknown>} value the aggregation expression of one entry */
-const perPlayer = (value) => ({
+export const perPlayer = (value) => ({
   $arrayToObject: {
     $map: {
       input: { $objectToArray: "$players" },
@@ -190,12 +190,16 @@ export const resetMatch = (now) => [
   {
     $unset: [
       "gameState.team",
+      "gameState.squads",
+      "gameState.squadChat",
       "gameState.startedAt",
       "gameState.roster",
       "gameState.deadlineAt",
       "gameState.closeAt",
       "gameState.intermissionEnd",
-      "gameState.readingMs"
+      "gameState.readingMs",
+      "gameState.promptDocs",
+      "gameState.reveal"
     ]
   }
 ];

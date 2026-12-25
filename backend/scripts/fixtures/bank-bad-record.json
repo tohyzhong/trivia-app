@@ -1,0 +1,18 @@
+[
+  {
+    "question": "Which metal has the chemical symbol Fe?",
+    "options": ["Iron", "Lead", "Tin", "Zinc"],
+    "correctOption": 1,
+    "explanation": "Fe comes from the Latin word for iron. [Source: Wikipedia](https://en.wikipedia.org/wiki/Iron)",
+    "category": "Bank Sample",
+    "difficulty": 1
+  },
+  {
+    "question": "How many continents are there?",
+    "options": ["Five", "Six", "Seven", "Eight"],
+    "correctOption": 5,
+    "explanation": "Seven are commonly counted. [Source: Wikipedia](https://en.wikipedia.org/wiki/Continent)",
+    "category": "Bank Sample",
+    "difficulty": 1
+  }
+]

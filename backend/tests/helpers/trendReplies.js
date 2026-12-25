@@ -1,5 +1,5 @@
 // Replies of the trends service as the tests stub them.
-import FIXTURE from "../fixtures/imgflip-get-memes.json" with { type: "json" };
+import FIXTURE from "../../scripts/fixtures/imgflip-get-memes.json" with { type: "json" };
 
 export const MEMES = FIXTURE.data.memes;
 
