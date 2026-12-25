@@ -61,25 +61,3 @@ a.send-email-prompt:hover {
 .contact-form-container .submit {
   align-self: center;
 }
-
-.contact-form-container button {
-  width: auto;
-  padding: 10px;
-  background-color: #4caf50;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.contact-form-container button:hover {
-  background-color: #45a049;
-}
-
-.contact-form-container .disabled {
-  background-color: #ccc;
-  color: #666;
-  cursor: not-allowed;
-  pointer-events: none;
-  opacity: 0.7;
-}

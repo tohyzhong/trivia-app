@@ -44,6 +44,9 @@ export interface PlayerState {
   correctScore?: number;
   streakBonus?: number;
   submitted?: boolean;
+  // Sent at the reveal: how long the answer took, and whether a typed one was nearly right.
+  answerTimeMs?: number;
+  near?: boolean;
 }
 
 // What the server sends for a team game. A round's entry is `[status, votes]`; a round nobody answered has no votes.
@@ -67,6 +70,18 @@ export interface OwnSelection {
   seq: number | null;
 }
 
+// One player's line of the last finished match.
+export interface MatchResult {
+  score: number;
+  accuracy: { correct: number; played: number };
+  bestStreak: number;
+  coins: number;
+  // One mark per question, in order.
+  rounds: ("right" | "wrong" | "none")[];
+  // Set once the player has left the lobby; their line stays for the others.
+  left?: boolean;
+}
+
 export interface GameState {
   // Only grows: a frame whose counter is not newer than the applied one is old news.
   v?: number;
@@ -84,4 +99,6 @@ export interface GameState {
   intermissionEnd?: string | null;
   lockedCount?: number;
   ownSelection?: OwnSelection;
+  // Sent while the lobby waits after a match, by username.
+  lastMatch?: Record<string, MatchResult>;
 }

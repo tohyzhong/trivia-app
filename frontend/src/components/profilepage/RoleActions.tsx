@@ -36,7 +36,7 @@ const RoleActions: React.FC<RoleActionsProps> = ({
       ({ label, newRole, type }) => (
         <ActionButton
           key={label}
-          className={type === "promote" ? "unban-button" : "ban-button"}
+          variant={type === "promote" ? "success" : "danger"}
           onClick={() => onChange(newRole)}
           busy={busy}
         >

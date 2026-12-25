@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROOM_CODE_PATTERN } from "../game/roomCode.js";
 import { validatePassword } from "./passwordPolicy.js";
 import { BLOCKED_MESSAGE, hasProfanity, isAllowed } from "./textSafety.js";
 
@@ -169,6 +170,9 @@ export const schemas = {
   approve: z.strictObject({
     usernameToApprove: existingUsername,
     gameType: ignoredLegacy
+  }),
+  roomCode: z.object({
+    code: z.string().regex(ROOM_CODE_PATTERN, "Invalid room code.")
   }),
   kick: z.strictObject({
     usernameToKick: existingUsername,
@@ -350,33 +354,8 @@ export const moderationSchemas = {
   })
 };
 
-// Hosts a profile picture may be loaded from: every viewer's browser fetches the address.
-const PICTURE_HOSTS = new Set([
-  "i.imgur.com",
-  "avatars.githubusercontent.com",
-  "lh3.googleusercontent.com",
-  "upload.wikimedia.org",
-  "cdn.discordapp.com",
-  "media.discordapp.net",
-  "images.unsplash.com"
-]);
-
-// An https address without a login in it.
-export function isHttpsUrl(value) {
-  try {
-    const { protocol, username, password } = new URL(value);
-    return protocol === "https:" && !username && !password;
-  } catch {
-    return false;
-  }
-}
-
-const isAllowedPicture = (value) =>
-  isHttpsUrl(value) && PICTURE_HOSTS.has(new URL(value).hostname);
-
-export const pictureUrl = z
-  .string("Invalid profile picture.")
-  .max(300, "Profile picture address is too long.")
-  .refine(isAllowedPicture, "Profile picture must be an https image address.");
-
-export const queuePage = z.strictObject({ page: pageNumber });
+// The review queue's page; `reported=1` asks for the reported questions too.
+export const queuePage = z.strictObject({
+  page: pageNumber,
+  reported: z.literal("1", "Invalid reported filter.").optional()
+});

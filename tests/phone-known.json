@@ -1,6 +1,1 @@
-{
-  "core/questions.spec.js > Question submission > a player's classic question is approved by the admin": {
-    "finding": "phone layout at 390 px; removed when the phone layout is rebuilt",
-    "reason": "at 390 px the admin approval grid's Approve button is covered or off screen, and a request cut off by navigation logs \"Failed to fetch\""
-  }
-}
+{}

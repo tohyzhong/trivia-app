@@ -4,6 +4,7 @@ import Friend from "../models/Friend.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Profile from "../models/Profile.js";
 import User from "../models/User.js";
+import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import {
   deliver,
   sessionEvent,
@@ -11,6 +12,8 @@ import {
 } from "./helpers/stripeWebhook.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, loginAs } from "./helpers/users.js";
+
+beforeEach(() => storedPicture());
 
 const BAN_MESSAGE =
   "Your account is banned from the game. Contact support if you think this is a mistake.";
@@ -79,7 +82,7 @@ const ACTIONS = [
         .post("/api/questions/requestknowledge")
         .set("Cookie", cookie)
         .send({
-          question: "https://img.example.test/meme123.jpg",
+          question: SEEDED_PICTURE,
           answer: "Meme123",
           difficulty: 1
         }),

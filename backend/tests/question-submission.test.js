@@ -1,12 +1,15 @@
 import { beforeEach, describe, it, expect } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
 beforeEach(async () => {
   await createUser({ username: "basic_user" });
 });
+
+beforeEach(() => storedPicture());
 
 describe("POST /request", () => {
   it("should reject unauthenticated users", async () => {
@@ -81,7 +84,7 @@ describe("POST /requestknowledge", () => {
       .post("/api/questions/requestknowledge")
       .set("Cookie", fixtures.basic.cookie)
       .send({
-        question: "https://img.example.test/meme123.jpg",
+        question: SEEDED_PICTURE,
         answer: "Meme123"
       });
 
@@ -93,7 +96,7 @@ describe("POST /requestknowledge", () => {
 
   it("should submit a valid knowledge question", async () => {
     const payload = {
-      question: "https://img.example.test/meme123.jpg",
+      question: SEEDED_PICTURE,
       answer: "Meme123",
       difficulty: 1,
       createdBy: "basic_user"

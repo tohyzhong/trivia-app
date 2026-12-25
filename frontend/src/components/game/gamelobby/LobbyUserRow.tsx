@@ -1,4 +1,5 @@
 import React from "react";
+import { pictureProps } from "../../../utils/pictureSrc";
 import ReportButton from "./ReportButton";
 
 interface LobbyUserRowProps {
@@ -66,7 +67,7 @@ const LobbyUserRow: React.FC<LobbyUserRowProps> = (props) => {
         isPending ? "game-lobby-user-pending-approval" : "game-lobby-user"
       }
     >
-      <img src={picture} alt={username + "'s Profile Picture"} />
+      <img {...pictureProps(picture)} alt={username + "'s Profile Picture"} />
       <h3 className="username-lobby">
         {username === host ? host + " (Host)" : username}
         {username !== loggedInUser && (

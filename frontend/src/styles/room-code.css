@@ -1,0 +1,150 @@
+/* The play page's join box and the lobby's code and invite link. */
+
+.join-code,
+.invite-card {
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  color: #fff;
+}
+
+.join-code {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  width: calc(100% - 2 * var(--space-5));
+  max-width: 1200px;
+  margin: var(--space-5) auto;
+  padding: var(--space-6);
+  background: var(--color-panel-scores);
+}
+
+.join-code-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.join-code h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.join-code p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 16px;
+}
+
+.join-code-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.join-code input {
+  width: 240px;
+  height: 48px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 8px;
+  text-align: center;
+}
+
+.join-code input:focus-visible {
+  outline: 2px solid var(--color-search);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.join-code button.action-button {
+  width: 120px;
+  min-width: 0;
+  height: 48px;
+  border-radius: var(--radius-card);
+  background: var(--color-teal);
+}
+
+.invite-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-panel-settings);
+}
+
+.invite-card + .game-lobby-users-list {
+  margin-top: var(--space-5);
+}
+
+.invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.invite-row p {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 16px;
+  text-align: left;
+}
+
+.invite-row strong {
+  color: #fff;
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: 4px;
+}
+
+.join-code .mode-play-button {
+  justify-content: center;
+  align-items: center;
+  height: 48px;
+  margin: 0;
+  padding: 0 var(--space-5);
+}
+
+@media (max-width: 767px) {
+  .join-code {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-5);
+  }
+
+  .join-code-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .join-code input,
+  .join-code button.action-button {
+    width: 100%;
+  }
+
+  /* The phone's lobby already puts its own gap between the cards. */
+  .invite-card {
+    margin-top: 0;
+  }
+
+  .invite-card button.action-button {
+    width: 128px;
+  }
+}

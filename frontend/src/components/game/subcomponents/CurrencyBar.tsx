@@ -12,6 +12,7 @@ import { useLocation } from "react-router-dom";
 import { setError } from "../../../redux/errorSlice";
 import { api } from "../../../utils/api";
 import { useBusy } from "../../../hooks/useBusy";
+import { useIsGuest } from "../../../hooks/useIsGuest";
 
 const POWERUPS = [
   {
@@ -34,7 +35,38 @@ const POWERUPS = [
   }
 ] as const;
 
-const CurrencyBar: React.FC = () => {
+/** A guest has no coins and no power-ups: the shop stays in its place, locked, and says why. */
+const LockedShop: React.FC = () => {
+  const dispatch = useDispatch();
+  const explain = () =>
+    dispatch(
+      setError({
+        errorMessage: "Create a free account to use the shop.",
+        success: false
+      })
+    );
+
+  return (
+    <div className="currency-bar-container">
+      <div className="bar-container-coins currency-bar locked">
+        <div className="icon-value">
+          <FaCoins className="coin-icon" />
+        </div>
+        <button
+          type="button"
+          className="locked-shop"
+          title="Sign up to use the shop"
+          aria-label="Sign up to use the shop"
+          onClick={explain}
+        >
+          Sign up
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const AccountCurrencyBar: React.FC = () => {
   const currency = useSelector((state: RootState) => state.lobby.currency);
   const powerups = useSelector((state: RootState) => state.lobby.powerups);
   const status = useSelector((state: RootState) => state.lobby.status);
@@ -117,5 +149,8 @@ const CurrencyBar: React.FC = () => {
     </div>
   );
 };
+
+const CurrencyBar: React.FC = () =>
+  useIsGuest() ? <LockedShop /> : <AccountCurrencyBar />;
 
 export default CurrencyBar;

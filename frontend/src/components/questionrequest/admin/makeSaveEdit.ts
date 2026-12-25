@@ -4,7 +4,7 @@ import type { Queue, Toast } from "./moderationTypes";
 import type { useDetailPanel } from "./useDetailPanel";
 import { without, type useGridInputs } from "./useGridInputs";
 import type { useQuestionSearch } from "./useQuestionSearch";
-import { validateEdit, type SaveContext } from "./validateEdit";
+import { validateEdit } from "./validateEdit";
 
 interface Saving {
   queue: Queue;
@@ -17,14 +17,8 @@ interface Saving {
 // Checks an edited question, saves it, and puts the saved version where the moderator sees it.
 export const makeSaveEdit =
   ({ queue, search, panel, inputs, toast }: Saving) =>
-  async (edited: Question, context: SaveContext) => {
-    const category = "category" in context ? context.category : undefined;
-    const pictureLoads =
-      "pictureLoads" in context ? context.pictureLoads : null;
-    const problem =
-      edited.type === "classic"
-        ? validateEdit("classic", edited, { category })
-        : validateEdit("knowledge", edited, { pictureLoads });
+  async (edited: Question, category?: string) => {
+    const problem = validateEdit(edited.type, edited, { category });
     if (problem) return toast(problem);
 
     const questionId = edited._id;
@@ -39,11 +33,13 @@ export const makeSaveEdit =
           fallback: "Failed to save."
         });
 
+        // Merged: a row opened from a search has no report reasons, and the queue's row has.
         const replace = <T extends Question>(list: T[]) =>
-          list.map((q) => (q._id === questionId ? (saved as T) : q));
-        if (edited.approved === undefined || edited.approved) {
-          search.replace(saved);
-        } else if (edited.type === "classic") {
+          list.map((q) =>
+            q._id === questionId ? ({ ...q, ...saved } as T) : q
+          );
+        search.replace(saved);
+        if (edited.type === "classic") {
           queue.setClassicQuestions(replace);
         } else {
           queue.setKnowledgeQuestions(replace);

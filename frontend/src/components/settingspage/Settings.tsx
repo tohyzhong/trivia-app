@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import "../../styles/Settings.css";
+import "../../styles/phone-pages.css";
 import { motion } from "framer-motion";
 import { setError } from "../../redux/errorSlice";
 import AccountSection from "./AccountSection";
@@ -46,18 +47,19 @@ const Settings: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="settings-container">
+      <div className="settings-container phone-page phone-card">
         <h1>Profile Settings</h1>
         <AccountSection user={user} username={username} />
 
-        <div className="settings-actions">
-          <ProfilePictureChange
-            username={username}
-            onChanged={(profilePicture) =>
-              setUserLocal({ ...user, profilePicture })
-            }
-          />
+        <ProfilePictureChange
+          username={username}
+          picture={user.profilePicture}
+          onChanged={(profilePicture) =>
+            setUserLocal({ ...user, profilePicture })
+          }
+        />
 
+        <div className="settings-actions">
           {/* A form of its own, so browsers and password managers see the field; Enter sends nothing. */}
           <form className="email-change" onSubmit={(e) => e.preventDefault()}>
             <label htmlFor="current-password">Current Password:</label>

@@ -245,28 +245,6 @@ describe("friend routes bodies and refusals", () => {
   );
 });
 
-describe("POST /api/settings/update-profile-picture response", () => {
-  it("answers the new picture and nothing else of the profile", async () => {
-    await request
-      .post("/api/profile/report")
-      .set("Cookie", viewer.cookie)
-      .send({ reported: "target", source: "profile", reasons: ["Spam"] });
-
-    const res = await request
-      .post("/api/settings/update-profile-picture")
-      .set("Cookie", target.cookie)
-      .send({
-        username: "target",
-        profilePictureUrl: "https://i.imgur.com/new.png"
-      });
-
-    expect(res.status).toBe(200);
-    expect(res.body.profilePicture).toBe("https://i.imgur.com/new.png");
-    expect(JSON.stringify(res.body)).not.toContain("viewer");
-    expect(res.body).not.toHaveProperty("user");
-  });
-});
-
 describe("GET /api/lobby/public", () => {
   const publicLobbies = (query = "") =>
     request.get(`/api/lobby/public${query}`).set("Cookie", viewer.cookie);

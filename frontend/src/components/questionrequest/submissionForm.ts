@@ -43,5 +43,5 @@ export const useSubmitQuestion = (path: string) => {
     });
   };
 
-  return { busy, problem, submit };
+  return { busy, problem, setProblem, submit };
 };

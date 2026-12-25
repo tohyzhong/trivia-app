@@ -1,14 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { draw, purgeRetiredQuestions } from "../game/questionBank.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
 import { buildAnswerNames } from "../game/answerNames.js";
 import AnswerName from "../models/AnswerName.js";
+import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
 import { fixtures } from "./helpers/users.js";
+
+beforeEach(() => storedPicture());
 
 const classic = (n, extra = {}) => ({
   question: `Classic ${n}?`,
@@ -21,7 +24,7 @@ const classic = (n, extra = {}) => ({
 });
 
 const knowledge = (answer, extra = {}) => ({
-  question: "https://cdn.example.test/meme.jpg",
+  question: SEEDED_PICTURE,
   correctOption: answer,
   difficulty: 1,
   ...extra

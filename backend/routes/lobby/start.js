@@ -122,7 +122,8 @@ function openFirstRound(lobbyId, lobby, players, drawn) {
         ),
         ...openedRound(now, lobby.gameSettings.timePerQuestion),
         lastActivity: now
-      }
+      },
+      $unset: { "gameState.lastMatch": "" }
     }
   );
 }

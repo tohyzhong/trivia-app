@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiRouters } from "../server.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
+import { png, storedPicture } from "./helpers/pictures.js";
 import { PAGE_ORIGIN, request } from "./helpers/testApp.js";
 import { DEFAULT_PASSWORD, fixtures } from "./helpers/users.js";
 
@@ -136,6 +137,56 @@ describe("the body of a write", () => {
   });
 });
 
+describe("a picture upload", () => {
+  const upload = (kind, type, bytes = png(9, 9)) =>
+    request
+      .post(`/api/pictures/${kind}`)
+      .set("Cookie", fixtures.basic.cookie)
+      .set("Content-Type", type)
+      .send(bytes);
+
+  it.each(["profile", "question", "profile/", "PROFILE", "Question/"])(
+    "may send an image body to %s",
+    async (kind) => {
+      expect((await upload(kind, "image/png")).status).toBe(201);
+    }
+  );
+
+  it("is refused from a foreign Origin", async () => {
+    const res = await upload("profile", "image/png").set("Origin", FOREIGN);
+
+    expect(res.status).toBe(403);
+  });
+
+  it("is refused when its body is a form", async () => {
+    const res = await upload(
+      "profile",
+      "application/x-www-form-urlencoded",
+      "a=b"
+    );
+
+    expect(res.status).toBe(415);
+  });
+
+  it.each([
+    ["post", "/api/auth/logout"],
+    ["post", "/api/pictures/profiles"],
+    ["post", "/api/pictures/profile/x"],
+    ["post", "/api/x/api/pictures/profile"],
+    ["put", "/api/pictures/profile"]
+  ])(
+    "does not open other requests to image bodies (%s %s)",
+    async (method, path) => {
+      const res = await request[method](path)
+        .set("Cookie", fixtures.basic.cookie)
+        .set("Content-Type", "image/png")
+        .send(png(9, 9));
+
+      expect(res.status).toBe(415);
+    }
+  );
+});
+
 describe("the payment provider's webhook", () => {
   it.each([
     ["JSON", "/api/shop/webhook", "application/json"],
@@ -217,8 +268,12 @@ describe("GET routes", () => {
     const lobby = await createLobby({ type: "versus-classic", members: 2 });
     const [player] = lobby.players;
     const cookies = [player.cookie, fixtures.superadmin.cookie];
+    const picture = await storedPicture();
+    const { code } = await lobby.document();
     const fill = (path) =>
       path
+        .replace("/api/pictures/:file", picture)
+        .replace(/:code/g, code)
         .replace(/:lobbyId/g, lobby.lobbyId)
         .replace(/:username/g, player.username)
         .replace(/:type/g, "classic")

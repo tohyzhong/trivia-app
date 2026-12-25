@@ -65,11 +65,11 @@ function refusedByCaps(messages) {
 export function createMailer({ transport, from }) {
   let current = transport;
 
-  async function deliver({ to, subject, text, html }) {
+  async function deliver({ to, subject, text, html, attachments }) {
     try {
       if (!isMailbox(to))
         throw new TypeError("a mail goes to exactly one address");
-      await current.sendMail({ from, to, subject, text, html });
+      await current.sendMail({ from, to, subject, text, html, attachments });
       return true;
     } catch (err) {
       console.error("Error sending email:", err);

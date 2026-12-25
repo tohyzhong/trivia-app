@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent, act, waitFor } from "@testing-library/react";
 import store from "../../src/redux/store";
 import { clearError } from "../../src/redux/errorSlice";
@@ -53,38 +53,19 @@ const openEditor = async () => {
 
 const save = () => fireEvent.click(screen.getByText("Save"));
 
-// Types a new answer in the open knowledge editor and saves once the picture has been checked.
+// Types a new answer in the open knowledge editor and saves.
 const saveAnswer = async (answer) => {
   await openEditor();
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   fireEvent.change(panelFields("input[type=text]")[0], {
-    target: { value: "https://img.example/mars.jpg" }
-  });
-  fireEvent.change(panelFields("input[type=text]")[1], {
     target: { value: answer }
   });
-  await act(() => vi.advanceTimersByTimeAsync(1000));
   save();
-  await act(() => vi.advanceTimersByTimeAsync(0));
-  vi.useRealTimers();
+  await act(async () => {});
 };
 
 beforeEach(() => {
   signInAdmin();
   store.dispatch(clearError());
-  vi.stubGlobal(
-    "Image",
-    class {
-      set src(_address) {
-        this.onload?.();
-      }
-    }
-  );
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 describe("a saved edit of a question found by search", () => {

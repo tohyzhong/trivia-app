@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { storedPicture } from "./helpers/pictures.js";
 import { request } from "./helpers/testApp.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { fixtures } from "./helpers/users.js";
@@ -43,9 +44,11 @@ describe("parallel submissions", () => {
   });
 
   it("store at most 20 waiting knowledge questions out of 40 sent at once", async () => {
-    await concurrently(40, (i) =>
-      submitKnowledge(`https://img.example.test/parallel${i}.jpg`)
+    const pictures = await Promise.all(
+      Array.from({ length: 40 }, (_, i) => storedPicture(`parallel${i}`))
     );
+
+    await concurrently(40, (i) => submitKnowledge(pictures[i]));
 
     expect(await waiting(KnowledgeQuestion)).toBe(20);
   });
@@ -61,9 +64,9 @@ describe("parallel submissions", () => {
   });
 
   it("store one of 10 identical knowledge questions sent at once", async () => {
-    await concurrently(10, () =>
-      submitKnowledge("https://img.example.test/same.jpg")
-    );
+    const picture = await storedPicture("same");
+
+    await concurrently(10, () => submitKnowledge(picture));
 
     expect(await KnowledgeQuestion.countDocuments({})).toBe(1);
   });

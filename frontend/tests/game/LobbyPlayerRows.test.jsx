@@ -25,6 +25,7 @@ const renderUsers = (loggedIn, gameType = "coop-classic") => {
         profilePictures={{}}
         joinRequests={{ waiting3: {} }}
         gameType={gameType}
+        draft={{ changes: [] }}
         handleLeave={vi.fn()}
         host="host1"
       />
@@ -98,7 +99,7 @@ describe("The lobby's player rows", () => {
       screen.getByRole("heading", { name: "Players" })
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Copy Invite Link" })
+      screen.queryByRole("button", { name: "Copy link" })
     ).not.toBeInTheDocument();
   });
 

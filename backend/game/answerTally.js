@@ -1,7 +1,7 @@
 import AnswerName from "../models/AnswerName.js";
 import AnswerTally from "../models/AnswerTally.js";
 import { isBlocked } from "../utils/textSafety.js";
-import { isNearMiss } from "./nearMiss.js";
+import { isNearAnswer } from "./nearMiss.js";
 import { isCorrect, normalizeAnswer } from "./rules.js";
 
 const MIN_CHARS = 2;
@@ -32,7 +32,6 @@ export async function tallyWrongAnswers(options, question, now) {
       .filter(({ sample }) => !isBlocked(sample));
     if (!wrong.length) return;
 
-    const canonical = normalizeAnswer(String(question.correctOption));
     const known = new Set(
       (
         await AnswerName.find(
@@ -44,7 +43,7 @@ export async function tallyWrongAnswers(options, question, now) {
     const ops = wrong
       .map((answer) => ({
         ...answer,
-        near: isNearMiss(answer.norm, canonical)
+        near: isNearAnswer(answer.sample, question)
       }))
       .filter(({ norm, near }) => near || known.has(norm))
       .map(({ sample, norm, near }) => ({

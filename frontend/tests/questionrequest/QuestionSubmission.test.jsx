@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import React from "react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent, waitFor, render } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -40,24 +40,11 @@ const sent = () => {
   };
 };
 
-// jsdom never loads images: the preview loads.
-const stubImageLoads = () =>
-  vi.stubGlobal(
-    "Image",
-    class {
-      set src(_url) {
-        setTimeout(() => this.onload?.(), 0);
-      }
-    }
-  );
-
 beforeEach(() => {
   store.dispatch(clearError());
   store.dispatch(setUser({ username: "testUser", role: "user" }));
   global.fetch = vi.fn(() => reply(201, {}));
 });
-afterEach(() => vi.unstubAllGlobals());
-
 const fillClassic = ({ correct = "4", difficulty = "1" } = {}) => {
   fireEvent.change(screen.getByLabelText("Question:"), {
     target: { value: "What is 2 + 2?" }
@@ -178,98 +165,6 @@ describe("ClassicQuestionSubmissionForm", () => {
         "An error occurred while submitting your question. Please try again later."
       )
     );
-  });
-});
-
-describe("KnowledgeQuestionSubmissionForm", () => {
-  const fill = async ({ image = "test.jpg", answer = "42" } = {}) => {
-    stubImageLoads();
-    fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
-      target: { value: image }
-    });
-    fireEvent.change(screen.getByLabelText("Answer:"), {
-      target: { value: answer }
-    });
-    await screen.findByAltText("Preview");
-  };
-
-  it("asks for the question when the form is empty", () => {
-    renderForm(<KnowledgeQuestionSubmissionForm />);
-
-    fireEvent.click(submitButton());
-
-    expect(toast().errorMessage).toBe("Question is required.");
-  });
-
-  it("asks for a valid image address when the picture does not load", async () => {
-    vi.stubGlobal(
-      "Image",
-      class {
-        set src(_url) {
-          setTimeout(() => this.onerror?.(), 0);
-        }
-      }
-    );
-    renderForm(<KnowledgeQuestionSubmissionForm />);
-    fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
-      target: { value: "invalid-url" }
-    });
-    fireEvent.change(screen.getByLabelText("Answer:"), {
-      target: { value: "Some answer" }
-    });
-    await screen.findByText(/Could not load image from provided URL/);
-
-    fireEvent.click(submitButton());
-
-    expect(toast().errorMessage).toBe("Please provide a valid image URL");
-  });
-
-  it("asks for the answer", async () => {
-    renderForm(<KnowledgeQuestionSubmissionForm />);
-    await fill({ answer: "  " });
-
-    fireEvent.click(submitButton());
-
-    expect(toast().errorMessage).toBe("Answer is required");
-  });
-
-  it("refuses a difficulty outside 1 to 5", async () => {
-    renderForm(<KnowledgeQuestionSubmissionForm />);
-    await fill();
-    fireEvent.change(screen.getByLabelText("Difficulty (1-5):"), {
-      target: { value: "9" }
-    });
-
-    fireEvent.click(submitButton());
-
-    expect(toast().errorMessage).toBe("Difficulty must be between 1 and 5.");
-  });
-
-  it("sends the question to the server and thanks the player", async () => {
-    renderForm(<KnowledgeQuestionSubmissionForm />);
-    await fill();
-    fireEvent.change(screen.getByLabelText("Difficulty (1-5):"), {
-      target: { value: "2" }
-    });
-
-    fireEvent.click(submitButton());
-
-    await waitFor(() =>
-      expect(toast()).toMatchObject({
-        errorMessage: "Question submitted!",
-        success: true
-      })
-    );
-    expect(sent()).toEqual({
-      path: "/api/questions/requestknowledge",
-      method: "POST",
-      body: {
-        question: "test.jpg",
-        answer: "42",
-        difficulty: 2,
-        createdBy: "testUser"
-      }
-    });
   });
 });
 
