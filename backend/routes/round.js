@@ -4,6 +4,8 @@ import { ownSelection } from "../game/publicState.js";
 import { emitState, isDue, openNext, tryTick } from "../game/clock.js";
 import { canFinishEarly, finishEarly } from "../game/earlyFinish.js";
 import { PHASE, writeLobby } from "../game/transition.js";
+import { ANSWERED_LOBBIES } from "../game/rulesets.js";
+import { playsMemes } from "../game/twentyq.js";
 import { schemas, validate } from "../utils/validate.js";
 
 const advanceGuards = [validate({ body: schemas.advance })];
@@ -20,6 +22,7 @@ function writeLock({ lobbyId, username, round, locked }, now) {
   return writeLobby(
     {
       lobbyId,
+      ...ANSWERED_LOBBIES,
       "gameState.phase": PHASE.OPEN,
       "gameState.round": round,
       "gameState.closeAt": { $gt: now },
@@ -38,6 +41,7 @@ async function rejectLock(res, { lobbyId, username, round }, now) {
     { lobbyId, [`players.${username}`]: { $exists: true } },
     {
       projection: {
+        gameSettings: 1,
         "gameState.phase": 1,
         "gameState.round": 1,
         "gameState.closeAt": 1,
@@ -47,6 +51,9 @@ async function rejectLock(res, { lobbyId, username, round }, now) {
   );
   if (!lobby) {
     return res.status(404).json({ message: "Lobby or player not found." });
+  }
+  if (playsMemes(lobby)) {
+    return res.status(409).json({ message: "Name the meme with Guess." });
   }
   const { phase, round: current, closeAt, answers } = lobby.gameState;
   if (phase === PHASE.LOBBY) {

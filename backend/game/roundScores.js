@@ -1,9 +1,11 @@
 import { answerKey } from "./answerText.js";
+import { afterRound, isSudden, stillIn, suddenScores } from "./lives.js";
+import { crowdRound } from "./crowd.js";
 import { isNearAnswer } from "./nearMiss.js";
 import { quickDrawRound } from "./quickDraw.js";
-import { rulesetOf } from "./rulesets.js";
+import { rulesetOf, sourceOf } from "./rulesets.js";
+import { playsMemes, twentyqScores } from "./twentyq.js";
 import { formatOf, modeOf, scoreRound, scoreTeamRound } from "./rules.js";
-
 export const isCoop = ({ gameType }) => modeOf(gameType) === "coop";
 
 // The moment a co-op team counts as answered at: the time of its last answer once every player
@@ -30,12 +32,49 @@ function nearMarks({ gameType, gameState }, accepted) {
   );
 }
 
+// A prompt round scores by the tiers the match started with, and reveals the answers given. It
+// marks no near miss: a prompt has no single answer to be near.
+function promptScores(lobby) {
+  const { gameState, players } = lobby;
+  const { playerStates, round: number } = gameState;
+  const scored = crowdRound(
+    Object.fromEntries(
+      Object.keys(players).map((name) => [name, playerStates[name] ?? {}])
+    ),
+    gameState.answers ?? {},
+    gameState.promptDocs[number - 1],
+    { ruleset: rulesetOf(lobby), number }
+  );
+  const states = { ...playerStates };
+  for (const [name, fields] of Object.entries(scored.players)) {
+    states[name] = { ...states[name], ...fields };
+  }
+  return {
+    "gameState.playerStates": states,
+    "gameState.reveal": scored.reveal
+  };
+}
 /**
  * The fields scoring the open round writes: every player's score and marks, the team's in co-op
  * and each typed answer's near mark. `now` is the moment the round counts as answered at (a co-op
  * team is scored once). `accepted` holds the `answerKey`s the judge took as right.
  */
 export function roundScores(lobby, now, accepted) {
+  if (isSudden(lobby)) {
+    return {
+      "gameState.playerStates": suddenScores(lobby),
+      ...nearMarks(lobby, accepted)
+    };
+  }
+  if (sourceOf(rulesetOf(lobby)) === "prompts") return promptScores(lobby);
+  if (playsMemes(lobby)) return twentyqScores(lobby);
+  return roundScoresOf(lobby, now, accepted);
+}
+/**
+ * The bank rounds' fields: every player's own score and marks, the team's in co-op and each typed
+ * answer's near mark.
+ */
+function roundScoresOf(lobby, now, accepted) {
   const { gameState, gameSettings } = lobby;
   const format = formatOf(lobby.gameType);
   const players = Object.fromEntries(
@@ -57,7 +96,8 @@ export function roundScores(lobby, now, accepted) {
   const states = { ...gameState.playerStates };
 
   if (!isCoop(lobby)) {
-    const scored = scoreRound(players, answers, gameState.question, round);
+    const scoring = stillIn(players);
+    const scored = scoreRound(scoring, answers, gameState.question, round);
     const quick =
       rulesetOf(lobby) === "quickdraw"
         ? quickDrawRound(players, answers, gameState.question, {
@@ -65,11 +105,11 @@ export function roundScores(lobby, now, accepted) {
             windowMs: gameState.readingMs ?? 0
           })
         : {};
-    for (const name of Object.keys(players)) {
+    for (const name of Object.keys(scoring)) {
       states[name] = { ...players[name], ...scored[name], ...quick[name] };
     }
     return {
-      "gameState.playerStates": states,
+      "gameState.playerStates": afterRound(lobby, states),
       ...nearMarks(lobby, accepted)
     };
   }

@@ -1,11 +1,13 @@
 import AnswerName from "../models/AnswerName.js";
 import AnswerTally from "../models/AnswerTally.js";
+import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { isBlocked } from "../utils/textSafety.js";
 import { isNearAnswer } from "./nearMiss.js";
+import { asPlayed } from "./questionBank.js";
 import { isCorrect, normalizeAnswer } from "./rules.js";
 
-const MIN_CHARS = 2;
-const MAX_CHARS = 40;
+export const MIN_CHARS = 2;
+export const MAX_CHARS = 40;
 
 /**
  * Adds the wrong typed answers of a closed Knowledge round to the question's tally: those that are
@@ -57,8 +59,15 @@ export async function tallyWrongAnswers(options, question, now) {
           upsert: true
         }
       }));
+    if (!ops.length) return;
+
+    // Rows judged against an answer that was edited while the round was open would be false ones.
+    // shortcut: an edit between this read and the write still lands them; a few milliseconds.
+    const asked = await KnowledgeQuestion.exists(
+      asPlayed("knowledge", question)
+    );
     // Unordered: one failed upsert (a duplicate-key race with another lobby) does not drop the rest.
-    if (ops.length) await AnswerTally.bulkWrite(ops, { ordered: false });
+    if (asked) await AnswerTally.bulkWrite(ops, { ordered: false });
   } catch (error) {
     console.error("Answer tally failed", error);
   }
