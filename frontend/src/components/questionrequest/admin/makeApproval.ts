@@ -2,6 +2,7 @@ import { api, failureOf } from "../../../utils/api";
 import { difficultyError } from "../submissionForm";
 import { OTHER } from "./CategorySelect";
 import { listedCategory } from "./listedCategory";
+import type { Question } from "../questionTypes";
 import type { Queue, Toast } from "./moderationTypes";
 import { without, type useGridInputs } from "./useGridInputs";
 import { validateEdit } from "./validateEdit";
@@ -18,6 +19,8 @@ interface Approving {
   inputs: ReturnType<typeof useGridInputs>;
   closeDetailOf: (questionId: string) => void;
   toast: Toast;
+  /** Takes over an approval refused because the question had changed; false for any other failure. */
+  onRefused: (error: unknown, question: Question) => boolean;
 }
 
 export const makeApproval = ({
@@ -25,7 +28,8 @@ export const makeApproval = ({
   queue,
   inputs,
   closeDetailOf,
-  toast
+  toast,
+  onRefused
 }: Approving) => {
   const { classicQuestions, knowledgeQuestions, categories } = queue;
 
@@ -53,7 +57,12 @@ export const makeApproval = ({
           `/api/questions/approve-${currentMode.toLowerCase()}/${questionId}`,
           {
             method: "PUT",
-            body: { category: categoryToUse, difficulty: difficultyToUse },
+            body: {
+              category: categoryToUse,
+              difficulty: difficultyToUse,
+              // The stamp of the row the moderator approves.
+              __v: queued.__v ?? 0
+            },
             fallback: "Failed to approve question. Please try again."
           }
         );
@@ -68,9 +77,10 @@ export const makeApproval = ({
         inputs.setPendingApprovalId(null);
         toast("Question approved successfully!", true);
       } catch (error) {
-        toast(
-          failureOf(error, "Failed to approve question. Please try again.")
-        );
+        if (!onRefused(error, queued))
+          toast(
+            failureOf(error, "Failed to approve question. Please try again.")
+          );
       }
     });
   };
