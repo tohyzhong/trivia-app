@@ -11,6 +11,10 @@ interface LobbyState {
   };
   status: string;
   hintRevealed: number[] | string;
+  // Unsent chat lines, by lobby and channel: they outlive the screen they were typed on.
+  chatDrafts: Record<string, string>;
+  /** Whether the server's judge is on, so Meme 20 Questions can be chosen. */
+  twentyqAvailable: boolean;
 }
 
 const initialState: LobbyState = {
@@ -23,7 +27,9 @@ const initialState: LobbyState = {
     doublePoints: 0
   },
   status: "",
-  hintRevealed: []
+  hintRevealed: [],
+  chatDrafts: {},
+  twentyqAvailable: false
 };
 
 const lobbySlice = createSlice({
@@ -40,6 +46,9 @@ const lobbySlice = createSlice({
         doublePoints: action.payload.powerups.doublePoints ?? 0
       };
       state.status = action.payload.status ?? "";
+      // Only the lobby check says it: a created lobby keeps what that last said.
+      state.twentyqAvailable =
+        action.payload.twentyqAvailable ?? state.twentyqAvailable;
     },
     setCurrency: (state, action) => {
       state.currency = action.payload;
@@ -60,11 +69,17 @@ const lobbySlice = createSlice({
     resetHintRevealed: (state) => {
       state.hintRevealed = [];
     },
+    setChatDraft: (state, action) => {
+      state.chatDrafts[action.payload.channel] = action.payload.text;
+    },
     clearLobby: (state) => {
+      state.chatDrafts = {};
       state.lobbyId = null;
       state.categories = null;
       state.status = "";
       state.hintRevealed = [];
+      // The next lobby check says whether the judge is on.
+      state.twentyqAvailable = false;
     }
   }
 });
@@ -76,6 +91,7 @@ export const {
   setStatusRedux,
   setHintRevealed,
   resetHintRevealed,
+  setChatDraft,
   clearLobby
 } = lobbySlice.actions;
 

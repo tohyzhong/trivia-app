@@ -5,6 +5,8 @@ export interface RoundPlayer {
   ready?: boolean;
   absent?: boolean;
   extraMs?: number;
+  // Out of a Last Meme Standing match: the round no longer waits for them.
+  out?: boolean;
 }
 
 export interface RoundClockState {
@@ -14,6 +16,7 @@ export interface RoundClockState {
   deadlineAt?: string;
   intermissionEnd?: string | null;
   lockedCount?: number;
+  readingMs?: number | null;
   playerStates: Record<string, RoundPlayer>;
 }
 
@@ -25,6 +28,10 @@ export interface RoundView {
   waitingOn: { count: number; secondsLeft: number } | null;
   timeLeftMs: number;
   barPercent: number;
+  /** The share of the bar, at its start, that is reading time; 0 with none and once revealed. */
+  readingPercent: number;
+  /** Set in a Quick Draw match only; null in a round with no window. */
+  readingMs?: number | null;
   /** Whole seconds of the intermission left; null when the server has not published an end. */
   intermissionLeftS: number | null;
   ready: boolean;
@@ -70,6 +77,10 @@ export const ownCutoff = (
   timeLimitS: number
 ) => baseDeadline(state, timeLimitS) + extraOf(state.playerStates[username]);
 
+/** A part of the round's time as a percentage of the bar. */
+const shareOf = (partMs: number | null | undefined, totalMs: number) =>
+  totalMs > 0 ? Math.min(100, ((partMs ?? 0) / totalMs) * 100) : 0;
+
 /**
  * @param now the server's time, corrected by the measured offset, in ms
  * @param timeLimitS the base time per question, used only for a frame that carries no deadline
@@ -81,7 +92,7 @@ export function roundView(
   timeLimitS: number
 ): RoundView {
   const players = Object.entries(state.playerStates);
-  const present = players.filter(([, player]) => !player.absent);
+  const present = players.filter(([, player]) => !player.absent && !player.out);
   const opened = time(state.lastUpdate);
   const deadline = baseDeadline(state, timeLimitS);
   const cutoff = ownCutoff(state, username, timeLimitS);
@@ -101,6 +112,8 @@ export function roundView(
     waitingOn: timeUp ? waitingOn(present, deadline, now, username) : null,
     timeLeftMs,
     barPercent,
+    readingPercent: revealed ? 0 : shareOf(state.readingMs, total),
+    readingMs: state.readingMs,
     intermissionLeftS:
       revealed && !Number.isNaN(intermissionEnd)
         ? Math.ceil(Math.max(0, intermissionEnd - now) / 1000)

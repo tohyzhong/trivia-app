@@ -108,15 +108,52 @@ const reasonsOf = ({ reportReasons }: Question) =>
 const phoneQuestion = ({ data }: Cell) => {
   const times = data.reportCount === 1 ? "1 time" : `${data.reportCount} times`;
   return (
-    <>
-      {data.question}
+    <div className="marked-question">
+      <span>{data.question}</span>
       {data.reportCount > 0 && (
         <span className="question-reports">
           {[`Reported ${times}`, reasonsOf(data)].filter(Boolean).join(": ")}
         </span>
       )}
-    </>
+      {markOf(data)}
+    </div>
   );
+};
+
+// A word and a sign for each verdict a moderator is told of, so colour is never the only cue.
+const MARKS = {
+  hold: ["❚❚", "Held"],
+  reject: ["✕", "Rejected"]
+} as const;
+
+// An admin's decision is final: a question in play carries no mark.
+const markOf = (question: Question) => {
+  const verdict = question.screen?.verdict;
+  if (inPlay(question) || (verdict !== "hold" && verdict !== "reject"))
+    return null;
+  const [sign, word] = MARKS[verdict];
+  // A held mark with a reason is one the screen was refused, so it never read the words.
+  const told =
+    question.screen?.reason && verdict === "hold"
+      ? `${word} (screen did not run)`
+      : word;
+  return (
+    <span className={`screen-mark screen-${verdict}`}>
+      <span aria-hidden="true">{sign}</span>
+      {told}
+    </span>
+  );
+};
+
+const screenColumn: ColDef<Question> = {
+  headerName: "AI screen",
+  colId: "screen",
+  sortable: false,
+  minWidth: 140,
+  maxWidth: 160,
+  flex: 1,
+  cellClass: "grid-cell-centered",
+  cellRenderer: ({ data }: Cell) => markOf(data)
 };
 
 const reportsColumn: ColDef<Question> = {
@@ -180,33 +217,38 @@ const actionsColumn = ({
 const columnsOf = (
   props: QuestionGridProps,
   phone: boolean,
-  reported: boolean
-): ColDef<Question>[] => [
-  {
-    headerName: "Question",
-    field: "question",
-    flex: 3,
-    cellClass: "grid-cell-question",
-    autoHeight: true,
-    wrapText: true,
-    filter: true,
-    ...(phone && { minWidth: 192, cellRenderer: phoneQuestion })
-  },
-  ...(phone
-    ? []
-    : [
-        ...(reported ? [reportsColumn] : []),
-        ...(props.mode === "Classic"
-          ? [categoryColumn(props)]
-          : KNOWLEDGE_COLUMNS),
-        difficultyColumn(props)
-      ]),
-  {
-    ...actionsColumn(props),
-    // Wide enough for one stacked button, so none is cut off.
-    ...(phone && { minWidth: 120 })
-  }
-];
+  waiting: Question[]
+): ColDef<Question>[] => {
+  const reported = waiting.some((question) => question.reportCount > 0);
+  const marked = waiting.some(markOf);
+  return [
+    {
+      headerName: "Question",
+      field: "question",
+      flex: 3,
+      cellClass: "grid-cell-question",
+      autoHeight: true,
+      wrapText: true,
+      filter: true,
+      ...(phone && { minWidth: 192, cellRenderer: phoneQuestion })
+    },
+    ...(phone
+      ? []
+      : [
+          ...(reported ? [reportsColumn] : []),
+          ...(props.mode === "Classic"
+            ? [categoryColumn(props)]
+            : KNOWLEDGE_COLUMNS),
+          difficultyColumn(props),
+          ...(marked ? [screenColumn] : [])
+        ]),
+    {
+      ...actionsColumn(props),
+      // Wide enough for one stacked button, so none is cut off.
+      ...(phone && { minWidth: 120 })
+    }
+  ];
+};
 
 /**
  * The questions of one game type to review (unapproved, or reported by players), with the
@@ -234,11 +276,7 @@ const QuestionGrid: React.FC<QuestionGridProps> = (props) => {
       <p>{queue.waitingTotal} to review</p>
       <AgGridReact
         rowData={waiting}
-        columnDefs={columnsOf(
-          props,
-          phone,
-          waiting.some((question) => question.reportCount > 0)
-        )}
+        columnDefs={columnsOf(props, phone, waiting)}
         suppressColumnVirtualisation={phone}
         pagination={true}
         paginationPageSize={10}
