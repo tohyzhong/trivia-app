@@ -1,11 +1,13 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
 
 import ReportUser from "./ReportUser";
 import PlayersHeader from "./PlayersHeader";
-import LobbyUserRow from "./LobbyUserRow";
+import PlayerList from "./PlayerList";
+import { teamShortfall } from "./teams";
+import { badgeIn, type Members } from "../../cosmetics/badge";
 import { useLobbyActions } from "./useLobbyActions";
 import { useStartCheck } from "./useStartCheck";
 import UnsavedSettingsDialog from "./UnsavedSettingsDialog";
@@ -21,12 +23,16 @@ interface Slots {
 const LobbyButtons: React.FC<{
   busy: boolean;
   canStart: boolean;
+  // The id of the text that says why the lobby cannot start yet.
+  blockedBy?: string;
   onLeave: () => void;
   onReady: () => void;
   onStart: () => void;
   startButton: React.Ref<HTMLButtonElement>;
   slots?: Slots;
-}> = ({ busy, canStart, onLeave, onReady, onStart, startButton, slots }) => {
+}> = (props) => {
+  const { busy, canStart, onLeave, onReady, onStart, startButton } = props;
+  const { blockedBy, slots } = props;
   const leave = (
     <button className="leave-button" disabled={busy} onClick={onLeave}>
       Leave
@@ -41,7 +47,8 @@ const LobbyButtons: React.FC<{
         <button
           ref={startButton}
           className="start-button"
-          disabled={busy}
+          disabled={busy || Boolean(blockedBy)}
+          aria-describedby={blockedBy}
           onClick={onStart}
         >
           Start
@@ -78,7 +85,12 @@ interface GameUsersProps {
   fold?: Fold;
   // Places outside the panel where a phone reads the lobby's buttons.
   slots?: Slots;
+  // Whether the lobby, as saved, plays in two teams.
+  teams?: boolean;
 }
+
+const badgeOf = (username: string, players: Members, requests: Members) =>
+  badgeIn(players?.[username] ?? requests?.[username]);
 
 const GameUsers: React.FC<GameUsersProps> = (props) => {
   const {
@@ -95,11 +107,10 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
     slots
   } = props;
   const loggedInUser = useSelector((state: RootState) => state.user.username);
-  const { busy, ready, start, leave, approve, removePlayer } = useLobbyActions(
-    lobbyId,
-    gameType,
-    handleLeave
-  );
+  const actions = useLobbyActions(lobbyId, gameType, handleLeave);
+  const { busy, ready, start, leave, approve, removePlayer } = actions;
+  const shortfallId = useId();
+  const shortfall = props.teams ? teamShortfall(usernames ?? {}) : null;
   const [reported, setReported] = useState<string | null>(null);
   const check = useStartCheck({ lobbyId, gameType, draft, busy, start });
 
@@ -123,36 +134,31 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
         />
       )}
 
-      <ul
-        className="game-lobby-users-list"
+      <PlayerList
+        usernames={usernames}
+        joinRequests={joinRequests}
+        profilePictures={profilePictures}
+        host={host}
+        loggedInUser={loggedInUser}
+        busy={busy}
+        teams={props.teams}
         hidden={fold !== undefined && !fold.open}
-      >
-        {[
-          ...Object.keys(usernames ?? {}),
-          ...Object.keys(joinRequests ?? {})
-        ].map((username, index) => (
-          <LobbyUserRow
-            key={username + index}
-            username={username}
-            picture={String(
-              profilePictures?.[username] ||
-                joinRequests?.[username]?.profilePicture ||
-                ""
-            )}
-            isPending={!alreadyIn.includes(username)}
-            isReady={usernames[username]?.ready || false}
-            host={host}
-            loggedInUser={loggedInUser}
-            busy={busy}
-            onReport={setReported}
-            onApprove={approve}
-            onRemove={removePlayer}
-          />
-        ))}
-      </ul>
+        badgeOf={badgeOf}
+        onJoin={actions.choose}
+        onReport={setReported}
+        onApprove={approve}
+        onRemove={removePlayer}
+      />
+      {shortfall && (
+        <p className="team-shortfall" id={shortfallId}>
+          <span aria-hidden="true">⚠ </span>
+          {shortfall}
+        </p>
+      )}
       <LobbyButtons
         busy={busy}
         canStart={loggedInUser === host}
+        blockedBy={shortfall ? shortfallId : undefined}
         onLeave={leave}
         onReady={ready}
         onStart={check.onStart}

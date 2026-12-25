@@ -1,10 +1,13 @@
 import React from "react";
-import { pictureProps } from "../../../utils/pictureSrc";
+import PlayerLook from "../../cosmetics/PlayerLook";
+import type { Badge } from "../../cosmetics/badge";
+import LevelTag from "../../LevelTag";
 import ReportButton from "./ReportButton";
 
 interface LobbyUserRowProps {
   username: string;
   picture: string;
+  badge: Badge;
   isPending: boolean;
   isReady: boolean | string;
   host: string | undefined;
@@ -60,6 +63,7 @@ const HostControls: React.FC<LobbyUserRowProps> = ({
 
 const LobbyUserRow: React.FC<LobbyUserRowProps> = (props) => {
   const { username, picture, isPending, isReady, host, loggedInUser } = props;
+  const shown = username === host ? `${username} (Host)` : username;
 
   return (
     <li
@@ -67,9 +71,16 @@ const LobbyUserRow: React.FC<LobbyUserRowProps> = (props) => {
         isPending ? "game-lobby-user-pending-approval" : "game-lobby-user"
       }
     >
-      <img {...pictureProps(picture)} alt={username + "'s Profile Picture"} />
-      <h3 className="username-lobby">
-        {username === host ? host + " (Host)" : username}
+      {/* The label keeps the heading to the name: the picture and title say their own. */}
+      <h3 className="username-lobby" aria-label={shown}>
+        {/* 48 px: large enough for the numbered star and the title's crest. */}
+        <PlayerLook
+          name={shown}
+          badge={props.badge}
+          picture={picture}
+          size={48}
+        />
+        <LevelTag level={props.badge.level} />
         {username !== loggedInUser && (
           <ReportButton onClick={() => props.onReport(username)} />
         )}
