@@ -19,7 +19,7 @@ const lobbySchema = new mongoose.Schema(
       ],
       required: true
     },
-    // Pending join requests, { username: { profilePicture } }.
+    // Pending join requests, { username: { profilePicture, level, prestige, equipped } }.
     joinRequests: { type: mongoose.Schema.Types.Mixed },
     // Derived from gameState.phase (LOBBY is "waiting", every other phase "in-progress") for the
     // screens and the lobby list that read it.

@@ -1,6 +1,7 @@
 // @ts-check
 
 import { formatOf } from "./rules.js";
+import { guessesOf, publicTwentyq } from "./twentyq.js";
 
 /** @typedef {Record<string, unknown>} Doc */
 /** @typedef {{ option?: number | string, at?: Date, near?: boolean }} StoredAnswer */
@@ -8,6 +9,7 @@ import { formatOf } from "./rules.js";
  * The part of a stored lobby the game state is built from.
  * @typedef {object} GameLobby
  * @property {string} gameType
+ * @property {Record<string, Doc>} [players] the lobby's live roster, as the routes keep it
  * @property {{
  *   v?: number,
  *   currentQuestion?: number,
@@ -25,6 +27,7 @@ import { formatOf } from "./rules.js";
  * @property {Date | null} at
  * @property {number | null} seq the lobby write counter after this pick: the commit order of picks
  * @property {boolean} locked
+ * @property {string[]} [guesses] in Meme 20 Questions, the player's own guesses of the round
  */
 
 // Only the keys listed here ever leave the server, so a field added to the stored game state
@@ -37,7 +40,11 @@ const GAME_KEYS = [
   "deadlineAt",
   "closeAt",
   "intermissionEnd",
-  "team"
+  "readingMs",
+  "suddenDeath",
+  "reveal",
+  "team",
+  "squads"
 ];
 const PLAYER_KEYS = [
   "score",
@@ -46,15 +53,23 @@ const PLAYER_KEYS = [
   "answerHistory",
   "ready",
   "absent",
-  "extraMs"
+  "extraMs",
+  "lives",
+  "out",
+  "suddenHistory"
 ];
 const RESULT_KEYS = [
   "score",
   "accuracy",
   "bestStreak",
   "coins",
+  "place",
   "rounds",
-  "left"
+  "left",
+  "team",
+  "teamAverage",
+  "teamWon",
+  "xp"
 ];
 const QUESTION_KEYS = {
   classic: {
@@ -102,7 +117,7 @@ const revealedAnswer = (answer, openedAt, unanswered) => ({
  * @param {GameLobby} lobby
  * @returns {Doc}
  */
-export function publicGameState({ gameType, gameState }) {
+export function publicGameState({ gameType, players, gameState }) {
   const revealed = gameState.answerRevealed === true;
   const classic = formatOf(gameType) === "classic";
   const kind = QUESTION_KEYS[classic ? "classic" : "knowledge"];
@@ -143,6 +158,18 @@ export function publicGameState({ gameType, gameState }) {
       )
     }),
     lockedCount,
+    ...(gameState.twentyq
+      ? {
+          twentyq: publicTwentyq(
+            /** @type {Parameters<typeof publicTwentyq>[0]} */ (
+              gameState.twentyq
+            ),
+            revealed,
+            // The live roster, as the routes count it: a player who left mid-match holds no share.
+            Object.keys(players ?? {}).length
+          )
+        }
+      : {}),
     question: gameState.question
       ? pick(gameState.question, questionKeys)
       : null,
@@ -172,6 +199,14 @@ export function ownSelection({ gameState }, user) {
     locked: gameState.locked?.[user] === true,
     // The lobby's write counter in the document this was read from: of two confirmations the
     // higher one is the newer, which the answer time cannot tell for a lock and an unlock.
-    seq: gameState.v ?? null
+    seq: gameState.v ?? null,
+    ...(gameState.twentyq
+      ? {
+          guesses: guessesOf(
+            /** @type {Parameters<typeof guessesOf>[0]} */ (gameState.twentyq),
+            user
+          )
+        }
+      : {})
   };
 }

@@ -1,3 +1,4 @@
+import { balanceOf } from "../game/wallet.js";
 import { describe, expect, it } from "vitest";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
@@ -64,7 +65,9 @@ describe("the end of the last round", () => {
 
     await lobby.advance(player);
 
-    const { currency } = await Profile.findOne({ username: player.username });
+    const currency = balanceOf(
+      await Profile.findOne({ username: player.username }).lean()
+    );
     expect(socketFake.emitted).toContainEqual({
       room: `user:${player.username}`,
       event: "updateCurrency",

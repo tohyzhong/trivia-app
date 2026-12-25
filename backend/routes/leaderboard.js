@@ -1,4 +1,5 @@
 import express from "express";
+import { BADGE_FIELDS, badgeOf } from "../game/playerBadge.js";
 import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { listedCategories } from "../utils/categories.js";
@@ -21,7 +22,13 @@ const boardPlayers = (board, condition) =>
     username: { $nin: board.banned },
     [`${statPath(board)}.${board.sort}`]: condition
   })
-    .select({ _id: 0, username: 1, profilePicture: 1, [statPath(board)]: 1 })
+    .select({
+      _id: 0,
+      username: 1,
+      profilePicture: 1,
+      [statPath(board)]: 1,
+      ...BADGE_FIELDS
+    })
     .lean();
 
 /**
@@ -67,6 +74,7 @@ function toRows(players, board) {
     const row = {
       username: player.username,
       profilePicture: player.profilePicture,
+      ...badgeOf(player),
       correctAnswer: stats.correct || 0,
       totalAnswer: stats.total || 0,
       rank

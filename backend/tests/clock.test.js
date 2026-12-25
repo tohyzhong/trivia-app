@@ -1,3 +1,4 @@
+import { balanceOf } from "../game/wallet.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
@@ -169,7 +170,7 @@ describe("the end of a match", () => {
   }
 
   const currencyOf = async (player) =>
-    (await Profile.findOne({ username: player.username })).currency;
+    balanceOf(await Profile.findOne({ username: player.username }).lean());
 
   it("pays once and returns the lobby to waiting, and a replayed advance changes nothing", async () => {
     const lobby = await lastRoundClosed();

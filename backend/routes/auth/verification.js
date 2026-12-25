@@ -30,7 +30,7 @@ async function createAccount({ email, username, password }) {
     await Profile.create({
       username,
       profilePicture: "",
-      currency: 0,
+      coins: { earned: 0, bought: 0 },
       matchHistory: [],
       powerups: {
         hintBoosts: 0,

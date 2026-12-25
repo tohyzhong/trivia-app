@@ -1,4 +1,5 @@
 import express from "express";
+import { z } from "zod";
 import Profile from "../models/Profile.js";
 import {
   assertCanModerate,
@@ -7,6 +8,18 @@ import {
 } from "./authMiddleware.js";
 import User from "../models/User.js";
 import { reportedChat } from "../game/membership.js";
+import {
+  PROGRESSION,
+  emptyProgress,
+  isCount,
+  ladderAfter,
+  levelCost,
+  prestige,
+  standingOf
+} from "../game/progression.js";
+import { emitBalance } from "../game/roomEmits.js";
+import { BADGE_FIELDS, badgeOf, rebadgeLobbies } from "../game/playerBadge.js";
+import { FOLDED_COINS, balanceOf } from "../game/wallet.js";
 import { isStaff } from "../utils/roles.js";
 import { ADMIN_ADDRESS, mailer } from "../utils/mail.js";
 import { reportConfirmation, reportForAdmin } from "../utils/mailTemplates.js";
@@ -22,6 +35,12 @@ import {
 const router = express.Router();
 
 const reportGuards = [requireVerifiedPlayer, validate({ body: reportSchema })];
+const prestigeGuards = [
+  requireVerifiedPlayer,
+  validate({ body: z.strictObject({}) })
+];
+// Times a prestige is worked out again after another write of the account got in first.
+const PRESTIGE_ATTEMPTS = 10;
 
 // Get users from query
 router.get(
@@ -92,9 +111,17 @@ router.get("/:username", async (req, res) => {
 
   try {
     const [profile, account] = await Promise.all([
+      // `coins` is computed by the database, so it already counts an unfolded `currency`.
       Profile.findOne(
         { username },
-        "username currency profilePicture leaderboardStats"
+        {
+          username: 1,
+          coins: FOLDED_COINS,
+          profilePicture: 1,
+          leaderboardStats: 1,
+          progress: 1,
+          "cosmetics.equipped": 1
+        }
       ).lean(),
       User.findOne(
         { username },
@@ -125,16 +152,22 @@ router.get("/:username", async (req, res) => {
     const requestSent = names.incoming.has(viewer);
     const requestReceived = names.outgoing.has(viewer);
 
+    const standing = standingOf(profile);
     return res.status(200).json({
       _id: profile._id,
       username: profile.username,
-      currency: profile.currency,
+      currency: balanceOf(profile),
       profilePicture: profile.profilePicture,
+      ...standing,
+      ...ladderAfter(standing.prestige),
       friends,
       isFriend: requestSent && requestReceived,
       requestSent,
       requestReceived,
-      ...(seesPrivate && privateFields(account ?? {})),
+      ...(seesPrivate && {
+        coins: profile.coins,
+        ...privateFields(account ?? {})
+      }),
       classicStats: overallStats(profile, "classic"),
       knowledgeStats: overallStats(profile, "knowledge")
     });
@@ -221,6 +254,77 @@ router.post("/report", reportGuards, async (req, res) => {
     console.error("Error handling report:", err);
     return res.status(500).json({ message: "Server error." });
   }
+});
+
+const refusal = (status, message) => ({ status, body: { message } });
+
+/**
+ * Takes the next prestige and pays its rewards once. The write applies only to the progress it was
+ * worked out from, so a settlement or a second request that lands in between is read again instead
+ * of being overwritten. Only the fields a prestige changes are written: the day's count stays.
+ */
+async function takePrestige(username) {
+  for (let attempt = 0; attempt < PRESTIGE_ATTEMPTS; attempt++) {
+    const read = await Profile.findOne({ username }, { progress: 1 }).lean();
+    if (!read) return refusal(404, "Profile not found.");
+    const before = { ...emptyProgress(), ...read.progress };
+    if (before.prestige >= PROGRESSION.MAX_PRESTIGE)
+      return refusal(409, "Already at the highest prestige.");
+    // a count the match rules refuse would be written on, one higher
+    const next = isCount(before.prestige) ? prestige(before) : null;
+    if (!next) return refusal(409, "Not ready to prestige.");
+    const { level, xp, prestige: taken } = next.state;
+    const profile = await Profile.findOneAndUpdate(
+      // null also matches a record that stores no version yet
+      { username, "progress.v": read.progress?.v ?? null },
+      {
+        $set: {
+          "progress.level": level,
+          "progress.xp": xp,
+          "progress.prestige": taken,
+          "progress.v": (before.v ?? 0) + 1
+        },
+        $inc: { "coins.earned": next.rewards.coins },
+        $addToSet: { "cosmetics.owned": { $each: next.rewards.unlocks } }
+      },
+      {
+        returnDocument: "after",
+        projection: { coins: 1, currency: 1, ...BADGE_FIELDS }
+      }
+    ).lean();
+    if (profile)
+      return {
+        status: 200,
+        badge: badgeOf(profile),
+        body: {
+          level,
+          xp,
+          xpToNext: levelCost(level),
+          prestige: taken,
+          currency: balanceOf(profile),
+          coins: next.rewards.coins,
+          unlocks: next.rewards.unlocks
+        }
+      };
+  }
+  return refusal(503, "Try again.");
+}
+
+router.post("/prestige", prestigeGuards, async (req, res) => {
+  const { username } = req.user;
+  let taken;
+  try {
+    taken = await takePrestige(username);
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ message: "Server error." });
+  }
+  const { status, body, badge } = taken;
+  if (status === 200) {
+    emitBalance(username, body.currency);
+    await rebadgeLobbies(username, badge);
+  }
+  return res.status(status).json(body);
 });
 
 router.get("/manage/:username", staff, async (req, res) => {

@@ -1,3 +1,4 @@
+import { balanceOf } from "../game/wallet.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import Friend from "../models/Friend.js";
@@ -10,6 +11,7 @@ import {
   sessionEvent,
   stripeSessionsApi
 } from "./helpers/stripeWebhook.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, loginAs } from "./helpers/users.js";
 
@@ -21,7 +23,10 @@ const BAN_MESSAGE =
 let player;
 
 beforeEach(async () => {
-  player = await createUser({ username: "player", profile: { currency: 100 } });
+  player = await createUser({
+    username: "player",
+    profile: { coins: { bought: 100 } }
+  });
   await createUser({ username: "target" });
   vi.spyOn(stripeSessionsApi, "create").mockResolvedValue({
     url: "https://pay.example.test/s"
@@ -56,7 +61,7 @@ const ACTIONS = [
         .send({ powerupName: "Hint Boost" }),
     okStatus: 200,
     happened: async () =>
-      (await Profile.findOne({ username: "player" })).currency === 60
+      balanceOf(await Profile.findOne({ username: "player" }).lean()) === 60
   },
   {
     name: "submit a classic question",
@@ -84,7 +89,8 @@ const ACTIONS = [
         .send({
           question: SEEDED_PICTURE,
           answer: "Meme123",
-          difficulty: 1
+          difficulty: 1,
+          rights: RIGHTS
         }),
     okStatus: 201,
     happened: async () => (await KnowledgeQuestion.countDocuments({})) === 1
@@ -180,6 +186,8 @@ describe("a game-banned account", () => {
     const res = await deliver(sessionEvent(player));
 
     expect(res.status).toBe(200);
-    expect((await Profile.findOne({ username: "player" })).currency).toBe(200);
+    expect(
+      balanceOf(await Profile.findOne({ username: "player" }).lean())
+    ).toBe(200);
   });
 });
