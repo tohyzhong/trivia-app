@@ -31,6 +31,8 @@ const KnowledgeReveal: React.FC<
   }
 > = ({ round, question, profilePictures, children, ...score }) => (
   <>
+    {/* Still in sight: the reveal is where it can be reported as broken. */}
+    <QuestionImage src={question.question} small />
     <CorrectAnswer
       answer={question.correctOption}
       createdBy={question.createdBy}

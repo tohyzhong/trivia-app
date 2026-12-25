@@ -1,11 +1,11 @@
 import Lobby from "../models/Lobby.js";
 import { getSocketIO } from "../socket.js";
-import { emitChat, emitJoinRequests, emitUsers } from "./roomEmits.js";
+import { emitChat, emitJoinRequests, emitOut, emitUsers } from "./roomEmits.js";
 import { boundedChatPipeline, systemLine } from "./chat.js";
 import { emitState } from "./clock.js";
 import { tryFinishEarly } from "./earlyFinish.js";
 import { memberOf } from "./membership.js";
-import { PHASE, writeLobby } from "./transition.js";
+import { PHASE, markLeftResults, writeLobby } from "./transition.js";
 
 const playerCount = { $size: { $objectToArray: "$players" } };
 
@@ -51,7 +51,8 @@ async function removePlayer(lobbyId, username) {
         },
         lastActivity: new Date()
       }
-    }
+    },
+    markLeftResults
   ];
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -80,6 +81,7 @@ export async function leaveLobby(lobbyId, username) {
 
   const socketIO = getSocketIO();
   socketIO.in(`user:${username}`).socketsLeave(lobbyId);
+  emitOut(username, lobbyId);
   if (lobby !== "deleted") {
     emitChat(lobbyId, lobby);
     emitUsers(lobbyId, lobby);

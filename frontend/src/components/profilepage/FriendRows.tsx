@@ -7,19 +7,20 @@ interface FriendRowsProps {
   failed: boolean;
   /** undefined while the list is still loading */
   shown: Friend[] | undefined;
-  emptyText: string;
+  /** What to show for a loaded list with nobody in it */
+  empty: React.ReactNode;
   columnDefs: ColDef<Friend>[];
 }
 
 const FriendRows: React.FC<FriendRowsProps> = ({
   failed,
   shown,
-  emptyText,
+  empty,
   columnDefs
 }) => {
   if (failed) return <p>Could not load the friends list.</p>;
   if (!shown) return null;
-  if (shown.length === 0) return <p>{emptyText}</p>;
+  if (shown.length === 0) return <>{empty}</>;
   return (
     <div className="ag-theme-alpine">
       <AgGridReact

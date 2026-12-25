@@ -17,6 +17,8 @@ import { renderList, reply, resetFriendsList } from "./friendsListHarness";
 
 beforeEach(resetFriendsList);
 
+vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
+
 describe("FriendsList states", () => {
   it("asks for the lists once, and switching to requests asks nothing", async () => {
     global.fetch = vi.fn(() => reply(200, { mutual: [], incoming: [] }));
@@ -77,9 +79,23 @@ describe("FriendsList states", () => {
     global.fetch = vi.fn(() => reply(200, { mutual: [], incoming: [] }));
     renderList("me");
 
+    expect(await screen.findByText("No friends yet")).toBeInTheDocument();
+  });
+
+  it("leads from an empty friends list to the players on the leaderboard", async () => {
+    global.fetch = vi.fn(() => reply(200, { mutual: [], incoming: [] }));
+    renderList("me", <Route path="/leaderboard" element={<p>Players</p>} />);
+
     expect(
-      await screen.findByText("You have no friends yet.")
+      await screen.findByText("Add friends to invite them to a match.")
     ).toBeInTheDocument();
+    const next = screen.getByRole("link", { name: "Find players" });
+    // the primary button's look, from the one place it has
+    expect(next).toHaveClass("action-button", "primary");
+    expect(next).toHaveAttribute("href", "/leaderboard");
+    fireEvent.click(next);
+
+    expect(screen.getByText("Players")).toBeInTheDocument();
   });
 
   it("names the other player instead of saying 'You' on their list", async () => {
@@ -111,8 +127,14 @@ describe("FriendsList states", () => {
     );
 
     expect(
-      screen.getByText("You have no incoming friend requests.")
+      screen.getByRole("heading", {
+        name: "You have no incoming friend requests."
+      })
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Find players" })).toHaveAttribute(
+      "href",
+      "/leaderboard"
+    );
   });
 
   it("gives each avatar the friend's own name as its text", async () => {

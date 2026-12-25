@@ -8,6 +8,11 @@
   line-height: 24px;
 }
 
+/* 40 high beside the reveal's other buttons: the panel's line height would make 42. */
+.report-question button.action-button {
+  padding-block: var(--space-1);
+}
+
 .report-question-done {
   display: flex;
   align-items: center;

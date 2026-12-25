@@ -18,9 +18,9 @@ const BanPanel: React.FC<BanPanelProps> = ({
   action,
   submitBan
 }) => (
-  <div className="admin-actions">
+  <div className="admin-actions phone-form">
     <h2>Manage User Status</h2>
-    <div className="ban-info-details">
+    <div className="ban-info-details phone-form">
       <p>
         <strong>Chat Access Status:</strong>{" "}
         <span className={user.chatBan ? "banned" : "not-banned"}>

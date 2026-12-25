@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ import GameMainpage from "../../src/components/game/GameMainpage.tsx";
 import CurrencyBar from "../../src/components/game/subcomponents/CurrencyBar.tsx";
 import GameChat from "../../src/components/game/gamelobby/GameChat.tsx";
 import GameSettings from "../../src/components/game/gamelobby/GameSettings.tsx";
+import { WithDraft } from "./WithDraft";
 
 vi.mock("../../src/hooks/useInitSound", () => ({ useInitSound: vi.fn() }));
 vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
@@ -32,6 +33,14 @@ const show = (ui) =>
 
 const message = () => store.getState().error.errorMessage;
 
+// The sign-up button of the box headed `title`.
+const signUpBeside = (title) =>
+  within(
+    screen
+      .getByRole("heading", { name: title })
+      .closest(".mode-card, .join-code")
+  ).getByRole("button", { name: /^Sign\sup$/ });
+
 beforeEach(() => {
   store.dispatch(clearError());
   store.dispatch(
@@ -47,6 +56,21 @@ beforeEach(() => {
 });
 
 describe("a guest on the main page", () => {
+  it("is offered sign-up in place of the box for a room code", () => {
+    show(<GameMainpage />);
+
+    expect(
+      screen.queryByRole("textbox", { name: "Join with code" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Joining a lobby needs an account.")
+    ).toBeInTheDocument();
+    fireEvent.click(signUpBeside("Join with code"));
+
+    expect(screen.getByText("Sign-up page")).toBeInTheDocument();
+    expect(message()).toBe("Create a free account to join a lobby.");
+  });
+
   it("is told Multiplayer takes an account, and is taken to sign up", () => {
     show(<GameMainpage />);
 
@@ -56,7 +80,7 @@ describe("a guest on the main page", () => {
     expect(
       screen.getByText("Co-op and versus need an account.")
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^Sign\sup$/ }));
+    fireEvent.click(signUpBeside("Multiplayer Mode"));
 
     expect(screen.getByText("Sign-up page")).toBeInTheDocument();
     expect(message()).toBe("Create a free account to play with others.");
@@ -136,21 +160,27 @@ describe("chat for a guest", () => {
 });
 
 describe("Community for a guest", () => {
+  const SAVED = {
+    numQuestions: 5,
+    timePerQuestion: 20,
+    difficulty: 3,
+    categories: ["General"],
+    community: false,
+    name: "Friday",
+    publicVisible: false
+  };
   const settings = (gameType) => (
-    <GameSettings
-      lobbyId="L1"
-      host={NAME}
-      gameType={gameType}
-      gameSettings={{
-        numQuestions: 5,
-        timePerQuestion: 20,
-        difficulty: 3,
-        categories: ["General"],
-        community: false,
-        name: "Friday",
-        publicVisible: false
-      }}
-    />
+    <WithDraft settings={SAVED}>
+      {(draft) => (
+        <GameSettings
+          lobbyId="L1"
+          host={NAME}
+          gameType={gameType}
+          gameSettings={SAVED}
+          draft={draft}
+        />
+      )}
+    </WithDraft>
   );
 
   it.each([

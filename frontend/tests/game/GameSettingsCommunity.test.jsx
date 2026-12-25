@@ -8,6 +8,7 @@ import store from "../../src/redux/store.tsx";
 import { setLobby } from "../../src/redux/lobbySlice.tsx";
 import { setUser } from "../../src/redux/userSlice.tsx";
 import GameSettings from "../../src/components/game/gamelobby/GameSettings.tsx";
+import { WithDraft } from "./WithDraft";
 
 vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
 
@@ -23,11 +24,8 @@ beforeEach(() => {
   render(
     <Provider store={store}>
       <MemoryRouter>
-        <GameSettings
-          lobbyId="L1"
-          host="alice"
-          gameType="solo-classic"
-          gameSettings={{
+        <WithDraft
+          settings={{
             numQuestions: 5,
             timePerQuestion: 20,
             difficulty: 3,
@@ -35,7 +33,24 @@ beforeEach(() => {
             name: "Friday",
             publicVisible: false
           }}
-        />
+        >
+          {(draft) => (
+            <GameSettings
+              lobbyId="L1"
+              host="alice"
+              gameType="solo-classic"
+              gameSettings={{
+                numQuestions: 5,
+                timePerQuestion: 20,
+                difficulty: 3,
+                categories: ["Science", "Sports"],
+                name: "Friday",
+                publicVisible: false
+              }}
+              draft={draft}
+            />
+          )}
+        </WithDraft>
       </MemoryRouter>
     </Provider>
   );
