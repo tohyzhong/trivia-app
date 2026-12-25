@@ -40,7 +40,7 @@ const PlayerScores: React.FC<{ match: MatchDetails; username: string }> = ({
             }
             key={player}
           >
-            <Link className="player-name" to={`/profile/${player}`}>
+            <Link className="player-name phone-link" to={`/profile/${player}`}>
               {player}
             </Link>
             <span className="player-score-value">

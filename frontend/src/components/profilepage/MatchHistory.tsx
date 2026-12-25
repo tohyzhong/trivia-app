@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import "../../styles/matchhistory.css";
+import "../../styles/phone-pages.css";
 import { motion } from "framer-motion";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
@@ -40,7 +41,7 @@ const MatchHistory: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="match-history-div-full">
+      <div className="match-history-div-full phone-page phone-card">
         <div className="match-history-div-header">
           <h1>
             <Link className="user-name" to={`/profile/${username}`}>

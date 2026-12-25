@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import store from "../../src/redux/store.tsx";
 import { setUser } from "../../src/redux/userSlice.tsx";
 import GameSettings from "../../src/components/game/gamelobby/GameSettings.tsx";
+import { WithDraft } from "./WithDraft";
 import { gameDescription } from "../../src/components/game/gamelobby/gameRules.ts";
 
 vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
@@ -100,11 +101,8 @@ describe("rules popup of the lobby settings", () => {
     render(
       <Provider store={store}>
         <MemoryRouter>
-          <GameSettings
-            lobbyId="L1"
-            host="alice"
-            gameType={gameType}
-            gameSettings={{
+          <WithDraft
+            settings={{
               numQuestions: 5,
               timePerQuestion: 20,
               difficulty: 3,
@@ -112,7 +110,24 @@ describe("rules popup of the lobby settings", () => {
               name: "Friday",
               publicVisible: false
             }}
-          />
+          >
+            {(draft) => (
+              <GameSettings
+                lobbyId="L1"
+                host="alice"
+                gameType={gameType}
+                gameSettings={{
+                  numQuestions: 5,
+                  timePerQuestion: 20,
+                  difficulty: 3,
+                  categories: [],
+                  name: "Friday",
+                  publicVisible: false
+                }}
+                draft={draft}
+              />
+            )}
+          </WithDraft>
         </MemoryRouter>
       </Provider>
     );

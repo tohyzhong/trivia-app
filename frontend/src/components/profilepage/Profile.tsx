@@ -6,6 +6,7 @@ import { sameUser } from "./sameUser";
 import { Link, useParams } from "react-router-dom";
 import { pictureProps } from "../../utils/pictureSrc";
 import "../../styles/Profile.css";
+import "../../styles/phone-pages.css";
 import { motion } from "framer-motion";
 import FriendButtons from "./FriendButtons";
 import ProfileModeration from "./ProfileModeration";
@@ -40,7 +41,7 @@ const Profile: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="profile-container">
+      <div className="profile-container phone-page phone-card">
         <div className="header-buttons">
           <div className="profile-header-container">
             <div className="profile-header">

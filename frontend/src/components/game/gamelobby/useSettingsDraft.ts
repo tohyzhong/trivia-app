@@ -27,15 +27,64 @@ const withInput = (
   };
 };
 
-/** The settings form's draft, which starts over whenever the lobby's settings arrive anew. */
-export const useSettingsDraft = (gameSettings: GameSetting) => {
-  const [settings, setSettings] = useState<GameSetting>(gameSettings);
-  const [source, setSource] = useState<GameSetting>(gameSettings);
+const number = (value: number) => (Number.isNaN(value) ? "" : String(value));
+
+// Community is saved alone, and the order in which categories were ticked means nothing.
+const categoriesOf = ({ categories = [] }: GameSetting) =>
+  categories.includes("Community") ? ["Community"] : [...categories].sort();
+
+/** What each setting reads as, under the form's own label ("" if empty): two settings differ where these do. */
+const FIELDS: [label: string, read: (settings: GameSetting) => string][] = [
+  ["Lobby Name", (s) => s.name],
+  ["Lobby Visibility", (s) => (s.publicVisible ? "Public" : "Not public")],
+  ["Number of Questions", (s) => number(s.numQuestions)],
+  ["Time Limit", (s) => number(s.timePerQuestion)],
+  ["Difficulty", (s) => number(s.difficulty)],
+  ["Categories", (s) => categoriesOf(s).join(", ")],
+  ["Community Mode", (s) => (s.community ? "Enabled" : "Disabled")]
+];
+
+export interface SettingsChange {
+  label: string;
+  saved: string;
+  draft: string;
+}
+
+// Before the lobby has loaded there is nothing that could differ.
+const changesBetween = (
+  saved: GameSetting | null,
+  draft: GameSetting | null
+): SettingsChange[] =>
+  saved && draft
+    ? FIELDS.map(([label, read]) => ({
+        label,
+        saved: read(saved),
+        draft: read(draft)
+      })).filter((change) => change.saved !== change.draft)
+    : [];
+
+const sameValues = (a: GameSetting | null, b: GameSetting | null) =>
+  Boolean(a && b) && !changesBetween(a, b).length;
+
+/**
+ * The settings form's draft. It starts over in another lobby and when the lobby's settings change;
+ * the same values arriving again leave what the host has typed alone. `null` until the lobby has
+ * loaded.
+ */
+export const useSettingsDraft = (
+  gameSettings: GameSetting | null,
+  lobbyId?: string
+) => {
+  const [settings, setSettings] = useState(gameSettings);
+  const [source, setSource] = useState({ lobbyId, gameSettings });
   const isGuest = useIsGuest();
   const dispatch = useDispatch();
-  if (source !== gameSettings) {
-    setSource(gameSettings);
-    setSettings(gameSettings);
+  if (source.lobbyId !== lobbyId || source.gameSettings !== gameSettings) {
+    setSource({ lobbyId, gameSettings });
+    const moved = source.lobbyId !== lobbyId;
+    if (moved || !sameValues(source.gameSettings, gameSettings)) {
+      setSettings(gameSettings);
+    }
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,17 +105,18 @@ export const useSettingsDraft = (gameSettings: GameSetting) => {
     );
   };
 
-  const inCommunityCategory = settings.categories?.includes("Community");
   // Community is kept apart from the default categories: it is saved alone.
   const isCommunitySelected = Boolean(
-    inCommunityCategory || settings.community
+    settings?.categories?.includes("Community") || settings?.community
   );
-  const settingsChanged =
-    JSON.stringify(gameSettings) !==
-    JSON.stringify({
-      ...settings,
-      categories: inCommunityCategory ? ["Community"] : settings.categories
-    });
 
-  return { settings, handleChange, isCommunitySelected, settingsChanged };
+  return {
+    settings,
+    handleChange,
+    isCommunitySelected,
+    changes: changesBetween(gameSettings, settings),
+    undo: () => setSettings(gameSettings)
+  };
 };
+
+export type SettingsDraft = ReturnType<typeof useSettingsDraft>;

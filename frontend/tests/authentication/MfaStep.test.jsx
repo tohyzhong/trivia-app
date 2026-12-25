@@ -54,6 +54,18 @@ describe("MfaStep", () => {
     expect(JSON.parse(init.body)).toEqual({ code: "287082" });
   });
 
+  it("gives Back and Verify the looks of the sign-in page's pair", () => {
+    renderStep();
+
+    expect(screen.getByRole("button", { name: "Verify" })).toHaveClass(
+      "action-button",
+      "success"
+    );
+    expect(screen.getByRole("button", { name: "Back" })).toHaveClass(
+      "back-button"
+    );
+  });
+
   it("takes a recovery code in the same field", async () => {
     fetch.mockResolvedValue(reply(account));
     const { onSignedIn } = renderStep();

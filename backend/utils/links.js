@@ -1,7 +1,7 @@
 import { hkdfSync } from "node:crypto";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
-import { ISSUER, signingSecret } from "./session.js";
+import { ISSUER, signingSecret, isAccountId } from "./session.js";
 
 const PURPOSES = [
   "reset",
@@ -51,7 +51,7 @@ export function verifyLink(token, purpose) {
     issuer: ISSUER,
     audience: `${ISSUER}-link-${purpose}`
   });
-  if (typeof claims.sub !== "string") throw new Error("Link has no subject");
+  if (!isAccountId(claims.sub)) throw new Error("Link has no subject");
   return claims;
 }
 

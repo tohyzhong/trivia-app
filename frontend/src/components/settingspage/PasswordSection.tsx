@@ -19,7 +19,7 @@ const PasswordSection: React.FC<SectionProps> = ({
   });
 
   return (
-    <div className="password-reset">
+    <div className="password-reset phone-form">
       <ActionButton
         onClick={() => request()}
         busy={busy}

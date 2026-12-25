@@ -95,7 +95,7 @@
 .currency-value {
   font-size: 14px;
   font-weight: 600;
-  color: #92400e;
+  color: var(--color-hint);
   cursor: default;
 }
 
@@ -121,7 +121,7 @@
 
 .powerup-hint .plus-button:hover {
   background-color: #ffe58f;
-  color: #92400e;
+  color: var(--color-hint);
 }
 
 .powerup-freeze .plus-button:hover {
@@ -134,18 +134,24 @@
   color: #166534;
 }
 
-/* A guest's shop: a target of its own size inside the bar, which it does not resize. */
+/* A guest's shop: a button of full size, and a pill that grows around it. */
+div.currency-bar-container > div.currency-bar.bar-container-coins.locked {
+  gap: var(--space-2);
+  height: auto;
+  padding: 0 var(--space-5);
+}
+
 .locked-shop {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  height: 24px;
+  height: 40px;
   min-width: 44px;
   margin: 0;
   padding: 0;
   border: none;
   background: none;
-  color: #92400e;
+  color: var(--color-hint);
   font: inherit;
   font-size: 16px;
   font-weight: 600;
