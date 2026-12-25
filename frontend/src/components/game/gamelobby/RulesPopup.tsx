@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { IoClose } from "react-icons/io5";
 import { playClickSound } from "../../../utils/soundManager";
 import { useBackdropClose } from "../useBackdropClose";
@@ -12,17 +12,38 @@ interface RulesPopupProps {
 const RulesPopup: React.FC<RulesPopupProps> = ({ gameType, onClose }) => {
   useBackdropClose(".popup-overlay", ".popup-content", onClose);
   const description = gameDescription(gameType);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  // Modal, so the browser keeps focus inside; closed before removal, so it hands focus back.
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
 
   return (
-    <div className="popup-overlay">
-      <div className="popup-content">
-        <IoClose
+    <dialog
+      ref={dialog}
+      className="popup-overlay"
+      aria-label="Scoring rules"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      {/* First to take the focus, and it scrolls: the keyboard reads the rules at once. */}
+      <div className="popup-content" tabIndex={0}>
+        <button
+          type="button"
           className="close-popup-overlay"
+          aria-label="Close"
           onClick={() => {
             playClickSound();
             onClose();
           }}
-        />
+        >
+          <IoClose aria-hidden="true" />
+        </button>
         <div className="game-description">
           {description ? (
             <>
@@ -48,7 +69,7 @@ const RulesPopup: React.FC<RulesPopupProps> = ({ gameType, onClose }) => {
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };
 

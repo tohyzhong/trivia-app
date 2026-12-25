@@ -1,5 +1,7 @@
 import React, { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
+import { useIsGuest } from "../hooks/useIsGuest";
+import { isClosedToGuest } from "../hooks/useAccountRedirects";
 
 const HomePage = lazy(() => import("./homepage/HomePage"));
 const GameRoutes = lazy(() => import("./game/GameRoutes"));
@@ -29,14 +31,21 @@ const PAGES = [
 ];
 
 /** Every page of the app by its address, each loaded when first visited. */
-const AppRoutes = () => (
-  <Suspense fallback={<></>}>
-    <Routes>
-      {PAGES.map(({ component: Page, path }) => (
-        <Route key={path} path={path} element={<Page />} />
-      ))}
-    </Routes>
-  </Suspense>
-);
+const AppRoutes = () => {
+  const { pathname } = useLocation();
+  const isGuest = useIsGuest();
+  // The guest is redirected only after a render: the closed page must not call the server first.
+  if (isGuest && isClosedToGuest(pathname)) return null;
+
+  return (
+    <Suspense fallback={<></>}>
+      <Routes>
+        {PAGES.map(({ component: Page, path }) => (
+          <Route key={path} path={path} element={<Page />} />
+        ))}
+      </Routes>
+    </Suspense>
+  );
+};
 
 export default AppRoutes;

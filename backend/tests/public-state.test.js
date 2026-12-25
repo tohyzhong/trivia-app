@@ -99,6 +99,7 @@ describe("publicGameState of a classic lobby", () => {
     });
     expect(revealed.playerStates.ann).toMatchObject({
       selectedOption: 3,
+      answerTimeMs: 1,
       score: 120
     });
     expect(revealed.playerStates.ann).not.toHaveProperty("timeSubmitted");
@@ -183,10 +184,34 @@ describe("publicGameState of other lobbies", () => {
       "constructor"
     ]);
     expect(playerStates.constructor).toEqual({ score: 2, submitted: false });
+
+    lobby.gameState.answerRevealed = true;
+
+    expect(publicGameState(lobby).playerStates.constructor).toEqual({
+      score: 2,
+      submitted: false,
+      selectedOption: 0
+    });
   });
 });
 
 describe("publicGameState of stored player data", () => {
+  it("carries each listed key of the last match result and nothing else", () => {
+    const row = {
+      score: 200,
+      accuracy: { correct: 2, played: 3 },
+      bestStreak: 1,
+      coins: 2,
+      rounds: ["right", "wrong", "right"]
+    };
+
+    const shown = publicGameState(
+      storedLobby({ lastMatch: { ann: { ...row, internalNote: "x" } } })
+    );
+
+    expect(shown.lastMatch).toEqual({ ann: row });
+  });
+
   it("derives submitted and the revealed pick from the answers, not from stored player fields", () => {
     const stale = (gameType, answerRevealed) => {
       const lobby = storedLobby({ answers: {}, answerRevealed });
@@ -204,6 +229,7 @@ describe("publicGameState of stored player data", () => {
       submitted: false,
       selectedOption: 0
     });
+    expect(stale("versus-classic", true)).not.toHaveProperty("answerTimeMs");
     expect(stale("versus-knowledge", true)).toMatchObject({
       submitted: false,
       selectedOption: ""

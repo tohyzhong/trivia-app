@@ -14,6 +14,7 @@ import { coinsFor, formatOf, modeOf, versusPlacing } from "./rules.js";
  * @typedef {object} FinishedLobby
  * @property {string} lobbyId
  * @property {string} gameType "<mode>-<format>", for example "versus-classic"
+ * @property {boolean} [guest] a guest's match: it pays nobody
  * @property {{ numQuestions: number, difficulty?: number, community?: boolean }} gameSettings
  * @property {{
  *   startedAt?: Date,
@@ -30,6 +31,16 @@ import { coinsFor, formatOf, modeOf, versusPlacing } from "./rules.js";
  * @property {number} currency Coins credited.
  * @property {Record<string, number>} inc Leaderboard counters to add, by dotted path.
  * @property {Record<string, unknown>} entry The match history entry.
+ * @property {MatchResult} result
+ */
+/**
+ * One player's line of the finished match, as the players are shown it.
+ * @typedef {object} MatchResult
+ * @property {number} score
+ * @property {{ correct: number, played: number }} accuracy
+ * @property {number} bestStreak The most questions answered right in a row.
+ * @property {number} coins
+ * @property {("right" | "wrong" | "none")[]} rounds One mark per question, in order.
  */
 /** @typedef {Record<string, { correct: number, score: number }>} Summary */
 /**
@@ -97,6 +108,37 @@ function summarise(roster, playerStates) {
     summary[username] = { correct, score };
   }
   return summary;
+}
+
+const MARKS = { correct: "right", wrong: "wrong" };
+
+/**
+ * @param {Record<string, string>} answerHistory
+ * @param {number} played
+ * @param {{ correct: number, points: number, coins: number }} earned
+ * @returns {MatchResult}
+ */
+function matchResult(answerHistory, played, { correct, points, coins }) {
+  const rounds = Array.from(
+    { length: played },
+    (_, i) =>
+      /** @type {MatchResult["rounds"][number]} */ (
+        MARKS[/** @type {keyof typeof MARKS} */ (answerHistory[i + 1])] ??
+          "none"
+      )
+  );
+  let run = 0;
+  const bestStreak = Math.max(
+    0,
+    ...rounds.map((mark) => (run = mark === "right" ? run + 1 : 0))
+  );
+  return {
+    score: points,
+    accuracy: { correct, played },
+    bestStreak,
+    coins,
+    rounds
+  };
 }
 
 // The buckets a question feeds: its own category and the overall bucket (classic), the overall
@@ -219,17 +261,24 @@ export function computeSettlements(lobby, now) {
       answerHistory
     );
     const { rank, won } = placing[username];
-    const { coins, points } = payout(
+    const earned = payout(
       mode,
       summary[username].score,
       stayers.includes(username) ? teamScore / stayers.length : null
     );
+    const { points } = earned;
+    const coins = lobby.guest ? 0 : earned.coins;
     const bucket = community ? "Community" : "overall";
     addScoreCounters(inc, scopes, { bucket, points, versus, won });
     return {
       username,
       currency: coins,
       inc,
+      result: matchResult(answerHistory, gameSettings.numQuestions, {
+        correct: summary[username].correct,
+        points,
+        coins
+      }),
       entry: {
         type: gameType,
         state: versus ? rankLabel(rank) : mode,
@@ -247,6 +296,19 @@ export function computeSettlements(lobby, now) {
     };
   });
 }
+
+/**
+ * What each player of the roster did in a finished match, by username. Pure, like the amounts.
+ * @param {FinishedLobby} lobby
+ * @param {Date} now
+ */
+export const matchResults = (lobby, now) =>
+  Object.fromEntries(
+    computeSettlements(lobby, now).map(({ username, result }) => [
+      username,
+      result
+    ])
+  );
 
 /**
  * The only writer of the match counters, per mode and for all modes. Credits one player in one
@@ -282,6 +344,8 @@ async function recordMatch(key, { username, currency, inc, entry }) {
  * @returns {Promise<{ username: string, currency: number }[]>}
  */
 export async function settleMatch(lobby, now) {
+  // A guest has no profile to credit.
+  if (lobby.guest) return [];
   const key = settlementKey(lobby.lobbyId, lobby.gameState.startedAt);
   const credited = [];
   for (const settlement of computeSettlements(lobby, now)) {

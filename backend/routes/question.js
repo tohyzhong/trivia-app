@@ -9,6 +9,7 @@ import {
 } from "../utils/questionMailTemplates.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { settleReports } from "../models/QuestionReport.js";
 import { adjustAnswerName } from "../models/AnswerName.js";
 import {
   isQuestionPicture,
@@ -16,7 +17,12 @@ import {
   removeUnshown
 } from "../utils/pictures.js";
 import { hashOf } from "../utils/picturePath.js";
-import { MODELS, isPlayable, removeQuestion } from "../game/questionBank.js";
+import {
+  MODELS,
+  UNFINISHED_REMOVAL,
+  isPlayable,
+  removeQuestion
+} from "../game/questionBank.js";
 import User from "../models/User.js";
 import { requireVerifiedPlayer, staff } from "./authMiddleware.js";
 import {
@@ -172,14 +178,20 @@ router.put("/approve-:type/:questionId", approveGuards, async (req, res) => {
   const approved = await audited(req, async (txn, record) => {
     const stored = await Model.findOneAndUpdate(
       { _id: questionId, approved: false, retired: { $ne: true } },
-      { $set: { ...req.body, approved: true, approvedBy: req.user.username } },
+      {
+        $set: { ...req.body, approved: true, approvedBy: req.user.username },
+        // Approval is a decision on the reports too: the question leaves the review queue.
+        $unset: { reportCount: "" }
+      },
       { returnDocument: "after", session: txn }
     ).lean();
-    if (stored)
+    if (stored) {
+      await settleReports(questionId, txn);
       await record({
         action: "question_approve",
         target: `${type}:${questionId}`
       });
+    }
     return stored;
   });
   if (!approved) return refuseUnmatched(res, Model, questionId);
@@ -204,6 +216,8 @@ router.delete("/reject-:type/:questionId", reasonGuards, async (req, res) => {
     removalRow(req, "question_reject")
   );
   if (!rejected) return refuseUnmatched(res, Model, questionId);
+  if (rejected.unfinished)
+    return res.status(500).json({ message: UNFINISHED_REMOVAL });
 
   await respondModerated(
     res,
@@ -231,6 +245,8 @@ router.delete("/delete-:type/:questionId", reasonGuards, async (req, res) => {
   if (!deleted) return res.status(404).json({ message: "Question not found." });
   if (isPlayable(deleted))
     await keepAnswerNames(type, [[deleted.correctOption, -1]]);
+  if (deleted.unfinished)
+    return res.status(500).json({ message: UNFINISHED_REMOVAL });
 
   await respondModerated(
     res,

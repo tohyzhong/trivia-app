@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useLocation } from "react-router-dom";
 import "../../styles/SettingsActions.css";
+import "../../styles/phone-pages.css";
 import { motion } from "framer-motion";
 import { useLinkToken } from "../../hooks/useLinkToken";
 import ActionFeedback from "./ActionFeedback";
@@ -37,7 +38,7 @@ const SettingsActions: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="settings-actions-container">
+      <div className="settings-actions-container phone-page phone-card">
         <h1>Action Verification</h1>
         <ActionFeedback message={message} failed={failed} />
 

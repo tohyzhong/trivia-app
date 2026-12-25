@@ -48,14 +48,11 @@ export const useRemovals = ({
           fallback: "Delete failed."
         });
 
-        if (question.approved === undefined || question.approved) {
-          search.remove(questionId);
-        } else {
-          queue.removeQuestion(
-            questionId,
-            question.type === "classic" ? "Classic" : "Knowledge"
-          );
-        }
+        search.remove(questionId);
+        queue.removeQuestion(
+          questionId,
+          question.type === "classic" ? "Classic" : "Knowledge"
+        );
 
         toast("Deleted successfully!", true);
         closeDetailOf(questionId);

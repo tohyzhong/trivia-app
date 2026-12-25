@@ -66,7 +66,8 @@ describe("ManageUsers chat bans", () => {
           }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           }
         })
       );
@@ -112,7 +113,8 @@ describe("ManageUsers chat bans", () => {
           }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           }
         })
       );
@@ -158,7 +160,8 @@ describe("ManageUsers chat bans", () => {
           }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           }
         })
       );
@@ -208,7 +211,8 @@ describe("ManageUsers game bans", () => {
           }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           }
         })
       );
@@ -254,7 +258,8 @@ describe("ManageUsers game bans", () => {
           }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           }
         })
       );
@@ -300,7 +305,8 @@ describe("ManageUsers game bans", () => {
           }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           }
         })
       );

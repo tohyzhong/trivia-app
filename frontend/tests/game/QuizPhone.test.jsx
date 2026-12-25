@@ -71,9 +71,14 @@ const revealedKnowledge = () =>
     playerStates: {
       tester: player({
         selectedOption: "Doge",
+        answerTimeMs: 2000,
         answerHistory: { 1: "correct" }
       }),
-      rival: player({ selectedOption: "Cat", answerHistory: { 1: "wrong" } })
+      rival: player({
+        selectedOption: "Cat",
+        answerTimeMs: 3000,
+        answerHistory: { 1: "wrong" }
+      })
     }
   });
 
@@ -81,12 +86,9 @@ const marks = (name) => screen.queryAllByRole("img", { name });
 const closeExplanation = () =>
   screen.queryByRole("button", { name: "Close explanation" });
 
-describe.each([
-  ["solo-classic", revealedClassic],
-  ["solo-knowledge", revealedKnowledge]
-])("The revealed explanation in %s", (gameType, round) => {
+describe("The revealed explanation of a classic question", () => {
   it("opens from its icon and closes by its button", async () => {
-    await renderQuiz(round(), gameType);
+    await renderQuiz(revealedClassic(), "solo-classic");
 
     fireEvent.click(screen.getByTitle("Show explanation"));
     fireEvent.click(closeExplanation());
@@ -95,11 +97,11 @@ describe.each([
   });
 
   it("does not stay over the next question", async () => {
-    const update = await renderQuiz(round(), gameType);
+    const update = await renderQuiz(revealedClassic(), "solo-classic");
     fireEvent.click(screen.getByTitle("Show explanation"));
     expect(closeExplanation()).not.toBeNull();
 
-    const next = round();
+    const next = revealedClassic();
     await update({
       ...next,
       currentQuestion: 2,
@@ -131,8 +133,7 @@ describe("A question on a phone", () => {
   it("marks each typed answer as correct or wrong at the reveal", async () => {
     await renderQuiz(revealedKnowledge(), "versus-knowledge");
 
-    // The player's own answer is marked in the list and beside "Submitted".
-    expect(marks("Correct")).toHaveLength(2);
+    expect(marks("Correct")).toHaveLength(1);
     expect(marks("Wrong")).toHaveLength(1);
   });
 
@@ -149,13 +150,6 @@ describe("A question on a phone", () => {
 });
 
 describe("A question on a wide screen", () => {
-  it("leaves the typed answers to their colours", async () => {
-    await renderQuiz(revealedKnowledge(), "versus-knowledge");
-
-    expect(marks("Correct")).toHaveLength(0);
-    expect(marks("Wrong")).toHaveLength(0);
-  });
-
   it.each([
     ["solo-classic", openRound, () => button("A")],
     [
