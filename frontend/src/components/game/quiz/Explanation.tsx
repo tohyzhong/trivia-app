@@ -1,12 +1,28 @@
 import React, { useEffect } from "react";
 import { motion } from "framer-motion";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import { IoClose } from "react-icons/io5";
 
 interface ExplanationProps {
   setActive: (active: boolean) => void;
   explanation: string; // in markdown
 }
+
+const WEB_ADDRESS = /^https?:\/\//i;
+
+// Explanations are partly player text, so only a web address becomes a link. It opens in its own
+// tab, so following it never replaces the match page.
+const markdownParts: Components = {
+  a: ({ href = "", title, children }) =>
+    WEB_ADDRESS.test(href) ? (
+      <a href={href} title={title} target="_blank" rel="noopener noreferrer">
+        {children}
+        <span className="visually-hidden"> (opens in a new tab)</span>
+      </a>
+    ) : (
+      <>{children}</>
+    )
+};
 
 const Explanation: React.FC<ExplanationProps> = ({
   explanation,
@@ -44,7 +60,7 @@ const Explanation: React.FC<ExplanationProps> = ({
         >
           <IoClose />
         </button>
-        <ReactMarkdown>{explanation}</ReactMarkdown>
+        <ReactMarkdown components={markdownParts}>{explanation}</ReactMarkdown>
       </div>
     </motion.div>
   );

@@ -32,7 +32,7 @@ const difficulty = intBetween(
   "Please enter a valid difficulty between 1 and 5 (inclusive)"
 );
 
-const classicContent = (questionMax) => ({
+export const classicContent = (questionMax) => ({
   question: requiredText("Question", questionMax),
   options: z
     .array(requiredText("Option", 100), "A question needs 4 options.")
@@ -67,7 +67,7 @@ const isPlainCategory = (name) =>
   [...name].every((char) => char.charCodeAt(0) > 31 && char !== "\x7f");
 
 // A category an admin files a question under: any text that cannot act as a database field path.
-const categoryName = z
+export const categoryName = z
   .string("Category is required.")
   .trim()
   .min(1, "Category is required.")
