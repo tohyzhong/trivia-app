@@ -5,6 +5,28 @@ import { setError } from "../../../redux/errorSlice";
 import { api, failureOf } from "../../../utils/api";
 import { useBusy } from "../../../hooks/useBusy";
 import { useLeaveLobby } from "../../../hooks/useLeaveLobby";
+import type { Squad } from "../../../types/lobby";
+
+/** Moves the player to a team, under the same guard as the other buttons. */
+const teamChoice =
+  (
+    lobbyId: string,
+    run: ReturnType<typeof useBusy>["run"],
+    failWith: (error: unknown, fallback: string) => void
+  ) =>
+  (team: Squad) => {
+    playClickSound();
+    return run(async () => {
+      try {
+        await api(`/api/lobby/team/${lobbyId}`, {
+          method: "POST",
+          body: { team }
+        });
+      } catch (error) {
+        failWith(error, "Unable to choose a team.");
+      }
+    });
+  };
 
 /** Readies the player: false, with the reason shown, when that did not work. */
 const sendReady = async (lobbyId: string, dispatch: Dispatch) => {
@@ -102,6 +124,7 @@ export const useLobbyActions = (
     start,
     leave: () => run(() => leave()),
     leaveThen: (after: () => void) => run(() => leave(after)),
+    choose: teamChoice(lobbyId, run, failWith),
     approve,
     removePlayer
   };
