@@ -103,6 +103,37 @@ describe("a deleted account leaves its lobbies", () => {
     expect(stored.players[staying.username]).toBeDefined();
   });
 
+  it("drops the account's row from the result of a finished match", async () => {
+    const lobby = await createLobby({ members: 2 });
+    const [leaving, staying] = lobby.players;
+    const row = { score: 0, rounds: ["none"] };
+    await Lobby.collection.updateOne(
+      { lobbyId: lobby.lobbyId },
+      {
+        $set: {
+          "gameState.lastMatch": {
+            [leaving.username]: row,
+            [staying.username]: row
+          }
+        }
+      }
+    );
+    const user = await User.findOne({ username: leaving.username });
+
+    const deleted = await applyLink(
+      { ...leaving, email: user.email },
+      "delete-account",
+      {},
+      "delete-account"
+    );
+
+    // A new account of the same name must not be shown the old one's result.
+    expect(deleted.status).toBe(200);
+    expect((await lobby.document()).gameState.lastMatch).toEqual({
+      [staying.username]: row
+    });
+  });
+
   it("drops the account's pending join requests", async () => {
     const lobby = await createLobby({ members: 1 });
     const asker = await createUser();

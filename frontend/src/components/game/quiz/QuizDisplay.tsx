@@ -7,7 +7,7 @@ import SoundPage from "../subcomponents/SoundPage";
 import CurrencyBar from "../subcomponents/CurrencyBar";
 import RoundActions from "./RoundActions";
 import LobbyDetails from "./LobbyDetails";
-import QuizQuestion from "./QuizQuestion";
+import ReportableQuestion from "./ReportableQuestion";
 import RoundTimer from "./RoundTimer";
 import { useQuizRound } from "./useQuizRound";
 import type { ChatMessage, GameState } from "../../../types/lobby";
@@ -84,7 +84,7 @@ const QuizDisplay: React.FC<QuizDisplayProps> = ({
               rounds={totalQuestions}
               onLeft={handleLeave}
             />
-            <QuizQuestion
+            <ReportableQuestion
               lobbyId={lobbyId}
               gameType={gameType}
               gameState={gameState}

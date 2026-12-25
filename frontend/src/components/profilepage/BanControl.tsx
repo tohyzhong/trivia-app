@@ -45,8 +45,7 @@ const BanControl: React.FC<BanControlProps> = ({
       />
       <ActionButton
         type="submit"
-        className={banned ? "unban-button" : "ban-button"}
-        style={{ height: "auto" }}
+        variant={banned ? "success" : "danger"}
         busy={action.busy}
       >
         {kind === "chat" ? "Chat" : "Game"} {banned ? "Unb" : "B"}an{" "}

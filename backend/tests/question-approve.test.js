@@ -230,6 +230,28 @@ describe("PUT /approve-knowledge/:questionId", () => {
     expect(approval.html).toContain("<strong>Difficulty:</strong> 2");
   });
 
+  it("refuses a waiting question whose picture is not stored", async () => {
+    // A well-formed address that names no stored picture: an outside upload.
+    const missing = await KnowledgeQuestion.create({
+      question: `/api/pictures/${"cd".repeat(32)}.webp`,
+      correctOption: "Sigma",
+      difficulty: 1,
+      approved: false,
+      createdBy: "basic_user"
+    });
+
+    const res = await request
+      .put(`/api/questions/approve-knowledge/${missing._id}`)
+      .set("Cookie", fixtures.admin.cookie)
+      .send({ difficulty: 2 });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe("Upload a picture for this question.");
+    expect(
+      await KnowledgeQuestion.exists({ _id: missing._id, approved: false })
+    ).not.toBeNull();
+  });
+
   it("should allow superadmin to approve another knowledge question and email", async () => {
     const another = await KnowledgeQuestion.create({
       question: SEEDED_PICTURE,

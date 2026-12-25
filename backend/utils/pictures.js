@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import Lobby, { IN_A_MATCH, heldQuestionIds } from "../models/Lobby.js";
 import Picture from "../models/Picture.js";
 import Profile from "../models/Profile.js";
 import { hashOf, mailCid, pathOf } from "./picturePath.js";
@@ -144,13 +145,44 @@ async function shownAmong(paths, session, filter) {
   ];
 }
 
-// A removed question no longer counts as showing its picture.
-const IN_BANK = { retired: { $ne: true } };
+// A removed question shows its picture only while a match holds it. What matches hold is asked
+// only when a removed question names one of `paths`: it reads every running match.
+const stillRead = async (paths, session) => {
+  const banked = { retired: { $ne: true } };
+  const removed = await KnowledgeQuestion.exists({
+    question: { $in: paths },
+    retired: true
+  }).session(session ?? null);
+  return removed
+    ? { $or: [banked, { _id: { $in: await heldQuestionIds(session) } }] }
+    : banked;
+};
+
+// The hashes of those `paths` that the open round of a match shows. A lobby keeps its own copy of
+// the question, so a picture replaced in the bank is still on those screens.
+async function onScreen(paths, session) {
+  const lobbies = await Lobby.find(
+    { ...IN_A_MATCH, "gameState.question.question": { $in: paths } },
+    "gameState.question.question",
+    { session }
+  ).lean();
+  return lobbies.map((l) => hashOf(l.gameState.question.question));
+}
+
+/** The pictures waiting for a round to move on, as `{ _id, question: path }`. */
+export async function duePictures() {
+  const due = await Picture.find({ removalDue: true }, "_id").lean();
+  return due.map(({ _id }) => ({ _id, question: pathOf(_id) }));
+}
 
 /**
- * Takes down the uploaded picture at `path` unless a profile or a question still in the bank shows
- * it, and answers the removed picture or null. Call it after the write that stopped showing it.
- * Any other stored value is left alone.
+ * Takes down the uploaded picture at `path` unless a profile, a question still in the bank or one a
+ * match holds shows it, and answers the removed picture or null. One the open round of a match
+ * still shows stays, marked for the purge: it can be read by its address until the match that
+ * shows it ends; if that lobby stalls, until the idle clean-up removes the lobby (up to about an
+ * hour); then until the next clean-up run (up to 30 minutes more). Uploading it again does not
+ * lift the mark: a question has to show it. Call this after the write that stopped showing it. Any
+ * other stored value is left alone.
  */
 export async function removeUnshown(path, session) {
   const hash = hashOf(path);
@@ -162,7 +194,24 @@ export async function removeUnshown(path, session) {
     { $inc: { removalChecks: 1 } },
     { session }
   );
-  if ((await shownAmong([path], session, IN_BANK)).length) return null;
+  const filter = await stillRead([path], session);
+  if ((await shownAmong([path], session, filter)).length) {
+    await Picture.updateOne(
+      { _id: hash },
+      { $unset: { removalDue: "" } },
+      { session }
+    );
+    return null;
+  }
+  if ((await onScreen([path], session)).length) {
+    await Picture.updateOne(
+      { _id: hash },
+      { $set: { removalDue: true } },
+      { session }
+    );
+    return null;
+  }
+  // The mark goes only with the picture, so a failed removal is tried again.
   return Picture.findOneAndDelete({ _id: hash }, { session });
 }
 
@@ -176,7 +225,11 @@ export async function removeUnsubmitted(uploader, kept) {
     "_id"
   ).lean();
   const ids = others.map(({ _id }) => _id);
-  const shown = await shownAmong(ids.map(pathOf), undefined, IN_BANK);
+  const paths = ids.map(pathOf);
+  const shown = [
+    ...(await shownAmong(paths, undefined, await stillRead(paths))),
+    ...(await onScreen(paths))
+  ];
   await Picture.deleteMany({
     _id: { $in: ids.filter((id) => !shown.includes(id)) }
   });
@@ -190,7 +243,10 @@ export async function removeUnsubmitted(uploader, kept) {
 export async function releasePictures(uploader, session) {
   const uploaded = await Picture.find({ uploader }, "_id", { session }).lean();
   const paths = uploaded.map(({ _id }) => pathOf(_id));
-  const shown = await shownAmong(paths, session);
+  const shown = [
+    ...(await shownAmong(paths, session)),
+    ...(await onScreen(paths, session))
+  ];
   await Picture.deleteMany({ uploader, _id: { $nin: shown } }, { session });
   await Picture.updateMany(
     { uploader },

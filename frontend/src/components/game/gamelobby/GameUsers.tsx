@@ -2,12 +2,14 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
-import defaultAvatar from "../../../assets/default-avatar.jpg";
 
 import ReportUser from "./ReportUser";
 import PlayersHeader from "./PlayersHeader";
 import LobbyUserRow from "./LobbyUserRow";
 import { useLobbyActions } from "./useLobbyActions";
+import { useStartCheck } from "./useStartCheck";
+import UnsavedSettingsDialog from "./UnsavedSettingsDialog";
+import type { SettingsDraft } from "./useSettingsDraft";
 import type { Fold } from "./FoldToggle";
 
 interface Slots {
@@ -22,8 +24,9 @@ const LobbyButtons: React.FC<{
   onLeave: () => void;
   onReady: () => void;
   onStart: () => void;
+  startButton: React.Ref<HTMLButtonElement>;
   slots?: Slots;
-}> = ({ busy, canStart, onLeave, onReady, onStart, slots }) => {
+}> = ({ busy, canStart, onLeave, onReady, onStart, startButton, slots }) => {
   const leave = (
     <button className="leave-button" disabled={busy} onClick={onLeave}>
       Leave
@@ -35,7 +38,12 @@ const LobbyButtons: React.FC<{
         Ready
       </button>
       {canStart && (
-        <button className="start-button" disabled={busy} onClick={onStart}>
+        <button
+          ref={startButton}
+          className="start-button"
+          disabled={busy}
+          onClick={onStart}
+        >
           Start
         </button>
       )}
@@ -59,10 +67,12 @@ const LobbyButtons: React.FC<{
 
 interface GameUsersProps {
   lobbyId: string;
+  code?: string;
   usernames: { [key: string]: { [key: string]: boolean | string } };
   profilePictures: { [key: string]: string };
   joinRequests: { [key: string]: { [key: string]: boolean | string } };
   gameType: string;
+  draft: SettingsDraft;
   handleLeave: () => void;
   host?: string;
   fold?: Fold;
@@ -73,10 +83,12 @@ interface GameUsersProps {
 const GameUsers: React.FC<GameUsersProps> = (props) => {
   const {
     lobbyId,
+    code,
     usernames,
     profilePictures,
     joinRequests,
     gameType,
+    draft,
     handleLeave,
     host,
     fold,
@@ -89,6 +101,7 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
     handleLeave
   );
   const [reported, setReported] = useState<string | null>(null);
+  const check = useStartCheck({ lobbyId, gameType, draft, busy, start });
 
   const alreadyIn = Object.keys(usernames || {});
 
@@ -96,6 +109,7 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
     <div className="game-lobby-users">
       <PlayersHeader
         lobbyId={lobbyId}
+        code={code}
         gameType={gameType}
         fold={fold}
         players={alreadyIn.length}
@@ -123,7 +137,7 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
             picture={String(
               profilePictures?.[username] ||
                 joinRequests?.[username]?.profilePicture ||
-                defaultAvatar
+                ""
             )}
             isPending={!alreadyIn.includes(username)}
             isReady={usernames[username]?.ready || false}
@@ -141,9 +155,11 @@ const GameUsers: React.FC<GameUsersProps> = (props) => {
         canStart={loggedInUser === host}
         onLeave={leave}
         onReady={ready}
-        onStart={start}
+        onStart={check.onStart}
+        startButton={check.startButton}
         slots={slots}
       />
+      {check.question && <UnsavedSettingsDialog {...check.question} />}
     </div>
   );
 };

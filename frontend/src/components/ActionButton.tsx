@@ -1,5 +1,6 @@
 import React from "react";
 import Spinner from "./Spinner";
+import "../styles/ActionButton.css";
 
 interface ActionButtonProps {
   /** Left out for a `submit` button: the form's own submit handler runs instead. */
@@ -9,6 +10,8 @@ interface ActionButtonProps {
   /** The action is not available (a wait, a missing field): the button is really disabled. */
   disabled?: boolean;
   type?: "button" | "submit";
+  /** A look of the button's own, by role; without one the page styles it. */
+  variant?: "primary" | "success" | "danger" | "plain";
   className?: string;
   style?: React.CSSProperties;
   children: React.ReactNode;
@@ -20,6 +23,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   busy = false,
   disabled = false,
   type = "button",
+  variant,
   className,
   style,
   children
@@ -27,7 +31,11 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   <button
     type={type}
     // The pages' stylesheets dim a button by this class.
-    className={[className, (busy || disabled) && "disabled"]
+    className={[
+      variant && `action-button ${variant}`,
+      className,
+      (busy || disabled) && "disabled"
+    ]
       .filter(Boolean)
       .join(" ")}
     style={style}

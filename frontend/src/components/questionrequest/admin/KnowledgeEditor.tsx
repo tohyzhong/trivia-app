@@ -1,22 +1,23 @@
 import React, { useState } from "react";
 import ActionButton from "../../ActionButton";
 import NumberField from "./NumberField";
-import { useImageProbe } from "../../../hooks/useImageProbe";
+import { useBusy } from "../../../hooks/useBusy";
+import QuestionPictureField from "../../picture/QuestionPictureField";
+import { useQuestionPicture } from "../../picture/useQuestionPicture";
 import type { KnowledgeQuestion } from "../questionTypes";
 
 interface KnowledgeEditorProps {
   question: KnowledgeQuestion;
   /** An action is running on this question: Save shows it and does nothing. */
   busy: boolean;
-  /** The edited question, and whether its picture loads (null while that is not known yet). */
-  onSave: (edited: KnowledgeQuestion, pictureLoads: boolean | null) => void;
+  onSave: (edited: KnowledgeQuestion) => void;
   onCancel: () => void;
 }
 
 /**
- * The form for editing a knowledge question: its picture address, difficulty and answer. It keeps
- * its own draft, so Cancel (or another question) drops what was typed. The picture is loaded once
- * typing pauses, to tell the moderator's Save whether the address is an image.
+ * The form for editing a knowledge question: its picture, difficulty and answer. It keeps its own
+ * draft, so Cancel (or another question) drops what was typed. A replacement picture is uploaded
+ * on Save.
  */
 const KnowledgeEditor: React.FC<KnowledgeEditorProps> = ({
   question,
@@ -25,27 +26,23 @@ const KnowledgeEditor: React.FC<KnowledgeEditorProps> = ({
   onCancel
 }) => {
   const [draft, setDraft] = useState<KnowledgeQuestion>(question);
-  const pictureLoads = useImageProbe(draft.question);
+  const picture = useQuestionPicture();
+  const uploading = useBusy();
   const setField = <K extends keyof KnowledgeQuestion>(
     field: K,
     value: KnowledgeQuestion[K]
   ) => setDraft((prev) => ({ ...prev, [field]: value }));
 
+  const save = () =>
+    uploading.run(async () => {
+      if (!picture.chosen) return onSave(draft);
+      const path = await picture.upload(picture.chosen.photo);
+      if (path) onSave({ ...draft, question: path });
+    });
+
   return (
     <>
-      <label>
-        <strong>Image URL: </strong>
-      </label>
-      <input
-        type="text"
-        value={draft.question}
-        onChange={(e) => setField("question", e.target.value)}
-      />
-      <img
-        src={draft.question}
-        alt="Preview"
-        style={{ display: "block", marginTop: "10px", height: "300px" }}
-      />
+      <QuestionPictureField picture={picture} current={question.question} />
 
       <NumberField
         label="Difficulty:"
@@ -64,20 +61,21 @@ const KnowledgeEditor: React.FC<KnowledgeEditorProps> = ({
         onChange={(e) => setField("correctOption", e.target.value)}
       />
 
-      <div
-        className="action-buttons"
-        style={{ display: "flex", gap: "10px", marginTop: "20px" }}
-      >
+      <div className="picture-actions">
         <ActionButton
-          className="approve-button loading-button"
-          onClick={() => onSave(draft, pictureLoads)}
-          busy={busy}
+          variant="success"
+          onClick={save}
+          busy={busy || uploading.busy}
         >
           Save
         </ActionButton>
-        <button className="reject-button" onClick={onCancel}>
+        {/* An upload under way ends in a save, so it cannot be cancelled. */}
+        <ActionButton
+          variant="plain"
+          onClick={() => !uploading.busy && onCancel()}
+        >
           Cancel
-        </button>
+        </ActionButton>
       </div>
     </>
   );

@@ -207,11 +207,38 @@ export const limits = {
     windowMs: HOUR,
     key: (req) => req.user.username
   }),
+  guestSessionByIp: limiter({
+    name: "guest-session",
+    limit: 5,
+    windowMs: HOUR,
+    key: byIp
+  }),
+  // Guest lobbies per client address; an account's are not counted, and neither is a refused create.
+  guestLobbyByIp: limiter({
+    name: "guest-lobby",
+    limit: 20,
+    windowMs: HOUR,
+    key: (req) => (req.user.guest ? clientKey(req.ip) : null),
+    refundIf: (res) => res.statusCode >= 400
+  }),
+  // A code is short enough to guess, so each account gets few tries.
+  roomCodeByAccount: limiter({
+    name: "room-code",
+    limit: 20,
+    windowMs: 15 * MINUTE,
+    key: (req) => req.user.username
+  }),
   reportByUser: limiter({
     name: "report-user",
     limit: 10,
     windowMs: HOUR,
     key: (req) => req.user?.username
+  }),
+  questionReportByUser: limiter({
+    name: "question-report-user",
+    limit: 10,
+    windowMs: HOUR,
+    key: (req) => req.user.username
   })
 };
 
@@ -230,6 +257,7 @@ for (const path of [
   "/settings/contact"
 ])
   endpointLimits.post(path, limits.mailByIp);
+endpointLimits.post("/auth/guest", limits.guestSessionByIp);
 for (const path of [
   "/mfa/verify",
   "/mfa/enrol/link",
@@ -244,6 +272,10 @@ accountLimits.post("/profile/report", limits.reportByUser);
 accountLimits.use((req, res, next) =>
   isPictureUpload(req) ? limits.uploadByUser(req, res, next) : next()
 );
+for (const path of ["/lobby/create", "/knowledgelobby/create"])
+  accountLimits.post(path, limits.guestLobbyByIp);
+accountLimits.get("/lobby/code/:code", limits.roomCodeByAccount);
+accountLimits.post("/question-reports", limits.questionReportByUser);
 for (const path of [
   "/settings/change-email",
   "/settings/change-password",

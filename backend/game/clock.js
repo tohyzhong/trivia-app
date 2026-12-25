@@ -6,12 +6,14 @@ import { MODELS } from "./questionBank.js";
 import { roundStats } from "./roundStats.js";
 import { answersOf, formatOf } from "./rules.js";
 import { isCoop, roundScores } from "./roundScores.js";
-import { settleMatch } from "./settlement.js";
+import { matchResults, settleMatch } from "./settlement.js";
+import { emitUsers } from "./roomEmits.js";
 import {
   INTERMISSION_MS,
   PHASE,
   freshPowerups,
   openedRound,
+  markLeftResults,
   resetMatch,
   transitionLobby
 } from "./transition.js";
@@ -91,9 +93,12 @@ export async function closeRound(
     Object.keys(lobby.players),
     gameState.answers ?? {}
   );
-  recordPlay(lobby, options, now);
-  if (formatOf(lobby.gameType) === "knowledge")
-    tallyWrongAnswers(options, gameState.question, now);
+  // A guest can replay at will, so a guest's answers never shape the question's figures.
+  if (!lobby.guest) {
+    recordPlay(lobby, options, now);
+    if (formatOf(lobby.gameType) === "knowledge")
+      tallyWrongAnswers(options, gameState.question, now);
+  }
   arm(closed);
   return closed;
 }
@@ -142,9 +147,9 @@ const clearedRoundMarks = (usernames) =>
     })
   );
 
-// Pays the match and returns the lobby to waiting; only the caller that finds the match still
-// running at `here` resets it. Settlement pays once per match, so a repeat after a crash between
-// the payout and the reset pays nothing more.
+// Pays the match and returns the lobby to waiting with its results; only the caller that finds the
+// match still running at `here` resets it. Settlement pays once per match, so a repeat after a crash
+// between the payout and the reset pays nothing more.
 async function finishMatch(lobby, here, now) {
   // Everyone on the roster is paid exactly once, whoever is still in the lobby.
   emitBalances(await settleMatch(lobby, now));
@@ -153,12 +158,23 @@ async function finishMatch(lobby, here, now) {
     lobby.lobbyId,
     here,
     { phase: PHASE.LOBBY, round: 0 },
-    resetMatch(now)
+    [
+      ...resetMatch(now),
+      // Usernames are data here, never pipeline expressions.
+      {
+        $set: {
+          "gameState.lastMatch": { $literal: matchResults(lobby, now) }
+        }
+      },
+      markLeftResults
+    ]
   );
   if (!reset) return null;
   arm(reset);
-  getSocketIO().to(lobby.lobbyId).emit("updateStatus", { status: "waiting" });
+  // The status last: it switches the screens to the waiting lobby, which needs the results already.
   emitState(lobby.lobbyId, reset);
+  emitUsers(lobby.lobbyId, reset);
+  getSocketIO().to(lobby.lobbyId).emit("updateStatus", { status: "waiting" });
   return reset;
 }
 

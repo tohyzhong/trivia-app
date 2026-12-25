@@ -121,6 +121,16 @@
       "text-gap": 1
     },
     "desktop-1080:quiz": { "card-padding": 8, "off-scale": 106, "text-gap": 1 },
+    "desktop-1080:results": {
+      "card-padding": 6,
+      "off-scale": 72,
+      "text-gap": 1
+    },
+    "desktop-1080:results-share": {
+      "card-padding": 6,
+      "off-scale": 72,
+      "text-gap": 1
+    },
     "desktop-1080:settings": {
       "card-padding": 3,
       "off-scale": 68,
@@ -132,28 +142,6 @@
       "off-scale": 160,
       "text-gap": 1
     },
-    "phone-390:admin-dashboard": {
-      "card-padding": 44,
-      "column-start": 1,
-      "near-edge": 1,
-      "off-scale": 160,
-      "text-gap": 1
-    },
-    "phone-390:home": { "card-padding": 4, "off-scale": 19 },
-    "phone-390:leaderboard": {
-      "card-padding": 29,
-      "column-start": 1,
-      "near-edge": 1,
-      "off-scale": 238,
-      "text-gap": 9
-    },
-    "phone-390:lobby-browser": { "card-padding": 1, "off-scale": 15 },
-    "phone-390:match-history": { "card-padding": 1, "off-scale": 7 },
-    "phone-390:mode-select": { "card-padding": 10, "off-scale": 133 },
-    "phone-390:play": { "card-padding": 4, "off-scale": 65 },
-    "phone-390:profile": { "card-padding": 1, "off-scale": 42, "text-gap": 2 },
-    "phone-390:question-submission": { "card-padding": 1, "off-scale": 16 },
-    "phone-390:settings": { "card-padding": 1, "off-scale": 36 },
-    "phone-390:shop": { "card-padding": 7, "off-scale": 105 }
+    "phone-390:shop": { "card-padding": 4, "off-scale": 65 }
   }
 }

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import "../../styles/adminapprovaldashboard.css";
+import "../../styles/phone-pages.css";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import NoAccess from "../noaccess/NoAccess";
@@ -14,6 +15,7 @@ import ModeButtons from "./admin/ModeButtons";
 import DecisionPopups from "./admin/DecisionPopups";
 import QuestionGrid from "./admin/QuestionGrid";
 import { makeApproval } from "./admin/makeApproval";
+import { queueActions } from "./admin/queueActions";
 import { useDetailPanel } from "./admin/useDetailPanel";
 import { useGridInputs } from "./admin/useGridInputs";
 import { useRemovals } from "./admin/useRemovals";
@@ -60,7 +62,7 @@ const AdminApprovalDashboard: React.FC = () => {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="admin-approval-dashboard">
+      <div className="admin-approval-dashboard phone-page phone-card">
         <h2 className="admin-header">Admin Question Approval Dashboard</h2>
         <SearchPanel
           modes={MODES}
@@ -105,8 +107,8 @@ const AdminApprovalDashboard: React.FC = () => {
             queue={queue}
             inputs={inputs}
             onApprove={handleApprove}
-            onReject={(id) => removals.setReasonFor({ action: "reject", id })}
             onOpen={panel.openOrClose}
+            {...queueActions({ queue, removals, toast })}
           />
         </div>
       </div>
