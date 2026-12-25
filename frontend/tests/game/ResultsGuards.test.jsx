@@ -94,6 +94,22 @@ describe("the sign-up offer on a guest's results", () => {
     await act(async () => fireEvent.click(offer()));
   };
 
+  // Such a click opens the page elsewhere and leaves this one as it is.
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Command", { metaKey: true }],
+    ["Shift", { shiftKey: true }],
+    ["the middle button", { button: 1 }]
+  ])("leaves a click with %s to the browser", async (_with, held) => {
+    await openLobby();
+    await act(async () => store.dispatch(setGuest("alex")));
+
+    const followed = fireEvent.click(offer(), held);
+
+    expect(followed).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
   // Or the guest's lobby would stay behind with nobody able to return to it.
   it("leaves the lobby before it opens sign-up", async () => {
     await openAsGuest();
@@ -211,5 +227,22 @@ describe("results after someone has left the lobby", () => {
         { name: "sam" }
       )
     ).toBeInTheDocument();
+  });
+});
+
+describe("a match that ends while a player is in it", () => {
+  it("gives way to results with a Leave button of their own, which leaves", async () => {
+    await openLobby();
+    await act(async () =>
+      socket.fire("updateStatus", { status: "in-progress" })
+    );
+    const during = screen.getByRole("button", { name: "Leave" });
+
+    await act(async () => socket.fire("updateStatus", { status: "waiting" }));
+
+    expect(onResults()).toBe(true);
+    expect(during.isConnected).toBe(false);
+    await press("Leave");
+    expect(calls).toContain("/api/lobby/leave/abc123");
   });
 });

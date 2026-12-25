@@ -1,10 +1,10 @@
 /*
- * What the game screens and the phone menu share under 768 px: controls a finger can hit and no
- * margin or padding off the spacing scale. `div` raises these above the wide screen's rules for one
- * class and keeps them below a phone rule for one element of one screen.
+ * The game screens under 768 px: controls a finger can hit and no margin or padding off the spacing
+ * scale. `div` raises these above the wide screen's rules for one class and keeps them below a phone
+ * rule for one element of one screen. The menu's own rules are in navbar.css.
  */
 @media (max-width: 767px) {
-  :is(div.game-lobby-full, div.phone-menu) button {
+  div.game-lobby-full button {
     display: inline-flex;
     justify-content: center;
     align-items: center;
@@ -15,7 +15,7 @@
     font-weight: 600;
   }
 
-  :is(div.game-lobby-full, div.phone-menu) input:not([type="range"]) {
+  div.game-lobby-full input:not([type="range"]) {
     min-width: 0;
     height: 48px;
     margin: 0;
@@ -25,20 +25,20 @@
     font: inherit;
   }
 
-  :is(div.game-lobby-full, div.phone-menu) input[type="checkbox"] {
+  div.game-lobby-full input[type="checkbox"] {
     flex: none;
     width: 24px;
     height: 24px;
     padding: 0;
   }
 
-  :is(div.game-lobby-full, div.phone-menu) :is(h1, h2, h3, h4, p, ul) {
+  div.game-lobby-full :is(h1, h2, h3, h4, p, ul) {
     margin: 0;
     padding: 0;
     font-size: 16px;
   }
 
-  :is(.navbar, div.game-lobby-full) .icon-button {
+  div.game-lobby-full .icon-button {
     display: inline-flex;
     justify-content: center;
     align-items: center;

@@ -39,10 +39,13 @@ async function expectGuestControls(page, shop) {
   }
   const login = page.getByRole("button", { name: "Login", exact: true });
   expect(await contrastOf(login)).toBeGreaterThanOrEqual(4.5);
+  // --color-green, and --color-green-hover while held
+  await expect(login).toHaveCSS("background-color", "rgb(8, 136, 62)");
   // held down, without the press that would leave the page
   await login.hover();
   await page.mouse.down();
   expect(await contrastOf(login)).toBeGreaterThanOrEqual(4.5);
+  await expect(login).toHaveCSS("background-color", "rgb(6, 117, 52)");
   await page.mouse.move(0, 300);
   await page.mouse.up();
   expect(Math.round(ways[1].left - ways[0].right)).toBe(16);

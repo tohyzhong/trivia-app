@@ -18,6 +18,12 @@
   align-items: center;
 }
 
+/* The font is the system's, so widths differ between machines: everything keeps its own width, and
+   the account's name alone gives way. */
+.navbar:not(.collapsed) > :not(.login-bar) {
+  flex-shrink: 0;
+}
+
 .nav-list {
   display: flex !important;
   align-items: center;
@@ -172,7 +178,7 @@
   padding: 0 var(--space-5);
 }
 
-.navbar.collapsed:focus {
+.navbar:focus {
   outline: none;
 }
 
@@ -276,10 +282,22 @@
   min-height: 44px;
 }
 
+/* The sentence can lose width, and the name alone gives way inside it, as in the bar. */
+.phone-menu-account p {
+  flex: 1;
+  min-width: 0;
+}
+
 .navbar .phone-menu-account a {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
   padding: var(--space-3) 0;
   color: var(--color-name);
   text-decoration: underline;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .phone-menu .phone-menu-coins {
@@ -359,7 +377,6 @@
 /* A phone: a taller bar, and controls a finger can hit. */
 @media (max-width: 767px) {
   .navbar.collapsed {
-    flex-direction: row;
     /* The screen's width, not that of a page which scrolls sideways. */
     width: 100vw;
     height: var(--space-8);
@@ -378,6 +395,11 @@
   .phone-menu .icon-button {
     width: 44px;
     height: 44px;
+  }
+
+  .phone-menu button,
+  .phone-menu input {
+    height: 48px;
   }
 
   .navbar .phone-menu-links :is(a, button) {

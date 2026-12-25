@@ -13,6 +13,7 @@ import {
   PHASE,
   freshPowerups,
   openedRound,
+  markLeftResults,
   resetMatch,
   transitionLobby
 } from "./transition.js";
@@ -164,14 +165,16 @@ async function finishMatch(lobby, here, now) {
         $set: {
           "gameState.lastMatch": { $literal: matchResults(lobby, now) }
         }
-      }
+      },
+      markLeftResults
     ]
   );
   if (!reset) return null;
   arm(reset);
-  getSocketIO().to(lobby.lobbyId).emit("updateStatus", { status: "waiting" });
-  emitUsers(lobby.lobbyId, reset);
+  // The status last: it switches the screens to the waiting lobby, which needs the results already.
   emitState(lobby.lobbyId, reset);
+  emitUsers(lobby.lobbyId, reset);
+  getSocketIO().to(lobby.lobbyId).emit("updateStatus", { status: "waiting" });
   return reset;
 }
 

@@ -17,7 +17,12 @@ import {
   removeUnshown
 } from "../utils/pictures.js";
 import { hashOf } from "../utils/picturePath.js";
-import { MODELS, isPlayable, removeQuestion } from "../game/questionBank.js";
+import {
+  MODELS,
+  UNFINISHED_REMOVAL,
+  isPlayable,
+  removeQuestion
+} from "../game/questionBank.js";
 import User from "../models/User.js";
 import { requireVerifiedPlayer, staff } from "./authMiddleware.js";
 import {
@@ -211,6 +216,8 @@ router.delete("/reject-:type/:questionId", reasonGuards, async (req, res) => {
     removalRow(req, "question_reject")
   );
   if (!rejected) return refuseUnmatched(res, Model, questionId);
+  if (rejected.unfinished)
+    return res.status(500).json({ message: UNFINISHED_REMOVAL });
 
   await respondModerated(
     res,
@@ -238,6 +245,8 @@ router.delete("/delete-:type/:questionId", reasonGuards, async (req, res) => {
   if (!deleted) return res.status(404).json({ message: "Question not found." });
   if (isPlayable(deleted))
     await keepAnswerNames(type, [[deleted.correctOption, -1]]);
+  if (deleted.unfinished)
+    return res.status(500).json({ message: UNFINISHED_REMOVAL });
 
   await respondModerated(
     res,

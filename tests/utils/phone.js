@@ -31,6 +31,10 @@ export const contrastOf = (locator) =>
     while (channels(getComputedStyle(ground).backgroundColor)[3] === 0) {
       ground = ground.parentElement;
     }
+    const painted = getComputedStyle(ground).backgroundColor;
+    if ((channels(painted)[3] ?? 1) < 1) {
+      throw new Error(`contrast over a see-through ground: ${painted}`);
+    }
     const [light, dark] = [
       luminance(getComputedStyle(element).color),
       luminance(getComputedStyle(ground).backgroundColor)
@@ -50,7 +54,8 @@ export async function expectOneLine(locator) {
 
 /** The navigation: Play, the pages, the profile link and Logout. */
 export async function openMenu(page) {
-  if (isPhone(page)) {
+  // Behind the menu button below the navigation's breakpoint, wider than a phone's.
+  if (page.viewportSize().width < 1536) {
     await page.getByRole("button", { name: "Menu", exact: true }).click();
   }
 }

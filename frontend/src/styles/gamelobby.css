@@ -256,14 +256,21 @@
   overflow-wrap: anywhere;
 }
 
-/* The list gives up height first, so the title and the buttons stay on a short screen. Its
-   bullets are inside it, on the edge of the text above. */
+/* The list gives up height first, so the title and the buttons stay on a short screen. Each
+   item starts on the list's edge and draws its own bullet there; the words sit after it, so
+   every line of a change shares one left edge and the bullet is on the heading's edge. */
 .unsaved-body ul {
   /* One line: a list of one change takes no more than it needs. */
   min-height: var(--space-5);
   padding: 0;
   overflow-y: auto;
-  list-style-position: inside;
+  list-style: none;
+}
+
+.unsaved-body li {
+  padding-left: var(--space-5);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Ccircle cx='3.5' cy='3.5' r='3' fill='%23fff'/%3E%3C/svg%3E")
+    no-repeat 0 8px / 7px 7px;
 }
 
 .unsaved-body ul:focus-visible {
