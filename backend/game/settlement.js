@@ -1,13 +1,35 @@
 // @ts-check
-import Profile from "../models/Profile.js";
-import { isPathSafe } from "../utils/validate.js";
-import { coinsFor, formatOf, modeOf, versusPlacing } from "./rules.js";
-
+import { isLives, livesPlacing, playedRounds } from "./lives.js";
+import {
+  addScoreCounters,
+  answerCounters,
+  matchResult
+} from "./matchCounters.js";
+import {
+  coinsOwed,
+  payout,
+  stateOf,
+  summarise,
+  xpCounts
+} from "./matchAmounts.js";
+import {
+  countedRounds,
+  paysLeaderboardScore,
+  rulesetOf,
+  sourceOf
+} from "./rulesets.js";
+import { formatOf, modeOf, versusPlacing } from "./rules.js";
+import { squadStandings } from "./squads.js";
+import { played, playedRivals } from "./winRule.js";
 /**
+ * What one player of a finished match adds to the leaderboard and is shown as their result line.
  * @typedef {object} PlayerState
  * @property {number} [score]
+ * @property {number} [coinScore] the Quick Draw points that pay coins
  * @property {Record<string, string>} [answerHistory]
  * @property {boolean} [absent] true once the player has left a running match
+ * @property {number} [outRound] the question a Last Meme Standing player went out on, half a question less for a leaver during an open one
+ * @property {boolean} [quit] true for a Last Meme Standing player who left while still in
  */
 /**
  * The part of a stored lobby a finished match is settled from.
@@ -15,15 +37,18 @@ import { coinsFor, formatOf, modeOf, versusPlacing } from "./rules.js";
  * @property {string} lobbyId
  * @property {string} gameType "<mode>-<format>", for example "versus-classic"
  * @property {boolean} [guest] a guest's match: it pays nobody
- * @property {{ numQuestions: number, difficulty?: number, community?: boolean }} gameSettings
+ * @property {{ numQuestions: number, difficulty?: number, community?: boolean, ruleset?: string, teams?: boolean, lives?: number }} gameSettings
  * @property {{
  *   startedAt?: Date,
+ *   round?: number,
  *   roster?: string[],
  *   playerStates: Record<string, PlayerState>,
  *   questionCategories?: string[],
- *   team?: { teamScore?: number, teamAnswerHistory?: Record<string, unknown> }
+ *   team?: { teamScore?: number, teamAnswerHistory?: Record<string, unknown> },
+ *   squads?: import("./squads.js").Squads
  * }} gameState
  */
+/** @typedef {import("./matchCounters.js").MatchResult} MatchResult */
 /**
  * What one player is owed for a match.
  * @typedef {object} Settlement
@@ -31,272 +56,219 @@ import { coinsFor, formatOf, modeOf, versusPlacing } from "./rules.js";
  * @property {number} currency Coins credited.
  * @property {Record<string, number>} inc Leaderboard counters to add, by dotted path.
  * @property {Record<string, unknown>} entry The match history entry.
+ * @property {string[]} rivals The opponents a win is counted against; empty when there is no win.
  * @property {MatchResult} result
- */
-/**
- * One player's line of the finished match, as the players are shown it.
- * @typedef {object} MatchResult
- * @property {number} score
- * @property {{ correct: number, played: number }} accuracy
- * @property {number} bestStreak The most questions answered right in a row.
- * @property {number} coins
- * @property {("right" | "wrong" | "none")[]} rounds One mark per question, in order.
+ * @property {import("./matchAmounts.js").XpCounts | null} xp null when the match pays no XP
  */
 /** @typedef {Record<string, { correct: number, score: number }>} Summary */
-/**
- * @typedef {object} Shape
- * @property {string} mode solo, coop or versus
- * @property {string} format classic or knowledge
- * @property {boolean} community whether the match is scored under the Community bucket
- */
-
-// The newest keys are kept: a settlement is only ever repeated soon after it was first tried.
-const SETTLED_KEYS_KEPT = 50;
-const MATCH_HISTORY_KEPT = 10;
-
-/** @typedef {{ username: string, currency: number, leaderboardStats: object | null, settledKeys: string[], matchHistory: object[] }} ProfileDoc */
-// The schema is loose, so the collection is typed by the fields settlement reads and writes.
-const profiles =
-  /** @type {import("mongoose").mongo.Collection<ProfileDoc>} */ (
-    /** @type {unknown} */ (Profile.collection)
-  );
-
-/**
- * Identifies one match of a lobby: a lobby plays many matches, each started once.
- * @param {string} lobbyId
- * @param {Date | undefined} startedAt
- */
-export const settlementKey = (lobbyId, startedAt) =>
-  `${lobbyId}:${new Date(/** @type {Date} */ (startedAt)).getTime()}`;
-
+/** Where a match's players are credited with their balance, XP and badge. */
+export {
+  settleMatch,
+  settlementKey,
+  progressUpdate,
+  grantXp
+} from "./settleProfiles.js";
 /** @param {number} rank */
 const rankLabel = (rank) =>
   ({ 1: "1st", 2: "2nd", 3: "3rd" })[rank] ?? `${rank}th`;
-
 /**
- * @param {Record<string, number>} counters
- * @param {string} path
- * @param {number} amount
+ * A prompt match feeds no leaderboard at all: history and coins only.
+ * @param {string} ruleset
+ * @param {Record<string, number>} inc
  */
-const add = (counters, path, amount) => {
-  counters[path] = (counters[path] ?? 0) + amount;
-};
-
+const boardCounters = (ruleset, inc) =>
+  sourceOf(ruleset) === "bank" ? inc : {};
 /**
- * @param {Record<string, PlayerState>} playerStates
- * @param {string} username
- * @returns {PlayerState}
- */
-const stateOf = (playerStates, username) =>
-  Object.hasOwn(playerStates, username) ? playerStates[username] : {};
-
-/**
- * Every roster player with correct answers and score; one the lobby no longer has a state for
- * scored nothing.
+ * The players of the roster still in the game: one who left a running match keeps a state marked
+ * absent.
  * @param {string[]} roster
  * @param {Record<string, PlayerState>} playerStates
- * @returns {Summary}
  */
-function summarise(roster, playerStates) {
-  /** @type {Summary} */
-  const summary = Object.create(null);
-  for (const username of roster) {
-    const { score = 0, answerHistory = {} } = stateOf(playerStates, username);
-    const correct = Object.values(answerHistory).filter(
-      (v) => v === "correct"
-    ).length;
-    summary[username] = { correct, score };
-  }
-  return summary;
-}
-
-const MARKS = { correct: "right", wrong: "wrong" };
-
+const stayersOf = (roster, playerStates) =>
+  roster.filter(
+    (u) => Object.hasOwn(playerStates, u) && playerStates[u].absent !== true
+  );
+/** Whether a team member earned the team's win themselves: they scored, and played the match.
+ * @param {PlayerState} state
+ * @param {number} rounds
+ */
+const earnedIt = (state, rounds) =>
+  (state.score ?? 0) > 0 && played(state, rounds);
 /**
- * @param {Record<string, string>} answerHistory
- * @param {number} played
- * @param {{ correct: number, points: number, coins: number }} earned
- * @returns {MatchResult}
+ * Whether a player won, the opponents that win can be counted against, the word the history
+ * shows and what else a teams match tells them. In teams the side decides, and a member who did
+ * not score, or did not play the match, has no one to count a win against: a team carries its
+ * members, and a counted win is not to be had that way.
+ * @param {string} username
+ * @param {{ lobby: FinishedLobby, roster: string[], rank: number, won: boolean,
+ *   standing: import("./squads.js").Standing | undefined }} match
  */
-function matchResult(answerHistory, played, { correct, points, coins }) {
-  const rounds = Array.from(
-    { length: played },
-    (_, i) =>
-      /** @type {MatchResult["rounds"][number]} */ (
-        MARKS[/** @type {keyof typeof MARKS} */ (answerHistory[i + 1])] ??
-          "none"
-      )
-  );
-  let run = 0;
-  const bestStreak = Math.max(
-    0,
-    ...rounds.map((mark) => (run = mark === "right" ? run + 1 : 0))
-  );
+function verdictOf(username, { lobby, roster, rank, won, standing }) {
+  const { playerStates } = lobby.gameState;
+  const rounds = countedRounds({
+    gameSettings: lobby.gameSettings ?? { numQuestions: 0 },
+    gameState: lobby.gameState
+  });
+  const isWin = standing ? standing.shown.teamWon : won;
+  // Without teams a winner has scored already: the placing only takes players above 0.
+  const counts =
+    modeOf(lobby.gameType) === "versus" &&
+    isWin &&
+    (!standing || earnedIt(stateOf(playerStates, username), rounds));
+  const opponents = standing
+    ? standing.opponents.filter((name) => roster.includes(name))
+    : roster;
   return {
-    score: points,
-    accuracy: { correct, played },
-    bestStreak,
-    coins,
-    rounds
+    won: isWin,
+    word: standing?.word ?? rankLabel(rank),
+    shown: standing?.shown,
+    rivals: playedRivals(counts, username, opponents, playerStates, rounds)
   };
 }
-
-// The buckets a question feeds: its own category and the overall bucket (classic), the overall
-// bucket alone (knowledge). A community question feeds Community alone.
 /**
- * @param {Shape} shape
- * @param {string | undefined} category
+ * What one player is shown of the finished match, and what their history keeps of it.
+ * @param {string} username
+ * @param {{ lobby: FinishedLobby, now: Date, played: number, place?: number,
+ *   summary: Summary, answerHistory: Record<string, string>, categoryStats: unknown,
+ *   points: number, coins: number, verdict: ReturnType<typeof verdictOf> }} match
  */
-function bucketsFor({ format, community }, category) {
-  if (format === "knowledge") return [community ? "Community" : "overall"];
-  return category === "Community" ? ["Community"] : [category, "overall"];
-}
-
-/**
- * Answer counters per bucket, for the player's mode and for all modes, plus the per-category
- * tally the match history shows.
- * @param {Shape} shape
- * @param {string[]} categories
- * @param {number} numQuestions
- * @param {Record<string, string>} answerHistory
- */
-function answerCounters(shape, categories, numQuestions, answerHistory) {
-  /** @type {Record<string, number>} */
-  const inc = Object.create(null);
-  /** @type {Record<string, { correct: number, total: number }>} */
-  const shown = Object.create(null);
-  const scopes = [
-    `leaderboardStats.${shape.format}.${shape.mode}`,
-    `leaderboardStats.${shape.format}.overall`
-  ];
-  for (let i = 0; i < numQuestions; i++) {
-    const category = categories[i];
-    const correct = answerHistory[i + 1] === "correct" ? 1 : 0;
-    const label =
-      shape.format === "classic"
-        ? category
-        : shape.community
-          ? "Community"
-          : "Overall";
-    // The history stores the label as a field name, which cannot hold a NUL byte.
-    if (!String(label).includes("\u0000")) {
-      const entry = (shown[label] ??= { correct: 0, total: 0 });
-      entry.total += 1;
-      entry.correct += correct;
+function recordOf(username, match) {
+  const { lobby, now, played, place, summary, answerHistory, points, coins } =
+    match;
+  const { won, word, shown: team } = match.verdict;
+  const { gameType, gameSettings, gameState } = lobby;
+  const mode = modeOf(gameType);
+  const versus = mode === "versus";
+  const { correct } = summary[username];
+  return {
+    result: {
+      ...matchResult(answerHistory, played, { correct, points, coins, place }),
+      ...team
+    },
+    entry: {
+      type: gameType,
+      ...team,
+      state: versus ? word : mode,
+      totalPlayed: played,
+      correctNumber: correct,
+      date: now,
+      difficulty: gameSettings?.difficulty,
+      categoryStats: match.categoryStats,
+      answerHistory,
+      playerScoreSummary: summary,
+      color: versus ? (won ? "win" : "lose") : "solo",
+      teamScore: gameState.team?.teamScore ?? 0,
+      teamAnswerHistory: gameState.team?.teamAnswerHistory ?? {}
     }
-    // A category that cannot be a field name has no bucket of its own; it still counts toward the overall one.
-    for (const bucket of bucketsFor(shape, category).filter(isPathSafe)) {
-      for (const scope of scopes) {
-        add(inc, `${scope}.${bucket}.total`, 1);
-        add(inc, `${scope}.${bucket}.correct`, correct);
-      }
-    }
-  }
-  return { inc, shown, scopes };
+  };
 }
-
 /**
- * Coins credited and leaderboard points earned: a co-op team score is shared equally by the
- * players still in the game, and a player who left earns nothing from it.
- * @param {string} mode
- * @param {number} score
- * @param {number | null} teamShare null for a player who left
+ * Who placed where and who won: by points, or in Last Meme Standing by who stood longest.
+ * @param {FinishedLobby} lobby
+ * @param {string[]} roster
+ * @param {Summary} summary
+ * @returns {Record<string, { rank: number, won: boolean, place?: number }>}
  */
-const payout = (mode, score, teamShare) => {
-  if (mode !== "coop") return { coins: coinsFor(score), points: score };
-  if (teamShare === null) return { coins: 0, points: 0 };
-  return { coins: coinsFor(teamShare), points: Math.round(teamShare) };
-};
-
-/**
- * The score, matches and wins a player adds under the bucket the match is scored in.
- * @param {Record<string, number>} inc
- * @param {string[]} scopes
- * @param {{ bucket: string, points: number, versus: boolean, won: boolean }} result
- */
-function addScoreCounters(inc, scopes, { bucket, points, versus, won }) {
-  for (const scope of scopes) {
-    inc[`${scope}.${bucket}.score`] = points;
-    inc[`${scope}.${bucket}.totalMatches`] = versus ? 1 : 0;
-    inc[`${scope}.${bucket}.wonMatches`] = versus && won ? 1 : 0;
-  }
+function placingOf(lobby, roster, summary) {
+  const scores = Object.fromEntries(
+    Object.entries(summary).map(([u, s]) => [u, s.score])
+  );
+  if (!isLives(lobby)) return versusPlacing(scores);
+  const outRounds = Object.fromEntries(
+    roster.map((u) => [u, stateOf(lobby.gameState.playerStates, u).outRound])
+  );
+  // The results screen places by score unless it is told the place.
+  return Object.fromEntries(
+    Object.entries(livesPlacing(outRounds, scores)).map(([name, placed]) => [
+      name,
+      { ...placed, place: placed.rank }
+    ])
+  );
 }
-
 /**
- * The amounts one match adds for each player of its roster. Pure: the same lobby always yields
- * the same amounts. A lobby stored before rosters existed pays whoever it holds a state for.
+ * The amounts one match adds for each player of its roster. Pure, and a lobby stored before
+ * rosters existed pays whoever it holds a state for.
  * @param {FinishedLobby} lobby
  * @param {Date} now
  * @returns {Settlement[]}
  */
 export function computeSettlements(lobby, now) {
   const { gameType, gameSettings, gameState } = lobby;
-  const mode = modeOf(gameType);
-  const format = formatOf(gameType);
+  // A stored lobby without settings still settles; it only pays no XP.
+  const settings = gameSettings ?? { numQuestions: 0 };
+  const mode = modeOf(gameType),
+    format = formatOf(gameType);
   const roster = gameState.roster ?? Object.keys(gameState.playerStates);
   const categories = gameState.questionCategories ?? [];
   const teamScore = gameState.team?.teamScore ?? 0;
   const community =
     format === "classic"
       ? categories.includes("Community")
-      : Boolean(gameSettings.community);
+      : Boolean(settings.community);
   const summary = summarise(roster, gameState.playerStates);
-  const placing = versusPlacing(
-    Object.fromEntries(Object.entries(summary).map(([u, s]) => [u, s.score]))
-  );
+  const placing = placingOf(lobby, roster, summary);
   const versus = mode === "versus";
-  // A player who left a running match keeps a state marked absent: they get no team share.
-  const stayers = roster.filter(
-    (u) =>
-      Object.hasOwn(gameState.playerStates, u) &&
-      gameState.playerStates[u].absent !== true
-  );
+  const ruleset = rulesetOf(lobby),
+    matchRounds = countedRounds({ gameSettings: settings, gameState });
+  const ranked = paysLeaderboardScore(ruleset);
+  // Only they share a co-op team score.
+  const stayers = stayersOf(roster, gameState.playerStates);
+  const standings =
+    gameState.squads &&
+    squadStandings(gameState.squads, gameState.playerStates);
+  // A guest's match pays no XP.
+  const xpFor = lobby.guest ? () => null : xpCounts;
 
   return roster.map((username) => {
-    const { answerHistory = {} } = stateOf(gameState.playerStates, username);
+    const state = stateOf(gameState.playerStates, username);
+    const { answerHistory = {} } = state;
+    const played = playedRounds(state, matchRounds);
     const { inc, shown, scopes } = answerCounters(
       { mode, format, community },
       categories,
-      gameSettings.numQuestions,
+      played,
       answerHistory
     );
-    const { rank, won } = placing[username];
+    const { place } = placing[username];
     const earned = payout(
       mode,
       summary[username].score,
-      stayers.includes(username) ? teamScore / stayers.length : null
+      stayers.includes(username)
+        ? { score: teamScore, stayers: stayers.length }
+        : null
     );
     const { points } = earned;
-    const coins = lobby.guest ? 0 : earned.coins;
+    const coins = lobby.guest ? 0 : coinsOwed(ruleset, state, earned.coins);
     const bucket = community ? "Community" : "overall";
-    addScoreCounters(inc, scopes, { bucket, points, versus, won });
+    const standing = standings?.get(username);
+    const match = { ...placing[username], lobby, roster, standing };
+    const verdict = verdictOf(username, match);
+    const { rivals } = verdict;
+    const counters = { bucket, points, ranked, versus, won: rivals.length > 0 };
+    addScoreCounters(inc, scopes, counters);
+    const record = recordOf(username, {
+      ...match,
+      now,
+      played,
+      place,
+      summary,
+      answerHistory,
+      categoryStats: shown,
+      points,
+      coins,
+      verdict
+    });
+    // A prompt match feeds no leaderboard at all: history and coins only.
     return {
       username,
       currency: coins,
-      inc,
-      result: matchResult(answerHistory, gameSettings.numQuestions, {
-        correct: summary[username].correct,
-        points,
-        coins
-      }),
-      entry: {
-        type: gameType,
-        state: versus ? rankLabel(rank) : mode,
-        totalPlayed: gameSettings.numQuestions,
-        correctNumber: summary[username].correct,
-        date: now,
-        difficulty: gameSettings.difficulty,
-        categoryStats: shown,
-        answerHistory,
-        playerScoreSummary: summary,
-        color: versus ? (won ? "win" : "lose") : "solo",
-        teamScore,
-        teamAnswerHistory: gameState.team?.teamAnswerHistory ?? {}
-      }
+      inc: boardCounters(ruleset, inc),
+      rivals,
+      xp: xpFor(answerHistory, matchRounds),
+      ...record
     };
   });
 }
-
 /**
  * What each player of the roster did in a finished match, by username. Pure, like the amounts.
  * @param {FinishedLobby} lobby
@@ -309,52 +281,3 @@ export const matchResults = (lobby, now) =>
       result
     ])
   );
-
-/**
- * The only writer of the match counters, per mode and for all modes. Credits one player in one
- * conditional update; null for a player already settled under `key`, or with no profile.
- * @param {string} key
- * @param {Settlement} settlement
- */
-async function recordMatch(key, { username, currency, inc, entry }) {
-  // Counters can only be added to an object, and a profile from before stats existed has none.
-  await profiles.updateOne(
-    { username, leaderboardStats: null },
-    { $set: { leaderboardStats: {} } }
-  );
-  return profiles.findOneAndUpdate(
-    { username, settledKeys: { $ne: key } },
-    {
-      $inc: { currency, ...inc },
-      $push: {
-        settledKeys: { $each: [key], $slice: -SETTLED_KEYS_KEPT },
-        matchHistory: { $each: [entry], $slice: -MATCH_HISTORY_KEPT }
-      }
-    },
-    { returnDocument: "after", projection: { currency: 1 } }
-  );
-}
-
-/**
- * Credits every player of the roster for a finished match and returns who was credited with the
- * balance afterwards. A player already settled for this match is left alone, so running it again
- * after a failure pays only those still owed.
- * @param {FinishedLobby} lobby
- * @param {Date} now
- * @returns {Promise<{ username: string, currency: number }[]>}
- */
-export async function settleMatch(lobby, now) {
-  // A guest has no profile to credit.
-  if (lobby.guest) return [];
-  const key = settlementKey(lobby.lobbyId, lobby.gameState.startedAt);
-  const credited = [];
-  for (const settlement of computeSettlements(lobby, now)) {
-    const profile = await recordMatch(key, settlement);
-    if (profile)
-      credited.push({
-        username: settlement.username,
-        currency: profile.currency
-      });
-  }
-  return credited;
-}
