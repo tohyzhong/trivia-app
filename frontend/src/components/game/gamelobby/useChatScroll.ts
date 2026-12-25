@@ -5,8 +5,13 @@ import type { ChatMessage } from "../../../types/lobby";
 const AT_BOTTOM_PX = 8;
 
 /** A new message pulls the list down only for a reader who is already at the bottom. */
-export const useChatScroll = (chatMessages: ChatMessage[]) => {
-  const listRef = useRef<HTMLDivElement>(null);
+export const useChatScroll = <
+  Line = ChatMessage,
+  List extends HTMLElement = HTMLDivElement
+>(
+  chatMessages: Line[]
+) => {
+  const listRef = useRef<List>(null);
   const atBottom = useRef(true);
   const noteScroll = () => {
     const list = listRef.current;
@@ -40,5 +45,5 @@ export const useChatScroll = (chatMessages: ChatMessage[]) => {
     atBottom.current = true;
   };
 
-  return { listRef, noteScroll, followNext };
+  return { listRef, noteScroll, followNext, atBottom };
 };

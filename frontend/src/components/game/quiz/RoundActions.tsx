@@ -13,6 +13,8 @@ interface RoundActionsProps {
   hasAnswer: boolean;
   locked: boolean;
   onOwnSelection: (selection: OwnSelection) => void;
+  /** What the mode calls a round. */
+  unit?: string;
 }
 
 /** Lock in / Unlock while the round is open, Ready while the intermission runs. */
@@ -23,7 +25,8 @@ const RoundActions: React.FC<RoundActionsProps> = ({
   view,
   hasAnswer,
   locked,
-  onOwnSelection
+  onOwnSelection,
+  unit = "Question"
 }) => {
   const reportError = useReportError();
   const run = (request: () => Promise<unknown>) => {
@@ -34,7 +37,7 @@ const RoundActions: React.FC<RoundActionsProps> = ({
   if (view.revealed) {
     const countdown =
       view.intermissionLeftS === null ? "" : ` (${view.intermissionLeftS}s)`;
-    const next = isLastRound ? "Results" : "Next Question";
+    const next = isLastRound ? "Results" : `Next ${unit}`;
     return (
       <button
         className="advance-lobby-button"
