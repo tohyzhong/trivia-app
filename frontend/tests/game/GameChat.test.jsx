@@ -11,6 +11,7 @@ import {
 import { Provider } from "react-redux";
 import store from "../../src/redux/store";
 import { setUser } from "../../src/redux/userSlice";
+import { clearLobby } from "../../src/redux/lobbySlice";
 import GameChat from "../../src/components/game/gamelobby/GameChat.tsx";
 
 vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
@@ -77,6 +78,8 @@ describe("GameChat sending", () => {
       vi.fn(async () => ({ ok: true, json: async () => ({}) }))
     );
     store.dispatch(setUser({ username: "alice", verified: true }));
+    // An unsent line is kept in the store, so one test's typing would reach the next.
+    store.dispatch(clearLobby());
   });
   afterEach(() => vi.unstubAllGlobals());
 

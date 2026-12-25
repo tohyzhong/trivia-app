@@ -4,6 +4,7 @@ import Lobby from "./models/Lobby.js";
 import { boundedChatPush, systemLine } from "./game/chat.js";
 import { joinLobbyRoom, lobbyOf } from "./game/membership.js";
 import { ownSelection, publicGameState } from "./game/publicState.js";
+import { squadLines } from "./game/squads.js";
 import { OUTDATED_MESSAGE, isCurrentClient } from "./utils/clientVersion.js";
 import { hit } from "./utils/limits.js";
 import { ALLOWED_ORIGINS } from "./utils/origin.js";
@@ -97,6 +98,7 @@ function resyncReply(lobby, username) {
     status: lobby.status ?? null,
     gameState: gameState ? publicGameState(lobby) : null,
     ownSelection: gameState ? ownSelection(lobby, username) : null,
+    squadChat: squadLines(gameState, username),
     // Who is in the lobby and how it is set: their broadcasts are not sent again either.
     players: lobby.players,
     host: lobby.host,
