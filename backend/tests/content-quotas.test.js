@@ -4,6 +4,7 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Profile from "../models/Profile.js";
 import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { concurrently } from "./helpers/concurrently.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
@@ -29,7 +30,7 @@ const submitKnowledge = (cookie, question) =>
   request
     .post("/api/questions/requestknowledge")
     .set("Cookie", cookie)
-    .send({ question, answer: "An answer", difficulty: 1 });
+    .send({ question, answer: "An answer", difficulty: 1, rights: RIGHTS });
 
 const pending = (count, createdBy, size = 20) =>
   Array.from({ length: count }, (_, i) =>

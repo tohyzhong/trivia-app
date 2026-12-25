@@ -4,6 +4,7 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { png, storedPicture, upload } from "./helpers/pictures.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
@@ -28,7 +29,7 @@ const replace = async (id, picture) => {
   const res = await request
     .put(`/api/questions/update-knowledge/${id}`)
     .set("Cookie", fixtures.admin.cookie)
-    .send({ question: picture, correctOption, difficulty });
+    .send({ question: picture, correctOption, difficulty, rights: RIGHTS });
   expect(res.status).toBe(200);
 };
 

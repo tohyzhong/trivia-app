@@ -6,6 +6,7 @@ import Profile from "../models/Profile.js";
 import User from "../models/User.js";
 import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { mail } from "./helpers/fakes.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { staffRequest } from "./helpers/moderation.js";
 import { createUser, fixtures } from "./helpers/users.js";
@@ -337,6 +338,7 @@ describe("question submissions", () => {
         question: SEEDED_PICTURE,
         answer: "Sigma",
         difficulty: 2,
+        rights: RIGHTS,
         createdBy: "someone_else"
       });
 

@@ -119,7 +119,9 @@ describe("publicGameState of other lobbies", () => {
           difficulty: 1,
           correctOption: "Doge",
           createdBy: "ann",
-          approved: true
+          approved: true,
+          aliases: ["doje"],
+          stats: { answered: 40, correct: 10 }
         }
       }
     };

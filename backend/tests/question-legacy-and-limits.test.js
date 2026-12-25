@@ -5,6 +5,7 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import User from "../models/User.js";
 import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { mail } from "./helpers/fakes.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
@@ -39,9 +40,10 @@ const admin = (method, path) => as(method, path, fixtures.admin.cookie);
 const submit = (body) =>
   as("post", "/api/questions/request", fixtures.basic.cookie).send(body);
 const submitKnowledge = (body) =>
-  as("post", "/api/questions/requestknowledge", fixtures.basic.cookie).send(
-    body
-  );
+  as("post", "/api/questions/requestknowledge", fixtures.basic.cookie).send({
+    rights: RIGHTS,
+    ...body
+  });
 const classicRequest = (extra = {}) => ({
   question: "Which planet is red?",
   options: ["Venus", "Mars", "Earth", "Saturn"],

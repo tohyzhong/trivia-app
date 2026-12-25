@@ -1,13 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildAnswerNames } from "../game/answerNames.js";
 import { suggestAnswerNames } from "../game/answerSearch.js";
+import { dayOf, ensurePuzzle } from "../game/daily.js";
+import DailyAttempt from "../models/DailyAttempt.js";
+import DailyPuzzle from "../models/DailyPuzzle.js";
 import { E2E_STAFF_MFA_SECRET } from "../scripts/e2eStaffSecret.js";
 import {
   e2eDatabaseUri,
   loadQuestions,
-  secondFactorOf
+  secondFactorOf,
+  seedPastDay
 } from "../scripts/seed-e2e.js";
 import { decryptSecret } from "../utils/mfaCrypto.js";
+import { request } from "./helpers/testApp.js";
+import { fixtures } from "./helpers/users.js";
+import { keysOf, signalsOf } from "./helpers/corpus.js";
 
 describe("secondFactorOf", () => {
   it.each(["admin", "superadmin"])(
@@ -85,5 +92,82 @@ describe("the seeded question bank", () => {
     await buildAnswerNames();
 
     expect(await suggestAnswerNames("Corr")).toEqual(["Correct Answer"]);
+  });
+
+  it("can make a daily puzzle whose first and fifth stages differ", async () => {
+    await loadQuestions();
+    const today = dayOf(Date.now());
+    // No puzzle is made before the first one's day.
+    vi.stubEnv("DAILY_EPOCH", today);
+
+    expect(await ensurePuzzle(today)).not.toBeNull();
+    vi.unstubAllEnvs();
+
+    const { stages } = await DailyPuzzle.findOne({ date: today });
+    expect(stages[0].equals(stages[4])).toBe(false);
+  });
+
+  it("gives the players of the daily journey a solved puzzle of yesterday", async () => {
+    await loadQuestions();
+    const yesterday = dayOf(Date.now() - 86_400_000);
+    vi.stubEnv("DAILY_EPOCH", yesterday);
+
+    await seedPastDay();
+    vi.unstubAllEnvs();
+
+    expect((await DailyPuzzle.find().lean()).map((day) => day.date)).toEqual([
+      yesterday
+    ]);
+    const plays = await DailyAttempt.find().sort({ user: 1 }).lean();
+    expect(plays.map(({ date, user, status }) => [date, user, status])).toEqual(
+      [
+        [yesterday, "qaplayer1", "won"],
+        [yesterday, "qaplayer2", "won"]
+      ]
+    );
+  });
+});
+
+describe("the seeded trending names", () => {
+  // Each browser project marks or writes from a name, so each has its own.
+  it("lists one new name for each browser project", async () => {
+    await loadQuestions();
+
+    const { body } = await request
+      .get("/api/admin/trends")
+      .set("Cookie", fixtures.admin.cookie);
+
+    expect(body.trends.map(({ name, rank }) => [rank, name])).toEqual([
+      [1, "E2E Trend Desktop"],
+      [2, "E2E Trend Phone"]
+    ]);
+  });
+});
+
+describe("the seeded corpus signals", () => {
+  const found = async (type, format) =>
+    (await signalsOf({ type, format })).body.signals;
+  const keys = async (type, format) =>
+    keysOf(await signalsOf({ type, format }));
+
+  it("raises each type of signal for the dashboard specs", async () => {
+    await loadQuestions();
+
+    expect(await keys("difficulty", "classic")).toEqual([
+      "difficulty:1",
+      "difficulty:5"
+    ]);
+    expect(await keys("answer-key", "classic")).toEqual(["answer-key"]);
+    expect(await keys("unplayed", "classic")).toEqual(["unplayed"]);
+    expect(await keys("difficulty", "knowledge")).toEqual([]);
+    expect(await keys("answer-key", "knowledge")).toEqual([]);
+
+    const spellings = await found("alias", "knowledge");
+    expect(spellings).toHaveLength(3);
+    for (const { question } of spellings)
+      expect(question).toMatchObject({
+        correctOption: "E2E Alias Target",
+        difficulty: 1
+      });
   });
 });

@@ -2,6 +2,7 @@ import { beforeEach, describe, it, expect } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
@@ -85,7 +86,8 @@ describe("POST /requestknowledge", () => {
       .set("Cookie", fixtures.basic.cookie)
       .send({
         question: SEEDED_PICTURE,
-        answer: "Meme123"
+        answer: "Meme123",
+        rights: RIGHTS
       });
 
     expect(res.status).toBe(400);
@@ -99,6 +101,7 @@ describe("POST /requestknowledge", () => {
       question: SEEDED_PICTURE,
       answer: "Meme123",
       difficulty: 1,
+      rights: RIGHTS,
       createdBy: "basic_user"
     };
 
