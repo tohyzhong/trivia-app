@@ -39,9 +39,14 @@
   gap: 6px;
 }
 
-.bar-container:hover {
+.bar-container:hover:not(:disabled) {
   background-color: #ddd;
   cursor: pointer;
+}
+
+.bar-container:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .icon-value {
@@ -99,12 +104,16 @@
   cursor: default;
 }
 
+/* The button that opens the Shop fills the coin bar, so it is a full target of its own. */
+.bar-container-coins:has(> .plus-button) {
+  height: 40px;
+  padding: 0 0 0 12px;
+}
+
 .plus-button {
-  height: 20px;
-  width: 20px;
-  font-weight: bold;
-  font-weight: bold;
-  padding: 4px 6px;
+  height: 40px;
+  gap: 8px;
+  padding: 0 12px;
   border-radius: 9999px;
   border: none;
   cursor: pointer;

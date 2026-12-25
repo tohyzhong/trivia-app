@@ -1,0 +1,276 @@
+/* Title plates: a capsule of the title's material with its emblem and name. */
+.cosmetic-plate {
+  position: relative;
+  isolation: isolate;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: 24px;
+  /* No padding: a badge, not a card. The room at its ends is its first and last child's. */
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  color: #000;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.cosmetic-plate svg {
+  flex: none;
+  margin-inline-start: var(--space-1);
+  pointer-events: none;
+}
+
+.cosmetic-plate span {
+  margin-inline-end: var(--space-3);
+}
+
+.cosmetic-plate--npc {
+  background-color: #9aa4af;
+  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.cosmetic-plate--genius {
+  overflow: visible;
+  background-color: #2dd4bf;
+  background-image: linear-gradient(180deg, #5eead4, #14b8a6);
+  box-shadow:
+    0 0 0 2px rgba(94, 234, 212, 0.3),
+    0 0 12px rgba(94, 234, 212, 0.7);
+}
+
+.cosmetic-plate--main {
+  background-color: #d9a21b;
+  background-image: linear-gradient(90deg, #fde68a, #fcd34d, #d9a21b);
+}
+
+/* The spotlight cone behind the text. */
+.cosmetic-plate--main::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(255, 255, 255, 0.55);
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+}
+
+/* A dark plate with a prismatic edge. */
+.cosmetic-plate--boss {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(#14111c, #14111c) padding-box,
+    linear-gradient(90deg, #f0abfc, #67e8f9, #fde68a, #f0abfc) border-box;
+  color: #fff;
+  line-height: 20px;
+}
+
+.cosmetic-plate--spawn {
+  background-color: #4ade80;
+}
+
+.cosmetic-plate--grind {
+  background-color: #94a3b8;
+  background-image: linear-gradient(90deg, #cbd5e1, #94a3b8, #cbd5e1);
+}
+
+.cosmetic-plate--rizz-master {
+  background-color: #fde68a;
+  background-image: linear-gradient(90deg, #ffffff, #fde68a 50%, #ffffff);
+}
+
+/*
+ * Name auras. Each forms its own stacking context, so its shapes lie behind its own content and
+ * on top of whatever holds it. They reach 8px above and below, into the gap between rows.
+ */
+.cosmetic-aura {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-2);
+}
+
+.cosmetic-aura--large {
+  gap: var(--space-5);
+  padding: var(--space-2);
+}
+
+.cosmetic-aura-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+/*
+ * The shapes stay within 8px above and below the row and end at its right edge, so they never
+ * reach the next column; the edges fade.
+ */
+.cosmetic-aura-field {
+  position: absolute;
+  inset: -8px 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(
+      90deg,
+      transparent,
+      #000 16px,
+      #000 calc(100% - 16px),
+      transparent
+    ),
+    linear-gradient(
+      180deg,
+      transparent,
+      #000 8px,
+      #000 calc(100% - 8px),
+      transparent
+    );
+  mask-composite: intersect;
+}
+
+.cosmetic-aura--large .cosmetic-aura-field {
+  inset: -16px 0;
+}
+
+.cosmetic-aura-around {
+  position: absolute;
+  top: 50%;
+  left: var(--space-2);
+  overflow: visible;
+  translate: 0 -50%;
+}
+
+.cosmetic-aura-along {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cosmetic-ribbon {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(90deg, #000 70%, transparent);
+}
+
+.cosmetic-ribbon--wide {
+  background: repeating-linear-gradient(
+    90deg,
+    #e879f9 0,
+    #a78bfa 33px,
+    #22d3ee 66px,
+    #e879f9 100px
+  );
+  /* one period per tile, so the flow has no seam */
+  background-size: 100px 100%;
+  opacity: 0.92;
+}
+
+.cosmetic-ribbon--thin {
+  background: repeating-linear-gradient(
+    90deg,
+    #22d3ee 0,
+    #f0abfc 40px,
+    #ffffff 70px,
+    #22d3ee 100px
+  );
+  background-size: 100px 100%;
+  opacity: 0.7;
+}
+
+.cosmetic-plain-name {
+  color: var(--color-name);
+  font-weight: 700;
+}
+
+.cosmetic-aura-name,
+.cosmetic-plain-name {
+  overflow-wrap: anywhere;
+}
+
+.cosmetic-aura-name {
+  position: relative;
+  display: inline-block;
+  padding-inline-end: var(--space-4);
+  font-weight: 700;
+}
+
+.cosmetic-aura--large :is(.cosmetic-aura-name, .cosmetic-plain-name) {
+  font-size: 32px;
+  line-height: 40px;
+}
+
+/* The only place the name needs contrast of its own. */
+.cosmetic-aura-backing {
+  position: absolute;
+  inset-block: 2px;
+  inset-inline: -4px 12px;
+  z-index: -1;
+  border-radius: var(--radius-option);
+  background: var(--cosmetic-backing);
+  box-shadow: 0 0 6px 3px var(--cosmetic-backing);
+}
+
+.cosmetic-aura-letters {
+  display: inline-block;
+  background-image: var(--cosmetic-name-gradient);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+
+/* What decorates a name is never in the way of the pointer. */
+.cosmetic-aura-backing,
+[data-ornament] {
+  pointer-events: none;
+}
+
+/* Lowkey Lime: a short stroke under the name. */
+.cosmetic-spark {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: -3px;
+  width: 40%;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #d9f99d, rgba(163, 230, 53, 0));
+}
+
+/* Pocket Change: a coin at each end of the name. */
+.cosmetic-coin {
+  position: absolute;
+  top: -4px;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #92400e;
+  border-radius: 50%;
+  background: #fcd34d;
+}
+
+/* Wholly before the first letter: pale letters over a gold coin cannot be read. */
+.cosmetic-coin--before {
+  inset-inline-start: -12px;
+}
+
+.cosmetic-coin--after {
+  inset-inline-end: 0;
+}
+
+/* Forced colours drop the gradient, which would leave the letters unpainted. */
+@media (forced-colors: active) {
+  .cosmetic-aura-letters {
+    background: none;
+    -webkit-text-fill-color: currentcolor;
+    filter: none;
+  }
+}

@@ -6,6 +6,7 @@ import "../../styles/phone-pages.css";
 import { motion } from "framer-motion";
 import { setError } from "../../redux/errorSlice";
 import AccountSection from "./AccountSection";
+import CosmeticEffectsSection from "./CosmeticEffectsSection";
 import DangerSection from "./DangerSection";
 import EmailSection from "./EmailSection";
 import PasswordSection from "./PasswordSection";
@@ -58,6 +59,8 @@ const Settings: React.FC = () => {
             setUserLocal({ ...user, profilePicture })
           }
         />
+
+        <CosmeticEffectsSection />
 
         <div className="settings-actions">
           {/* A form of its own, so browsers and password managers see the field; Enter sends nothing. */}
