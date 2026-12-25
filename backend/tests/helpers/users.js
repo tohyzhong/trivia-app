@@ -7,7 +7,6 @@ import User from "../../models/User.js";
 import { clearCategoryCache } from "../../utils/categories.js";
 import { encryptSecret } from "../../utils/mfaCrypto.js";
 import {
-  encryptCookieValue,
   mfaCookieName,
   sessionCookieName,
   signSession
@@ -30,7 +29,7 @@ const emptyStats = () => ({
 /** A session cookie for a stored user: the token the login route would issue for them, second factor included for staff. */
 export function cookieFor({ _id, tokenVersion = 0, role = "user" }) {
   const token = signSession({ _id, tokenVersion }, undefined, role !== "user");
-  return `${sessionCookieName()}=${encryptCookieValue(token)}`;
+  return `${sessionCookieName()}=${token}`;
 }
 
 /**

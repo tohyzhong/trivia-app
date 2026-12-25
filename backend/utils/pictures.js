@@ -15,12 +15,13 @@ export const PICTURE_TYPES = [
 
 // A few hundred bytes can claim billions of pixels. The website shrinks a picture before it
 // uploads it, so real uploads are far below this.
-const MAX_PIXELS = 16_000_000;
-const TIMEOUT_SECONDS = 5;
+export const MAX_PIXELS = 16_000_000;
+export const TIMEOUT_SECONDS = 5;
 // One decode can hold hundreds of megabytes and the server may have only 512 MiB, so only this
 // many run at once.
 const MAX_DECODES = 1;
 let decoding = 0;
+const waiting = [];
 // The messages of sharp that blame the server, not the file.
 const SERVER_FAILURE = /^timeout:|out of memory/;
 const SIZES = {
@@ -48,26 +49,41 @@ function sniffType(bytes) {
   return null;
 }
 
+/**
+ * Runs `decode` once a decode slot is free and holds the slot until it is over. It is taken before
+ * this returns when one is free.
+ */
+export async function inDecodeSlot(decode) {
+  while (decoding >= MAX_DECODES)
+    await new Promise((resolve) => waiting.push(resolve));
+  decoding += 1;
+  try {
+    return await decode();
+  } finally {
+    decoding -= 1;
+    waiting.shift()?.();
+  }
+}
+
 // A new WebP of the first frame, upright and without metadata, or null when the file cannot be
 // read within the limits. Throws when the server failed to decode it.
 async function rebuild(bytes, kind) {
-  decoding += 1;
   try {
-    return await sharp(bytes, {
-      autoOrient: true,
-      failOn: "error",
-      limitInputPixels: MAX_PIXELS
-    })
-      .resize(SIZES[kind])
-      .webp()
-      .timeout({ seconds: TIMEOUT_SECONDS })
-      .toBuffer({ resolveWithObject: true });
+    return await inDecodeSlot(() =>
+      sharp(bytes, {
+        autoOrient: true,
+        failOn: "error",
+        limitInputPixels: MAX_PIXELS
+      })
+        .resize(SIZES[kind])
+        .webp()
+        .timeout({ seconds: TIMEOUT_SECONDS })
+        .toBuffer({ resolveWithObject: true })
+    );
   } catch (error) {
     if (SERVER_FAILURE.test(error.message)) throw error;
     console.error("An uploaded picture was not decoded:", error.message);
     return null;
-  } finally {
-    decoding -= 1;
   }
 }
 
