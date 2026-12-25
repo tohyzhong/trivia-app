@@ -1,12 +1,15 @@
 import { vi } from "vitest";
 import Lobby from "../../models/Lobby.js";
 
-// Runs `during` right before the first Lobby.collection[method] call that `matches`, or right after
+// Runs `during` right before the first call of `collection[method]` (the lobbies') that `matches`, or right after
 // it returns when `after` is set, so a second request can land exactly between two steps.
-export function interleave(method, { matches, during, after = false }) {
-  const real = Lobby.collection[method].bind(Lobby.collection);
+export function interleave(
+  method,
+  { matches, during, after = false, collection = Lobby.collection }
+) {
+  const real = collection[method].bind(collection);
   let pending = true;
-  vi.spyOn(Lobby.collection, method).mockImplementation(async (...args) => {
+  vi.spyOn(collection, method).mockImplementation(async (...args) => {
     if (!pending || !matches(...args)) return real(...args);
     pending = false;
     if (!after) await during();

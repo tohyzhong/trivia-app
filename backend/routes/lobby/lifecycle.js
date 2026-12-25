@@ -3,10 +3,12 @@ import Profile from "../../models/Profile.js";
 import { getSocketIO } from "../../socket.js";
 import User from "../../models/User.js";
 import { listedCategories } from "../../utils/categories.js";
+import { jevEnabled } from "../../utils/jev.js";
 import { schemas, validate } from "../../utils/validate.js";
 import { emitState } from "../../game/clock.js";
 import { leaveLobby } from "../../game/leave.js";
 import { joinLobbyRoom } from "../../game/membership.js";
+import { badgeOf } from "../../game/playerBadge.js";
 import {
   MAX_PLAYERS,
   PHASE,
@@ -17,7 +19,8 @@ import {
 import { requireVerifiedOrGuest } from "../authMiddleware.js";
 import { listPublicLobbies } from "../../game/publicLobbies.js";
 import { NOT_SOLO } from "../../game/rules.js";
-import { createLobby } from "./shared.js";
+import { STARTED_MESSAGE, createLobby } from "./shared.js";
+import { balanceOf } from "../../game/wallet.js";
 import {
   emitChat,
   emitJoinRequests,
@@ -27,7 +30,6 @@ import {
 import { boundedChatPipeline, systemLine } from "../../game/chat.js";
 
 import router, { knowledgeRouter } from "./router.js";
-
 const createGuards = [
   requireVerifiedOrGuest,
   validate({ body: schemas.classicLobbyCreate })
@@ -39,19 +41,17 @@ const knowledgeCreateGuards = [
 const kickGuards = [validate({ body: schemas.kick })];
 const publicListGuards = [validate({ query: schemas.publicLobbies })];
 const approveGuards = [validate({ body: schemas.approve })];
-const STARTED_MESSAGE = "The game has already started.";
 // The phase and players of a lobby the host runs, to say why a change to it was refused.
 const hostedLobby = (lobbyId, host) =>
   Lobby.findOne({ lobbyId, host }, { players: 1, "gameState.phase": 1 }).lean();
 const sessionPlayerGuards = [validate({ body: schemas.sessionPlayer })];
-
 const NEW_LOBBY_SETTINGS = {
   numQuestions: 10,
   timePerQuestion: 30,
   difficulty: 3, // 1-5 scale
-  publicVisible: true
+  publicVisible: true,
+  ruleset: "points"
 };
-
 // Create a new lobby
 router.post("/create", createGuards, (req, res) =>
   createLobby(req, res, NEW_LOBBY_SETTINGS, listedCategories)
@@ -62,13 +62,11 @@ knowledgeRouter.post("/create", knowledgeCreateGuards, (req, res) =>
     community: false // Either community questions or entire generated question bank
   })
 );
-
 // An account without a profile has nothing to spend yet.
 const walletOf = (profile) => ({
-  currency: profile?.currency ?? 0,
+  currency: balanceOf(profile ?? {}),
   powerups: profile?.powerups ?? {}
 });
-
 router.get("/check", async (req, res) => {
   try {
     const username = req.user.username;
@@ -80,7 +78,10 @@ router.get("/check", async (req, res) => {
         { projection: { _id: 0, lobbyId: 1, status: 1 } }
       ),
       listedCategories(),
-      Profile.findOne({ username }, { _id: 0, currency: 1, powerups: 1 }).lean()
+      Profile.findOne(
+        { username },
+        { _id: 0, coins: 1, currency: 1, powerups: 1 }
+      ).lean()
     ]);
 
     if (req.user.gameBan)
@@ -90,6 +91,7 @@ router.get("/check", async (req, res) => {
       lobbyId: lobby?.lobbyId ?? null,
       categories,
       ...walletOf(profile),
+      twentyqAvailable: jevEnabled(),
       status: lobby?.status ?? "",
       chatBan: req.user.chatBan
     });
@@ -98,7 +100,6 @@ router.get("/check", async (req, res) => {
     return res.status(500).json({ message: "Error checking lobby status." });
   }
 });
-
 router.get("/public", publicListGuards, async (req, res) => {
   try {
     res.status(200).json({ lobbies: await listPublicLobbies(req.query) });
@@ -107,7 +108,6 @@ router.get("/public", publicListGuards, async (req, res) => {
     res.status(500).json({ message: "Error fetching lobbies." });
   }
 });
-
 router.post("/requestjoin/:lobbyId", async (req, res) => {
   try {
     const { lobbyId } = req.params;
@@ -133,7 +133,9 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
       },
       {
         $project: {
-          "profile.profilePicture": 1
+          "profile.profilePicture": 1,
+          "profile.progress": 1,
+          "profile.cosmetics.equipped": 1
         }
       }
     ]);
@@ -153,7 +155,8 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
       {
         $set: {
           [`joinRequests.${username}`]: {
-            profilePicture: userData.profile.profilePicture || ""
+            profilePicture: userData.profile.profilePicture || "",
+            ...badgeOf(userData.profile)
           }
         }
       }
@@ -181,7 +184,6 @@ router.post("/requestjoin/:lobbyId", async (req, res) => {
     return res.status(500).json({ message: "Error processing join request." });
   }
 });
-
 // A player takes back their own pending request. The name comes from the session only, so nobody
 // can withdraw another player's.
 router.post("/withdraw/:lobbyId", async (req, res) => {
@@ -208,7 +210,6 @@ router.post("/withdraw/:lobbyId", async (req, res) => {
     return res.status(500).json({ message: "Error withdrawing join request." });
   }
 });
-
 // Says why the guarded approval wrote nothing: the match started, the lobby is full, or the host is not the host.
 async function refuseApproval(res, lobbyId, hostUsername) {
   const current = await hostedLobby(lobbyId, hostUsername);
@@ -220,7 +221,6 @@ async function refuseApproval(res, lobbyId, hostUsername) {
   }
   return res.status(403).json({ message: "Unauthorized or invalid request." });
 }
-
 router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
@@ -265,7 +265,10 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
           $set: {
             [`players.${usernameToApprove}`]: {
               ready: false,
-              profilePicture: `$joinRequests.${usernameToApprove}.profilePicture`
+              profilePicture: `$joinRequests.${usernameToApprove}.profilePicture`,
+              level: `$joinRequests.${usernameToApprove}.level`,
+              prestige: `$joinRequests.${usernameToApprove}.prestige`,
+              equipped: `$joinRequests.${usernameToApprove}.equipped`
             },
             [`gameState.playerStates.${usernameToApprove}`]: newPlayerState(),
             lastActivity: new Date(),
@@ -294,7 +297,6 @@ router.post("/approve/:lobbyId", approveGuards, async (req, res) => {
     return res.status(500).json({ message: "Error approving user." });
   }
 });
-
 router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
@@ -369,7 +371,6 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
     return res.status(500).json({ message: "Error kicking user." });
   }
 });
-
 router.post("/leave/:lobbyId", sessionPlayerGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;

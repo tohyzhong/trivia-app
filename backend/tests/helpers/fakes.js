@@ -72,5 +72,12 @@ function createSocketFake() {
   };
 }
 
+// A Socket.IO server that fails to send: a test puts it in `socketFake.live`.
+export const unreachable = {
+  to: () => {
+    throw new Error("Socket.IO is not reachable");
+  }
+};
+
 export const mail = createMailFake();
 export const socketFake = createSocketFake();

@@ -2,14 +2,19 @@ import Lobby from "../models/Lobby.js";
 import { getSocketIO } from "../socket.js";
 import { tallyWrongAnswers } from "./answerTally.js";
 import { judgeNearMisses } from "./judge.js";
+import { nextStep } from "./lives.js";
+import { recordCrowdAnswers } from "./crowdRecord.js";
 import { publicGameState } from "./publicState.js";
-import { MODELS } from "./questionBank.js";
+import { asPlayed, draw, MODELS } from "./questionBank.js";
+import { playsPrompts, questionOfRound } from "./roundQuestion.js";
 import { roundStats } from "./roundStats.js";
 import { answersOf, formatOf } from "./rules.js";
 import { readingFields } from "./quickDraw.js";
+import { freshRound, playsMemes, roundSeconds } from "./twentyq.js";
 import { isCoop, roundScores } from "./roundScores.js";
 import { matchResults, settleMatch } from "./settlement.js";
-import { emitUsers } from "./roomEmits.js";
+import { rebadged } from "./playerBadge.js";
+import { emitBalances, emitUsers } from "./roomEmits.js";
 import {
   INTERMISSION_MS,
   PHASE,
@@ -19,7 +24,6 @@ import {
   resetMatch,
   transitionLobby
 } from "./transition.js";
-
 /**
  * The server runs every round: an open round closes at its `closeAt` and a revealed one opens the
  * next round (or ends the match) at its `intermissionEnd`, whether or not any client asks. A timer
@@ -34,7 +38,6 @@ const SWEEP_MS = 15_000;
 // A close or open that lost a race with an answer or another caller reads the lobby again, a few
 // times at most; the next sweep picks up what is left.
 export const MAX_ATTEMPTS = 3;
-
 const timers = new Map();
 
 // Every frame that carries game state goes through publicGameState, never the stored document.
@@ -63,7 +66,6 @@ const dueSnapshot = (lobby) => ({
   ...roundSnapshot(lobby),
   "gameState.closeAt": lobby.gameState.closeAt
 });
-
 /**
  * Scores the open round once, moves the lobby to CLOSED with its intermission and tells the
  * players. Returns the closed lobby, or null when the lobby no longer matches `snapshot` (by
@@ -98,18 +100,25 @@ export async function closeRound(
   );
   if (!closed) return null;
   emitState(lobbyId, closed);
-  const options = answersOf(
-    Object.keys(lobby.players),
-    gameState.answers ?? {}
-  );
   // A guest can replay at will, so a guest's answers never shape the question's figures.
-  if (!lobby.guest) {
-    recordPlay(lobby, options, now);
-    if (formatOf(lobby.gameType) === "knowledge")
-      tallyWrongAnswers(options, gameState.question, now);
-  }
+  if (!lobby.guest) recordRound(lobby, now);
   arm(closed);
   return closed;
+}
+
+// What a closed round teaches. No caller awaits it: each write guards itself.
+function recordRound(lobby, now) {
+  if (playsPrompts(lobby)) {
+    recordCrowdAnswers(lobby, now);
+    return;
+  }
+  // A hidden meme is no bank question: it has no figures and no typed answers to tally.
+  if (playsMemes(lobby)) return;
+  const { gameType, players, gameState } = lobby;
+  const options = answersOf(Object.keys(players), gameState.answers ?? {});
+  recordPlay(lobby, options, now);
+  if (formatOf(gameType) === "knowledge")
+    tallyWrongAnswers(options, gameState.question, now);
 }
 
 // Adds the closed round to its question's play statistics. The caller does not await it, and one
@@ -124,23 +133,16 @@ async function recordPlay({ gameType, gameState }, options, now) {
     for (const [option, n] of Object.entries(picks)) {
       inc[`stats.picks.${option}`] = n;
     }
-    await MODELS[format].updateOne(
-      { _id: question._id },
-      { $inc: inc, $set: { "stats.lastShownAt": now } }
-    );
+    await MODELS[format].updateOne(asPlayed(format, question), {
+      $inc: inc,
+      $set: { "stats.lastShownAt": now }
+    });
   } catch (error) {
     console.error("Question statistics failed", error);
   }
 }
 
-// Tells each credited player's open sockets the new balance.
-function emitBalances(credited) {
-  for (const { username, currency } of credited) {
-    getSocketIO().to(`user:${username}`).emit("updateCurrency", currency);
-  }
-}
-
-// What the next round starts from: each player's marks of the finished round cleared. One field
+// What the next round starts from: each player's marks of the finished round cleared, one field
 // per player, so a write never replaces a map another request changed.
 const clearedRoundMarks = (usernames) =>
   Object.fromEntries(
@@ -156,12 +158,16 @@ const clearedRoundMarks = (usernames) =>
     })
   );
 
-// Pays the match and returns the lobby to waiting with its results; only the caller that finds the
-// match still running at `here` resets it. Settlement pays once per match, so a repeat after a crash
-// between the payout and the reset pays nothing more.
+// Pays the match and returns the lobby to waiting; a repeat after a crash pays nothing more.
 async function finishMatch(lobby, here, now) {
   // Everyone on the roster is paid exactly once, whoever is still in the lobby.
-  emitBalances(await settleMatch(lobby, now));
+  const credited = await settleMatch(lobby, now);
+  emitBalances(credited);
+  // A repeat after a crash credits nobody, so those results show no XP.
+  const results = matchResults(lobby, now);
+  for (const { username, xp } of credited) {
+    if (xp) results[username].xp = xp;
+  }
 
   const reset = await transitionLobby(
     lobby.lobbyId,
@@ -169,10 +175,28 @@ async function finishMatch(lobby, here, now) {
     { phase: PHASE.LOBBY, round: 0 },
     [
       ...resetMatch(now),
+      // What this match showed, as ids: the next meme draw of the same lobby skips them.
+      {
+        $set: {
+          "gameState.lastPrompts": {
+            $literal: (lobby.gameState.promptDocs ?? []).map((m) => m._id)
+          }
+        }
+      },
+      {
+        $unset: [
+          "gameState.suddenDeath",
+          "gameState.promptDocs",
+          "gameState.reveal",
+          "gameState.twentyq"
+        ]
+      },
+      // A level reached in this match shows in the waiting lobby.
+      rebadged(credited),
       // Usernames are data here, never pipeline expressions.
       {
         $set: {
-          "gameState.lastMatch": { $literal: matchResults(lobby, now) }
+          "gameState.lastMatch": { $literal: results }
         }
       },
       markLeftResults
@@ -188,13 +212,12 @@ async function finishMatch(lobby, here, now) {
 }
 
 // Opens the next round with its question and a fresh clock; a caller that read an earlier round
-// moves nothing.
-async function openNextRound(lobby, here, now) {
+// moves nothing. A sudden-death question is `drawn` now, and the same write records its id, so a
+// second caller cannot add another.
+async function openNextRound(lobby, here, now, drawn) {
   const { gameState } = lobby;
-  // The driver, not the model: the lobby stores the question as the bank holds it.
-  const question = await MODELS[formatOf(lobby.gameType)].collection.findOne({
-    _id: gameState.questionIds[gameState.round]
-  });
+  const prompts = playsPrompts(lobby);
+  const question = drawn ?? (await questionOfRound(lobby, gameState.round));
   const next = await transitionLobby(
     lobby.lobbyId,
     here,
@@ -202,17 +225,21 @@ async function openNextRound(lobby, here, now) {
     {
       $set: {
         ...clearedRoundMarks(Object.keys(gameState.playerStates)),
-        ...openedRound(now, lobby.gameSettings.timePerQuestion),
+        ...openedRound(now, roundSeconds(lobby)),
         ...readingFields(lobby, question),
         "gameState.question": question,
+        ...(prompts && { "gameState.reveal": [] }),
+        ...(playsMemes(lobby) && freshRound()),
         "gameState.answers": {},
         "gameState.locked": {},
         ...(isCoop(lobby) && {
           "gameState.team.teamCorrectScore": 0,
           "gameState.team.teamStreakBonus": 0
         }),
+        ...(drawn && { "gameState.suddenDeath": true }),
         lastActivity: now
-      }
+      },
+      ...(drawn && { $push: { "gameState.questionIds": drawn._id } })
     }
   );
   if (!next) return null;
@@ -221,32 +248,48 @@ async function openNextRound(lobby, here, now) {
   return next;
 }
 
+// A sudden-death question is one the match has not used; with none left, those still in share
+// first place.
+async function openSuddenRound(lobby, here, now) {
+  const { difficulty, categories, community } = lobby.gameSettings;
+  const { question } = await draw({
+    type: formatOf(lobby.gameType),
+    count: 1,
+    difficulty,
+    categories,
+    community,
+    exclude: lobby.gameState.questionIds
+  });
+  return question
+    ? openNextRound(lobby, here, now, question)
+    : finishMatch(lobby, here, now);
+}
 /**
  * Ends the intermission of a revealed round: opens the next round, or pays the match and returns
  * the lobby to waiting after the last one. Returns the lobby after the move, or null when the
  * lobby moved already.
  */
 export function openNext(lobby, now = new Date()) {
-  const { gameState, gameSettings } = lobby;
+  const { gameState } = lobby;
   const here = {
     phase: PHASE.CLOSED,
     round: gameState.round,
     "gameState.startedAt": gameState.startedAt ?? null
   };
-  return gameState.round + 1 > gameSettings.numQuestions
-    ? finishMatch(lobby, here, now)
+  const step = nextStep(lobby);
+  if (step === "end") return finishMatch(lobby, here, now);
+  return step === "sudden"
+    ? openSuddenRound(lobby, here, now)
     : openNextRound(lobby, here, now);
 }
 
 // When the lobby next needs the server: an open round closes, a revealed one moves on.
 const dueAt = ({ phase, closeAt, intermissionEnd }) =>
   ({ [PHASE.OPEN]: closeAt, [PHASE.CLOSED]: intermissionEnd })[phase] ?? null;
-
 export const isDue = ({ gameState }, now = new Date()) => {
   const at = dueAt(gameState);
   return at !== null && new Date(at) <= now;
 };
-
 /**
  * Closes or advances `lobby` if it is due and returns the lobby as it is afterwards (null when it
  * is gone). A lobby that is not due gets its timer set again, so a deadline moved later (Add Time)
@@ -272,17 +315,14 @@ export async function runDue(lobby, now = new Date()) {
   }
   return null;
 }
-
 /** Reads the lobby and runs what is due on it. */
 export async function tick(lobbyId, now = new Date()) {
   const lobby = await Lobby.collection.findOne({ lobbyId });
   return lobby && runDue(lobby, now);
 }
-
 /** Runs what is due on a lobby; a clock that fails is logged and never fails the caller's request. */
 export const tryTick = (lobbyId) =>
   tick(lobbyId).catch((error) => console.error("Round tick failed", error));
-
 /** Sets the one timer a lobby needs, for the next time it is due, and drops the one before it. */
 export function arm({ lobbyId, gameState }) {
   clearTimeout(timers.get(lobbyId));
@@ -302,7 +342,6 @@ export function arm({ lobbyId, gameState }) {
   timer.unref();
   timers.set(lobbyId, timer);
 }
-
 /** The lobbies whose round is open past its close time or revealed past its intermission. */
 export const dueFilter = (now) => ({
   $or: [
@@ -328,10 +367,8 @@ async function tickEach(filter, now) {
     }
   }
 }
-
 /** Runs what is due on the lobbies that are due. */
 export const sweep = (now = new Date()) => tickEach(dueFilter(now), now);
-
 /** Runs what is due on every running lobby and sets the timers of the rest. */
 const sweepAll = () =>
   tickEach(
@@ -340,7 +377,6 @@ const sweepAll = () =>
   );
 
 let sweepInterval;
-
 /**
  * Starts the clock: one pass over every running lobby, which also sets their timers after a
  * restart, then a sweep of the due ones on an interval. Resolves when the first pass is done.
@@ -351,7 +387,6 @@ export function startClock() {
   sweepInterval.unref();
   return sweepAll().catch(log);
 }
-
 /** Stops the sweep and every timer; the lobbies stay in the database for the next start. */
 export function stopClock() {
   clearInterval(sweepInterval);

@@ -10,7 +10,7 @@ export const profileOf = (player) =>
 export async function givePlayersCurrency(lobby) {
   await Profile.collection.updateMany(
     { username: { $in: lobby.players.map((p) => p.username) } },
-    { $set: { currency: BASE_CURRENCY } }
+    { $set: { coins: { earned: 0, bought: BASE_CURRENCY } } }
   );
 }
 

@@ -6,7 +6,9 @@ import { PHASE, newPlayerState } from "../../game/transition.js";
 import { isDuplicateKey } from "../../utils/http.js";
 import { systemLine } from "../../game/chat.js";
 import { modeOf } from "../../game/rules.js";
+import { balanceOf } from "../../game/wallet.js";
 import { joinLobbyRoom } from "../../game/membership.js";
+import { BADGE_FIELDS, badgeOf } from "../../game/playerBadge.js";
 import { insertWithCode } from "./code.js";
 
 // Matches the `gameType` ("<mode>-<format>") of one format, for a Mongo filter.
@@ -22,7 +24,14 @@ const playerOf = ({ username, guest }) =>
     ? GUEST_PLAYER
     : Profile.findOne(
         { username },
-        { _id: 0, profilePicture: 1, currency: 1, powerups: 1 }
+        {
+          _id: 0,
+          profilePicture: 1,
+          coins: 1,
+          currency: 1,
+          powerups: 1,
+          ...BADGE_FIELDS
+        }
       ).lean();
 
 // The status and message that refuse a create, in the order they apply, or undefined.
@@ -70,7 +79,12 @@ export async function createLobby(req, res, gameSettings, loadCategories) {
       status: "waiting",
       host: username,
       players: {
-        [username]: { ready: false, profilePicture: playerDoc.profilePicture }
+        [username]: {
+          ready: false,
+          profilePicture: playerDoc.profilePicture,
+          // a guest has no account, so no level to show
+          ...(!req.user.guest && badgeOf(playerDoc))
+        }
       },
       gameType,
       ...(req.user.guest && { guest: true }),
@@ -103,7 +117,7 @@ export async function createLobby(req, res, gameSettings, loadCategories) {
       lobbyId,
       message: "Lobby created successfully",
       categories,
-      currency: playerDoc.currency,
+      currency: balanceOf(playerDoc),
       powerups: playerDoc.powerups,
       status: lobby.status
     });

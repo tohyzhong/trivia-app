@@ -14,7 +14,10 @@ import {
   shownDays
 } from "../game/daily.js";
 import { isNearAnswer } from "../game/nearMiss.js";
+import { emitBalance } from "../game/roomEmits.js";
+import { rebadgeLobbies } from "../game/playerBadge.js";
 import { isCorrect } from "../game/rules.js";
+import { grantXp } from "../game/settlement.js";
 import DailyAttempt from "../models/DailyAttempt.js";
 import DailyPuzzle from "../models/DailyPuzzle.js";
 import {
@@ -176,6 +179,26 @@ function addGuess(attempt, text, day, guest) {
   ).lean();
 }
 
+// Only the request whose guess finished the puzzle comes here, and no later one may: the account
+// keeps its newest 50 result keys only, so granting again could pay a puzzle twice. A grant that
+// fails is therefore lost, and logged with what it takes to repair it by hand.
+async function payXp(username, { doneAt, xp: { key, ...figures } }) {
+  let credited;
+  try {
+    // dated by the finish: the day may have turned since
+    credited = await grantXp(username, key, figures, doneAt);
+  } catch (error) {
+    console.error(
+      `No XP for ${username}, key ${key}, ${JSON.stringify(figures)}:`,
+      error
+    );
+  }
+  // only level coins move the balance
+  if (credited?.xp?.levelCoins) emitBalance(username, credited.currency);
+  if (credited?.xp?.levelUps.length)
+    await rebadgeLobbies(username, credited.badge);
+}
+
 async function guess(req, res) {
   const attempt = await beginAttempt(res.locals.date, req.user);
   const open = attempt.status === "playing";
@@ -188,6 +211,7 @@ async function guess(req, res) {
     await countFinishedDays({ user: req.user.username }).catch((error) =>
       console.error("Counting a finished daily puzzle failed:", error)
     );
+  if (saved?.xp) await payXp(req.user.username, saved);
   if (!open) return refuse(res, 409, "This puzzle is finished.");
   if (!saved) return refuse(res, 409, "The puzzle changed, try again.");
   res.json(await replyOf(req.user, saved, res.locals));
