@@ -2,9 +2,20 @@
 interface Reports {
   reportCount?: number;
   reportReasons?: { reason: string; count: number }[];
+  /** The stored version: every change to the question moves it on. */
+  __v?: number;
 }
 
-export interface ClassicQuestion extends Reports {
+/** What the AI screen said of a player's submission; absent when it was not screened. */
+interface Screened {
+  screen?: {
+    verdict: "ok" | "hold" | "reject";
+    /** What stopped the screen; set only on a held one it never ran for. */
+    reason?: "rate" | "share";
+  };
+}
+
+export interface ClassicQuestion extends Reports, Screened {
   type: "classic";
   _id: string;
   question: string;
@@ -18,7 +29,20 @@ export interface ClassicQuestion extends Reports {
   approvedBy?: string;
 }
 
-export interface KnowledgeQuestion extends Reports {
+/** The right to use a picture, as the question routes take it. */
+export interface RightsClaim {
+  confirmed: true;
+  source: string;
+}
+
+/** The claim as a question stores it. The name is gone with a deleted account. */
+export interface PictureRights {
+  confirmedBy?: string;
+  source: string;
+  at: string;
+}
+
+export interface KnowledgeQuestion extends Reports, Screened {
   type: "knowledge";
   _id: string;
   question: string;
@@ -27,6 +51,8 @@ export interface KnowledgeQuestion extends Reports {
   approved?: boolean;
   createdBy?: string;
   approvedBy?: string;
+  /** Absent on questions stored before the claim was asked for. */
+  rights?: PictureRights;
 }
 
 export type Question = ClassicQuestion | KnowledgeQuestion;

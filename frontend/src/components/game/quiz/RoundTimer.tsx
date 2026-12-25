@@ -21,7 +21,24 @@ const RoundTimer: React.FC<RoundTimerProps> = ({ view, answerRevealed }) => (
           {(view.timeLeftMs / 1000).toFixed(1)}s
         </div>
       </div>
+      {view.readingPercent > 0 && (
+        // The bar empties from its right end, so the reading time is there.
+        <div
+          className="question-timer-reading"
+          style={
+            {
+              "--reading-share": view.readingPercent / 100
+            } as React.CSSProperties
+          }
+          aria-hidden="true"
+        />
+      )}
     </div>
+    {view.readingMs && !answerRevealed ? (
+      <p className="round-reading">
+        Reading time: {view.readingMs / 1000} s. Speed points start after it.
+      </p>
+    ) : null}
     {view.waitingOn && (
       <p className="round-waiting">
         <span role="status">

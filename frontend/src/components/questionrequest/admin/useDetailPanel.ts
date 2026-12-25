@@ -18,6 +18,12 @@ export const useDetailPanel = () => {
     );
   };
 
+  /** Opens a question's panel to read, also when it is already the open one. */
+  const show = (question: Question) => {
+    setEditModeQuestionId(null);
+    setSelectedQuestion(question);
+  };
+
   const close = () => {
     setSelectedQuestion(null);
     setEditModeQuestionId(null);
@@ -39,6 +45,7 @@ export const useDetailPanel = () => {
     editModeQuestionId,
     setEditModeQuestionId,
     openOrClose,
+    show,
     close,
     closeDetailOf
   };

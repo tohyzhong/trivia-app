@@ -4,6 +4,8 @@ interface ErrorState {
   errorMessage: string | null;
   success: boolean | null;
   timestamp: number | null;
+  /** A modal dialog shows the message itself: everything outside it is out of reach. */
+  inDialog?: boolean;
 }
 
 interface ErrorStatePayload {
@@ -32,6 +34,9 @@ const errorSlice = createSlice({
       state.success = action.payload.success;
       state.timestamp = Date.now();
     },
+    showInDialog: (state, action: PayloadAction<boolean>) => {
+      state.inDialog = action.payload;
+    },
     clearError: (state) => {
       state.errorMessage = null;
       state.success = null;
@@ -40,6 +45,6 @@ const errorSlice = createSlice({
   }
 });
 
-export const { setError, clearError } = errorSlice.actions;
+export const { setError, clearError, showInDialog } = errorSlice.actions;
 
 export default errorSlice.reducer;
