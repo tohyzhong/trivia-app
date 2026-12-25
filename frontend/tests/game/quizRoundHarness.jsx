@@ -127,7 +127,9 @@ export const installQuizHarness = () => {
 export const renderQuiz = async (
   state,
   gameType = "solo-classic",
-  handleLeave = () => {}
+  handleLeave = () => {},
+  props = {},
+  ruleset
 ) => {
   const screenOf = (gameState) => (
     <Provider store={store}>
@@ -137,12 +139,14 @@ export const renderQuiz = async (
           lobbyChat={[]}
           profilePictures={{}}
           gameType={gameType}
+          ruleset={ruleset}
           gameState={gameState}
           serverNow={new Date(iso(0))}
           timeLimit={30}
           totalQuestions={3}
           handleLeave={handleLeave}
           host="tester"
+          {...props}
         />
       </MemoryRouter>
     </Provider>
