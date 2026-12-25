@@ -15,15 +15,24 @@ import GameUsers from "../../src/components/game/gamelobby/GameUsers.tsx";
 
 vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
 
-const renderUsers = (loggedIn, gameType = "coop-classic") => {
+const PLAYERS = {
+  host1: { ready: true, level: 65, prestige: 3, equipped: {} },
+  guest2: { ready: false, level: 4, prestige: 0, equipped: {} }
+};
+
+const renderUsers = (
+  loggedIn,
+  gameType = "coop-classic",
+  players = PLAYERS
+) => {
   store.dispatch(setUser({ username: loggedIn, verified: true }));
   return render(
     <Provider store={store}>
       <GameUsers
         lobbyId="L1"
-        usernames={{ host1: { ready: true }, guest2: { ready: false } }}
+        usernames={players}
         profilePictures={{}}
-        joinRequests={{ waiting3: {} }}
+        joinRequests={{ waiting3: { level: 12, prestige: 1, equipped: {} } }}
         gameType={gameType}
         draft={{ changes: [] }}
         handleLeave={vi.fn()}
@@ -34,7 +43,11 @@ const renderUsers = (loggedIn, gameType = "coop-classic") => {
 };
 
 const row = (username) =>
-  within(screen.getByAltText(`${username}'s Profile Picture`).closest("li"));
+  within(
+    screen
+      .getByRole("heading", { name: new RegExp(`^${username}`) })
+      .closest("li")
+  );
 const controls = (username) =>
   row(username)
     .queryAllByRole("button")
@@ -71,6 +84,30 @@ describe("The lobby's player rows", () => {
     expect(row("host1").getByText("Ready")).toBeInTheDocument();
     expect(row("guest2").getByText("Not Ready")).toBeInTheDocument();
     expect(row("waiting3").queryByText(/ready/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["host1", "Lv 65", "prestige 3"],
+    ["waiting3", "Lv 12", "prestige 1"]
+  ])(
+    "show the level of %s and the star on the picture",
+    (name, level, star) => {
+      renderUsers("guest2");
+
+      expect(row(name).getByText(level)).toBeInTheDocument();
+      expect(
+        row(name).getByRole("img", { name: new RegExp(star) })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it("put no star on a player without a prestige", () => {
+    renderUsers("guest2");
+
+    expect(row("guest2").getByText("Lv 4")).toBeInTheDocument();
+    expect(
+      row("guest2").queryByRole("img", { name: /prestige/ })
+    ).not.toBeInTheDocument();
   });
 
   // The word, not the grey text alone, says that a request is waiting.
@@ -126,5 +163,35 @@ describe("The lobby's player rows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ready" }));
 
     await shown("Unable to change ready status", false);
+  });
+});
+
+describe("what a player wears, in the lobby", () => {
+  // The viewer is another member: what the host wears is what the lobby says, to everyone.
+  it("shows the frame, the title and the aura on their row", () => {
+    renderUsers("guest2", "coop-classic", {
+      ...PLAYERS,
+      host1: {
+        ...PLAYERS.host1,
+        equipped: {
+          frame: "gigachad-gold",
+          colour: "sigma-cyan",
+          title: "main-character"
+        }
+      }
+    });
+
+    expect(
+      row("host1").getByRole("img", {
+        name: /^Gigachad Gold frame, Main Character title/
+      })
+    ).toBeInTheDocument();
+    expect(row("host1").getByText("Main Character")).toBeInTheDocument();
+    expect(
+      row("host1").getByText("host1 (Host)").closest(".cosmetic-aura-name")
+    ).not.toBeNull();
+    expect(
+      row("guest2").queryByRole("img", { name: /frame/ })
+    ).not.toBeInTheDocument();
   });
 });

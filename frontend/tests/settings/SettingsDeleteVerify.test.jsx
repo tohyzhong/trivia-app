@@ -24,7 +24,8 @@ vi.mock("react-redux", async () => {
           isVerified: false,
           isLoggedIn: true
         },
-        error: { errorMessage: null, success: false }
+        error: { errorMessage: null, success: false },
+        displaySettings: { cosmeticEffects: "full" }
       })
     )
   };

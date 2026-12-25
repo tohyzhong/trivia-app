@@ -42,9 +42,13 @@ const profile = (extra = {}) => ({
 
 // The first call loads the profile; later calls are the action under test and its refetch.
 const stubFetch = (loaded, action) => {
-  global.fetch = vi.fn((url) =>
-    /\/api\/profile\/other$/.test(url) ? reply(200, loaded) : action(url)
-  );
+  global.fetch = vi.fn((url) => {
+    if (url.endsWith("/api/shop/cosmetics"))
+      return reply(200, { items: [], owned: [], equipped: {}, currency: 0 });
+    return /\/api\/profile\/other$/.test(url)
+      ? reply(200, loaded)
+      : action(url);
+  });
 };
 
 const renderProfile = async () => {

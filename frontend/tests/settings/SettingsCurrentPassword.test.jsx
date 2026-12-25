@@ -15,7 +15,10 @@ vi.mock("react-redux", async () => {
     ...actual,
     useDispatch: () => mockDispatch,
     useSelector: vi.fn((selector) =>
-      selector({ user: { username: "testuser", isLoggedIn: true } })
+      selector({
+        user: { username: "testuser", isLoggedIn: true },
+        displaySettings: { cosmeticEffects: "full" }
+      })
     )
   };
 });

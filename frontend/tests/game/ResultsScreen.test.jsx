@@ -320,3 +320,43 @@ describe("results a player has closed", () => {
     expect(onResults()).toBe(true);
   });
 });
+
+describe("what a player wore, on the results", () => {
+  it("shows the frame, the title and the aura on their line", async () => {
+    await openLobby({
+      players: {
+        ...everyone(false),
+        alex: {
+          ready: false,
+          equipped: {
+            frame: "gigachad-gold",
+            colour: "sigma-cyan",
+            title: "main-character"
+          }
+        }
+      }
+    });
+
+    const table = within(
+      await screen.findByRole("table", { name: "Final standings" })
+    );
+    const line = within(table.getByText("alex").closest("[role=row]"));
+
+    expect(
+      line.getByRole("img", {
+        name: "Gigachad Gold frame, Main Character title"
+      })
+    ).toBeInTheDocument();
+    expect(line.getByText("Main Character")).toBeInTheDocument();
+    // One cell, so the aura can surround the picture as it does in the lobby.
+    const cell = line.getByRole("rowheader", { name: "alex" });
+    expect(
+      cell.querySelector(
+        ".cosmetic-aura [data-around] ~ *, .cosmetic-aura .cosmetic-avatar"
+      )
+    ).not.toBeNull();
+    // A row holds cells alone: whatever says something in it says it from inside one.
+    for (const picture of line.getAllByRole("img"))
+      expect(picture.closest("[role=cell], [role=rowheader]")).not.toBeNull();
+  });
+});

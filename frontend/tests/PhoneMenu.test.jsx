@@ -181,17 +181,21 @@ describe("Coins in the phone menu", () => {
     renderBar("/play/abc");
     openMenu();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "5000 coins, open the shop" })
-    );
+    const coins = screen.getByRole("button", {
+      name: "5000 coins, open the shop"
+    });
+    expect(coins).toHaveTextContent("Shop");
+    fireEvent.click(coins);
 
-    const title = screen.getByRole("heading", { name: "Currency Shop" });
-    expect(title.closest(".shop-overlay").parentElement).toBe(document.body);
+    const title = screen.getByRole("heading", { name: "Shop" });
+    expect(title.closest("dialog.shop-window").parentElement).toBe(
+      document.body
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Close shop" }));
 
     expect(
-      screen.queryByRole("heading", { name: "Currency Shop" })
+      screen.queryByRole("heading", { name: "Shop" })
     ).not.toBeInTheDocument();
     expect(menuButton()).toHaveFocus();
   });

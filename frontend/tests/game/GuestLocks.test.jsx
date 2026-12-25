@@ -106,7 +106,9 @@ describe("the currency bar of a guest", () => {
     fireEvent.click(shop);
 
     expect(message()).toBe("Create a free account to use the shop.");
-    expect(screen.queryByText("Currency Shop")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Shop" })
+    ).not.toBeInTheDocument();
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 

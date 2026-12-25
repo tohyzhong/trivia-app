@@ -47,6 +47,13 @@
   /* Today the chat panel's grey, but a rule between things may change on its own. */
   --color-line: #555;
   --color-outline: #8a97a6;
+  --color-avatar-plain: #55606e;
+
+  /* Text and rules on the dashboard's light panel. */
+  --color-ink: #1c2430;
+  --color-ink-muted: #4a5563;
+  --color-edge: #6b7785;
+  --color-divider: #c5ccd6;
 
   --color-coins-bg: #fef3c7;
   /* Today the yellow of unsaved changes, but the coin pill may change on its own. */
