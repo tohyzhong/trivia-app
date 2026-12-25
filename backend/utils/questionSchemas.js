@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { isValidObjectId } from "mongoose";
 import { z } from "zod";
+import { stamp } from "./changeStamp.js";
 import { PICTURE_PATH } from "./picturePath.js";
 import { BLOCKED_MESSAGE, isAllowed } from "./textSafety.js";
 import { intBetween, noNul, ignoredLegacy, validate } from "./validate.js";
@@ -82,6 +83,29 @@ const picturePath = z
   .string("Upload a picture for this question.")
   .regex(PICTURE_PATH, "Upload a picture for this question.");
 
+const RIGHTS_MESSAGE = "Confirm that you have the right to use this picture.";
+const SOURCE_MESSAGE = "Enter a web link that starts with http:// or https://.";
+
+// The source is shown to staff as a link: only a web address, and none that carries a sign-in.
+function isWebLink(text) {
+  if (!URL.canParse(text)) return false;
+  const { protocol, username, password } = new URL(text);
+  return ["http:", "https:"].includes(protocol) && !username && !password;
+}
+
+/** An uploader's claim of the right to use a question's picture. */
+export const pictureRights = z.strictObject(
+  {
+    confirmed: z.literal(true, RIGHTS_MESSAGE),
+    source: z
+      .string(SOURCE_MESSAGE)
+      .trim()
+      .max(300, "The source link must be at most 300 characters long.")
+      .refine(isWebLink, SOURCE_MESSAGE)
+  },
+  RIGHTS_MESSAGE
+);
+
 // Dashboard calls send the whole stored question back, so these bodies drop what they do not
 // name (z.object) instead of refusing it; the route stores only the named fields.
 export const questionSchemas = {
@@ -101,11 +125,12 @@ export const questionSchemas = {
     question: picturePath,
     answer: allowed(requiredText("Answer", 100)),
     difficulty,
+    rights: pictureRights,
     createdBy: ignoredLegacy
   }),
   approve: {
-    classic: z.object({ category: categoryName, difficulty }),
-    knowledge: z.object({ difficulty })
+    classic: z.object({ category: categoryName, difficulty, __v: stamp }),
+    knowledge: z.object({ difficulty, __v: stamp })
   },
   update: {
     classic: z.object({

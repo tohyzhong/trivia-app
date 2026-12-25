@@ -6,6 +6,7 @@ import User from "../models/User.js";
 import fixture from "../../test-fixtures/text-safety.json" with { type: "json" };
 import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
@@ -131,7 +132,8 @@ describe("question submissions", () => {
   const knowledge = {
     question: SEEDED_PICTURE,
     answer: "Doge",
-    difficulty: 2
+    difficulty: 2,
+    rights: RIGHTS
   };
   const submitKnowledge = (body) =>
     request

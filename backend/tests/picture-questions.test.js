@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { png, storedPicture, upload, webp } from "./helpers/pictures.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
@@ -11,7 +12,7 @@ const submit = (question) =>
   request
     .post("/api/questions/requestknowledge")
     .set("Cookie", fixtures.basic.cookie)
-    .send({ question, answer: "Sigma", difficulty: 2 });
+    .send({ question, answer: "Sigma", difficulty: 2, rights: RIGHTS });
 
 const asAdmin = (path) =>
   request.put(`/api/questions/${path}`).set("Cookie", fixtures.admin.cookie);
@@ -59,7 +60,8 @@ describe("a knowledge question picture", () => {
     const res = await asAdmin(`update-knowledge/${stored._id}`).send({
       question: picture,
       correctOption: "Sigma",
-      difficulty: 2
+      difficulty: 2,
+      rights: RIGHTS
     });
 
     expect(res.status).toBe(200);
@@ -74,7 +76,8 @@ describe("a knowledge question picture", () => {
     const res = await asAdmin(`update-knowledge/${stored._id}`).send({
       question: await value(),
       correctOption: "Sigma",
-      difficulty: 2
+      difficulty: 2,
+      rights: RIGHTS
     });
 
     expect(res.status).toBe(400);

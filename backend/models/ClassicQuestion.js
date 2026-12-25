@@ -21,6 +21,8 @@ const classicQuestionSchema = new mongoose.Schema({
   }
 });
 addModerationFields(classicQuestionSchema);
+// The corpus signals read the questions with enough answers.
+classicQuestionSchema.index({ "stats.answered": 1 });
 
 const ClassicQuestion = mongoose.model(
   "ClassicQuestion",

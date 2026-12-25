@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { storedPicture } from "./helpers/pictures.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { fixtures } from "./helpers/users.js";
@@ -26,7 +27,7 @@ const submitKnowledge = (question) =>
   request
     .post("/api/questions/requestknowledge")
     .set("Cookie", fixtures.basic.cookie)
-    .send({ question, answer: "An answer", difficulty: 1 });
+    .send({ question, answer: "An answer", difficulty: 1, rights: RIGHTS });
 
 const waiting = (Model) =>
   Model.countDocuments({ createdBy: fixtures.basic.username, approved: false });

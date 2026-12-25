@@ -3,6 +3,7 @@ import textSafety from "../../test-fixtures/text-safety.json" with { type: "json
 import AnswerName from "../models/AnswerName.js";
 import Lobby from "../models/Lobby.js";
 import AnswerTally from "../models/AnswerTally.js";
+import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import {
   after,
   fakedRound,
@@ -126,6 +127,11 @@ describe("tally of wrong knowledge answers", () => {
   it("does not store a blocked near miss (text-safety fixture blocked row 22) but stores a harmless one", async () => {
     const slur = textSafety.blocked[22].input;
     const { lobby, openedAt } = await fakedRound(KNOWLEDGE);
+    // The stored question and the round's copy of it both ask for the made-up answer.
+    await KnowledgeQuestion.updateOne(
+      { _id: (await stateOf(lobby)).question._id },
+      { correctOption: `${slur}x` }
+    );
     await Lobby.collection.updateOne(
       { lobbyId: lobby.lobbyId },
       {
