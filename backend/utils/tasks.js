@@ -1,10 +1,17 @@
 import cron from "node-cron";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
+import {
+  countFinishedDays,
+  dayOf,
+  ensurePuzzle,
+  logPoolSize
+} from "../game/daily.js";
 import { purgeRetiredQuestions } from "../game/questionBank.js";
 import { getSocketIO } from "../socket.js";
 
 const IDLE_LOBBY_MS = 30 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Deletes the lobbies nothing happened in for 30 minutes and announces each one that went. */
 export async function removeIdleLobbies() {
@@ -27,6 +34,21 @@ export async function clearReports() {
     { reports: { $nin: [null, {}] } },
     { $set: { reports: {} } }
   );
+}
+
+/**
+ * Today's and tomorrow's daily puzzle are made here, never by a read, and a finished puzzle whose
+ * count was lost is counted.
+ */
+export async function prepareDaily() {
+  try {
+    const now = Date.now();
+    await ensurePuzzle(dayOf(now));
+    await ensurePuzzle(dayOf(now + DAY_MS));
+    await countFinishedDays();
+  } catch (error) {
+    console.error("Error preparing the daily puzzle:", error);
+  }
 }
 
 const runSchedulers = () => {
@@ -57,6 +79,16 @@ const runSchedulers = () => {
       console.error("Failed to reset reports:", err);
     }
   });
+
+  // Every five minutes, and at start-up: a failed build is made good at the next check, and a check
+  // that finds both puzzles made costs two reads.
+  cron.schedule("*/5 * * * *", prepareDaily);
+  return Promise.all([
+    logPoolSize().catch((error) =>
+      console.error("Error counting the daily puzzle pool:", error)
+    ),
+    prepareDaily()
+  ]);
 };
 
 export default runSchedulers;

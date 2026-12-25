@@ -73,7 +73,7 @@ describe("guest entry", () => {
     ).toHaveAttribute("href", "/auth/login");
     expect(
       screen.getByText(
-        "Guests can play solo modes. Co-op and versus need an account."
+        "Guests can play solo modes and the Daily Meme. Co-op and versus need an account."
       )
     ).toBeInTheDocument();
     expect(screen.queryByText("Get Started")).not.toBeInTheDocument();

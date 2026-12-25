@@ -22,7 +22,10 @@ const VisitorChoices: React.FC = () => {
           Log In / Sign Up
         </Link>
       </div>
-      <p>Guests can play solo modes. Co-op and versus need an account.</p>
+      <p>
+        Guests can play solo modes and the Daily Meme. Co-op and versus need an
+        account.
+      </p>
     </section>
   );
 };

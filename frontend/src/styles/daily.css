@@ -1,0 +1,486 @@
+/*
+ * The Daily Meme: the puzzle beside the player's record on a wide screen, one column on a phone,
+ * where the record and the countdown wait for the puzzle to end.
+ */
+.daily {
+  display: grid;
+  grid-template-columns: minmax(0, 752px) 352px;
+  justify-content: center;
+  align-content: start;
+  align-items: start;
+  gap: var(--space-5);
+  box-sizing: border-box;
+  min-height: calc(100vh - var(--space-8));
+  /* The navigation is fixed over the top of the page. */
+  margin-top: var(--space-8);
+  padding: var(--space-5);
+  background: var(--color-screen);
+  color: #fff;
+}
+
+.daily > :is(.empty-state, .daily-card) {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+.daily :is(h1, p) {
+  margin: 0;
+  text-shadow: none;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.daily h1 {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.daily-main,
+.daily-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+}
+
+.daily-main {
+  border: 1px solid #fff;
+}
+
+.daily-side {
+  background: var(--color-panel-scores);
+}
+
+.daily-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-scores);
+}
+
+.daily-answer strong {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.daily-answer.daily-right {
+  border-color: var(--color-ready);
+}
+
+.daily-answer.daily-right strong {
+  color: var(--color-ready);
+}
+
+.daily-answer.daily-wrong {
+  border-color: var(--color-not-ready);
+}
+
+.daily-answer.daily-wrong strong {
+  color: var(--color-not-ready);
+}
+
+.daily-progress,
+.daily-totals {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.daily-stage {
+  height: 320px;
+  border-radius: var(--radius-card);
+  background: var(--color-bar);
+  text-align: center;
+}
+
+.daily-stage img {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-card);
+  object-fit: contain;
+}
+
+.daily-guesses,
+.daily-stats ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.daily-guesses {
+  counter-reset: guess;
+}
+
+.daily-guess {
+  display: grid;
+  grid-template-columns: 16px 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 32px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--space-2);
+  font-size: 16px;
+  counter-increment: guess;
+  overflow-wrap: anywhere;
+}
+
+.daily-guess::before {
+  content: counter(guess);
+}
+
+.daily-guess.daily-right {
+  border-color: var(--color-ready);
+}
+
+.daily-guess.daily-right .daily-mark {
+  color: var(--color-ready);
+}
+
+.daily-guess.daily-near {
+  border-color: var(--color-unsaved);
+}
+
+.daily-guess.daily-near .daily-mark {
+  color: var(--color-unsaved);
+}
+
+.daily-guess.daily-wrong {
+  border-color: var(--color-not-ready);
+}
+
+.daily-guess.daily-wrong .daily-mark {
+  color: var(--color-not-ready);
+}
+
+.daily-guess-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  gap: var(--space-4);
+}
+
+.daily-guess-form button.action-button {
+  min-width: 0;
+}
+
+/*
+ * The suggestion box's other rules are the lobby's and load with it, so this page states its own
+ * in full and looks the same before and after a lobby.
+ */
+.daily .input-search {
+  position: relative;
+}
+
+.daily .input-search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--space-2);
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 16px;
+}
+
+.daily .input-search input:focus-visible {
+  outline: 2px solid var(--color-search);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.daily .input-dropdown {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  max-height: 256px;
+  margin: 0 0 var(--space-2);
+  overflow-y: auto;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--space-2);
+  background: #fff;
+  color: #111;
+}
+
+.daily .input-dropdown ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.daily .input-dropdown li {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.daily .input-dropdown :is(li:hover, li.input-selected) {
+  background: #d7e9fb;
+}
+
+.daily-share {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.daily .daily-share-text {
+  font-family: Consolas, "Courier New", monospace;
+  white-space: pre-wrap;
+  user-select: all;
+}
+
+.daily-totals b,
+.daily-count,
+.daily-countdown b,
+.daily-progress {
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-stats li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+
+.daily-stats i {
+  height: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-name);
+}
+
+.daily-count {
+  text-align: right;
+}
+
+.daily .daily-countdown {
+  text-align: center;
+}
+
+.daily .daily-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  /* Read out, never seen: the spacing audit measures only what can be seen. */
+  opacity: 0;
+}
+
+.daily.archive {
+  grid-template-columns: minmax(0, 1200px);
+}
+
+.daily-archive {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.daily-archive-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.daily-archive-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  text-align: left;
+}
+
+/* The rule is on the row: a bordered cell would read as a card with too little room. */
+.daily-archive-table tr {
+  border-bottom: 1px solid var(--color-panel-settings);
+}
+
+.daily-archive-table :is(th, td) {
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.daily-archive-table :is(th:first-child, th:nth-child(3)) {
+  width: 200px;
+}
+
+.daily-archive-table .daily-used {
+  width: 112px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-archive-table :is(th:last-child, td:last-child) {
+  width: 136px;
+}
+
+.daily-archive-table button.action-button {
+  width: 100%;
+  min-width: 0;
+}
+
+.daily-archive-table:focus-visible {
+  outline: 2px solid var(--color-search);
+  outline-offset: 4px;
+}
+
+.daily-name > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Sized, not padded: a padded badge would read as a card. */
+.daily-tag {
+  min-width: 64px;
+  line-height: 24px;
+  text-align: center;
+  border-radius: var(--space-2);
+  background: var(--color-green);
+  font-weight: 600;
+}
+
+.daily-result {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.daily-result.daily-right {
+  color: var(--color-ready);
+}
+
+.daily-result.daily-wrong {
+  color: var(--color-not-ready);
+}
+
+.daily-result.daily-near {
+  color: var(--color-unsaved);
+}
+
+@media (min-width: 768px) {
+  /* A wide screen shows the record above the share card. */
+  .daily-side .daily-stats {
+    order: -1;
+  }
+}
+
+@media (max-width: 767px) {
+  .daily {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    min-height: calc(100dvh - var(--space-8));
+  }
+
+  .daily-main,
+  .daily-side {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .daily-stage {
+    height: 224px;
+  }
+
+  .daily-archive-head button.action-button,
+  .daily-archive-table tr.today .daily-date {
+    display: none;
+  }
+
+  .daily-archive-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+  }
+
+  .daily-archive-table,
+  .daily-archive-table tbody {
+    display: block;
+  }
+
+  .daily-archive-table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 96px;
+    grid-template-areas:
+      "name date open"
+      "result used open";
+    align-items: center;
+    align-content: center;
+    column-gap: var(--space-4);
+    min-height: 64px;
+  }
+
+  .daily-archive-table tbody td {
+    width: auto;
+    padding: 0;
+    text-align: left;
+  }
+
+  .daily-archive-table .daily-date {
+    grid-area: date;
+  }
+
+  .daily-name {
+    grid-area: name;
+    font-weight: 600;
+  }
+
+  .daily-result {
+    grid-area: result;
+  }
+
+  .daily-archive-table tbody .daily-used {
+    grid-area: used;
+  }
+
+  .daily-open {
+    grid-area: open;
+  }
+
+  .daily .input-search input,
+  .daily-guess-form button.action-button {
+    height: 48px;
+  }
+
+  .daily-guess {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+  }
+
+  .daily-guess::before {
+    content: none;
+  }
+
+  .daily-guess.empty,
+  .daily:not(.done) :is(.daily-stats, .daily-countdown),
+  .daily.done :is(.daily-stage, .daily-guesses) {
+    display: none;
+  }
+}
