@@ -64,12 +64,13 @@ beforeEach(() => {
 describe("shop", () => {
   const openShop = () => {
     renderAt("/play/abc123", "/play/:id", <CurrencyBar />);
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
   };
 
   it("offers top-ups and power-ups to an account that is not banned", async () => {
     signIn(false);
     openShop();
+    fireEvent.click(screen.getByRole("tab", { name: "Coins" }));
 
     expect(await screen.findByText("Top Up")).toBeInTheDocument();
     expect(screen.queryByText(BAN_NOTICE)).not.toBeInTheDocument();

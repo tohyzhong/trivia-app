@@ -94,9 +94,7 @@ describe("the width crossing the breakpoint with the menu in use", () => {
 
     act(() => window_.resize(1600));
 
-    expect(
-      screen.getByRole("heading", { name: "Currency Shop" })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Shop" })).toBeInTheDocument();
     fireEvent.click(button("Close shop"));
     expect(screen.getByRole("navigation")).toHaveFocus();
   });

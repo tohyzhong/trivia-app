@@ -44,17 +44,46 @@ test.describe("Shop", () => {
       });
 
       await loginViaAPI(page, 1);
-      // the shop opens from an icon-only button that has no accessible name
-      await page.locator("button.plus-button").click();
+      const opener = page.locator("button.plus-button");
+      await expect(opener).toContainText("Shop");
+      await opener.click();
 
       await expect(
-        page.getByRole("heading", { name: "Currency Shop" })
+        page.getByRole("heading", { name: "Shop", exact: true })
       ).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Top Up" })).toBeVisible();
       await expect(
         page.getByRole("heading", { name: "Power-ups" })
       ).toBeVisible();
+      await page.getByRole("tab", { name: "Coins" }).click();
+      await expect(page.getByRole("heading", { name: "Top Up" })).toBeVisible();
       expect(paymentRequests).toEqual([]);
+    }
+  );
+
+  test(
+    "a cosmetic is bought with coins, worn and taken off",
+    { tag: "@core" },
+    async ({ page }) => {
+      await loginViaAPI(page, 1);
+      await page.locator("button.plus-button").click();
+      await page.getByRole("tab", { name: "Cosmetics" }).click();
+
+      // Each size buys its own item: both run on one seeded account.
+      const name = isPhone(page) ? "NPC" : "Lowkey Lime";
+      const button = (verb) =>
+        page.getByRole("button", { name: `${verb} ${name}`, exact: true });
+      const action = page.getByRole("button", {
+        name: new RegExp(`^(Buy|Equip|Unequip) ${name}$`)
+      });
+      await expect(action).toBeVisible();
+      // a retried run finds the item already bought, perhaps still worn
+      const found = await action.textContent();
+      if (found !== "Equip") await action.click();
+      await expect(button("Equip")).toBeVisible();
+
+      await button("Equip").click();
+      await button("Unequip").click();
+      await expect(button("Equip")).toBeVisible();
     }
   );
 
@@ -73,7 +102,7 @@ test.describe("Shop", () => {
           await page.getByRole("button", { name: /open the shop/ }).click();
         };
       }
-      const title = page.getByRole("heading", { name: "Currency Shop" });
+      const title = page.getByRole("heading", { name: "Shop", exact: true });
       const close = page.getByRole("button", { name: "Close shop" });
 
       for (const [opener, openShop] of Object.entries(openers)) {

@@ -34,8 +34,8 @@ const renderWithProviders = () =>
 
 const openShop = async () => {
   renderWithProviders();
-  fireEvent.click(screen.getByRole("button", { name: "" }));
-  await screen.findByText("Currency Shop");
+  fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+  await screen.findByRole("heading", { name: "Shop" });
 };
 
 // A request that stays pending until `finish` is called.
@@ -52,6 +52,7 @@ const pendingRequest = (body) => {
 describe("purchasing power-ups in the shop", () => {
   it("shows the prices in Singapore dollars", async () => {
     await openShop();
+    fireEvent.click(screen.getByRole("tab", { name: "Coins" }));
 
     ["S$1.49", "S$4.99", "S$7.99"].forEach((price) =>
       expect(screen.getByText(price)).toBeInTheDocument()
@@ -86,7 +87,9 @@ describe("purchasing power-ups in the shop", () => {
 
     const hintButton = screen.getAllByRole("button", { name: /40/i })[0];
     fireEvent.click(hintButton);
-    await waitFor(() => expect(hintButton).not.toBeDisabled());
+    await waitFor(() =>
+      expect(hintButton).not.toHaveAttribute("aria-disabled")
+    );
     fireEvent.click(hintButton);
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
@@ -98,6 +101,7 @@ describe("checkout and power-up icons", () => {
     vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
     const finish = pendingRequest({ url: "https://checkout.com" });
     await openShop();
+    fireEvent.click(screen.getByRole("tab", { name: "Coins" }));
 
     const topUp = screen.getByText(/\$1.49/);
     fireEvent.click(topUp);
@@ -116,12 +120,16 @@ describe("checkout and power-up icons", () => {
       json: async () => ({ url: "https://checkout.com" })
     });
     await openShop();
+    fireEvent.click(screen.getByRole("tab", { name: "Coins" }));
 
     fireEvent.click(screen.getByText(/\$1.49/));
     await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
     fireEvent.click(screen.getByText(/\$4.99/));
 
-    expect(screen.getByText(/\$4.99/).closest("button")).toBeDisabled();
+    expect(screen.getByText(/\$4.99/).closest("button")).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
     expect(global.fetch).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
   });

@@ -1,0 +1,340 @@
+@import "./cosmeticAvatar.css";
+@import "./cosmeticNames.css";
+@import "./cosmeticSettings.css";
+
+/*
+ * Motion. Every animation is marked smooth (continuous) or sudden (starts abruptly, flickers,
+ * sweeps or appears and vanishes) by its name, and runs through the custom property of that
+ * kind, so that one declaration on an ancestor stops a whole kind.
+ */
+.cosmetic-fx-bob {
+  animation: var(--cosmetic-smooth, smooth-bob 4s ease-in-out infinite);
+}
+
+.cosmetic-fx-breath {
+  animation: var(--cosmetic-smooth, smooth-breath 4s ease-in-out infinite);
+}
+
+.cosmetic-fx-ember {
+  animation: var(--cosmetic-smooth, smooth-ember 3s ease-out infinite);
+}
+
+.cosmetic-fx-flick {
+  animation: var(--cosmetic-smooth, smooth-flick 3.2s ease-in-out infinite);
+}
+
+.cosmetic-fx-flip {
+  animation: var(--cosmetic-smooth, smooth-flip 4s ease-in-out infinite);
+}
+
+.cosmetic-fx-glow {
+  animation: var(--cosmetic-smooth, smooth-glow 6s ease-in-out infinite);
+}
+
+.cosmetic-fx-mist {
+  animation: var(--cosmetic-smooth, smooth-mist 6s ease-in-out infinite);
+}
+
+.cosmetic-fx-orbit {
+  animation: var(--cosmetic-smooth, smooth-orbit 7s linear infinite);
+}
+
+.cosmetic-fx-orbit-back {
+  animation: var(--cosmetic-smooth, smooth-orbit 8s linear infinite reverse);
+}
+
+.cosmetic-fx-pulse {
+  animation: var(--cosmetic-smooth, smooth-pulse 3s ease-in-out infinite);
+}
+
+.cosmetic-fx-ribbon {
+  animation: var(--cosmetic-smooth, smooth-ribbon 6s linear infinite);
+}
+
+.cosmetic-fx-rise {
+  animation: var(--cosmetic-smooth, smooth-rise 3s ease-out infinite);
+}
+
+.cosmetic-fx-shift {
+  animation: var(--cosmetic-smooth, smooth-shift 6s linear infinite);
+}
+
+.cosmetic-fx-spin {
+  animation: var(--cosmetic-smooth, smooth-spin 8s linear infinite);
+}
+
+.cosmetic-fx-flicker {
+  animation: var(--cosmetic-sudden, sudden-flicker 6s ease-in-out infinite);
+}
+
+.cosmetic-fx-glint {
+  animation: var(--cosmetic-sudden, sudden-glint 5s ease-in-out infinite);
+}
+
+.cosmetic-fx-rshine {
+  animation: var(--cosmetic-sudden, sudden-rshine 5s linear infinite);
+}
+
+/* A sweep shows only while it runs. */
+.cosmetic-fx-shine {
+  opacity: 0;
+  animation: var(--cosmetic-sudden, sudden-shine 4s linear infinite);
+}
+
+.cosmetic-fx-twinkle {
+  animation: var(--cosmetic-sudden, sudden-twinkle 3s ease-in-out infinite);
+}
+
+svg [class^="cosmetic-fx-"] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Rings of rays and particles turn about the middle of the canvas. */
+svg :is(.cosmetic-fx-spin, .cosmetic-fx-orbit, .cosmetic-fx-orbit-back) {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+}
+
+/* Flames stand on their foot. */
+svg .cosmetic-fx-flick {
+  transform-origin: 50% 100%;
+}
+
+/*
+ * The viewer's setting, then the open question: only smooth motion until the reveal, and none
+ * inside the question card. A stopped animation is not restarted by any of these.
+ */
+:root[data-cosmetic-effects="calm"],
+[data-question-open] {
+  --cosmetic-sudden: none;
+}
+
+:root[data-cosmetic-effects="off"],
+[data-question-open] .question-display-container {
+  --cosmetic-smooth: none;
+  --cosmetic-sudden: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --cosmetic-smooth: none;
+    --cosmetic-sudden: none;
+  }
+}
+
+@keyframes smooth-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+
+@keyframes smooth-breath {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes smooth-ember {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes smooth-flick {
+  0%,
+  50%,
+  100% {
+    transform: scaleY(1) skewX(0);
+  }
+  15%,
+  65% {
+    transform: scaleY(1.14) skewX(3deg);
+  }
+  32%,
+  82% {
+    transform: scaleY(0.92) skewX(-3deg);
+  }
+}
+
+@keyframes smooth-flip {
+  0%,
+  60%,
+  100% {
+    transform: scaleX(1);
+  }
+  80% {
+    transform: scaleX(0.15);
+  }
+}
+
+@keyframes smooth-glow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes smooth-mist {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateX(14px);
+  }
+}
+
+@keyframes smooth-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes smooth-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes smooth-ribbon {
+  to {
+    background-position: 100px 0;
+  }
+}
+
+@keyframes smooth-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes smooth-shift {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes smooth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sudden-flicker {
+  0%,
+  86%,
+  100% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0.4;
+  }
+  96% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes sudden-glint {
+  0%,
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  90% {
+    opacity: 0;
+  }
+}
+
+@keyframes sudden-rshine {
+  0% {
+    background-position: -60% 0;
+  }
+  35%,
+  100% {
+    background-position: 160% 0;
+  }
+}
+
+@keyframes sudden-shine {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  2%,
+  28% {
+    opacity: 1;
+  }
+  30%,
+  100% {
+    opacity: 0;
+    transform: translateX(86px);
+  }
+}
+
+@keyframes sudden-twinkle {
+  0%,
+  55%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+/* The light that travels along the Mythic Magenta ribbon. */
+.cosmetic-ribbon--shine {
+  background: linear-gradient(
+      100deg,
+      transparent 40%,
+      rgba(255, 255, 255, 0.95) 50%,
+      transparent 60%
+    )
+    no-repeat -60% 0 / 40% 100%;
+  mask-image: none;
+}

@@ -190,11 +190,11 @@ describe("choosing another board", () => {
 });
 
 describe("the leaderboard table", () => {
-  it("describes each avatar by the player it shows", async () => {
+  it("names each link to a player after the player it shows", async () => {
     renderAt(["/leaderboard/classic/Overall/Overall"]);
 
     expect(
-      (await screen.findAllByAltText("topplayer's avatar")).length
+      (await screen.findAllByRole("link", { name: /topplayer/ })).length
     ).toBeGreaterThan(0);
   });
 
@@ -265,8 +265,8 @@ describe("the columns of a board", () => {
   // The column count is checked too: it is set before every header is drawn, so a missing header is not
   // just one still to come.
   it.each([
-    ["Overall", true, "10"],
-    ["General", false, "6"]
+    ["Overall", true, "9"],
+    ["General", false, "5"]
   ])(
     "on the %s board, list matches and score: %s",
     async (category, countsThem, columns) => {

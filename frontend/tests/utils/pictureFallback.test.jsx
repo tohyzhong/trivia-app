@@ -32,8 +32,8 @@ describe("a picture that does not load", () => {
   it.each(Object.entries(shows))(
     "gives way to the default avatar in %s",
     (_, element) => {
-      render(element);
-      const image = screen.getByRole("img", { name: "ann" });
+      const { container } = render(element);
+      const image = container.querySelector("img");
 
       fireEvent.error(image);
 
@@ -42,8 +42,8 @@ describe("a picture that does not load", () => {
   );
 
   it("is not asked for again when the default avatar fails too", () => {
-    render(shows["a score summary"]);
-    const image = screen.getByRole("img", { name: "ann" });
+    const { container } = render(shows["a score summary"]);
+    const image = container.querySelector("img");
     fireEvent.error(image);
     const sources = [];
     Object.defineProperty(image, "src", { set: (to) => sources.push(to) });

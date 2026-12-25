@@ -18,7 +18,8 @@ vi.mock("react-redux", async () => {
           isVerified: false,
           isLoggedIn: true
         },
-        error: { errorMessage: null, success: false }
+        error: { errorMessage: null, success: false },
+        displaySettings: { cosmeticEffects: "full" }
       })
     )
   };
@@ -31,6 +32,14 @@ vi.mock("../../src/hooks/useCooldown", () => ({
 beforeEach(() => setUpSettings(mockTriggerCooldown));
 
 describe("Settings Profile Fetch", () => {
+  it("offers the Cosmetic effects choice", async () => {
+    renderComponent();
+
+    expect(
+      await screen.findByRole("radiogroup", { name: "Cosmetic effects" })
+    ).toBeInTheDocument();
+  });
+
   it("renders warning for unverified users", async () => {
     vi.stubGlobal(
       "fetch",
