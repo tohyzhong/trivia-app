@@ -8,6 +8,7 @@ import store from "../../src/redux/store";
 import { setUser } from "../../src/redux/userSlice";
 import { setLobby } from "../../src/redux/lobbySlice";
 import GameLobby from "../../src/components/game/gamelobby/GameLobby.tsx";
+import { WithDraft } from "./WithDraft";
 import { stubPhone } from "../utils/phone";
 
 vi.mock("../../src/utils/soundManager", () => ({
@@ -41,17 +42,22 @@ const settings = {
 const lobby = (chat) => (
   <Provider store={store}>
     <MemoryRouter>
-      <GameLobby
-        lobbyId="L1"
-        lobbySettings={settings}
-        lobbyUsers={{ host1: { ready: false }, guest2: { ready: true } }}
-        joinRequests={{}}
-        lobbyChat={chat}
-        profilePictures={{}}
-        gameType="coop-classic"
-        handleLeave={vi.fn()}
-        host="host1"
-      />
+      <WithDraft settings={settings}>
+        {(draft) => (
+          <GameLobby
+            draft={draft}
+            lobbyId="L1"
+            lobbySettings={settings}
+            lobbyUsers={{ host1: { ready: false }, guest2: { ready: true } }}
+            joinRequests={{}}
+            lobbyChat={chat}
+            profilePictures={{}}
+            gameType="coop-classic"
+            handleLeave={vi.fn()}
+            host="host1"
+          />
+        )}
+      </WithDraft>
     </MemoryRouter>
   </Provider>
 );

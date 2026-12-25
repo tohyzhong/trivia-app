@@ -7,6 +7,8 @@
   background-color: black;
   align-items: center;
   justify-content: center;
+  padding: 0 var(--space-5);
+  text-align: center;
   z-index: 100;
 }
 
@@ -98,6 +100,21 @@
   color: white;
 }
 
+.game-lobby-settings-header .rules-button {
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 0 0 var(--space-2);
+  padding: 0;
+}
+
+.rules-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 .game-lobby-settings-content {
   display: flex;
   flex-direction: column;
@@ -128,15 +145,35 @@
 
 .game-lobby-settings-footer {
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
+  /* Room for the notice is kept, so its coming and going does not move the form. */
+  align-content: flex-end;
   align-items: center;
   justify-content: center;
-  margin-top: 20px;
+  gap: var(--space-2) var(--space-4);
+  min-height: 72px;
+  margin-top: var(--space-5);
 }
 
-.save-settings-button {
-  padding: 10px 20px;
-  margin-top: 10px;
+/* On its own line above the two buttons. */
+.game-lobby-settings-footer .unsaved-notice {
+  flex-basis: 100%;
+  text-align: center;
+}
+
+.unsaved-notice {
+  margin: 0;
+  color: var(--color-unsaved);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.save-settings-button,
+.undo-settings-button {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-5);
+  margin: 0;
   border: none;
   border-radius: 4px;
   background-color: var(--color-green);
@@ -156,6 +193,112 @@
 .save-settings-button.disabled {
   cursor: default !important;
   background-color: #555 !important;
+}
+
+.undo-settings-button {
+  border: 1px solid var(--color-outline);
+  border-radius: 4px;
+  background-color: var(--color-line);
+  color: white;
+  cursor: pointer;
+}
+
+.save-settings-button:focus-visible,
+.undo-settings-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* The question Start asks about unsaved settings. */
+/* Centred without `margin: auto`, so the box has no margins of its own. */
+.unsaved-dialog {
+  inset: 50% auto auto 50%;
+  width: min(560px, 100% - 2 * var(--space-5));
+  max-height: calc(100dvh - 2 * var(--space-5));
+  overflow-y: auto;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-bubble);
+  background: var(--color-panel-scores);
+  color: #fff;
+}
+
+.unsaved-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.unsaved-body {
+  box-sizing: border-box;
+  max-height: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.unsaved-body h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 24px;
+  line-height: 32px;
+  text-shadow: none;
+}
+
+.unsaved-body p,
+.unsaved-body ul {
+  margin: 0;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The list gives up height first, so the title and the buttons stay on a short screen. Each
+   item starts on the list's edge and draws its own bullet there; the words sit after it, so
+   every line of a change shares one left edge and the bullet is on the heading's edge. */
+.unsaved-body ul {
+  /* One line: a list of one change takes no more than it needs. */
+  min-height: var(--space-5);
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.unsaved-body li {
+  padding-left: var(--space-5);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Ccircle cx='3.5' cy='3.5' r='3' fill='%23fff'/%3E%3C/svg%3E")
+    no-repeat 0 8px / 7px 7px;
+}
+
+.unsaved-body ul:focus-visible {
+  outline: 2px solid #fff;
+}
+
+.unsaved-buttons button.action-button.plain {
+  background: var(--color-line);
+}
+
+.unsaved-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+/* Side by side on a wide screen, and on any landscape one: stacked, they outgrow its height. */
+@media (min-width: 768px), (orientation: landscape) {
+  .unsaved-buttons {
+    flex-direction: row;
+  }
+
+  /* Equal shares of the row: three of the shared button's least width overflow the dialog. */
+  .unsaved-buttons button.action-button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
 
 /* Stats + Chat */
@@ -448,8 +591,8 @@
   overflow-y: auto;
   align-items: center;
   justify-content: left;
-  margin: 20px 0 0;
-  padding: 10px;
+  margin: var(--space-5) 0 0;
+  padding: var(--space-3);
   list-style: none;
   border: 1px solid #666;
   height: 80%;
@@ -1028,6 +1171,12 @@
   width: 100%;
   object-fit: contain;
   border-radius: 25px;
+}
+
+/* At the reveal: the answers below need the height. */
+.knowledge-question-image.small {
+  flex: none;
+  height: 160px;
 }
 
 /* Answer Input */

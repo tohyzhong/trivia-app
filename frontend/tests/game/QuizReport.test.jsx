@@ -3,6 +3,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import store from "../../src/redux/store.tsx";
 import { clearError } from "../../src/redux/errorSlice";
+import { setGuest } from "../../src/redux/userSlice";
 import {
   classicQuestion,
   closedRound,
@@ -49,6 +50,18 @@ describe("reporting a question at the reveal", () => {
       openRound({ question: { ...classicQuestion, _id: "q1" } })
     );
 
+    expect(trigger()).not.toBeInTheDocument();
+  });
+
+  // Reports are for accounts: the server refuses a guest's.
+  it("is not offered to a guest", async () => {
+    store.dispatch(setGuest("Guest-ABCD2345"));
+
+    await renderQuiz(revealOf("q1"));
+
+    expect(
+      screen.getByRole("group", { name: "Round answers" })
+    ).toBeInTheDocument();
     expect(trigger()).not.toBeInTheDocument();
   });
 

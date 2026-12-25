@@ -2,6 +2,7 @@ import React from "react";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import "../../styles/questionsubmissionform.css";
+import "../../styles/phone-pages.css";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { isStaffRole } from "./admin/staffRole";
@@ -15,7 +16,7 @@ const QuestionTypeSelection: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="question-submission-page">
+      <div className="question-submission-page phone-page phone-card">
         <h2>Select a Question Type to Submit</h2>
         <div className="type-selection-buttons">
           <Link to="/question-request/classic">

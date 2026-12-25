@@ -186,6 +186,17 @@ async function knownCategories(req, res, next) {
   }
 }
 
+// The Community bank is unmoderated and names its contributors, so it takes an account.
+function noCommunityForGuests(req, res, next) {
+  const { categories, community } = req.body.gameSettings;
+  if (req.user.guest && (community || categories?.includes("Community"))) {
+    return res
+      .status(400)
+      .json({ message: "Community mode needs an account." });
+  }
+  next();
+}
+
 // Says why the guarded settings write stored nothing.
 async function refuseSettings(res, { lobbyId, host, format }) {
   const current = await Lobby.findOne(
@@ -262,6 +273,7 @@ const saveSettings = (format) => async (req, res) => {
 
 const settingsGuards = [
   validate({ body: schemas.classicSettings }),
+  noCommunityForGuests,
   knownCategories
 ];
 router.post(
@@ -271,6 +283,6 @@ router.post(
 );
 knowledgeRouter.post(
   "/updateSettings/:lobbyId",
-  [validate({ body: schemas.knowledgeSettings })],
+  [validate({ body: schemas.knowledgeSettings }), noCommunityForGuests],
   saveSettings("knowledge")
 );

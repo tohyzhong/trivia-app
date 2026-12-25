@@ -14,6 +14,7 @@ import { coinsFor, formatOf, modeOf, versusPlacing } from "./rules.js";
  * @typedef {object} FinishedLobby
  * @property {string} lobbyId
  * @property {string} gameType "<mode>-<format>", for example "versus-classic"
+ * @property {boolean} [guest] a guest's match: it pays nobody
  * @property {{ numQuestions: number, difficulty?: number, community?: boolean }} gameSettings
  * @property {{
  *   startedAt?: Date,
@@ -260,11 +261,13 @@ export function computeSettlements(lobby, now) {
       answerHistory
     );
     const { rank, won } = placing[username];
-    const { coins, points } = payout(
+    const earned = payout(
       mode,
       summary[username].score,
       stayers.includes(username) ? teamScore / stayers.length : null
     );
+    const { points } = earned;
+    const coins = lobby.guest ? 0 : earned.coins;
     const bucket = community ? "Community" : "overall";
     addScoreCounters(inc, scopes, { bucket, points, versus, won });
     return {
@@ -341,6 +344,8 @@ async function recordMatch(key, { username, currency, inc, entry }) {
  * @returns {Promise<{ username: string, currency: number }[]>}
  */
 export async function settleMatch(lobby, now) {
+  // A guest has no profile to credit.
+  if (lobby.guest) return [];
   const key = settlementKey(lobby.lobbyId, lobby.gameState.startedAt);
   const credited = [];
   for (const settlement of computeSettlements(lobby, now)) {

@@ -30,6 +30,8 @@ const lobbySchema = new mongoose.Schema(
       required: true
     },
     gameSettings: { type: mongoose.Schema.Types.Mixed },
+    // Set on a guest's lobby: its match is kept nowhere (no coins, history, statistics or tally).
+    guest: { type: Boolean },
     // phase (LOBBY | OPEN | CLOSED) and round decide what a request may do; v counts the writes.
     // An open round opened at lastUpdate, takes answers until deadlineAt (plus a grace) and is
     // closed by the server at closeAt; a closed round opens the next one at intermissionEnd.
@@ -40,7 +42,8 @@ const lobbySchema = new mongoose.Schema(
     // currentQuestion and answerRevealed are derived from phase and round for the screens that
     // read them. playerStates is { username: { score, correctScore, streakBonus, answerHistory,
     // powerups, ready, absent } }. lastMatch is { username: { score, accuracy, bestStreak, coins,
-    // rounds } } from the end of a match to the start of the next.
+    // rounds, left } } from the end of a match to the start of the next; left marks a player who is
+    // no longer in the lobby.
     gameState: { type: mongoose.Schema.Types.Mixed },
     chatMessages: [
       {
@@ -73,5 +76,12 @@ lobbySchema.index({ "gameState.phase": 1, "gameState.closeAt": 1 });
 lobbySchema.index({ "gameState.phase": 1, "gameState.intermissionEnd": 1 });
 
 const Lobby = mongoose.model("Lobby", lobbySchema);
+
+// A running or finished match (any phase but the waiting lobby) still reads its questions.
+export const IN_A_MATCH = { "gameState.phase": { $ne: "LOBBY" } };
+
+/** The ids of the questions that matches hold. */
+export const heldQuestionIds = (session) =>
+  Lobby.distinct("gameState.questionIds", IN_A_MATCH).session(session);
 
 export default Lobby;

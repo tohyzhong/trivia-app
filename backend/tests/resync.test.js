@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { connectClient, startSocketServer } from "./helpers/socketClient.js";
 import { createUser } from "./helpers/users.js";
+import Lobby from "../models/Lobby.js";
 
 describe("resync", () => {
   let server;
@@ -92,6 +93,24 @@ describe("resync", () => {
     await lobby.start();
     expect((await member.emitWithAck("resync")).status).toBe("in-progress");
     expect((await outsider.emitWithAck("resync")).status).toBeNull();
+  });
+
+  // What changed in the lobby while the connection was down is not broadcast again.
+  it("carries the lobby's roster, host, settings and join requests", async () => {
+    const lobby = await createLobby({ members: 2 });
+    const stored = await Lobby.findOne({ lobbyId: lobby.lobbyId }).lean();
+    const client = await connect(lobby.host.cookie);
+
+    const answer = await client.emitWithAck("resync");
+
+    expect(Object.keys(answer.players)).toEqual(
+      lobby.players.map(({ username }) => username)
+    );
+    expect(answer.host).toBe(lobby.host.username);
+    expect(answer.gameSettings).toEqual(
+      JSON.parse(JSON.stringify(stored.gameSettings))
+    );
+    expect(answer.joinRequests).toEqual(stored.joinRequests ?? {});
   });
 
   it("gives a non-member no game state", async () => {
