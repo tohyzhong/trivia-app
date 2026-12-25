@@ -7,6 +7,7 @@ import GameLobby from "./gamelobby/GameLobby";
 import { useSettingsDraft } from "./gamelobby/useSettingsDraft";
 import ConnectionProblem from "./gamelobby/ConnectionProblem";
 import QuizDisplay from "./quiz/QuizDisplay";
+import { maxLivesOf } from "./quiz/livesView";
 import { useOpenResults } from "./results/useOpenResults";
 import { clearLobby } from "../../redux/lobbySlice";
 import { setError } from "../../redux/errorSlice";
@@ -78,7 +79,10 @@ const LobbyHandler: React.FC = () => {
       serverNow={session.serverNow}
       timeLimit={session.gameSettings.timePerQuestion}
       totalQuestions={session.gameSettings.numQuestions}
+      maxLives={maxLivesOf(session.gameSettings)}
+      ruleset={session.gameSettings.ruleset}
       profilePictures={session.profilePictures}
+      players={session.users}
       handleLeave={handleLeave}
       host={session.host}
     />

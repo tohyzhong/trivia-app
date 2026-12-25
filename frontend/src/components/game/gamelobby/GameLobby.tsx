@@ -130,6 +130,7 @@ const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
       host={host}
       fold={foldOf("players")}
       slots={slots}
+      teams={lobbySettings.teams}
     />
   ];
   // The open section comes first.
@@ -160,6 +161,7 @@ const WaitingLobby: React.FC<GameLobbyProps> = (props) => {
             lobbyId={lobbyId}
             chatMessages={lobbyChat}
             profilePictures={profilePictures}
+            players={lobbyUsers}
           />
         </div>
 
