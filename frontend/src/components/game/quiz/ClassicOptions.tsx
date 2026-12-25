@@ -8,6 +8,8 @@ interface ClassicOptionsProps {
   optionSelected: number;
   answerRevealed: boolean;
   inputsDisabled: boolean;
+  // The player is out of a Last Meme Standing match and only watches.
+  out: boolean;
   hintRevealedOptions: number[];
   // Who voted for which option; empty outside a revealed team round.
   votes: Record<number, string[]>;
@@ -21,6 +23,7 @@ const ClassicOptions: React.FC<ClassicOptionsProps> = ({
   optionSelected,
   answerRevealed,
   inputsDisabled,
+  out,
   hintRevealedOptions,
   votes,
   profilePictures,
@@ -42,7 +45,7 @@ const ClassicOptions: React.FC<ClassicOptionsProps> = ({
       {classicQuestion.options.map((option, index) => (
         <div key={index} className="option-container">
           <button
-            className={`option option-${index + 1} ${inputsDisabled ? "disabled" : ""} ${
+            className={`option option-${index + 1} ${inputsDisabled ? "disabled" : ""} ${out ? "option-out" : ""} ${
               hintRevealedOptions.includes(index + 1) ? "hint-wrong" : ""
             } ${optionState(index + 1)}`}
             onClick={() => onSelect(index + 1)}

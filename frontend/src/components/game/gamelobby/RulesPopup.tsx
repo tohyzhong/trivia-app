@@ -3,15 +3,26 @@ import { IoClose } from "react-icons/io5";
 import { playClickSound } from "../../../utils/soundManager";
 import { useBackdropClose } from "../useBackdropClose";
 import { gameDescription } from "./gameRules";
+import type { GameSetting } from "../../../types/lobby";
 
 interface RulesPopupProps {
   gameType: string;
+  /** The settings the rules are read for. */
+  settings?: GameSetting;
   onClose: () => void;
 }
 
-const RulesPopup: React.FC<RulesPopupProps> = ({ gameType, onClose }) => {
+const RulesPopup: React.FC<RulesPopupProps> = ({
+  gameType,
+  settings,
+  onClose
+}) => {
   useBackdropClose(".popup-overlay", ".popup-content", onClose);
-  const description = gameDescription(gameType);
+  const description = gameDescription(
+    gameType,
+    settings?.ruleset,
+    settings?.teams
+  );
   const dialog = useRef<HTMLDialogElement>(null);
 
   // Modal, so the browser keeps focus inside; closed before removal, so it hands focus back.
