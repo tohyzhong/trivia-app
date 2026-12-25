@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import type { RootState } from "../../../redux/store";
 import { playClickSound } from "../../../utils/soundManager";
@@ -64,6 +64,14 @@ const summaryStates = (
     ])
   );
 
+// A click that opens a link in another tab or window, or downloads it.
+const opensElsewhere = (event: React.MouseEvent) =>
+  event.button !== 0 ||
+  event.metaKey ||
+  event.ctrlKey ||
+  event.shiftKey ||
+  event.altKey;
+
 interface ResultsScreenProps {
   lobbyId: string;
   gameType: string;
@@ -92,6 +100,7 @@ const useResultRequests = ({
 }: ResultsScreenProps) => {
   const me = useSelector((state: RootState) => state.user.username);
   const actions = useLobbyActions(lobbyId, gameType, handleLeave);
+  const navigate = useNavigate();
   // The route toggles, so a player who is already ready is left alone.
   const ready = Boolean(lobbyUsers[me]?.ready);
   const check = useStartCheck({
@@ -118,6 +127,8 @@ const useResultRequests = ({
   return {
     busy: actions.busy,
     leave: actions.leave,
+    // Left first, as by Leave: a lobby nobody can return to would stay behind.
+    signUp: () => actions.leaveThen(() => navigate("/auth/signup")),
     question: check.question,
     playAgain
   };
@@ -167,12 +178,14 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
   const requests = useResultRequests(props);
 
   // The screen took the question's place. Tab would go on from where the question's controls were
-  // and reach the menu last, so it starts again at the top bar.
+  // and reach the menu last, so it starts again at the top bar. Only as the results appear: a
+  // screen turned later leaves the focus where the player has it.
+  const [openedOnPhone] = useState(phone);
   useEffect(() => {
-    if (phone && document.activeElement === document.body) {
+    if (openedOnPhone && document.activeElement === document.body) {
       document.querySelector<HTMLElement>("nav.navbar")?.focus();
     }
-  }, [phone]);
+  }, [openedOnPhone]);
 
   return (
     <motion.div
@@ -203,8 +216,13 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
                 <Link
                   className="action-button primary results-signup"
                   to="/auth/signup"
+                  onClick={(event) => {
+                    if (opensElsewhere(event)) return;
+                    event.preventDefault();
+                    requests.signUp();
+                  }}
                 >
-                  Sign up to keep your scores
+                  Sign up to keep your scores from now on
                 </Link>
               )}
               <ResultActions

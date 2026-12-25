@@ -63,7 +63,7 @@ button {
 }
 
 .login-button:active {
-  background-color: #388e3c;
+  background-color: var(--color-green-hover);
 }
 
 .logout-button {
@@ -78,9 +78,21 @@ button {
   background-color: #b13937;
 }
 
+/* The boxes round the name can all be narrower than it, so that it is the one to give way. */
+.login-bar,
+.logged-in-bar,
+.welcome-text {
+  min-width: 0;
+}
+
 .welcome-text {
   display: flex;
   align-items: center;
+}
+
+.welcome-text p,
+.logged-in-bar .logout-button {
+  flex: none;
 }
 
 .welcome-text p {
@@ -93,6 +105,14 @@ button {
   color: white !important;
   cursor: pointer !important;
   text-decoration: underline !important;
+  /* At most as wide as the longest new name in Segoe UI. A wider name or font, or a bar short of
+     room, cuts it with an ellipsis; its title holds all of it. */
+  display: inline-block !important;
+  max-width: 240px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  vertical-align: bottom !important;
 }
 
 .username {

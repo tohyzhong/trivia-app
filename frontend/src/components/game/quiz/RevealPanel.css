@@ -190,4 +190,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+  /* Clipped text still has a size; this says it is not there to be seen. */
+  opacity: 0;
 }

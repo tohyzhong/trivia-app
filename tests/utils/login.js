@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import dotenv from "dotenv";
 import { generate } from "otplib";
 import { E2E_STAFF_MFA_SECRET } from "../../backend/scripts/e2eStaffSecret.js";
@@ -105,6 +106,20 @@ async function signInViaAPI(page, credentials) {
   ]);
 }
 
+// Opens the game page. A player who still sits in a lobby from an earlier test is taken into it,
+// and leaves it here. The server's answer says whether there is one, and Leave is looked up at the
+// click: a match that ends meanwhile puts another screen, with its own button, in its place.
+async function leaveEarlierLobby(page) {
+  const checked = page.waitForResponse((res) =>
+    res.url().endsWith("/api/lobby/check")
+  );
+  await page.click("button.play-button");
+  const { lobbyId } = await (await checked).json();
+  if (!lobbyId) return;
+  await page.locator("button.leave-button").click();
+  await expect(page).toHaveURL(/\/play$/);
+}
+
 export async function loginViaAPI(page, userIndex) {
   await signInViaAPI(
     page,
@@ -120,14 +135,7 @@ export async function loginViaAPI(page, userIndex) {
   await page.waitForLoadState("networkidle");
   await page.reload();
   await openMenu(page);
-  await page.click("button.play-button");
-  await page.waitForTimeout(2000);
-  // A locator re-resolves on every action, so a leave button the lobby screen re-renders
-  // between the check and the click does not fail as a detached ElementHandle.
-  const leaveButton = page.locator(".leave-button").first();
-  if ((await leaveButton.count()) > 0) {
-    await leaveButton.click({ timeout: 5000 });
-  }
+  await leaveEarlierLobby(page);
 }
 
 export async function loginAdminViaAPI(page) {

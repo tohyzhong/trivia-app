@@ -1,9 +1,16 @@
 import { test, expect } from "../fixtures";
+import { auditPage } from "../../scripts/ui-audit.mjs";
 import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
 import { lockIn } from "../utils/round";
 import { isPhone, openMenu, openSection, rectOf, settle } from "../utils/phone";
 
 const QUESTIONS = 3;
+
+// What the spacing audit finds on the elements of one class.
+const findingsOn = async (page, className) =>
+  (await auditPage(page, className)).filter(({ selector }) =>
+    selector.includes(className)
+  );
 
 // Opens a solo lobby of the given mode, saves the settings and starts the match.
 async function startSolo(
@@ -36,12 +43,15 @@ async function startSolo(
   await expect(page.getByText(`Question 1 / ${QUESTIONS}`)).toBeVisible();
 }
 
-/** The report button is as high as the reveal's other buttons. */
+/** The report button is as high as the round's button beside it, and big enough to hit. */
 async function expectReportButtonHeight(page) {
   const report = page.getByRole("button", { name: "Report this question" });
   await expect(report).toBeVisible();
   const { height } = await rectOf(report);
-  expect(Math.round(height)).toBe(isPhone(page) ? 44 : 40);
+  const next = await rectOf(page.getByRole("button", { name: /^Ready/ }));
+  expect(Math.round(height)).toBe(Math.round(next.height));
+  expect(height).toBeGreaterThanOrEqual(isPhone(page) ? 44 : 40);
+  expect(Math.round(height)).toBe(isPhone(page) ? 48 : 40);
 }
 
 /** A phone's results are read, and tabbed through, from the top bar down. */
@@ -108,7 +118,16 @@ test.describe("Solo matches", () => {
         await correct.click();
         await lockIn(page);
         await expect(correct).toHaveClass(/correct/);
-        if (question === 1) await expectReportButtonHeight(page);
+        if (question === 1) {
+          await expectReportButtonHeight(page);
+          // the label read aloud is no text beside the points
+          await expect(page.locator(".reveal-sr").first()).toHaveCSS(
+            "opacity",
+            "0"
+          );
+          await settle(page);
+          expect(await findingsOn(page, "reveal-sr")).toEqual([]);
+        }
         await advanceButton(page, question).click();
       }
 
@@ -189,6 +208,11 @@ test.describe("Solo matches", () => {
         .click();
       const first = admin.locator('.ag-row[row-index="0"]');
       await expect(first.getByText("Not suitable 1")).toBeVisible();
+      if (!isPhone(admin)) {
+        // the count and the reasons under it start on one edge
+        await expect(first.locator(".reports-summary")).toBeVisible();
+        expect(await findingsOn(admin, "reports-summary")).toEqual([]);
+      }
       // every action is reachable as the queue stands: inside the screen, nothing scrolled sideways
       const actions = first.getByRole("button");
       await expect(actions).toHaveCount(3);
@@ -249,12 +273,16 @@ async function expectDialogLayout(dialog) {
     "border-top-color",
     OUTLINE
   );
-  const list = dialog.getByRole("list");
-  await expect(list).toHaveCSS("padding-left", "0px");
-  await expect(list).toHaveCSS("list-style-position", "inside");
-  expect((await rectOf(list)).x).toBe(
-    (await rectOf(dialog.getByRole("heading"))).x
-  );
+  // the bullets sit on the heading's edge: an item starts there, and its words after the bullet
+  const edge = (await rectOf(dialog.getByRole("heading"))).x;
+  const item = dialog.getByRole("listitem").first();
+  expect((await rectOf(item)).x).toBe(edge);
+  const words = await item.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().x;
+  });
+  expect(words).toBeGreaterThan(edge);
 }
 
 test.describe("The scoring rules in a lobby", () => {
@@ -266,6 +294,12 @@ test.describe("The scoring rules in a lobby", () => {
       await page.getByRole("button", { name: "Play Solo!" }).click();
       await page.getByRole("heading", { name: "Classic", exact: true }).click();
       await openSection(page, "Settings");
+      await expect(
+        page.getByRole("heading", {
+          name: "Lobby Settings - Classic",
+          exact: true
+        })
+      ).toBeVisible();
 
       const opener = page.getByRole("button", { name: "Scoring rules" });
       const size = await rectOf(opener);

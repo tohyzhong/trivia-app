@@ -16,9 +16,10 @@ import { staffRequest } from "./helpers/moderation.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
 let infoLog;
+let errorLog;
 
 beforeEach(() => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
   infoLog = vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
@@ -198,6 +199,11 @@ describe("a question rejected or deleted", () => {
 
       expect(res.status).toBe(500);
       expect(await rowsOf(`question_${verb}`)).toHaveLength(1);
+      // The failure is logged, and the reply says the picture is left for the purge.
+      expect(errorLog).toHaveBeenCalledWith(expect.any(Error));
+      expect(res.body.message).toBe(
+        "The question is hidden. Its picture is removed shortly."
+      );
     }
   );
 });

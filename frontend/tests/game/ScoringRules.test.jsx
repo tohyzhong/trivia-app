@@ -55,6 +55,18 @@ describe("the scoring rules in a lobby", () => {
     expect(rules.querySelector("[tabindex='0']")).toHaveTextContent("Rules:");
   });
 
+  it("are opened from beside the heading, which keeps its own name", () => {
+    openRules();
+
+    const heading = screen.getByRole("heading", {
+      name: "Lobby Settings - Classic"
+    });
+    // A browser adds the name of a control inside a heading to the heading's own.
+    expect(heading).not.toContainElement(
+      screen.getByRole("button", { name: "Scoring rules" })
+    );
+  });
+
   it.each([
     ["the close button", () => fireEvent.click(screen.getByLabelText("Close"))],
     // What the browser sends a modal dialog for the Escape key.

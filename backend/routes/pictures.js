@@ -1,4 +1,5 @@
 import express from "express";
+import { replaceLobbyPicture } from "../game/membership.js";
 import Picture from "../models/Picture.js";
 import Profile from "../models/Profile.js";
 import { isPictureUpload, limits } from "../utils/limits.js";
@@ -59,6 +60,10 @@ router.post("/profile", requireVerified, async (req, res) => {
     await removeUnshown(picture);
     return res.status(404).json({ message: "Profile not found." });
   }
+  // Lobbies keep their own copy of the path: move them on before the old picture goes.
+  // shortcut: a join or a second upload in the same instant can keep the old path, a broken avatar
+  // until rejoin; count lobby copies as "shown" if that is ever seen.
+  await replaceLobbyPicture(req.user.username, picture);
   await removeUnshown(before.profilePicture);
   res.status(201).json({ picture });
 });

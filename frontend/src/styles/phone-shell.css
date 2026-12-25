@@ -109,13 +109,22 @@
     text-align: left;
   }
 
+  /* The (i) follows the title's words; the room left over goes before the fold toggle. */
+  .game-lobby-full div.game-lobby-settings-header {
+    column-gap: var(--space-2);
+  }
+
+  .game-lobby-full .game-lobby-settings-header h1 {
+    flex: 0 1 auto;
+  }
+
   /* Above the fold toggle, which covers the whole title row. */
   .game-lobby-full .game-lobby-settings-header .rules-button {
     position: relative;
     z-index: 1;
     width: 44px;
     height: 44px;
-    margin: 0;
+    margin: 0 auto 0 0;
     padding: 0;
   }
 
@@ -129,6 +138,11 @@
     width: 44px;
     height: 44px;
     padding: 0;
+  }
+
+  /* Control to control is 16 even when the wrapped title leaves no spare room. */
+  .game-lobby-full .game-lobby-settings-header .fold-toggle {
+    margin-left: var(--space-2);
   }
 
   .game-lobby-full .fold-toggle::after {

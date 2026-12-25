@@ -368,3 +368,21 @@ describe("How to play in the desktop navigation", () => {
     expect(screen.getByText("At /about")).toBeInTheDocument();
   });
 });
+
+describe("a name the bar may have to cut", () => {
+  beforeEach(() => {
+    store.dispatch(logout());
+  });
+
+  it("keeps all of it in its title", () => {
+    const username = "WWWWWWWWWWWWWWWW";
+    store.dispatch(setUser({ username, isAuthenticated: true, role: "user" }));
+
+    renderWithRoute("/");
+
+    expect(screen.getByRole("link", { name: username })).toHaveAttribute(
+      "title",
+      username
+    );
+  });
+});

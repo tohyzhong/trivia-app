@@ -88,7 +88,7 @@
   display: grid;
   place-items: center;
   width: 100%;
-  border-radius: var(--space-2) var(--space-2) 0 0;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
   background: var(--color-panel-players);
   font-size: 24px;
   font-weight: 600;
@@ -211,6 +211,21 @@
   background: var(--color-panel-scores);
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+/* Between the phone and the wide screen the six fixed columns no longer fit: the figures take
+   only the width their words need, and the name takes what is left (it may wrap anywhere). */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .results-row {
+    grid-template-columns:
+      32px minmax(0, 1fr) max-content max-content max-content
+      max-content;
+  }
+
+  .results-row img {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 @media (max-width: 767px) {

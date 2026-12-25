@@ -90,6 +90,8 @@ describe("FriendsList states", () => {
       await screen.findByText("Add friends to invite them to a match.")
     ).toBeInTheDocument();
     const next = screen.getByRole("link", { name: "Find players" });
+    // the primary button's look, from the one place it has
+    expect(next).toHaveClass("action-button", "primary");
     expect(next).toHaveAttribute("href", "/leaderboard");
     fireEvent.click(next);
 

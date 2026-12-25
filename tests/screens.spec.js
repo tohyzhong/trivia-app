@@ -1,6 +1,13 @@
 import { test, expect } from "./fixtures";
 import { loginViaAPI, loginAdminViaAPI } from "./utils/login";
-import { isPhone, openMenu, openSection, rectOf, settle } from "./utils/phone";
+import {
+  contrastOf,
+  isPhone,
+  openMenu,
+  openSection,
+  rectOf,
+  settle
+} from "./utils/phone";
 
 // settle in-flight requests, because one aborted by the next navigation logs a console error
 const open = async (page, url) => {
@@ -46,10 +53,9 @@ const expectColumn = async (locator) =>
 async function expectQueueLayout(page) {
   await expectColumn(page.locator(".admin-approval-dashboard"));
   const grid = page.locator(".unapproved-questions-grid");
-  await expect(grid.getByText(/ to review$/)).toHaveCSS(
-    "color",
-    "rgb(0, 0, 0)"
-  );
+  const count = grid.getByText(/ to review$/);
+  expect(await contrastOf(count)).toBeGreaterThanOrEqual(4.5);
+  await expect(count).toHaveCSS("color", "rgb(0, 0, 0)");
   const row = grid.locator('.ag-row[row-index="0"]');
   await expect(row.locator(".ag-cell").first()).toHaveCSS("font-size", "16px");
   const actions = row.getByRole("button");

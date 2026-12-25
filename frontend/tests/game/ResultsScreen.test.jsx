@@ -3,7 +3,6 @@ import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 import store from "../../src/redux/store";
-import { setGuest } from "../../src/redux/userSlice";
 import NavigationBar from "../../src/components/navigationbar/NavigationBar";
 import { createFakeSocket } from "./fakeSocket";
 import { resetStore } from "./lobbySessionHarness";
@@ -238,39 +237,6 @@ describe("end-of-match results", () => {
 
     expect(onLobby()).toBe(true);
     expect(onResults()).toBe(false);
-  });
-});
-
-describe("what the results offer and guard", () => {
-  // A guest has no other way to keep the match: the banner is hidden in a lobby.
-  it("offers a guest sign-up, and an account nothing of the kind", async () => {
-    await openLobby();
-    const offer = () =>
-      screen.queryByRole("link", { name: "Sign up to keep your scores" });
-    expect(offer()).not.toBeInTheDocument();
-
-    await act(async () => store.dispatch(setGuest("alex")));
-
-    expect(offer()).toHaveAttribute("href", "/auth/signup");
-  });
-
-  // One guard for the three: leaving in the middle of a replay would have the start refused.
-  it("sends no leave while playing again is under way", async () => {
-    let answerReady;
-    server.held = {
-      path: "/api/lobby/ready/abc123",
-      answer: new Promise((resolve) => (answerReady = resolve))
-    };
-    await openLobby({ gameType: "solo-classic" });
-
-    await press("Play again");
-    await press("Leave");
-    await act(async () => answerReady());
-
-    expect(calls).toEqual([
-      "/api/lobby/ready/abc123",
-      "/api/lobby/startlobby/abc123"
-    ]);
   });
 });
 

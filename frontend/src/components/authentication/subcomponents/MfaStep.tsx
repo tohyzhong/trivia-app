@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ActionButton from "../../ActionButton";
 import { api, ApiError } from "../../../utils/api";
 
 /** What a finished sign-in answers with: the account's state. */
@@ -63,14 +64,14 @@ const MfaStep: React.FC<MfaStepProps> = ({ onSignedIn, onCancel }) => {
       <div className="buttons-container">
         <button
           type="button"
-          className="submit-button"
+          className="back-button"
           onClick={() => onCancel()}
         >
           Back
         </button>
-        <button type="submit" className="submit-button" disabled={sending}>
+        <ActionButton type="submit" variant="success" disabled={sending}>
           Verify
-        </button>
+        </ActionButton>
       </div>
     </form>
   );
