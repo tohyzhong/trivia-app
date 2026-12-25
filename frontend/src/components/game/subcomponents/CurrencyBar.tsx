@@ -66,7 +66,41 @@ const LockedShop: React.FC = () => {
   );
 };
 
-const AccountCurrencyBar: React.FC = () => {
+interface PowerupButtonProps {
+  powerup: (typeof POWERUPS)[number];
+  left: number;
+  /** Why it cannot be used now; undefined where it can. */
+  reason: string | undefined;
+  onUse: (name: (typeof POWERUPS)[number]["name"]) => void;
+}
+
+const PowerupButton: React.FC<PowerupButtonProps> = ({
+  powerup: { name, className, Icon },
+  left,
+  reason,
+  onUse
+}) => (
+  <button
+    type="button"
+    className={`bar-container ${className}`}
+    title={reason ?? name}
+    aria-label={`${name}, ${left} left${reason ? `. ${reason}` : ""}`}
+    disabled={reason !== undefined}
+    onClick={() => onUse(name)}
+  >
+    <data className="icon-value" value={left}>
+      <Icon style={{ fontSize: "20px" }} />
+      <span>{left}</span>
+    </data>
+  </button>
+);
+
+interface CurrencyBarProps {
+  /** Why a power-up cannot be used now; undefined where it can. */
+  refusal?: (name: string) => string | undefined;
+}
+
+const AccountCurrencyBar: React.FC<CurrencyBarProps> = ({ refusal }) => {
   const currency = useSelector((state: RootState) => state.lobby.currency);
   const powerups = useSelector((state: RootState) => state.lobby.powerups);
   const status = useSelector((state: RootState) => state.lobby.status);
@@ -125,24 +159,19 @@ const AccountCurrencyBar: React.FC = () => {
           className="plus-button currency-value"
           onClick={() => setShowShop(true)}
         >
+          Shop
           <FaPlus size={12} />
         </button>
       </div>
 
-      {POWERUPS.map(({ name, className, Icon, count }) => (
-        <button
-          type="button"
-          key={name}
-          className={`bar-container ${className}`}
-          title={name}
-          aria-label={`${name}, ${powerups[count]} left`}
-          onClick={() => handleUsePowerup(name)}
-        >
-          <data className="icon-value" value={powerups[count]}>
-            <Icon style={{ fontSize: "20px" }} />
-            <span>{powerups[count]}</span>
-          </data>
-        </button>
+      {POWERUPS.map((powerup) => (
+        <PowerupButton
+          key={powerup.name}
+          powerup={powerup}
+          left={powerups[powerup.count]}
+          reason={refusal?.(powerup.name)}
+          onUse={handleUsePowerup}
+        />
       ))}
 
       {showShop && <Shop onClose={() => setShowShop(false)} />}
@@ -150,7 +179,7 @@ const AccountCurrencyBar: React.FC = () => {
   );
 };
 
-const CurrencyBar: React.FC = () =>
-  useIsGuest() ? <LockedShop /> : <AccountCurrencyBar />;
+const CurrencyBar: React.FC<CurrencyBarProps> = (props) =>
+  useIsGuest() ? <LockedShop /> : <AccountCurrencyBar {...props} />;
 
 export default CurrencyBar;
