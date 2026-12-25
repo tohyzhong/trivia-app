@@ -80,7 +80,8 @@ describe("FriendsList Component", () => {
           body: JSON.stringify({ mutual: true, incoming: true }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           }
         })
       );
@@ -175,7 +176,10 @@ describe("FriendsList actions", () => {
             friendUsername: "incoming1"
           }),
           credentials: "include",
-          headers: { "Content-Type": "application/json" }
+          headers: {
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
+          }
         })
       );
     });
@@ -229,7 +233,10 @@ describe("FriendsList actions", () => {
             friendUsername: "friend1"
           }),
           credentials: "include",
-          headers: { "Content-Type": "application/json" }
+          headers: {
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
+          }
         })
       );
     });
@@ -279,7 +286,10 @@ describe("FriendsList actions", () => {
             friendUsername: "incoming1"
           }),
           credentials: "include",
-          headers: { "Content-Type": "application/json" }
+          headers: {
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
+          }
         })
       );
     });

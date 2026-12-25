@@ -9,11 +9,13 @@
   display: flex;
   justify-content: center;
   align-items: center;
+  /* Above the fixed bars and sheets of a phone. */
+  z-index: 1000;
 }
 
 .report-overlay {
   position: fixed;
-  width: 400px;
+  width: min(400px, calc(100% - 48px));
   height: auto;
   background-color: white;
   border-radius: 20px;

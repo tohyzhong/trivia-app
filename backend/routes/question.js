@@ -9,8 +9,20 @@ import {
 } from "../utils/questionMailTemplates.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { settleReports } from "../models/QuestionReport.js";
 import { adjustAnswerName } from "../models/AnswerName.js";
-import { MODELS, isPlayable, removeQuestion } from "../game/questionBank.js";
+import {
+  isQuestionPicture,
+  mailAttachments,
+  removeUnshown
+} from "../utils/pictures.js";
+import { hashOf } from "../utils/picturePath.js";
+import {
+  MODELS,
+  UNFINISHED_REMOVAL,
+  isPlayable,
+  removeQuestion
+} from "../game/questionBank.js";
 import User from "../models/User.js";
 import { requireVerifiedPlayer, staff } from "./authMiddleware.js";
 import {
@@ -32,12 +44,16 @@ import {
 
 const router = express.Router();
 
-// Mails the contributor; true when there is nobody to tell or the mail went out.
-const notify = async (user, build) =>
+// Mails the contributor of `question`; true when there is nobody to tell or the mail went out.
+const notify = async (user, question, build) =>
   user
     ? mailer.sendMail({
         to: user.email,
         optional: true,
+        attachments: await mailAttachments(
+          question.question,
+          question.takenDown
+        ),
         ...build(user.username)
       })
     : true;
@@ -52,12 +68,31 @@ const contributorOf = (question) =>
 const respondModerated = async (res, question, message, build) => {
   let mailSent = false;
   try {
-    mailSent = await notify(await contributorOf(question), build);
+    mailSent = await notify(await contributorOf(question), question, build);
   } catch (error) {
     console.error("Error mailing the contributor of a question:", error);
   }
   res.status(200).json({ message, mailSent });
 };
+
+const refuseMissingPicture = (res) =>
+  respondInvalid(res, {
+    issues: [{ message: "Upload a picture for this question." }]
+  });
+
+// Whether a waiting knowledge question names an uploaded picture it may not show. An outside
+// address stored under an earlier rule passes: approving changes no picture.
+async function lacksPicture(type, _id) {
+  if (type !== "knowledge") return false;
+  const waiting = await KnowledgeQuestion.findOne(
+    { _id, approved: false, retired: { $ne: true } },
+    "question"
+  ).lean();
+  return (
+    Boolean(hashOf(waiting?.question)) &&
+    !(await isQuestionPicture(waiting.question))
+  );
+}
 
 // Keeps the searchable answer names in step with the live knowledge questions: `moves` lists
 // `[answer, delta]`. The names are derived data, so a failure here must not undo or fail a
@@ -137,19 +172,26 @@ router.get("/search-:type", searchGuards, async (req, res) => {
 router.put("/approve-:type/:questionId", approveGuards, async (req, res) => {
   const { type, questionId } = req.params;
   const Model = MODELS[type];
+  if (await lacksPicture(type, questionId)) return refuseMissingPicture(res);
 
   // Only a waiting question matches, so two approvals cannot both win and mail.
   const approved = await audited(req, async (txn, record) => {
     const stored = await Model.findOneAndUpdate(
       { _id: questionId, approved: false, retired: { $ne: true } },
-      { $set: { ...req.body, approved: true, approvedBy: req.user.username } },
+      {
+        $set: { ...req.body, approved: true, approvedBy: req.user.username },
+        // Approval is a decision on the reports too: the question leaves the review queue.
+        $unset: { reportCount: "" }
+      },
       { returnDocument: "after", session: txn }
     ).lean();
-    if (stored)
+    if (stored) {
+      await settleReports(questionId, txn);
       await record({
         action: "question_approve",
         target: `${type}:${questionId}`
       });
+    }
     return stored;
   });
   if (!approved) return refuseUnmatched(res, Model, questionId);
@@ -174,6 +216,8 @@ router.delete("/reject-:type/:questionId", reasonGuards, async (req, res) => {
     removalRow(req, "question_reject")
   );
   if (!rejected) return refuseUnmatched(res, Model, questionId);
+  if (rejected.unfinished)
+    return res.status(500).json({ message: UNFINISHED_REMOVAL });
 
   await respondModerated(
     res,
@@ -201,6 +245,8 @@ router.delete("/delete-:type/:questionId", reasonGuards, async (req, res) => {
   if (!deleted) return res.status(404).json({ message: "Question not found." });
   if (isPlayable(deleted))
     await keepAnswerNames(type, [[deleted.correctOption, -1]]);
+  if (deleted.unfinished)
+    return res.status(500).json({ message: UNFINISHED_REMOVAL });
 
   await respondModerated(
     res,
@@ -221,6 +267,13 @@ router.put("/update-:type/:questionId", idGuards, async (req, res) => {
   if (!stored) return res.status(404).json({ message: "Question not found." });
   const { data, error } = checkUpdate(type, req.body ?? {}, stored);
   if (error) return respondInvalid(res, error);
+  // `data` holds only changed fields, so a picture stored under an earlier rule stays editable.
+  if (
+    type === "knowledge" &&
+    data.question !== undefined &&
+    !(await isQuestionPicture(data.question))
+  )
+    return refuseMissingPicture(res);
 
   // The document as it was at the moment of the write, so the old answer is the one this write
   // replaced even when two edits or an approval land together.
@@ -230,6 +283,9 @@ router.put("/update-:type/:questionId", idGuards, async (req, res) => {
       { $set: data },
       { returnDocument: "before", session: txn }
     ).lean();
+    // A replaced picture is taken down.
+    if (replaced && type === "knowledge" && data.question !== undefined)
+      await removeUnshown(replaced.question, txn);
     if (replaced)
       await record({
         action: "question_update",
@@ -291,6 +347,7 @@ router.post(
   validate({ body: questionSchemas.requestKnowledge }),
   async (req, res) => {
     const { question, answer, difficulty } = req.body;
+    if (!(await isQuestionPicture(question))) return refuseMissingPicture(res);
     const newQuestion = new KnowledgeQuestion({
       question,
       correctOption: answer,

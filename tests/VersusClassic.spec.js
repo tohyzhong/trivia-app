@@ -4,6 +4,7 @@ import { copyInviteLink } from "./utils/invite";
 import { DESKTOP_1080 } from "./utils/viewport";
 import { lockIn } from "./utils/round";
 import dotenv from "dotenv";
+import { openSection } from "./utils/phone";
 dotenv.config();
 
 // Host creates lobby
@@ -11,6 +12,7 @@ async function createLobby(hostPage) {
   await loginViaAPI(hostPage, 1);
   await hostPage.click("text=Play Multiplayer!");
   await hostPage.click("text=Versus - Classic");
+  await openSection(hostPage, "Settings");
   await hostPage.fill('input[name="numQuestions"]', "3");
   await hostPage.fill('input[name="timePerQuestion"]', "5");
   await hostPage.uncheck('input[name="categories"][value="General"]');
@@ -130,12 +132,12 @@ async function playRound(pages, round, expectRefusal) {
   await hostPage.waitForSelector(".question-display-container");
   await guestPage.waitForSelector(".question-display-container");
 
-  await expect(hostPage.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
-  await expect(guestPage.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
+  await expect(
+    hostPage.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
+  await expect(
+    guestPage.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
 
   const timeBefore = await hostPage.locator(".numeric-timer").innerText();
 
@@ -153,8 +155,12 @@ async function playRound(pages, round, expectRefusal) {
   }
 
   // Verify correct answer display
-  await expect(guestPage.locator("text=Correct Answer")).toHaveClass(/correct/);
-  await expect(guestPage.locator("text=Correct Answer")).toHaveClass(/correct/);
+  await expect(
+    guestPage.getByRole("button", { name: "Correct Answer" })
+  ).toHaveClass(/correct/);
+  await expect(
+    guestPage.getByRole("button", { name: "Correct Answer" })
+  ).toHaveClass(/correct/);
 
   await advanceRound(pages, round);
 }
@@ -211,6 +217,10 @@ test.describe("Versus Classic Game Flow", { tag: "@core" }, () => {
     // Back to lobby
     await hostPage.click("button.advance-lobby-button");
     await guestPage.click("button.advance-lobby-button");
+    await expect(
+      hostPage.getByRole("table", { name: "Final standings" })
+    ).toBeVisible();
+    await hostPage.getByRole("button", { name: "Back to lobby" }).click();
     await expect(hostPage.locator(".game-lobby-settings")).toBeVisible();
 
     await hostContext.close();

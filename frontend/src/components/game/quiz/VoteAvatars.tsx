@@ -1,5 +1,5 @@
 import React from "react";
-import defaultAvatar from "../../../assets/default-avatar.jpg";
+import { pictureProps } from "../../../utils/pictureSrc";
 
 const MAX_VISIBLE = 5;
 
@@ -20,7 +20,7 @@ const VoteAvatars: React.FC<VoteAvatarsProps> = ({
       {voters.slice(0, MAX_VISIBLE).map((username) => (
         <div className="avatar-wrapper" key={username} title={username}>
           <img
-            src={profilePictures[username] || defaultAvatar}
+            {...pictureProps(profilePictures[username])}
             alt={username}
             className="avatar-img"
           />

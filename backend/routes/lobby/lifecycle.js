@@ -4,33 +4,36 @@ import { getSocketIO } from "../../socket.js";
 import User from "../../models/User.js";
 import { listedCategories } from "../../utils/categories.js";
 import { schemas, validate } from "../../utils/validate.js";
+import { emitState } from "../../game/clock.js";
 import { leaveLobby } from "../../game/leave.js";
 import { joinLobbyRoom } from "../../game/membership.js";
 import {
   MAX_PLAYERS,
   PHASE,
+  markLeftResults,
   newPlayerState,
   writeLobby
 } from "../../game/transition.js";
-import { requireVerified } from "../authMiddleware.js";
+import { requireVerifiedOrGuest } from "../authMiddleware.js";
 import { listPublicLobbies } from "../../game/publicLobbies.js";
 import { NOT_SOLO } from "../../game/rules.js";
 import { createLobby } from "./shared.js";
-import { emitChat, emitJoinRequests, emitUsers } from "../../game/roomEmits.js";
 import {
-  boundedChatPipeline,
-  boundedChatPush,
-  systemLine
-} from "../../game/chat.js";
+  emitChat,
+  emitJoinRequests,
+  emitOut,
+  emitUsers
+} from "../../game/roomEmits.js";
+import { boundedChatPipeline, systemLine } from "../../game/chat.js";
 
 import router, { knowledgeRouter } from "./router.js";
 
 const createGuards = [
-  requireVerified,
+  requireVerifiedOrGuest,
   validate({ body: schemas.classicLobbyCreate })
 ];
 const knowledgeCreateGuards = [
-  requireVerified,
+  requireVerifiedOrGuest,
   validate({ body: schemas.knowledgeLobbyCreate })
 ];
 const kickGuards = [validate({ body: schemas.kick })];
@@ -319,16 +322,23 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
           { [`joinRequests.${usernameToKick}`]: { $exists: true } }
         ]
       },
-      {
-        $unset: {
-          [`players.${usernameToKick}`]: "",
-          [`joinRequests.${usernameToKick}`]: "",
-          [`connectAnnounced.${usernameToKick}`]: "",
-          [`gameState.playerStates.${usernameToKick}`]: ""
+      [
+        {
+          $unset: [
+            `players.${usernameToKick}`,
+            `joinRequests.${usernameToKick}`,
+            `connectAnnounced.${usernameToKick}`,
+            `gameState.playerStates.${usernameToKick}`
+          ]
         },
-        $push: { chatMessages: boundedChatPush(chatMsg) },
-        $set: { lastActivity: new Date() }
-      }
+        {
+          $set: {
+            chatMessages: boundedChatPipeline(chatMsg),
+            lastActivity: new Date()
+          }
+        },
+        markLeftResults
+      ]
     );
 
     if (!updatedLobby) {
@@ -344,12 +354,14 @@ router.post("/kick/:lobbyId", kickGuards, async (req, res) => {
     const io = getSocketIO();
     const userRoom = `user:${usernameToKick}`;
     io.to(userRoom).emit(isRejection ? "rejectUser" : "kickUser", lobbyId);
-    io.to(lobbyId).emit("updateKick", usernameToKick);
+    emitOut(usernameToKick, lobbyId);
     // From here on the kicked player's sockets receive nothing of this lobby.
     io.in(userRoom).socketsLeave(lobbyId);
     emitUsers(lobbyId, updatedLobby);
     emitJoinRequests(lobbyId, updatedLobby.joinRequests);
     emitChat(lobbyId, updatedLobby);
+    // The last match now marks the player as gone, as it does when one leaves.
+    emitState(lobbyId, updatedLobby);
 
     return res.status(200).json({ message: "User kicked." });
   } catch (err) {

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, fireEvent, act } from "@testing-library/react";
+import { screen, fireEvent, act, waitFor } from "@testing-library/react";
+import { pictureFile, stubPictureApis } from "../pictureStubs";
 import store from "../../src/redux/store";
 import { clearError } from "../../src/redux/errorSlice";
 import {
@@ -169,31 +170,14 @@ describe("the difficulty typed in the grid and a saved edit of the same question
   });
 });
 
-const textFields = () =>
-  document.querySelectorAll(".question-details-request input[type=text]");
-
-const LOADING_ADDRESS = "https://img.example/earth.jpg?v=2";
+// The answer is the knowledge editor's only text box.
+const answerBox = () =>
+  document.querySelector(".question-details-request input[type=text]");
 
 describe("saving an edited knowledge question", () => {
-  beforeEach(() => {
-    // A picture loads unless its address says "broken".
-    vi.stubGlobal(
-      "Image",
-      class {
-        set src(address) {
-          if (address.includes("broken")) this.onerror?.();
-          else this.onload?.();
-        }
-      }
-    );
-  });
+  afterEach(() => vi.unstubAllGlobals());
 
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
-  // Opens the knowledge editor, applies `change`, lets the picture check finish, and presses Save.
+  // Opens the knowledge editor on the one waiting question.
   const openKnowledgeEditor = async () => {
     global.fetch = vi
       .fn()
@@ -205,37 +189,18 @@ describe("saving an edited knowledge question", () => {
     await openEditor(knowledge);
   };
 
-  const editKnowledge = async (change, pauseMs = 1000) => {
+  const editKnowledge = async (change) => {
     await openKnowledgeEditor();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    // The check of the address shown on opening already waits on a real timer: type the address
-    // again (a different one that loads) so every case starts from a check the test controls.
-    fireEvent.change(textFields()[0], { target: { value: LOADING_ADDRESS } });
     change();
-    // The picture check waits for typing to pause.
-    await act(() => vi.advanceTimersByTimeAsync(pauseMs));
     fireEvent.click(screen.getByText("Save"));
-    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(async () => {});
   };
 
   it.each([
     [
-      "a picture that does not load",
-      () =>
-        fireEvent.change(textFields()[0], {
-          target: { value: "https://img.example/broken.jpg" }
-        }),
-      "Please provide a valid image."
-    ],
-    [
       "a blank answer",
-      () => fireEvent.change(textFields()[1], { target: { value: "   " } }),
+      () => fireEvent.change(answerBox(), { target: { value: "   " } }),
       "Correct answer is required."
-    ],
-    [
-      "a blank picture address",
-      () => fireEvent.change(textFields()[0], { target: { value: "  " } }),
-      "Question is required."
     ],
     [
       "a fractional difficulty",
@@ -256,95 +221,41 @@ describe("saving an edited knowledge question", () => {
 
   it("starts again from the saved question after a cancelled edit", async () => {
     await openKnowledgeEditor();
-    fireEvent.change(textFields()[1], { target: { value: "Mars" } });
+    fireEvent.change(answerBox(), { target: { value: "Mars" } });
     fireEvent.click(screen.getByText("Cancel"));
 
     fireEvent.click(await screen.findByText(/Edit/));
 
-    expect(textFields()[1]).toHaveValue("Earth");
+    expect(answerBox()).toHaveValue("Earth");
   });
 
-  it("does not save before the picture check has an answer", async () => {
-    await editKnowledge(() => {
-      fireEvent.change(textFields()[0], {
-        target: { value: "https://img.example/just-typed.jpg" }
-      });
-    }, 0);
-
-    expect(callsTo("/update-")).toHaveLength(0);
-    expect(toast()).toBe("Please provide a valid image.");
-  });
-
-  it("sends an edit with a loading picture, an answer and a whole difficulty", async () => {
+  it("sends an edit with an answer and a whole difficulty, the picture unchanged", async () => {
     await editKnowledge(() =>
       fireEvent.change(editorNumbers()[0], { target: { value: "3" } })
     );
 
     const [request] = callsTo("/update-knowledge/7");
     expect(JSON.parse(request[1].body)).toMatchObject({
-      question: LOADING_ADDRESS,
+      question: knowledge.question,
       correctOption: "Earth",
       difficulty: 3
     });
   });
-});
 
-describe("checking a knowledge picture", () => {
-  let loaded;
+  it("saves a replaced picture under its uploaded path", async () => {
+    stubPictureApis();
+    const saved = `/api/pictures/${"e".repeat(64)}.webp`;
+    await openKnowledgeEditor();
+    global.fetch.mockResolvedValueOnce(json({ picture: saved }));
+    fireEvent.change(screen.getByLabelText("Choose a picture file"), {
+      target: { files: [pictureFile()] }
+    });
+    await screen.findByRole("img", { name: "Preview of the chosen picture" });
 
-  beforeEach(() => {
-    loaded = [];
-    vi.stubGlobal(
-      "Image",
-      class {
-        set src(address) {
-          loaded.push(address);
-        }
-      }
-    );
-  });
+    fireEvent.click(screen.getByText("Save"));
 
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
-  const typeAddress = (field, text) =>
-    fireEvent.change(field, { target: { value: text } });
-
-  it("loads nothing while a classic question is edited", async () => {
-    await openClassic();
-    await openEditor(classic);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
-    typeAddress(
-      document.querySelector(".question-details-request textarea"),
-      "What is 3 + 3?"
-    );
-    await act(() => vi.advanceTimersByTimeAsync(2000));
-
-    expect(loaded).toEqual([]);
-  });
-
-  it("loads the picture once typing has paused, not once per keystroke", async () => {
-    global.fetch = vi
-      .fn()
-      .mockResolvedValueOnce(queueOf([], []))
-      .mockResolvedValueOnce(queueOf([knowledge], []));
-    renderWithProviders();
-    fireEvent.click((await screen.findAllByText("Knowledge"))[1]);
-    await openEditor(knowledge);
-    loaded.length = 0;
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const field = document.querySelector(
-      ".question-details-request input[type=text]"
-    );
-
-    typeAddress(field, "https://img.example/m");
-    typeAddress(field, "https://img.example/ma");
-    typeAddress(field, "https://img.example/mars.jpg");
-    await act(() => vi.advanceTimersByTimeAsync(2000));
-
-    expect(loaded).toEqual(["https://img.example/mars.jpg"]);
+    await waitFor(() => expect(callsTo("/update-knowledge/7")).toHaveLength(1));
+    const [request] = callsTo("/update-knowledge/7");
+    expect(JSON.parse(request[1].body).question).toBe(saved);
   });
 });

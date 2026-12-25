@@ -73,4 +73,14 @@ describe("resync edges", () => {
     expect(answer).not.toHaveProperty("gameState");
     expect(errors).toHaveBeenCalled();
   });
+
+  it("carries an empty join-requests object when the lobby has none", async () => {
+    // One player only: no join request was ever made, so the lobby stores no field at all.
+    const lobby = await createLobby({ members: 1 });
+    const client = await connect(lobby.host.cookie);
+
+    const answer = await client.emitWithAck("resync");
+
+    expect(answer.joinRequests).toEqual({});
+  });
 });

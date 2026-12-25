@@ -45,10 +45,22 @@ const knownFailure = (testInfo) =>
     testInfo.titlePath.join(" > ").replace(/\\/g, "/").replace(/\s+/g, " ")
   ];
 
+// The first visit's How to play cards cover the game page, so every context starts as one that has
+// closed them. A spec about the cards sets `test.use({ howToPlaySeen: false })`.
+const markHowToPlaySeen = (context) =>
+  context.addInitScript(() => {
+    // A new page starts on about:blank, which has no storage and throws on access.
+    if (["http:", "https:"].includes(location.protocol)) {
+      localStorage.setItem("howToPlaySeen", "1");
+    }
+  });
+
 export const test = base.extend({
+  howToPlaySeen: [true, { option: true }],
   // Playwright resets the action timeout of the test's own context from the config after
   // creating it, so a known failure's shorter timeout is set again here (see uiLog).
-  context: async ({ context }, use, testInfo) => {
+  context: async ({ context, howToPlaySeen }, use, testInfo) => {
+    if (howToPlaySeen) await markHowToPlaySeen(context);
     if (knownFailure(testInfo)) {
       context.setDefaultTimeout(KNOWN_FAILURE_ACTION_TIMEOUT);
     }
@@ -56,7 +68,14 @@ export const test = base.extend({
   },
   uiLog: [
     async (
-      { browser, viewport, isMobile, hasTouch, deviceScaleFactor },
+      {
+        browser,
+        viewport,
+        isMobile,
+        hasTouch,
+        deviceScaleFactor,
+        howToPlaySeen
+      },
       use,
       testInfo
     ) => {
@@ -83,6 +102,7 @@ export const test = base.extend({
         if (known) context.setDefaultTimeout(KNOWN_FAILURE_ACTION_TIMEOUT);
         watch(context, log);
         await keepLocal(context);
+        if (howToPlaySeen) await markHowToPlaySeen(context);
         return context;
       };
       try {
@@ -131,6 +151,11 @@ export const test = base.extend({
   auditScreen: async ({ uiLog, checkA11y }, use, testInfo) => {
     await use(async (page, name) => {
       const screen = `${testInfo.project.name}:${name}`;
+      // A screen is audited settled: a pop-up message dismisses itself after five seconds, and its
+      // own spacing would count against whatever screen it lies over.
+      await expect(page.locator(".invalid-token:visible")).toHaveCount(0, {
+        timeout: 10_000
+      });
       await checkA11y(page);
       if (SPACING_OFF) return;
       uiLog.spacing.screens.add(screen);

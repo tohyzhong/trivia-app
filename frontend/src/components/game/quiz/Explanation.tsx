@@ -37,10 +37,13 @@ const Explanation: React.FC<ExplanationProps> = ({
       animate={{ opacity: 1, y: "0%", transition: { duration: 0.3 } }}
     >
       <div className="explanation-popup">
-        <IoClose
+        <button
           className="explanation-popup-close"
+          aria-label="Close explanation"
           onClick={() => setActive(false)}
-        />
+        >
+          <IoClose />
+        </button>
         <ReactMarkdown>{explanation}</ReactMarkdown>
       </div>
     </motion.div>

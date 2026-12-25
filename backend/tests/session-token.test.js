@@ -16,6 +16,8 @@ import {
   loginAs
 } from "./helpers/users.js";
 import {
+  decryptCookieValue,
+  encryptCookieValue,
   resolveSession,
   sessionCookieName,
   signSession
@@ -27,6 +29,7 @@ const DAY = 24 * HOUR;
 const whoAmI = (cookie) => request.get("/api/auth/me").set("Cookie", cookie);
 
 const tokenOf = (cookie) => cookie.split("=")[1].split(";")[0];
+const decodeOf = (cookie) => jwt.decode(decryptCookieValue(tokenOf(cookie)));
 
 const secondsNow = () => Math.floor(Date.now() / 1000);
 
@@ -42,13 +45,12 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
 });
-
 describe("what a session token carries", () => {
   it("names the account and the sign-in, not the role, email or bans", async () => {
     const user = await createUser({ role: "admin" });
     const cookie = await loginAs(request, user);
 
-    const claims = jwt.decode(tokenOf(cookie));
+    const claims = decodeOf(cookie);
 
     // A staff session also records that it went through the second factor.
     expect(Object.keys(claims).sort()).toEqual([
@@ -69,10 +71,9 @@ describe("what a session token carries", () => {
       amr: ["pwd", "mfa"]
     });
   });
-
   it("carries no authentication method for a user account", async () => {
     const user = await createUser();
-    const claims = jwt.decode(tokenOf(await loginAs(request, user)));
+    const claims = decodeOf(await loginAs(request, user));
 
     expect(Object.keys(claims).sort()).toEqual([
       "aud",
@@ -86,14 +87,13 @@ describe("what a session token carries", () => {
     ]);
   });
 });
-
 describe("the user a session resolves to", () => {
   it("carries the fields the guards read and no credentials", async () => {
     const { user } = await createUser({ role: "admin" });
 
     // A staff session carries the second factor; without it the session resolves to nothing.
     const { user: resolved } = await resolveSession(
-      signSession(user, undefined, true)
+      encryptCookieValue(signSession(user, undefined, true))
     );
 
     expect(resolved).toMatchObject({
@@ -108,7 +108,6 @@ describe("the user a session resolves to", () => {
     expect(resolved).not.toHaveProperty("password");
     expect(resolved).not.toHaveProperty("previousPasswords");
   });
-
   it("reads an account stored without a role as a user", async () => {
     const { user } = await createUser();
     await User.collection.updateOne(
@@ -116,12 +115,13 @@ describe("the user a session resolves to", () => {
       { $unset: { role: "" } }
     );
 
-    const { user: resolved } = await resolveSession(signSession(user));
+    const { user: resolved } = await resolveSession(
+      encryptCookieValue(signSession(user))
+    );
 
     expect(resolved.role).toBe("user");
   });
 });
-
 describe("which tokens count as a session", () => {
   const validCookie = async () => {
     const user = await createUser();
@@ -168,47 +168,49 @@ describe("which tokens count as a session", () => {
   ])("refuses %s", async (_, forge) => {
     const { token } = await validCookie();
 
-    expect(await refused(forge(claimsToResign(token)))).toBe(401);
+    expect(
+      await refused(
+        encryptCookieValue(forge(claimsToResign(decryptCookieValue(token))))
+      )
+    ).toBe(401);
   });
-
   it("accepts the token the login route issued", async () => {
     const { token } = await validCookie();
 
     expect(await refused(token)).toBe(200);
   });
 });
-
 describe("signing keys can be rotated", () => {
   it("accepts a cookie signed with the previous key and signs new ones with the newest", async () => {
     vi.stubEnv("JWT_SECRETS", `new-secret, ${process.env.JWT_SECRET}`);
 
     expect((await whoAmI(fixtures.basic.cookie)).body.guest).toBe(false);
     const fresh = await loginAs(request, await createUser());
-    expect(() => jwt.verify(tokenOf(fresh), "new-secret")).not.toThrow();
-    expect(() => jwt.verify(tokenOf(fresh), process.env.JWT_SECRET)).toThrow();
+    expect(() =>
+      jwt.verify(decryptCookieValue(tokenOf(fresh)), "new-secret")
+    ).not.toThrow();
+    expect(() =>
+      jwt.verify(decryptCookieValue(tokenOf(fresh)), process.env.JWT_SECRET)
+    ).toThrow();
   });
-
   it("falls back to JWT_SECRET when the list is empty", async () => {
     vi.stubEnv("JWT_SECRETS", "");
 
     expect((await whoAmI(fixtures.basic.cookie)).body.guest).toBe(false);
   });
-
   it("refuses a cookie signed with a key that was dropped from the list", async () => {
     vi.stubEnv("JWT_SECRETS", "new-secret");
 
     expect((await whoAmI(fixtures.basic.cookie)).status).toBe(401);
   });
 });
-
 describe("how long a session lasts", () => {
   const cookieIssued = (account, { issuedAgo, loggedInAgo = issuedAgo }) => {
     const now = Date.now();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now - issuedAgo * 1000);
-    const cookie = `${sessionCookieName()}=${signSession(
-      account.user,
-      Math.floor(now / 1000) - loggedInAgo
+    const cookie = `${sessionCookieName()}=${encryptCookieValue(
+      signSession(account.user, Math.floor(now / 1000) - loggedInAgo)
     )}`;
     vi.useRealTimers();
     return cookie;
@@ -220,9 +222,13 @@ describe("how long a session lasts", () => {
     const res = await whoAmI(cookieIssued(user, { issuedAgo: 2 * HOUR }));
 
     expect(res.body.guest).toBe(false);
-    expect(res.headers["set-cookie"]).toBeUndefined();
+    // No session cookie is re-issued (a CSRF token may still be issued).
+    expect(
+      res.headers["set-cookie"]?.some((c) =>
+        c.startsWith(`${sessionCookieName()}=`)
+      )
+    ).toBeFalsy();
   });
-
   it("renews a session with under 12 hours left for another 24 hours, keeping its sign-in time", async () => {
     const user = await createUser();
     const issued = cookieIssued(user, {
@@ -233,11 +239,14 @@ describe("how long a session lasts", () => {
     const res = await whoAmI(issued);
 
     expect(res.body.guest).toBe(false);
-    const renewed = jwt.decode(tokenOf(res.headers["set-cookie"][0]));
-    expect(renewed.authAt).toBe(jwt.decode(tokenOf(issued)).authAt);
+    const renewed = decodeOf(
+      res.headers["set-cookie"].find((c) =>
+        c.startsWith(`${sessionCookieName()}=`)
+      )
+    );
+    expect(renewed.authAt).toBe(decodeOf(issued).authAt);
     expect(renewed.exp - secondsNow()).toBeGreaterThan(23 * HOUR);
   });
-
   it("ends a session 7 days after sign-in however recently it was renewed", async () => {
     const user = await createUser();
 
@@ -251,7 +260,6 @@ describe("how long a session lasts", () => {
     expect(within.body.guest).toBe(false);
     expect(past.status).toBe(401);
   });
-
   it("puts the 7 day limit at the second: just under is accepted, just over is refused", async () => {
     const user = await createUser();
 
@@ -265,7 +273,6 @@ describe("how long a session lasts", () => {
     expect(under.body.guest).toBe(false);
     expect(over.status).toBe(401);
   });
-
   it("refuses a token that is past its 24 hour expiry", async () => {
     const user = await createUser();
 
@@ -274,7 +281,6 @@ describe("how long a session lasts", () => {
     expect(res.status).toBe(401);
   });
 });
-
 describe("the session cookie", () => {
   const login = async () => {
     const user = await createUser();
@@ -291,7 +297,6 @@ describe("the session cookie", () => {
     expect(dev).not.toContain("Secure");
     expect(dev).not.toContain("Domain");
   });
-
   it("is __Host-token in production, Secure, Path=/ and without Domain", async () => {
     vi.stubEnv("NODE_ENV", "production");
 
@@ -306,13 +311,11 @@ describe("the session cookie", () => {
     expect(cookie).not.toContain("Domain");
     expect((await whoAmI(cookie.split(";")[0])).body.guest).toBe(false);
   });
-
   it("is not accepted under the development name in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
 
     expect((await whoAmI(fixtures.basic.cookie)).body).toEqual({ guest: true });
   });
-
   it("is cleared with the attributes it was set with", async () => {
     vi.stubEnv("NODE_ENV", "production");
 
@@ -326,7 +329,6 @@ describe("the session cookie", () => {
     expect(cookie).not.toContain("Domain");
   });
 });
-
 describe("the socket handshake", () => {
   let server;
   let client;
@@ -348,7 +350,6 @@ describe("the socket handshake", () => {
 
     expect(client.connected).toBe(true);
   });
-
   it("rejects a reset token", async () => {
     const user = await createUser();
     await request.post("/api/auth/forgotpassword").send({ email: user.email });
@@ -358,25 +359,21 @@ describe("the socket handshake", () => {
       "Authentication error"
     );
   });
-
   it("rejects a session of an account that no longer exists", async () => {
     const user = await createUser();
     await User.deleteOne({ _id: user.id });
 
     expect(await handshakeError(user.cookie)).toBe("Authentication error");
   });
-
   it("rejects a session issued before the account signed out everywhere", async () => {
     const user = await createUser();
     await User.updateOne({ _id: user.id }, { $inc: { tokenVersion: 1 } });
 
     expect(await handshakeError(user.cookie)).toBe("Authentication error");
   });
-
   it("rejects a connection without a cookie", async () => {
     expect(await handshakeError("")).toBe("Authentication error");
   });
-
   it("answers a failed account lookup with a retryable error, not a rejected session", async () => {
     const lookup = vi.spyOn(User, "findById").mockImplementationOnce(() => {
       throw new Error("database unavailable");

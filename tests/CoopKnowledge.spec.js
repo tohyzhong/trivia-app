@@ -3,6 +3,7 @@ import { loginViaAPI } from "./utils/login";
 import { copyInviteLink } from "./utils/invite";
 import { DESKTOP_1080 } from "./utils/viewport";
 import { lockIn } from "./utils/round";
+import { openSection } from "./utils/phone";
 
 test.describe("Coop Knowledge", { tag: "@core" }, () => {
   test("renders score display, answer history bar, and score summary dots", async ({
@@ -21,6 +22,7 @@ test.describe("Coop Knowledge", { tag: "@core" }, () => {
     // Create Coop Knowledge lobby
     await hostPage.click("text=Play Multiplayer!");
     await hostPage.click("text=Co-op - Knowledge");
+    await openSection(hostPage, "Settings");
     await hostPage.fill('input[name="numQuestions"]', "3");
     await hostPage.fill('input[name="timePerQuestion"]', "5");
     await hostPage.check('input[name="community"]');
@@ -47,7 +49,7 @@ test.describe("Coop Knowledge", { tag: "@core" }, () => {
     // Simulate mixed answers
     await hostPage
       .locator('input[placeholder="Meme Name"]')
-      .fill("Wrong Answer")
+      .fill("Correct Answr")
       .then(() => hostPage.locator("button.confirm-button").click());
     await lockIn(hostPage);
     await guestPage
@@ -58,11 +60,24 @@ test.describe("Coop Knowledge", { tag: "@core" }, () => {
 
     // Check that correct answer revealed
     await expect(
-      hostPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-    ).toBeVisible();
+      hostPage.getByRole("region", { name: "Correct answer" })
+    ).toContainText("Correct Answer");
     await expect(
-      guestPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-    ).toBeVisible();
+      guestPage.getByRole("region", { name: "Correct answer" })
+    ).toContainText("Correct Answer");
+
+    // A typo of the answer is tagged as close, the answer itself is not
+    for (const page of [hostPage, guestPage]) {
+      const rows = page
+        .getByRole("list", { name: "Answers" })
+        .getByRole("listitem");
+      await expect(rows.filter({ hasText: "Correct Answr" })).toContainText(
+        "≈ Close"
+      );
+      await expect(
+        rows.filter({ hasText: "Correct Answer" })
+      ).not.toContainText("Close");
+    }
 
     // Check Correct Score
     let summaryHost = await hostPage

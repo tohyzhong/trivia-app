@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures";
+import { openMenu } from "../utils/phone";
 
 test.describe("Sign in and out", () => {
   test(
@@ -12,6 +13,7 @@ test.describe("Sign in and out", () => {
       await page.getByPlaceholder("Password").fill(process.env.PASSWORD1);
       await page.locator("form").getByRole("button", { name: "Login" }).click();
 
+      await openMenu(page);
       await expect(page.getByRole("button", { name: "Logout" })).toBeVisible();
       await expect(
         page
@@ -21,6 +23,7 @@ test.describe("Sign in and out", () => {
 
       await page.getByRole("button", { name: "Logout" }).click();
 
+      await openMenu(page);
       await expect(page.getByRole("button", { name: "Login" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Logout" })).toHaveCount(0);
     }

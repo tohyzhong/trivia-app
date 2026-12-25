@@ -1,0 +1,364 @@
+/* The results of a finished match, in the place of the question; on a phone, one column. */
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 70%;
+  height: 100%;
+  padding: var(--space-5);
+  color: #fff;
+  font-size: 16px;
+}
+
+.results-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 0;
+  flex: 1;
+  padding: var(--space-6);
+  overflow-y: auto;
+  border: 1px solid #fff;
+  border-radius: var(--radius-card);
+}
+
+.results h2,
+.results p,
+.results ul,
+.results-dialog h2,
+.results-dialog p {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  text-shadow: none;
+}
+
+.results ul {
+  list-style: none;
+}
+
+.results .question-display-lobby-details p {
+  font-size: 16px;
+}
+
+.results h2,
+.results-dialog h2 {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.results-name {
+  color: var(--color-name);
+  overflow-wrap: anywhere;
+}
+
+/* One line on the podium: a guest's name would break at its hyphen. Cut only when it cannot fit. */
+.results-podium .results-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.results-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.results .results-podium {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.results-podium li {
+  display: flex;
+  flex: 0 1 160px;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 88px;
+  text-align: center;
+}
+
+.results-step {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: var(--color-panel-players);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.results-step.place-1 {
+  height: 128px;
+  border: 2px solid var(--color-coins-border);
+}
+
+.results-step.place-2 {
+  height: 96px;
+}
+
+.results-step.place-3 {
+  height: 64px;
+}
+
+.results .leave-button {
+  min-height: 40px;
+  padding-block: var(--space-2);
+}
+
+/* Takes the spare height, so the buttons sit at the foot of the card. */
+.results .results-table {
+  flex-grow: 1;
+}
+
+.results-table,
+.results-body {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.results-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 96px 112px 128px 112px;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 48px;
+}
+
+.results-head {
+  min-height: 24px;
+  color: var(--color-text-muted);
+}
+
+/* "Player" starts where the names do, past the pictures. */
+.results-head .results-player-head {
+  grid-column: 2;
+}
+
+.results-row img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.results-player,
+.results-stats {
+  display: contents;
+}
+
+/* The labels beside the values: only a phone, which shows no column headings, draws them. */
+.results-label {
+  display: none;
+}
+
+/* Read aloud only. */
+.results-hidden,
+.results-place {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.results-signup {
+  align-self: center;
+  flex: none;
+}
+
+.results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.results-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  /* Centred without auto margins, which compute to sizes off the spacing scale. */
+  inset: 50% auto auto 50%;
+  width: 480px;
+  max-width: 100%;
+  margin: 0;
+  translate: -50% -50%;
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-chat);
+  color: #fff;
+  font-size: 16px;
+}
+
+.results-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.results-dialog .results-card-text {
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-scores);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Between the phone and the wide screen the six fixed columns no longer fit: the figures take
+   only the width their words need, and the name takes what is left (it may wrap anywhere). */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .results-row {
+    grid-template-columns:
+      32px minmax(0, 1fr) max-content max-content max-content
+      max-content;
+  }
+
+  .results-row img {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* The buttons stick to the foot of the screen, so no height is reserved for them. */
+  .game-lobby-full:has(.results) {
+    padding-bottom: 0;
+    border-bottom-width: 0;
+  }
+
+  .game-lobby-full:has(.results) .game-lobby-container {
+    flex: 1;
+  }
+
+  /* The results join the screen's own column: the buttons can then stick along all of it. */
+  .results,
+  .results-card {
+    display: contents;
+  }
+
+  .results .leave-button {
+    min-height: 44px;
+  }
+
+  /* The players share the row, so a name gets all the width there is. */
+  .results-podium li {
+    flex: 1 1 96px;
+    max-width: 160px;
+    min-width: 0;
+  }
+
+  .results-step.place-1 {
+    height: 96px;
+  }
+
+  .results-step.place-2 {
+    height: 72px;
+  }
+
+  .results-step.place-3 {
+    height: 48px;
+  }
+
+  .results-row img {
+    display: none;
+  }
+
+  /* Out of sight, and still the headings a screen reader gives each value. */
+  .results-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    /* Clipped text still has a size; this says it is not there to be seen. */
+    opacity: 0;
+  }
+
+  .results-body {
+    gap: var(--space-4);
+  }
+
+  .results-row {
+    grid-template-columns: 32px 1fr;
+    align-items: start;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  /* A line, not a border: a bordered, padded row would be a card. */
+  .results-row::after {
+    content: "";
+    grid-column: 1 / -1;
+    height: 1px;
+    background: var(--color-line);
+  }
+
+  .results-player {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .results-place {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .results-stats {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: var(--space-1) var(--space-4);
+    color: var(--color-text-muted);
+  }
+
+  .results-label {
+    display: inline;
+    white-space: pre;
+  }
+
+  .results-actions {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+    order: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: var(--space-5) 0 max(var(--space-5), env(safe-area-inset-bottom));
+  }
+
+  /* The bar's ground and line reach both edges, past the screen's padding. */
+  .results-actions::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--space-5));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-screen);
+  }
+
+  .results-actions .results-share {
+    grid-column: 1 / -1;
+  }
+
+  .results-dialog {
+    inset: auto 0 0;
+    width: 100%;
+    translate: none;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+}

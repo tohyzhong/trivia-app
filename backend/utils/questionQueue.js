@@ -1,30 +1,68 @@
 import { createHash } from "node:crypto";
 import { PLAYABLE } from "../game/questionBank.js";
+import QuestionReport from "../models/QuestionReport.js";
 import { isDuplicateKey } from "./http.js";
 import { escapeRegex } from "./validate.js";
 
 const QUEUE_PAGE_SIZE = 50;
+// An approved question is listed as reported from this many reports, so one player alone cannot
+// put it there.
+const REPORTS_TO_LIST = 2;
 // Questions a player may have waiting for review at once.
 const MAX_PENDING_PER_PLAYER = 20;
 
+// Adds to each question why players reported it since an admin last decided on it.
+async function withReportReasons(questions) {
+  const counts = await QuestionReport.aggregate([
+    {
+      $match: {
+        questionId: { $in: questions.map((q) => q._id) },
+        settled: { $ne: true }
+      }
+    },
+    {
+      $group: {
+        _id: { questionId: "$questionId", reason: "$reason" },
+        count: { $sum: 1 }
+      }
+    },
+    { $sort: { count: -1, "_id.reason": 1 } }
+  ]);
+  return questions.map((q) => ({
+    ...q,
+    reportReasons: counts
+      .filter(({ _id }) => _id.questionId.equals(q._id))
+      .map(({ _id, count }) => ({ reason: _id.reason, count }))
+  }));
+}
+
 /**
  * One page of the unapproved questions, oldest first, each marked with `type`, with the page
- * number and the counts.
+ * number and the counts. With `reported=1` it also lists the reported approved questions, puts the
+ * most reported first and adds each question's report reasons.
  */
 export async function queuePageOf(Model, query, type) {
   const page = Number(query.page ?? 1);
+  const reported = query.reported === "1";
+  const waiting = { approved: false };
   // A retired question is deleted as far as moderators are concerned.
-  const filter = { approved: false, retired: { $ne: true } };
+  const filter = {
+    ...(reported
+      ? { $or: [waiting, { reportCount: { $gte: REPORTS_TO_LIST } }] }
+      : waiting),
+    retired: { $ne: true }
+  };
   const [questions, total] = await Promise.all([
     Model.find(filter)
-      .sort({ _id: 1 })
+      .sort(reported ? { reportCount: -1, _id: 1 } : { _id: 1 })
       .skip((page - 1) * QUEUE_PAGE_SIZE)
       .limit(QUEUE_PAGE_SIZE)
       .lean(),
     Model.countDocuments(filter)
   ]);
+  const listed = reported ? await withReportReasons(questions) : questions;
   return {
-    questions: questions.map((q) => ({ ...q, type })),
+    questions: listed.map((q) => ({ ...q, type })),
     page,
     pages: Math.ceil(total / QUEUE_PAGE_SIZE),
     total

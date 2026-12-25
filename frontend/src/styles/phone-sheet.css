@@ -1,0 +1,210 @@
+/* The tab bar at the bottom of a phone, and the scores and chat that slide up from it. */
+/* On a wide screen a panel's wrapper takes no part in the layout. */
+.sheet-inline {
+  display: contents;
+}
+
+@media (max-width: 767px) {
+  /* A panel's own display would otherwise show it while it carries the hidden attribute. */
+  .game-lobby-full [hidden] {
+    display: none !important;
+  }
+
+  /* Its parts are fixed to the screen, so it takes no room in the column. */
+  .game-lobby-full .stats-chat-container {
+    display: contents;
+  }
+
+  .game-lobby-full .sheet-tabs,
+  .game-lobby-full .sheet {
+    position: fixed;
+    z-index: 3;
+    inset: auto 0 0;
+  }
+
+  .game-lobby-full .sheet-tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: 100%;
+    height: var(--space-8);
+    margin-inline: auto;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-bar);
+  }
+
+  .game-lobby-full .sheet-tabs button {
+    gap: var(--space-2);
+    height: 100%;
+    border-radius: 0;
+  }
+
+  .game-lobby-full .sheet-tabs button[aria-expanded="true"] {
+    box-shadow: inset 0 var(--space-1) 0 var(--color-name);
+  }
+
+  .game-lobby-full .sheet-badge {
+    min-width: 24px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-bubble);
+    background: var(--color-badge);
+    font-size: 12px;
+    line-height: 24px;
+  }
+
+  .game-lobby-full .sheet {
+    bottom: var(--space-8);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    height: min(456px, calc(100dvh - 128px));
+    padding: var(--space-5);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    background: var(--color-panel-chat);
+  }
+
+  .game-lobby-full .sheet-scores {
+    padding: 0;
+    background: var(--color-panel-scores);
+  }
+
+  .game-lobby-full .sheet-scores .sheet-head {
+    padding: var(--space-5) var(--space-5) 0;
+  }
+
+  .game-lobby-full .sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .game-lobby-full .sheet .game-lobby-chat-container,
+  .game-lobby-full .sheet .player-stats-container {
+    flex: 1;
+    gap: var(--space-4);
+    min-height: 0;
+    height: auto;
+    padding: 0;
+  }
+
+  /* The chat and the scores take their sheet's colour. */
+  .game-lobby-full .sheet .game-lobby-chat-container,
+  .game-lobby-full .sheet .player-stats-container {
+    background: transparent;
+  }
+
+  .game-lobby-full .game-lobby-chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .game-lobby-full .chat-message {
+    flex: none;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  /* One column of lines; the sender's name tells them apart, so no pictures. */
+  .game-lobby-full .chat-message .chat-bubble {
+    flex: 1;
+    max-width: 100%;
+    margin: 0;
+    padding: var(--space-5);
+  }
+
+  .game-lobby-full .chat-message .chat-text,
+  .game-lobby-full .chat-sender-name {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  .game-lobby-full .chat-message.system {
+    color: var(--color-notice);
+  }
+
+  .game-lobby-full .chat-message:not(.system) .chat-text {
+    text-align: left;
+  }
+
+  .game-lobby-full .chat-avatar {
+    display: none;
+  }
+
+  .game-lobby-full .game-lobby-chat-entry {
+    gap: var(--space-4);
+    height: auto;
+  }
+
+  .game-lobby-full .chat-input {
+    margin: 0;
+  }
+
+  .game-lobby-full .chat-send-button {
+    flex: none;
+    width: 88px;
+    margin: 0;
+  }
+
+  .game-lobby-full .sheet .player-stats-container {
+    padding: 0 var(--space-5) var(--space-5);
+  }
+
+  .game-lobby-full .sheet .player-stats-container .stats-header {
+    display: none;
+  }
+
+  .game-lobby-full .sheet .player-stats-container .player-stat-row {
+    gap: var(--space-4);
+    min-height: 48px;
+    margin: 0;
+  }
+
+  .game-lobby-full .sheet .player-stats-container .player-name-with-avatar {
+    flex: 1;
+    gap: var(--space-2);
+  }
+
+  .game-lobby-full .sheet .player-stats-container .player-name {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    overflow-wrap: anywhere;
+  }
+
+  .game-lobby-full .sheet .player-stats-container .player-score {
+    min-width: 48px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The tick is drawn as a mark, not set as a line of text in the row. */
+  .game-lobby-full .sheet .player-stats-container .ready-tick {
+    font-size: 0;
+  }
+
+  .game-lobby-full .sheet .player-stats-container .ready-tick::before {
+    /* The first line is for browsers that reject the second, which hides the mark from readers. */
+    content: "✓";
+    content: "✓" / "";
+    font-size: 12px;
+  }
+
+  .game-lobby-full .sheet .player-stats-container .answer-dot-row {
+    gap: var(--space-1);
+  }
+
+  .game-lobby-full .report-reasons {
+    gap: var(--space-3);
+  }
+
+  .game-lobby-full .report-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 !important;
+  }
+}

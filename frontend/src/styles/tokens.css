@@ -10,6 +10,7 @@
   --space-8: 64px;
 
   --radius-sm: 4px;
+  --radius-control: 8px;
   --radius-option: 10px;
   --radius-bubble: 12px;
   --radius-card: 16px;
@@ -28,20 +29,27 @@
   /* Text on the dark panels. */
   --color-ready: #4ade80;
   --color-not-ready: #ff9a9a;
+  --color-unsaved: #fcd34d;
   --color-name: #8ecdf7;
   --color-notice: #d00000;
+  --color-text-muted: #c9d1da;
   --color-notice-bg: #f1f1f1;
   --color-placeholder: #eee;
+  --color-badge: #c62828;
 
   --color-panel-settings: #333;
   --color-panel-players: #444;
   --color-panel-chat: #555;
   --color-panel-scores: #222;
   --color-bar: #111;
+  --color-screen: #000;
+  --color-page: #554040;
+  /* Today the chat panel's grey, but a rule between things may change on its own. */
   --color-line: #555;
   --color-outline: #8a97a6;
 
   --color-coins-bg: #fef3c7;
+  /* Today the yellow of unsaved changes, but the coin pill may change on its own. */
   --color-coins-border: #fcd34d;
   --color-hint-bg: #fff7d6;
   --color-hint: #92400e;

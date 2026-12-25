@@ -90,6 +90,16 @@ describe("The public lobby grid", () => {
     ]);
   });
 
+  it("does not put a presentation role on the header viewport inside the grid", async () => {
+    await renderBrowser();
+
+    // axe flags role="presentation" as an unallowed child of role="grid"
+    // (aria-required-children); the viewport must keep no such role.
+    const viewport = document.querySelector(".ag-header-viewport");
+    expect(viewport).not.toBeNull();
+    expect(viewport.getAttribute("role")).toBeNull();
+  });
+
   it("opens a lobby's join page from its name", async () => {
     const name = await renderBrowser();
 

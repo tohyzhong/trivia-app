@@ -1,18 +1,18 @@
-import React, { useState } from "react";
+import React from "react";
 import { useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
-import { IoIosInformationCircle } from "react-icons/io";
-import Explanation from "./Explanation";
+import ClassicQuestionBox from "./ClassicQuestionBox";
 import { playClickSound } from "../../../utils/soundManager";
 import type { ClassicQuestion } from "../../../types/lobby";
 import type { RoundProps } from "./roundProps";
 import { useSubmitAnswer } from "./submitAnswer";
-import { useVisibleText } from "../../../hooks/useVisibleText";
 import ClassicHeader from "./ClassicHeader";
 import { ownAnswerHistory } from "./ownAnswerHistory";
 import ScoreLine from "./ScoreLine";
 import { useHintedOptions } from "./useHintedOptions";
 import ClassicOptions from "./ClassicOptions";
+import RevealPanel from "./RevealPanel";
+import { useIsPhone } from "../../../hooks/useIsPhone";
 
 interface ClassicQuestionProps extends RoundProps {
   classicQuestion: ClassicQuestion;
@@ -34,7 +34,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
   renderActions
 }) => {
   const loggedInUser = useSelector((state: RootState) => state.user.username);
-  const visibleText = useVisibleText();
+  const phone = useIsPhone();
   const hintRevealedOptions = useHintedOptions(currentQuestion);
 
   // Option submission
@@ -48,24 +48,11 @@ const Classic: React.FC<ClassicQuestionProps> = ({
     await submitAnswer(option);
   };
 
-  // Explanation popup
-  const [showExplanation, setShowExplanation] = useState<boolean>(false);
-  const handleIconClick = () => {
-    playClickSound();
-    setShowExplanation(true);
-  };
-
   const votes =
     ownAnswerHistory(teamStates, playerStates, loggedInUser)[currentQuestion]
       ?.votes ?? {};
   return (
     <div className="question-details">
-      {showExplanation && (
-        <Explanation
-          setActive={setShowExplanation}
-          explanation={classicQuestion.explanation}
-        />
-      )}
       <ClassicHeader
         currentQuestion={currentQuestion}
         totalQuestions={totalQuestions}
@@ -74,7 +61,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
         teamStates={teamStates}
         user={loggedInUser}
       >
-        {renderActions(false)}
+        {!phone && renderActions(false)}
       </ClassicHeader>
 
       <ScoreLine
@@ -84,15 +71,10 @@ const Classic: React.FC<ClassicQuestionProps> = ({
         user={loggedInUser}
       />
 
-      <div className="question-question">
-        {visibleText(classicQuestion.question)}
-        {answerRevealed && (
-          <IoIosInformationCircle
-            className="question-explanation-icon"
-            onClick={handleIconClick}
-          />
-        )}
-      </div>
+      <ClassicQuestionBox
+        question={classicQuestion}
+        answerRevealed={answerRevealed}
+      />
       <ClassicOptions
         classicQuestion={classicQuestion}
         optionSelected={optionSelected}
@@ -103,6 +85,17 @@ const Classic: React.FC<ClassicQuestionProps> = ({
         profilePictures={profilePictures}
         onSelect={handleSubmit}
       />
+      {/* A phone reads the round's buttons after the answers. */}
+      {phone && renderActions(false)}
+      {answerRevealed && (
+        <RevealPanel
+          round={currentQuestion}
+          playerStates={playerStates}
+          profilePictures={profilePictures}
+          options={classicQuestion.options}
+          team={!!teamStates}
+        />
+      )}
     </div>
   );
 };

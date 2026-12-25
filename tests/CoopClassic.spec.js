@@ -4,12 +4,14 @@ import { copyInviteLink } from "./utils/invite";
 import { DESKTOP_1080 } from "./utils/viewport";
 import { lockIn } from "./utils/round";
 import dotenv from "dotenv";
+import { openSection } from "./utils/phone";
 dotenv.config();
 
 // Host creates Coop Classic lobby
 async function createLobby(hostPage) {
   await hostPage.click("text=Play Multiplayer!");
   await hostPage.click("text=Co-op - Classic");
+  await openSection(hostPage, "Settings");
   await hostPage.fill('input[name="numQuestions"]', "3");
   await hostPage.fill('input[name="timePerQuestion"]', "5");
   await hostPage.uncheck('input[name="categories"][value="General"]');
@@ -95,15 +97,15 @@ async function nextQuestion({ hostPage, guestPage, guest2Page }) {
   await hostPage.click("button.advance-lobby-button");
   await guestPage.click("button.advance-lobby-button");
   await guest2Page.click("button.advance-lobby-button");
-  await expect(hostPage.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
-  await expect(guestPage.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
-  await expect(guest2Page.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
+  await expect(
+    hostPage.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
+  await expect(
+    guestPage.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
+  await expect(
+    guest2Page.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
 }
 
 async function playDoublePointsRound(

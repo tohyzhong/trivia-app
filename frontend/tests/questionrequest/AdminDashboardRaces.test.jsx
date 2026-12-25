@@ -137,13 +137,11 @@ describe("the admin dashboard keeps only the latest answer", () => {
 
       expect(screen.getByText("Loading...")).toBeInTheDocument();
       expect(
-        screen.queryByText("You have no unapproved questions.")
+        screen.queryByText("No questions to review.")
       ).not.toBeInTheDocument();
 
       await knowledge.settle(queueOf([]));
-      expect(
-        screen.getByText("You have no unapproved questions.")
-      ).toBeInTheDocument();
+      expect(screen.getByText("No questions to review.")).toBeInTheDocument();
     });
 
     it("does not show the failure of a list that was left", async () => {
