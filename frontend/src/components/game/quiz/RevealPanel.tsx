@@ -3,8 +3,11 @@ import { useVisibleText } from "../../../hooks/useVisibleText";
 import { pictureProps } from "../../../utils/pictureSrc";
 import type { PlayerState } from "../../../types/lobby";
 import VerdictMark from "./VerdictMark";
+import { markOf } from "./livesView";
 import ReportQuestion from "./ReportQuestion";
+import { quickDrawPlaces } from "../quickDrawPlaces";
 import "./RevealPanel.css";
+import "../../../styles/quickdraw.css";
 
 /** A typed question's correct answer, in full, and who contributed the question. */
 export const CorrectAnswer: React.FC<{
@@ -35,6 +38,8 @@ interface RevealPanelProps {
   options?: string[];
   // A team earns its points together, so no player has any of their own.
   team: boolean;
+  // Quick Draw names the order the correct players came in.
+  quickDraw?: boolean;
 }
 
 /** What the server says of a player's answer: right, wrong, nearly right, or none. */
@@ -54,9 +59,26 @@ const Answer: React.FC<{
   );
 };
 
+/** A player's name, with their place among a Quick Draw round's correct answers. */
+const Name = ({ username, place }: { username: string; place?: string }) => (
+  <span className="reveal-name">
+    {username}
+    {place && <span className="place-badge">{place}</span>}
+  </span>
+);
+
 /** A pick as text: an option's text on a classic question, else the pick as it came. */
 const pickText = (selectedOption: unknown, options?: string[]) =>
   options?.[Number(selectedOption) - 1] ?? String(selectedOption);
+
+// Everyone who was in the round, fastest first: a player who had gone out before it has no mark.
+const rowsOf = (playerStates: Record<string, PlayerState>, round: number) =>
+  Object.entries(playerStates)
+    .filter(([, state]) => !state.out || markOf(state, round) !== undefined)
+    .sort(
+      ([, a], [, b]) =>
+        (a.answerTimeMs ?? Infinity) - (b.answerTimeMs ?? Infinity)
+    );
 
 /** Every player's answer, time and points for the round that just closed, fastest first. */
 const RevealPanel: React.FC<RevealPanelProps> = ({
@@ -64,13 +86,12 @@ const RevealPanel: React.FC<RevealPanelProps> = ({
   playerStates,
   profilePictures,
   options,
-  team
+  team,
+  quickDraw
 }) => {
+  const places = quickDraw ? quickDrawPlaces(playerStates) : {};
   const visibleText = useVisibleText();
-  const rows = Object.entries(playerStates).sort(
-    ([, a], [, b]) =>
-      (a.answerTimeMs ?? Infinity) - (b.answerTimeMs ?? Infinity)
-  );
+  const rows = rowsOf(playerStates, round);
 
   return (
     // Focusable, so that a keyboard can scroll a long list.
@@ -100,14 +121,14 @@ const RevealPanel: React.FC<RevealPanelProps> = ({
               <img {...pictureProps(profilePictures[username])} alt="" />
               {/* One box, so that a phone stacks the name over the answer beside the picture. */}
               <div className="reveal-who">
-                <span className="reveal-name">{username}</span>
+                <Name username={username} place={places[username]} />
                 <span className="reveal-line">
                   {left ? (
                     <span className="reveal-answer reveal-muted">(left)</span>
                   ) : answered ? (
                     <Answer
                       text={visibleText(pickText(selectedOption, options))}
-                      correct={state.answerHistory?.[round] === "correct"}
+                      correct={markOf(state, round) === "correct"}
                       near={state.near}
                     />
                   ) : (

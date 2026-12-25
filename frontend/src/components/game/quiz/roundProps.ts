@@ -13,6 +13,7 @@ export interface RoundProps {
   onOwnSelection: (selection: OwnSelection) => void;
   inputsDisabled: boolean;
   answerRevealed: boolean;
+  quickDraw?: boolean;
   playerStates: Record<string, PlayerState>;
   teamStates?: TeamStates;
   profilePictures: { [username: string]: string };

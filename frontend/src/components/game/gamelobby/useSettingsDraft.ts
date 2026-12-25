@@ -2,9 +2,16 @@ import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import { setError } from "../../../redux/errorSlice";
 import { useIsGuest } from "../../../hooks/useIsGuest";
-import type { GameSetting } from "../../../types/lobby";
+import type { GameSetting, Ruleset } from "../../../types/lobby";
+import { rulesetName } from "./gameRules";
+import { maxLivesOf } from "../quiz/livesView";
 
-const NUMBER_FIELDS = ["difficulty", "numQuestions", "timePerQuestion"];
+const NUMBER_FIELDS = [
+  "difficulty",
+  "numQuestions",
+  "timePerQuestion",
+  "lives"
+];
 
 type Input = Pick<HTMLInputElement, "name" | "value" | "checked" | "type">;
 
@@ -40,6 +47,12 @@ const FIELDS: [label: string, read: (settings: GameSetting) => string][] = [
   ["Number of Questions", (s) => number(s.numQuestions)],
   ["Time Limit", (s) => number(s.timePerQuestion)],
   ["Difficulty", (s) => number(s.difficulty)],
+  ["Scoring", (s) => rulesetName(s.ruleset)],
+  ["Teams", (s) => (s.teams ? "On" : "Off")],
+  [
+    "Lives (1 to 5)",
+    (s) => (s.ruleset === "lives" ? number(maxLivesOf(s)) : "")
+  ],
   ["Categories", (s) => categoriesOf(s).join(", ")],
   ["Community Mode", (s) => (s.community ? "Enabled" : "Disabled")]
 ];
@@ -113,6 +126,8 @@ export const useSettingsDraft = (
   return {
     settings,
     handleChange,
+    chooseRuleset: (ruleset: Ruleset) =>
+      setSettings((previous) => previous && { ...previous, ruleset }),
     isCommunitySelected,
     changes: changesBetween(gameSettings, settings),
     undo: () => setSettings(gameSettings)
