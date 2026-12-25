@@ -4,6 +4,7 @@ import { setError } from "../../redux/errorSlice";
 import { useLatestTurn } from "../../hooks/useLatestTurn";
 import { api, ApiError } from "../../utils/api";
 import type { Friend } from "./useFriendLists";
+import type { Equipped } from "../cosmetics/badge";
 
 const LOAD_FAILED = "Could not load this profile";
 
@@ -17,10 +18,31 @@ const noticeFor = (error: unknown) => {
 
 export type Stats = { [key: string]: number };
 
+/** The prestige on offer, as the server rules it. */
+export interface NextPrestige {
+  /** 1 to the last. */
+  number: number;
+  level: number;
+  /** What it pays at least: the levels climbed again pay their own. */
+  coins: number;
+  xpMultiplier: number;
+  /** The level the one after it needs; null after the last. */
+  levelAfter: number | null;
+}
+
 export interface UserProfile {
   username: string;
   currency: number;
   profilePicture: string;
+  level: number;
+  xp: number;
+  /** The XP the level takes in all, not what is left of it. */
+  xpToNext: number;
+  prestige: number;
+  equipped?: Equipped;
+  /** What every XP point counts for now. */
+  xpMultiplier: number;
+  nextPrestige: NextPrestige | null;
   // Only the owner and staff are sent the role and the ban flags.
   role?: string;
   gameBan?: boolean;

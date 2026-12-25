@@ -4,7 +4,7 @@ import {
   ICellRendererParams,
   ValueFormatterParams
 } from "ag-grid-community";
-import { AvatarCell, RankCell, UsernameCell } from "./LeaderboardCells";
+import { PlayerCell, RankCell } from "./LeaderboardCells";
 import { countsMatches, RowData } from "./useRankedRows";
 
 const identityColumns = (loggedInUser: string): ColDef<RowData>[] => [
@@ -19,26 +19,17 @@ const identityColumns = (loggedInUser: string): ColDef<RowData>[] => [
     cellRenderer: RankCell
   },
   {
-    headerName: "Avatar",
-    field: "profilePicture",
-    flex: 0.5,
-    minWidth: 80,
-    autoHeight: true,
-    sortable: false,
-    resizable: false,
-    cellRenderer: AvatarCell
-  },
-  {
     headerName: "Username",
     field: "username",
     sortable: false,
     resizable: false,
     filter: true,
-    flex: 1.5,
-    minWidth: 160,
+    autoHeight: true,
+    flex: 2,
+    minWidth: 240,
     // A new renderer each time, so the grid redraws the cell when the session's name arrives.
     cellRenderer: (params: ICellRendererParams<RowData>) => (
-      <UsernameCell {...params} loggedInUser={loggedInUser} />
+      <PlayerCell {...params} loggedInUser={loggedInUser} />
     )
   }
 ];

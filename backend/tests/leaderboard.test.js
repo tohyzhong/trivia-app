@@ -184,6 +184,9 @@ describe("GET /api/leaderboard/stats parameters", () => {
       {
         username: "slanger",
         profilePicture: "",
+        level: 1,
+        prestige: 0,
+        equipped: {},
         correctAnswer: 5,
         totalAnswer: 6,
         rank: 1

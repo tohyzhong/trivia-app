@@ -14,7 +14,10 @@ import { createUser } from "./helpers/users.js";
 let player;
 
 beforeEach(async () => {
-  player = await createUser({ username: "buyer", profile: { currency: 10 } });
+  player = await createUser({
+    username: "buyer",
+    profile: { coins: { bought: 10 } }
+  });
   vi.spyOn(stripeSessionsApi, "list").mockResolvedValue({ data: [] });
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -55,7 +58,7 @@ async function outcome(paymentIntent) {
   const rows = (action) => AuditLog.countDocuments({ action });
   return {
     status: payment?.status,
-    coins: profile.currency,
+    coins: profile.coins.bought,
     flagged: profile.paymentFlagged,
     reversalRows: await rows("payment_reversed"),
     creditRows: await rows("coin_credit"),

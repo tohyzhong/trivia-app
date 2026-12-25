@@ -30,6 +30,7 @@ const MenuCoins = ({ onShop }: { onShop: () => void }) => {
     >
       <FaCoins className="coin-icon" />
       {currency}
+      <span>Shop</span>
       <FaPlus />
     </button>
   );

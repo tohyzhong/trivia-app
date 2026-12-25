@@ -19,6 +19,23 @@ const insertLobby = (lobbyId, overrides = {}) =>
   });
 
 describe("the public lobby list", () => {
+  it("shows of a player the picture only, though the lobby keeps a badge", async () => {
+    await insertLobby("badged", {
+      players: {
+        veteran: {
+          profilePicture: "v.png",
+          level: 12,
+          prestige: 3,
+          equipped: { title: "level-10" }
+        }
+      }
+    });
+
+    const [lobby] = (await listed()).body.lobbies;
+
+    expect(lobby.players).toEqual({ veteran: { profilePicture: "v.png" } });
+  });
+
   it("lists only waiting, publicly visible lobbies that are not solo", async () => {
     await insertLobby("open");
     await insertLobby("private", {

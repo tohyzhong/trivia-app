@@ -1,4 +1,7 @@
 import express from "express";
+import { emitBalance } from "../game/roomEmits.js";
+import { catalogueEntry, equippedSlots, itemsFor } from "../game/cosmetics.js";
+import { BALANCE_EXPR, balanceOf, spendStages } from "../game/wallet.js";
 import Payment from "../models/Payment.js";
 import Profile from "../models/Profile.js";
 import { audited } from "../utils/audit.js";
@@ -32,6 +35,22 @@ const PAID_EVENTS = new Set([
 // Stripe refuses a session that expires less than 30 minutes after it is created, so the extra
 // minute covers the time the request takes to reach it.
 const CHECKOUT_LIFETIME_SECONDS = 31 * 60;
+const POWERUP_PRICE = 40;
+
+// The account's other tabs and devices hear a new balance; a reply reaches only the one that asked.
+const tellBalance = (profile) =>
+  emitBalance(profile.username, balanceOf(profile));
+
+// After a credit has committed: a notice that cannot be made must not fail the delivery.
+async function tellToppedUp(id) {
+  try {
+    tellBalance(
+      await Profile.findById(id).select("username coins currency").lean()
+    );
+  } catch (error) {
+    console.error(`No balance read to send for profile ${id}:`, error);
+  }
+}
 
 // Records the purchase and credits its coins in one transaction. The unique session id lets the
 // first delivery win however late or often the same session is delivered again. The audit row is
@@ -41,9 +60,12 @@ const CHECKOUT_LIFETIME_SECONDS = 31 * 60;
 // account is flagged, and both rows are left.
 async function creditPurchase(req, profile, session, coins) {
   const { payment_intent: paymentIntent } = session;
+  // A payment reversed before it arrived adds no coins.
+  let reversed = false;
   try {
     await audited(req, async (txn, record) => {
       const held = await heldReversal(txn, paymentIntent);
+      reversed = Boolean(held);
       await Payment.create(
         [
           {
@@ -60,7 +82,7 @@ async function creditPurchase(req, profile, session, coins) {
         { _id: profile._id },
         held
           ? { $set: { paymentFlagged: true } }
-          : { $inc: { currency: coins } },
+          : { $inc: { "coins.bought": coins } },
         { session: txn }
       );
       await record({
@@ -79,6 +101,7 @@ async function creditPurchase(req, profile, session, coins) {
           })
         );
     });
+    if (!reversed) await tellToppedUp(profile._id);
   } catch (err) {
     if (!isDuplicateKey(err)) throw err;
   }
@@ -114,6 +137,58 @@ async function handlePaid(req, event, session) {
   await creditPurchase(req, profile, session, coins);
 }
 
+// One update, so the item is bought once and paid for once however many requests arrive at once.
+// Null when it is already owned or the coins do not reach.
+const sellCosmetic = (username, { id, price }) =>
+  Profile.findOneAndUpdate(
+    {
+      username,
+      "cosmetics.owned": { $ne: id },
+      $expr: { $gte: [BALANCE_EXPR, price] }
+    },
+    [
+      ...spendStages(price),
+      {
+        $set: {
+          "cosmetics.owned": {
+            $setUnion: [
+              { $ifNull: ["$cosmetics.owned", []] },
+              { $literal: [id] }
+            ]
+          }
+        }
+      }
+    ],
+    { returnDocument: "after", updatePipeline: true }
+  ).lean();
+
+const sold = (res, profile) => {
+  tellBalance(profile);
+  return res.json({
+    currency: balanceOf(profile),
+    owned: profile.cosmetics.owned
+  });
+};
+
+// Why a purchase matched nothing: the item is already owned, or the coins do not reach. A top-up
+// can land between that write and this read, so covering coins get the write one more time.
+async function refusePurchase(res, username, item) {
+  const profile = await Profile.findOne({ username })
+    .select("coins currency cosmetics.owned")
+    .lean();
+  if (!profile) return res.status(404).json({ message: "Profile not found." });
+  if (profile.cosmetics?.owned?.includes(item.id))
+    return res.status(409).json({ message: "Already owned." });
+  const balance = balanceOf(profile);
+  const retried =
+    balance >= item.price ? await sellCosmetic(username, item) : null;
+  if (retried) return sold(res, retried);
+  return res.status(400).json({
+    message: "Not enough coins.",
+    missing: Math.max(1, item.price - balance)
+  });
+}
+
 const router = express.Router();
 
 const checkoutByUser = limiter({
@@ -132,6 +207,23 @@ const checkoutGuards = [
 const powerupGuards = [
   requireVerifiedPlayer,
   validate({ body: schemas.powerup })
+];
+// Generous for a person pressing buttons; it only stops a script writing without end.
+const cosmeticsByUser = limiter({
+  name: "cosmetics-user",
+  limit: 60,
+  windowMs: 60_000,
+  key: (req) => req.user?.username
+});
+const buyCosmeticGuards = [
+  requireVerifiedPlayer,
+  validate({ body: schemas.buyCosmetic }),
+  cosmeticsByUser
+];
+const equipCosmeticGuards = [
+  requireVerifiedPlayer,
+  validate({ body: schemas.equipCosmetic }),
+  cosmeticsByUser
 ];
 
 router.post("/create-checkout-session", checkoutGuards, async (req, res) => {
@@ -201,32 +293,82 @@ router.post("/buy-powerup", powerupGuards, async (req, res) => {
 
     const powerupField = POWERUP_FIELDS.get(powerupName);
 
+    const owned = `powerups.${powerupField}`;
+    // A pipeline, because the split between earned and bought coins depends on both at write time.
     const updatedProfile = await Profile.findOneAndUpdate(
-      {
-        username,
-        $expr: { $gte: ["$currency", 40] }
-      },
-      {
-        $inc: {
-          currency: -40,
-          [`powerups.${powerupField}`]: 1
-        }
-      },
-      { returnDocument: "after" }
-    );
+      { username, $expr: { $gte: [BALANCE_EXPR, POWERUP_PRICE] } },
+      [
+        ...spendStages(POWERUP_PRICE),
+        { $set: { [owned]: { $add: [{ $ifNull: [`$${owned}`, 0] }, 1] } } }
+      ],
+      { returnDocument: "after", updatePipeline: true }
+    ).lean();
 
     if (!updatedProfile)
       return res.status(400).json({ message: "Not enough currency." });
 
+    tellBalance(updatedProfile);
     return res.status(200).json({
       message: `${powerupName} purchased successfully.`,
-      currency: updatedProfile.currency,
+      currency: balanceOf(updatedProfile),
       powerups: updatedProfile.powerups
     });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ message: "Error purchasing power-up." });
   }
+});
+
+router.get("/cosmetics", requireVerifiedPlayer, async (req, res) => {
+  const profile = await Profile.findOne({ username: req.user.username })
+    .select("cosmetics coins currency")
+    .lean();
+  if (!profile) return res.status(404).json({ message: "Profile not found." });
+
+  const owned = profile.cosmetics?.owned ?? [];
+  return res.json({
+    items: itemsFor(owned),
+    owned,
+    equipped: equippedSlots(profile.cosmetics?.equipped),
+    currency: balanceOf(profile)
+  });
+});
+
+router.post("/buy-cosmetic", buyCosmeticGuards, async (req, res) => {
+  const { username } = req.user;
+  const item = catalogueEntry(req.body.id);
+  if (item?.source !== "bought")
+    return res.status(404).json({ message: "Unknown item." });
+
+  const updated = await sellCosmetic(username, item);
+  return updated ? sold(res, updated) : refusePurchase(res, username, item);
+});
+
+router.post("/equip-cosmetic", equipCosmeticGuards, async (req, res) => {
+  const { username } = req.user;
+  const { kind, id } = req.body;
+  // `kind` is one of the schema's three, never free text.
+  const slot = `cosmetics.equipped.${kind}`;
+
+  if (id === null) {
+    await Profile.updateOne({ username }, { $unset: { [slot]: "" } });
+  } else {
+    const item = catalogueEntry(id);
+    if (item && item.kind !== kind)
+      return res.status(400).json({ message: "Wrong kind of item." });
+    // Ownership is the filter of the write itself, so there is no gap to slip through.
+    const { matchedCount } = await Profile.updateOne(
+      { username, "cosmetics.owned": id },
+      { $set: { [slot]: id } }
+    );
+    if (!matchedCount) return res.status(409).json({ message: "Not owned." });
+  }
+
+  const profile = await Profile.findOne({ username })
+    .select("cosmetics.equipped")
+    .lean();
+  if (!profile) return res.status(404).json({ message: "Profile not found." });
+  return res.json({ equipped: equippedSlots(profile.cosmetics?.equipped) });
 });
 
 export default router;

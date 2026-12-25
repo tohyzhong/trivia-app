@@ -15,7 +15,10 @@ import { createUser } from "./helpers/users.js";
 let player;
 
 beforeEach(async () => {
-  player = await createUser({ username: "buyer", profile: { currency: 10 } });
+  player = await createUser({
+    username: "buyer",
+    profile: { coins: { bought: 10 } }
+  });
   vi.spyOn(stripeSessionsApi, "list").mockResolvedValue({ data: [] });
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -25,7 +28,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const coins = async () => (await Profile.findById(player.profile._id)).currency;
+const coins = async () =>
+  (await Profile.findById(player.profile._id)).coins.bought;
 const paymentOf = (event) =>
   Payment.findOne({ paymentIntent: event.data.object.payment_intent }).lean();
 

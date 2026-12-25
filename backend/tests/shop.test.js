@@ -15,7 +15,10 @@ let errorLog;
 let warnLog;
 
 beforeEach(async () => {
-  player = await createUser({ username: "buyer", profile: { currency: 10 } });
+  player = await createUser({
+    username: "buyer",
+    profile: { coins: { bought: 10 } }
+  });
   errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
   warnLog = vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -28,7 +31,8 @@ afterEach(() => {
 const sessionEvent = (overrides, options) =>
   paidSession(player, overrides, options);
 
-const coins = async () => (await Profile.findById(player.profile._id)).currency;
+const coins = async () =>
+  (await Profile.findById(player.profile._id)).coins.bought;
 
 describe("POST /api/shop/webhook", () => {
   it("credits the price-table coins for a paid session", async () => {

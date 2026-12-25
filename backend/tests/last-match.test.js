@@ -14,27 +14,40 @@ const ANSWERS = [
 ];
 // Every right answer is immediate, so worth 100, plus 10 for each right round in a row before it;
 // one coin per whole 100 points (coinsFor, game/rules.js).
+// XP of the day's first match: 20 x 3 / 10 for finishing, 5 per correct answer, plus 50.
+const xpOf = (gained) => ({
+  gained,
+  level: 1,
+  xp: gained,
+  xpToNext: 100,
+  prestige: 0,
+  levelUps: [],
+  levelCoins: 0
+});
 const RESULTS = [
   {
     score: 100 + 110 + 120,
     accuracy: { correct: 3, played: 3 },
     bestStreak: 3,
     coins: 3,
-    rounds: ["right", "right", "right"]
+    rounds: ["right", "right", "right"],
+    xp: xpOf(71)
   },
   {
     score: 100 + 0 + 100,
     accuracy: { correct: 2, played: 3 },
     bestStreak: 1,
     coins: 2,
-    rounds: ["right", "wrong", "right"]
+    rounds: ["right", "wrong", "right"],
+    xp: xpOf(66)
   },
   {
     score: 0 + 100 + 110,
     accuracy: { correct: 2, played: 3 },
     bestStreak: 2,
     coins: 2,
-    rounds: ["none", "right", "right"]
+    rounds: ["none", "right", "right"],
+    xp: xpOf(66)
   }
 ];
 

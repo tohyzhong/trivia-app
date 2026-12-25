@@ -4,6 +4,13 @@ import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
 import { createUser } from "./helpers/users.js";
 
+// A request from an account that has not played yet.
+const NEW_REQUEST = {
+  profilePicture: "",
+  level: 1,
+  prestige: 0,
+  equipped: {}
+};
 const joinRequestFrames = () =>
   socketFake.emitted.filter((entry) => entry.event === "updateJoinRequests");
 
@@ -37,7 +44,7 @@ describe("join request frames", () => {
       {
         room: lobby.lobbyId,
         event: "updateJoinRequests",
-        payload: { [applicant.username]: { profilePicture: "" } }
+        payload: { [applicant.username]: NEW_REQUEST }
       }
     ]);
   });
@@ -117,7 +124,7 @@ describe("withdrawing a join request", () => {
       {
         room: lobby.lobbyId,
         event: "updateJoinRequests",
-        payload: { [other.username]: { profilePicture: "" } }
+        payload: { [other.username]: NEW_REQUEST }
       }
     ]);
   });
