@@ -123,6 +123,14 @@ test.describe("auditPage", { tag: "@core" }, () => {
       )
     ]);
   });
+
+  test("an icon-led line starts at its icon, like a picture", async ({
+    page
+  }) => {
+    await page.goto(fixture("icons.html"));
+
+    expect(await auditPage(page, "icons")).toEqual([]);
+  });
 });
 
 const TEXT_GAP = finding("home", "text-gap", "main > span", 8);

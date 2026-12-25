@@ -67,6 +67,8 @@ const filled = async () => {
   choose();
   await preview();
   type("Answer:", "  Doge  ");
+  fireEvent.click(screen.getByLabelText(/I have the right to use it/));
+  type("Source link", "https://example.com/doge");
 };
 
 describe("the picture of a submitted knowledge question", () => {
@@ -120,7 +122,8 @@ describe("the picture of a submitted knowledge question", () => {
         question: SAVED,
         answer: "Doge",
         difficulty: 2,
-        createdBy: "me"
+        createdBy: "me",
+        rights: { confirmed: true, source: "https://example.com/doge" }
       });
       // The form is emptied for the next question.
       expect(screen.queryByText("meme.png")).not.toBeInTheDocument();

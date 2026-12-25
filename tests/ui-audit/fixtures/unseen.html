@@ -41,6 +41,16 @@
       .transparent-parent p {
         margin-top: 13px;
       }
+      /* the screen-reader-only pattern: laid out, but clipped to nothing */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        margin-top: 13px;
+      }
     </style>
   </head>
   <body>
@@ -50,6 +60,7 @@
       <p class="invisible">Invisible</p>
       <p class="gone">Gone</p>
       <div class="transparent-parent"><p>Inside a transparent parent</p></div>
+      <p class="sr-only">Read aloud, never seen</p>
     </main>
   </body>
 </html>

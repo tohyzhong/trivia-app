@@ -1,16 +1,28 @@
+/* 64 above the card clears the fixed navigation; the card's own margin is added to it. */
+div:has(> .contact-form-container) {
+  padding-top: var(--space-8);
+}
+
 .contact-form-container {
   max-width: 600px;
-  margin: 130px auto;
-  padding: 20px;
+  margin: var(--space-8) auto var(--space-5);
+  padding: var(--space-5);
   border: 1px solid #ddd;
   background-color: #f9f9f9;
   border-radius: 8px;
 }
 
+/* A phone sits as its other pages do. */
+@media (max-width: 767px) {
+  .contact-form-container {
+    margin-top: var(--space-5);
+  }
+}
+
 .contact-form-container h2 {
   color: black;
   text-align: center;
-  margin-bottom: 20px;
+  margin: 0 0 var(--space-4);
 }
 
 .send-email-container {
@@ -18,18 +30,24 @@
   flex-direction: row;
   justify-content: center;
   align-items: center;
-  margin-bottom: 20px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.contact-form-container p.takedown-line {
+  margin: 0 0 var(--space-4);
+  color: #000;
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+  text-shadow: none;
 }
 
 a.send-email-prompt {
   display: block;
   text-align: center;
   font-size: 16px;
-  color: #4caf50;
-  text-decoration: none;
-}
-
-a.send-email-prompt:hover {
+  color: var(--color-blue);
   text-decoration: underline;
 }
 
@@ -40,7 +58,7 @@ a.send-email-prompt:hover {
 }
 
 .contact-form-container .form-group {
-  margin-bottom: 15px;
+  margin-bottom: var(--space-4);
   width: 100%;
 }
 
@@ -52,9 +70,9 @@ a.send-email-prompt:hover {
 .contact-form-container input,
 .contact-form-container textarea {
   width: 100%;
-  padding: 10px;
-  margin-top: 5px;
-  border: 1px solid #ddd;
+  padding: var(--space-2) var(--space-3);
+  margin-top: var(--space-1);
+  border: 1px solid var(--color-edge);
   border-radius: 4px;
 }
 

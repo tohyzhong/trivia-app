@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>
+      Audit fixture whose icon-led lines follow the scale with their icons seen
+    </title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/24px Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 320px;
+        margin: 0;
+        padding: 0;
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        margin: 0 0 16px;
+        padding: 0;
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      td {
+        padding: 8px;
+      }
+      td.rank {
+        width: 56px;
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <main data-testid="page">
+      <ul>
+        <li>
+          <span class="line">Plain name</span>
+          <!-- the icon starts the line, so the line's box starts with it -->
+          <span class="line"
+            ><svg viewBox="0 0 16 16" aria-hidden="true">
+              <rect width="16" height="16"></rect></svg
+            >1,200</span
+          >
+        </li>
+      </ul>
+      <!-- a right-aligned number cell keeps its column's edge -->
+      <table>
+        <tbody>
+          <tr>
+            <td class="rank">1</td>
+            <td>Name</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

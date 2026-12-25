@@ -57,7 +57,11 @@ describe("AdminApprovalDashboard classic questions", () => {
             "Content-Type": "application/json",
             "x-csrf-token": "test-csrf-token"
           },
-          body: JSON.stringify({ category: "General", difficulty: 1 })
+          body: JSON.stringify({
+            category: "General",
+            difficulty: 1,
+            __v: 0
+          })
         })
       );
     });
@@ -111,12 +115,16 @@ describe("AdminApprovalDashboard classic questions", () => {
           },
           body: JSON.stringify({
             category: "Test Category",
-            difficulty: 1
+            difficulty: 1,
+            __v: 0
           })
         })
       );
     });
   });
+});
+
+describe("AdminApprovalDashboard classic questions: rejection", () => {
   it("reject classic question approval without category", async () => {
     global.fetch = vi
       .fn()

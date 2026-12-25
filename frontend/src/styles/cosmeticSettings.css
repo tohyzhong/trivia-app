@@ -1,0 +1,63 @@
+/* The viewer's setting on the Settings page: a card like the photo's. */
+.cosmetic-effects,
+.cosmetic-effects-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cosmetic-effects {
+  margin: var(--space-6) 0 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-scores);
+  color: #fff;
+  font-size: 16px;
+  line-height: 24px;
+  text-align: left;
+}
+
+.cosmetic-effects h2,
+.cosmetic-effects p {
+  margin: 0;
+  color: inherit;
+  text-shadow: none;
+}
+
+/* Over the global rule that centres headings. */
+.cosmetic-effects h2 {
+  font-size: 24px;
+  line-height: 32px;
+  text-align: inherit;
+}
+
+.cosmetic-effects-note {
+  font-weight: 600;
+}
+
+.cosmetic-effects-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.cosmetic-effects-choice input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
+.cosmetic-effects-choice > span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.cosmetic-effects-choice:has(input:focus-visible) {
+  outline: 3px solid #fcd34d;
+  outline-offset: 2px;
+}

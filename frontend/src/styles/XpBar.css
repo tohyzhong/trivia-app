@@ -1,0 +1,38 @@
+.xp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.xp-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+}
+
+.xp-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A wrapped figure on a phone starts at the row's own edge: right-aligning it alone reads as an accident. */
+@media (max-width: 767px) {
+  .xp-count {
+    margin-left: 0;
+  }
+}
+
+.xp-track {
+  height: 12px;
+  overflow: hidden;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-pill);
+  background: var(--color-panel-chat);
+}
+
+.xp-fill {
+  height: 100%;
+  background: var(--color-ready);
+}

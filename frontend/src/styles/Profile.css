@@ -34,10 +34,6 @@
   margin-top: 100px;
 }
 
-.profile-header-container {
-  max-width: 55%;
-}
-
 .profile-name {
   text-align: center;
   word-break: break-word;
@@ -54,13 +50,9 @@
 .role-container {
   display: flex;
   flex-direction: column;
-  position: absolute;
-  top: 0;
-  left: 0;
-  margin-left: 50px;
   justify-content: center;
-  align-content: center;
-  gap: 20px;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .role-container p {
@@ -111,15 +103,6 @@
 .loading-icon {
   color: white;
   font-size: 1.2rem !important;
-}
-
-.profile-image {
-  border-radius: 50%;
-  border: 3px solid #4caf50;
-  width: 120px;
-  height: 120px;
-  object-fit: cover;
-  margin-top: 10px;
 }
 
 .profile-details-container {
@@ -205,16 +188,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
+  gap: var(--space-6);
   width: 100%;
-  margin-bottom: 20px;
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-5);
   flex-wrap: wrap;
-}
-
-.profile-header-container {
-  flex-grow: 1;
-  display: flex;
-  justify-content: center;
 }
 
 .profile-header {
@@ -228,11 +206,6 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  position: absolute;
-  top: 0;
-  right: 0;
-  margin-top: 20px;
-  margin-right: 20px;
   max-width: 140px;
 }
 

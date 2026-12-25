@@ -1,25 +1,37 @@
+import AnswerTally, { WRONG_ANSWERS } from "../models/AnswerTally.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import { withdrawPuzzles } from "../models/DailyPuzzle.js";
+import CorpusDismissal from "../models/CorpusDismissal.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby, { IN_A_MATCH, heldQuestionIds } from "../models/Lobby.js";
+import Prompt from "../models/Prompt.js";
 import QuestionReport from "../models/QuestionReport.js";
+import TwentyQMeme from "../models/TwentyQMeme.js";
 import { audited } from "../utils/audit.js";
 import { duePictures, removeUnshown } from "../utils/pictures.js";
-
+import { promptQuestion } from "./crowd.js";
+import { memeQuestion } from "./twentyq.js";
 export const MODELS = {
   classic: ClassicQuestion,
   knowledge: KnowledgeQuestion
 };
-
 /**
  * The one rule for a question a player may be shown: not rejected (`approved: false`) and not
  * retired. Questions stored before moderation have no `approved` field and count as approved.
  */
 export const PLAYABLE = { approved: { $ne: false }, retired: { $ne: true } };
-
 /** Whether a stored question is playable; the document form of {@link PLAYABLE}. */
 export const isPlayable = (question) =>
   question.approved !== false && question.retired !== true;
+/**
+ * Matches the stored question only while it still has the answer, and for a classic question the
+ * options, that a round was played with: what that round's play says about it then still holds.
+ */
+export const asPlayed = (type, { _id, correctOption, options }) => ({
+  _id,
+  correctOption,
+  ...(type === "classic" && { options })
+});
 
 // This many reports hide a community question until an admin decides.
 const REPORTS_TO_HIDE = 3;
@@ -29,22 +41,100 @@ const COMMUNITY = {
   approved: false,
   retired: { $ne: true },
   // `$not`, so that a question without a count matches.
-  reportCount: { $not: { $gte: REPORTS_TO_HIDE } }
+  reportCount: { $not: { $gte: REPORTS_TO_HIDE } },
+  // What the screen held or rejected waits for an admin; `$nin` matches an unscreened question.
+  // Applied at the draw only: a submission drawn before its verdict stays in that match.
+  "screen.verdict": { $nin: ["hold", "reject"] }
 };
 
+// A stored prompt that breaks the model's own rules (two answers with one name) is never drawn.
+const isSound = (doc) => !new Prompt(doc).validateSync();
+
+// The prompts are kept whole for the match, so a later change never reaches a running one.
+async function drawPrompts(count) {
+  const promptDocs = [];
+  const seen = [];
+  let picked;
+  do {
+    picked = await Prompt.aggregate([
+      {
+        $match: {
+          approved: true,
+          retired: { $ne: true },
+          _id: { $nin: seen }
+        }
+      },
+      { $sample: { size: count - promptDocs.length } }
+    ]);
+    seen.push(...picked.map((p) => p._id));
+    promptDocs.push(...picked.filter(isSound));
+  } while (picked.length && promptDocs.length < count);
+  return {
+    questionIds: promptDocs.map((p) => p._id),
+    question: promptDocs.length ? promptQuestion(promptDocs[0]) : null,
+    promptDocs
+  };
+}
+
+// The memes are kept whole for the match, as the prompts are. A match does not draw the memes the
+// lobby's previous match showed while the list can fill it without them.
+async function drawMemes(count, except = []) {
+  const pick = (not) =>
+    TwentyQMeme.aggregate([
+      { $match: { approved: true, ...(not.length && { _id: { $nin: not } }) } },
+      { $sample: { size: count } }
+    ]);
+  let promptDocs = await pick(except);
+  if (promptDocs.length < count) promptDocs = await pick([]);
+  return {
+    questionIds: promptDocs.map((m) => m._id),
+    question: promptDocs.length ? memeQuestion(promptDocs[0]) : null,
+    promptDocs
+  };
+}
 /**
  * Draws `count` distinct questions at random, uniformly, from the questions a match may use. A
  * classic draw takes `categories` (Community alone draws the contributions) and a knowledge draw
- * takes `community`; `difficulty` is the highest allowed.
- * @param {{type: "classic" | "knowledge", count: number, difficulty: number,
- *   categories?: string[], community?: boolean}} options
+ * takes `community`; `difficulty` is the highest allowed. A `prompts` draw takes approved
+ * prompts and nothing else into account, and a `memes` draw approved memes likewise, none of the
+ * `except` ids while the list can still fill the match without them. A bank draw takes no
+ * question whose id is in `exclude`.
+ * @param {{type: "classic" | "knowledge" | "prompts" | "memes", count: number, difficulty: number,
+ *   categories?: string[], community?: boolean, except?: unknown[], exclude?: unknown[]}} options
  */
 export async function draw({
   type,
   count,
   difficulty,
   categories,
-  community = false
+  community = false,
+  except = [],
+  exclude = []
+}) {
+  if (type === "prompts") return drawPrompts(count);
+  if (type === "memes") return drawMemes(count, except);
+  return drawFromBank({
+    type,
+    count,
+    difficulty,
+    categories,
+    community,
+    exclude
+  });
+}
+/**
+ * Draws from the question bank: the playable questions of the type, in the categories a classic
+ * lobby set, under the difficulty, none of them already drawn for this match.
+ * @param {{type: "classic" | "knowledge", count: number, difficulty: number,
+ *   categories?: string[], community?: boolean, exclude?: unknown[]}} options
+ */
+async function drawFromBank({
+  type,
+  count,
+  difficulty,
+  categories,
+  community = false,
+  exclude = []
 }) {
   // shortcut: a moderator can delete a drawn question before the match start is stored; the start
   // then keeps a deleted id, so close it with a check in the start transition if that shows.
@@ -56,6 +146,7 @@ export async function draw({
   const match = {
     ...(inCommunityMode ? COMMUNITY : PLAYABLE),
     difficulty: { $lte: difficulty },
+    _id: { $nin: exclude },
     ...(isClassic && { category: { $in: categories } })
   };
   const picked = await MODELS[type].aggregate([
@@ -68,11 +159,18 @@ export async function draw({
     question: picked[0] ?? null
   };
 }
-
 /** The reply when a removal retired its question and could not finish. */
 export const UNFINISHED_REMOVAL =
   "The question is hidden. Its picture is removed shortly.";
-
+/**
+ * Forgets what play and admins noted about the questions `ids`: their wrong answers and their
+ * dismissed signals. For questions that are deleted, or that now ask for something else.
+ */
+export async function dropCorpusRows(ids, session) {
+  const rows = { questionId: { $in: ids } };
+  await AnswerTally.deleteMany({ ...rows, ...WRONG_ANSWERS }, { session });
+  await CorpusDismissal.deleteMany(rows, { session });
+}
 /**
  * Takes a question out of the bank: it is retired at once, so no new match draws it, and deleted
  * when no match uses it (otherwise the purge deletes it when the match is gone). `filter` says
@@ -118,6 +216,7 @@ export async function removeQuestion(type, filter, req, entry) {
         before.takenDown =
           (await removeUnshown(before.question)) ?? before.takenDown;
       await Model.deleteOne({ _id: before._id, retired: true });
+      await dropCorpusRows([before._id]);
     }
   } catch (error) {
     console.error(error);
@@ -164,9 +263,13 @@ export async function purgeRetiredQuestions() {
     // Pictures go first, so a failure leaves the question for the next run to retry. A classic
     // question's text is no picture, whatever it spells.
     const cleared = type === "knowledge" ? await withoutPictures(gone) : gone;
+    const ids = cleared.map(({ _id }) => _id);
     const { deletedCount } = await Model.deleteMany({
-      _id: { $in: cleared.map(({ _id }) => _id) }
+      _id: { $in: ids },
+      retired: true
     });
+    // The questions are gone: their tally and dismissal rows go with them.
+    await dropCorpusRows(ids);
     purged += deletedCount;
   }
   // Pictures that were replaced or removed while a round still showed them.

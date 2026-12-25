@@ -356,7 +356,7 @@ describe("a guest match", () => {
       guest: true
     });
     const { username } = lobby.host;
-    await Profile.create({ username, currency: 5 });
+    await Profile.create({ username, coins: { bought: 5 } });
     const profile = await Profile.findOne({ username }).lean();
 
     await playMatch(lobby, () => lobby.correctOption());

@@ -4,14 +4,15 @@
 // keep a shrink-only baseline of finding counts per screen and rule.
 //
 // Terms (the findings are reproducible because every term is measured, not guessed):
-//   item        an element whose subtree holds visible text or a picture (a sized img). Its
-//               box is their union; a picture is not text. display:inline
+//   item        an element whose subtree holds visible text or a picture (a sized img or
+//               svg icon). Its box is their union; a picture is not text. display:inline
 //               elements are running text, never items; flex, grid, block children are.
 //   control     button, input, select, textarea or [role=button]; its box is its border box.
 //   card        a non-inline element with a visible border, background or shadow, at least
 //               one non-zero padding side and visible content; its box is its border box.
-//   row         items of one parent whose vertical ranges overlap by at least half of the
-//               smaller height. Inside a row, text-gap compares neighbours left to right.
+//   row         items of one parent whose vertical ranges overlap by at least half the
+//               smaller height. Inside a row, text-gap compares neighbours left to right;
+//               table cells of one row are columns, not texts in a row.
 //   list        the rows of one parent (a ul, ol, grid, flex column or plain block). The
 //               left edge of a row is its leftmost item; centred text is not compared.
 //
@@ -109,7 +110,9 @@ function textGapFindings(row) {
   for (let i = 1; i < items.length; i++) {
     const [left, right] = [items[i - 1], items[i]];
     const gap = round(right.box.l - left.box.r);
-    const words = [left, right].every((item) => item.content && !item.solid);
+    const words = [left, right].every(
+      (item) => item.content && !item.solid && !item.cell
+    );
     if (words && gap < MIN_TEXT_GAP) {
       found.push({ rule: "text-gap", selector: right.sel, detail: gap });
     }
@@ -132,7 +135,9 @@ function columnFindings(rows) {
     // a picture CSS centres is no edge to line up with, like centred text
     .filter(
       (item) =>
-        !item.centered && (item.content || item.solid || !item.cssCentered)
+        !item.centered &&
+        !item.centredContent &&
+        (item.content || item.solid || !item.cssCentered)
     );
   if (leaders.length < 2) return [];
   const flush = leaders.filter((item) => !item.cssCentered);

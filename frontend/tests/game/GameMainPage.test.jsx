@@ -221,6 +221,35 @@ describe("GameMainpage", () => {
     saved = JSON.parse(localStorage.getItem("soundSettings"));
     expect(saved.profanityEnabled).toBe(false);
   });
+
+  it("opens the Daily Meme through a button of that name", () => {
+    renderWithRoute();
+
+    expect(screen.getByRole("link", { name: "Daily Meme" })).toHaveAttribute(
+      "href",
+      "/daily"
+    );
+  });
+});
+
+describe("GameMainpage first-visit guidance", () => {
+  it("shows How to play on the first visit to the page", () => {
+    renderWithRoute();
+
+    expect(
+      screen.getByRole("dialog", { name: "How to play" })
+    ).toBeInTheDocument();
+  });
+
+  it("states the same scoring rule on both mode cards, as it holds in every mode", () => {
+    renderWithRoute();
+
+    expect(
+      screen.getAllByText(
+        "Full 100 points within 3 seconds, at least 40 if right."
+      )
+    ).toHaveLength(2);
+  });
 });
 
 describe("GameMainpage first-visit guidance", () => {

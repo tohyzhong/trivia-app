@@ -3,25 +3,28 @@ import { auditPage } from "../../scripts/ui-audit.mjs";
 import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
 import { lockIn } from "../utils/round";
 import { isPhone, openMenu, openSection, rectOf, settle } from "../utils/phone";
-
 const QUESTIONS = 3;
-
 // What the spacing audit finds on the elements of one class.
 const findingsOn = async (page, className) =>
   (await auditPage(page, className)).filter(({ selector }) =>
     selector.includes(className)
   );
-
+// Logs in and opens the Classic lobby's settings.
+async function openClassicSettings(page) {
+  await loginViaAPI(page, 1);
+  await page.getByRole("button", { name: "Play Solo!" }).click();
+  await page.getByRole("heading", { name: "Classic", exact: true }).click();
+  await openSection(page, "Settings");
+}
 // Opens a solo lobby of the given mode, saves the settings and starts the match.
 async function startSolo(
   page,
   mode,
-  { seconds, community = false, player = 1 }
+  { seconds, community = false, player = 1, category = "Testing" }
 ) {
   await loginViaAPI(page, player);
   await page.getByRole("button", { name: "Play Solo!" }).click();
   await page.getByRole("heading", { name: mode, exact: true }).click();
-
   await openSection(page, "Settings");
   await page.locator('input[name="numQuestions"]').fill(String(QUESTIONS));
   await page.locator('input[name="timePerQuestion"]').fill(String(seconds));
@@ -29,11 +32,10 @@ async function startSolo(
     await page.locator('input[name="community"]').check();
   } else {
     await page.getByLabel("General").uncheck();
-    await page.getByLabel("Testing").check();
+    await page.getByLabel(category).check();
   }
   await page.getByRole("button", { name: "Update Settings" }).click();
   await expect(page.getByText("Settings saved successfully.")).toBeVisible();
-
   await openSection(page, "Players");
   await page.getByRole("button", { name: "Ready", exact: true }).click();
   await expect(
@@ -42,7 +44,6 @@ async function startSolo(
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByText(`Question 1 / ${QUESTIONS}`)).toBeVisible();
 }
-
 /** The report button is as high as the round's button beside it, and big enough to hit. */
 async function expectReportButtonHeight(page) {
   const report = page.getByRole("button", { name: "Report this question" });
@@ -53,7 +54,6 @@ async function expectReportButtonHeight(page) {
   expect(height).toBeGreaterThanOrEqual(isPhone(page) ? 44 : 40);
   expect(Math.round(height)).toBe(isPhone(page) ? 48 : 40);
 }
-
 /** A phone's results are read, and tabbed through, from the top bar down. */
 async function expectTabFromTheTop(page) {
   if (!isPhone(page)) {
@@ -74,12 +74,14 @@ async function expectTabFromTheTop(page) {
     await expect(page.getByRole("button", { name, exact: true })).toBeFocused();
   }
 }
-
 /** The results a finished match leaves in the lobby, and the way back to it. */
 async function closeResults(page, auditScreen) {
   await expect(
     page.getByRole("table", { name: "Final standings" }).getByRole("rowheader")
   ).toHaveCount(1);
+  const xp = page.getByRole("region", { name: "Experience" });
+  await expect(xp.getByText(/^\+\d+ XP$/)).toBeVisible();
+  await expect(xp.getByRole("progressbar")).toBeVisible();
   // the screen fades in on a phone, and a fading screen fails the contrast check
   await settle(page);
   await expectTabFromTheTop(page);
@@ -92,12 +94,10 @@ async function closeResults(page, auditScreen) {
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Back to lobby" }).click();
 }
-
 const advanceButton = (page, question) =>
   page.getByRole("button", {
     name: question === QUESTIONS ? /Results/ : /Next Question/
   });
-
 test.describe("Solo matches", () => {
   test(
     "a solo Classic match runs to the end and returns to the lobby",
@@ -106,7 +106,6 @@ test.describe("Solo matches", () => {
     },
     async ({ page, auditScreen }) => {
       await startSolo(page, "Classic", { seconds: 30 });
-
       for (let question = 1; question <= QUESTIONS; question++) {
         await expect(
           page.getByText(`Question ${question} / ${QUESTIONS}`)
@@ -130,14 +129,12 @@ test.describe("Solo matches", () => {
         }
         await advanceButton(page, question).click();
       }
-
       await closeResults(page, auditScreen);
       await expect(
         page.getByRole("heading", { name: /Lobby Settings - Classic/ })
       ).toBeVisible();
     }
   );
-
   test(
     "a solo Knowledge match accepts a suggested answer each question",
     {
@@ -145,7 +142,6 @@ test.describe("Solo matches", () => {
     },
     async ({ page, auditScreen }) => {
       await startSolo(page, "Knowledge", { seconds: 30, community: true });
-
       for (let question = 1; question <= QUESTIONS; question++) {
         await expect(
           page.getByText(`Question ${question} / ${QUESTIONS}`)
@@ -160,7 +156,6 @@ test.describe("Solo matches", () => {
         await expect(answer).toHaveValue("Correct Answer");
         await page.getByRole("button", { name: "Confirm" }).click();
         await lockIn(page);
-
         await expect(
           page.getByRole("region", { name: "Correct answer" })
         ).toContainText("Correct Answer");
@@ -169,14 +164,12 @@ test.describe("Solo matches", () => {
         ).toContainText("Correct Answer");
         await advanceButton(page, question).click();
       }
-
       await closeResults(page, auditScreen);
       await expect(
         page.getByRole("heading", { name: /Lobby Settings - Knowledge/ })
       ).toBeVisible();
     }
   );
-
   test(
     "a question reported at the reveal tops the admin queue with its count",
     {
@@ -196,7 +189,6 @@ test.describe("Solo matches", () => {
       await page.getByRole("button", { name: "It is not suitable" }).click();
       await expect(page.getByText("Question reported")).toBeVisible();
       await page.getByRole("button", { name: "Leave" }).click();
-
       const admin = await (await browser.newContext()).newPage();
       await loginAdminViaAPI(admin);
       await openMenu(admin);
@@ -234,7 +226,6 @@ test.describe("Solo matches", () => {
       await expect(admin.getByText("Not suitable 1")).toHaveCount(0);
     }
   );
-
   test(
     "using a power-up lowers its stock by one",
     {
@@ -242,12 +233,10 @@ test.describe("Solo matches", () => {
     },
     async ({ page }) => {
       await startSolo(page, "Classic", { seconds: 60 });
-
       const hint = page.getByTitle("Hint Boost");
       const stock = hint.locator("span");
       const before = Number(await stock.innerText());
       expect(before).toBeGreaterThanOrEqual(1);
-
       await hint.click();
 
       await expect(stock).toHaveText(String(before - 1));
@@ -258,16 +247,55 @@ test.describe("Solo matches", () => {
   );
 });
 
+test.describe("A solo match from an imported bank", () => {
+  test(
+    "a match of an imported bank opens a question's source in a new tab",
+    {
+      tag: "@core"
+    },
+    async ({ page, context }) => {
+      await startSolo(page, "Classic", {
+        seconds: 30,
+        category: "Bank Sample"
+      });
+      await expect(page.getByText("Category: Bank Sample")).toBeVisible();
+      await page.locator("button.option").first().click();
+      await lockIn(page);
+      await expect(page.locator("button.option.correct")).toBeVisible();
+
+      await page.locator(".question-explanation-icon").click();
+      const matchUrl = page.url();
+      // the run stays on this machine, so the source itself is refused; the request shows where the
+      // new tab went
+      const [sourceTab] = await Promise.all([
+        context.waitForEvent("page"),
+        context.waitForEvent("request", (request) =>
+          request.url().startsWith("https://en.wikipedia.org/wiki/")
+        ),
+        page.getByRole("link", { name: "Source: Wikipedia" }).click()
+      ]);
+      await sourceTab.close();
+
+      await expect(page).toHaveURL(matchUrl);
+      // still in the match, whichever round the intermission has reached
+      await expect(page.getByText("Category: Bank Sample")).toBeVisible();
+
+      await page.locator(".explanation-popup-close").click();
+      await page.getByRole("button", { name: "Leave" }).click();
+    }
+  );
+});
+
 // --color-outline: at least 3 to 1 on the panel and on the dialog.
 const OUTLINE = "rgb(138, 151, 166)";
 
 /** Three buttons of one width, the list on the text's edge, and a boundary that shows. */
 async function expectDialogLayout(dialog) {
-  const widths = [];
-  for (const name of ["Save and start", "Undo and start", "Keep editing"]) {
-    const { width } = await rectOf(dialog.getByRole("button", { name }));
-    widths.push(Math.round(width));
-  }
+  const widths = await Promise.all(
+    ["Save and start", "Undo and start", "Keep editing"].map(async (name) =>
+      Math.round((await rectOf(dialog.getByRole("button", { name }))).width)
+    )
+  );
   expect(new Set(widths).size, `widths ${widths}`).toBe(1);
   await expect(dialog.getByRole("button", { name: "Keep editing" })).toHaveCSS(
     "border-top-color",
@@ -290,10 +318,7 @@ test.describe("The scoring rules in a lobby", () => {
     "open from a button, scroll and close by keyboard",
     { tag: "@core" },
     async ({ page, checkA11y }) => {
-      await loginViaAPI(page, 1);
-      await page.getByRole("button", { name: "Play Solo!" }).click();
-      await page.getByRole("heading", { name: "Classic", exact: true }).click();
-      await openSection(page, "Settings");
+      await openClassicSettings(page);
       await expect(
         page.getByRole("heading", {
           name: "Lobby Settings - Classic",
@@ -331,13 +356,7 @@ test.describe("Start with settings that are not saved", () => {
       `"${answer}" plays a match of ${questions} questions`,
       { tag: "@core" },
       async ({ page }) => {
-        await loginViaAPI(page, 1);
-        await page.getByRole("button", { name: "Play Solo!" }).click();
-        await page
-          .getByRole("heading", { name: "Classic", exact: true })
-          .click();
-
-        await openSection(page, "Settings");
+        await openClassicSettings(page);
         const field = page.locator('input[name="numQuestions"]');
         // Focus first, so any scrolling is done before the field's place is taken.
         await field.focus();

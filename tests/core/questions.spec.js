@@ -52,6 +52,9 @@ test.describe("Question submission", () => {
       await details.getByRole("button", { name: "Save" }).click();
       await expect(admin.getByText("Saved successfully!")).toBeVisible();
       const approve = row.getByRole("button", { name: "Approve" });
+      // The grid rebuilds its row renderers after Save; wait for the rebuilt row before measuring.
+      await expect(row).toBeVisible();
+      await expect(approve).toBeVisible();
       // reachable as it stands: inside the screen's width, with the grid not scrolled sideways
       const box = await approve.boundingBox();
       const { width } = admin.viewportSize();

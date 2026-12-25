@@ -330,6 +330,8 @@
 
 .stats-chat-container .player-stats-container .player-stat-row {
   display: flex;
+  /* Too narrow for all of it, every row puts its dots below alike. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   margin-top: 20px;
@@ -339,35 +341,53 @@
 
 .stats-chat-container .player-stats-container .player-name-with-avatar {
   display: flex;
+  /* 256 px: the picture, its spacing, a name of 14 characters and the report button. */
+  flex: 1 1 256px;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.stats-chat-container .player-stats-container .player-avatar {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid #ccc;
-  background-color: white;
-}
-
-.stats-chat-container .player-stats-container .avatar-wrapper {
+.stats-chat-container .player-stats-container .strip-player {
   position: relative;
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
+  flex: 1;
+  min-width: 0;
 }
 
-.stats-chat-container .player-stats-container .greyscale-avatar {
+/* Less of the aura's spacing than a profile has, so the name keeps the room. */
+.stats-chat-container .player-stats-container .cosmetic-aura {
+  gap: var(--space-2);
+  padding-inline: var(--space-1);
+}
+
+.stats-chat-container .player-stats-container .strip-you {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 12px;
+}
+
+.stats-chat-container
+  .player-stats-container
+  .strip-player--ready
+  .cosmetic-avatar {
   filter: grayscale(60%);
+}
+
+.stats-chat-container .player-stats-container .cosmetic-plain-name {
+  color: #fff;
+}
+
+.stats-chat-container
+  .player-stats-container
+  .player-stat-row--self
+  .cosmetic-plain-name {
+  color: lightblue;
 }
 
 .stats-chat-container .player-stats-container .ready-tick {
   position: absolute;
-  bottom: 0%;
-  right: 5%;
+  bottom: 0;
+  left: 32px;
   background-color: #22c55e;
   color: white;
   font-size: 10px;
@@ -379,13 +399,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.stats-chat-container .player-stats-container .player-name {
-  color: white;
-  font-weight: bold;
-  min-width: 160px;
-  max-width: 160px;
 }
 
 .stats-chat-container .player-stats-container .player-score {
@@ -597,11 +610,20 @@
   border: 1px solid #666;
   height: 80%;
   width: 100%;
-  gap: 3px;
+  /* A prestige star hangs below its picture and must not reach the next row. */
+  gap: var(--space-2);
 }
 
 .game-lobby-users-list .username-lobby {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   min-width: 240px;
+}
+
+/* The aura runs along the row and stops before the level and the ready state. */
+.game-lobby-users-list .username-lobby .cosmetic-aura {
+  flex: 1;
 }
 
 .game-lobby-users-list .state-pending {
@@ -641,21 +663,7 @@
   padding-inline-start: 20px;
 }
 
-.game-lobby-user img {
-  object-fit: cover;
-  height: 50px;
-  width: 50px;
-  padding: 2px;
-  border-radius: 50%;
-}
-
-.game-lobby-user-pending-approval img {
-  object-fit: cover;
-  height: 50px;
-  width: 50px;
-  padding: 2px;
-  border-radius: 50%;
-  background-color: grey;
+.game-lobby-user-pending-approval .cosmetic-avatar {
   filter: grayscale(100%);
 }
 
@@ -1001,6 +1009,29 @@
   height: 100%;
 }
 
+/* The reading time of a Quick Draw round: the right end of the bar, where the countdown starts.
+   Hatched and taller, so that it is not told apart by colour alone. */
+.question-timer-reading {
+  position: absolute;
+  top: calc(-1 * var(--space-1));
+  bottom: calc(-1 * var(--space-1));
+  /* The bar is 95% of its container with a 1px border; the reading time ends where its fill does. */
+  right: calc(5% + 1px);
+  width: calc((95% - 2px) * var(--reading-share));
+  border-radius: var(--radius-sm);
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-unsaved) 0 4px,
+    var(--color-screen) 4px 8px
+  );
+}
+
+.round-reading {
+  width: 90%;
+  margin: 0;
+  font-size: 16px;
+}
+
 /* Shown under the timer to a player whose own time ran out while another player's Add Time runs. */
 .round-waiting {
   width: 90%;
@@ -1062,6 +1093,16 @@
   width: 24px;
   height: 24px;
   padding: 0;
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .answer-history-bar {

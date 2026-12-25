@@ -71,6 +71,10 @@ function weakSettings(env) {
       `MFA_KEY is under ${MIN_SECRET_BYTES} bytes`
     ],
     [
+      Boolean(env.COOKIE_ENCRYPTION_KEY) && short(env.COOKIE_ENCRYPTION_KEY),
+      `COOKIE_ENCRYPTION_KEY is under ${MIN_SECRET_BYTES} bytes`
+    ],
+    [
       production && costFrom(env.BCRYPT_COST) < 12,
       "BCRYPT_COST lowers the password hash cost below 12"
     ],

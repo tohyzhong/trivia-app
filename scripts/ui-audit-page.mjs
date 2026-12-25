@@ -91,7 +91,9 @@ function shownBox(domNode) {
 function isHidden(el, cs) {
   return (
     PAGE.skip.includes(el.tagName) ||
-    el instanceof SVGElement ||
+    // the screen-reader-only pattern clips the element to nothing: nobody can see it
+    cs.clipPath === "inset(50%)" ||
+    (el instanceof SVGElement && !shownBox(el)) ||
     cs.display === "none" ||
     cs.visibility === "hidden" ||
     cs.opacity === "0"
@@ -141,6 +143,38 @@ function isCenteredBlock(el, cs, node) {
   return values.some((value) => value.endsWith("center"));
 }
 
+function svgNode(el, cs, node) {
+  // An svg icon is a picture: it holds a box like an img, and is not text.
+  node.box = shownBox(el);
+  node.cssCentered = isCenteredBlock(el, cs, node);
+  node.centredContent = false;
+  return node;
+}
+
+function fillNode(el, cs, node, rect, sized) {
+  if (el.matches(PAGE.control)) {
+    Object.assign(node, { box: bounds(rect), solid: true });
+    return;
+  }
+  readChildren(el, node);
+  // A table cell's left edge is its column's edge: the box is the cell's own, not
+  // the union of its text, which a right-aligned number would drag out of the column.
+  if (cs.display === "table-cell") {
+    node.cell = true;
+    if (node.content && sized) node.box = bounds(rect);
+  }
+  const pads = PAGE.padding
+    .map((name) => parseFloat(cs[name]))
+    .filter((v) => v > 0);
+  if (node.content && sized && !node.inline && pads.length && isDecorated(cs)) {
+    Object.assign(node, {
+      box: bounds(rect),
+      solid: true,
+      cardPad: Math.min(...pads)
+    });
+  }
+}
+
 function buildNode(el) {
   const cs = getComputedStyle(el);
   if (isHidden(el, cs)) return null;
@@ -150,35 +184,23 @@ function buildNode(el) {
     sel: selectorOf(el),
     inline: cs.display === "inline",
     centered: cs.textAlign === "center",
-    sp: sized ? spacingOf(el, cs) : {},
+    sp: sized && !(el instanceof SVGElement) ? spacingOf(el, cs) : {},
     kids: [],
     box: null,
     solid: false,
     cardPad: null,
-    cssCentered: false
+    cssCentered: false,
+    centredContent: false,
+    cell: false
   };
-  if (el.matches(PAGE.control)) {
-    Object.assign(node, { box: bounds(rect), solid: true });
-  } else {
-    readChildren(el, node);
-    const pads = PAGE.padding
-      .map((name) => parseFloat(cs[name]))
-      .filter((v) => v > 0);
-    if (
-      node.content &&
-      sized &&
-      !node.inline &&
-      pads.length &&
-      isDecorated(cs)
-    ) {
-      Object.assign(node, {
-        box: bounds(rect),
-        solid: true,
-        cardPad: Math.min(...pads)
-      });
-    }
-  }
+  if (el instanceof SVGElement) return svgNode(el, cs, node);
+  fillNode(el, cs, node, rect, sized);
   node.cssCentered = isCenteredBlock(el, cs, node);
+  // Content that is centred at every level is no edge to line up with, however deeply
+  // the centring is wrapped: "centred text is not compared" all the way down.
+  node.centredContent = node.kids.length
+    ? node.kids.every((kid) => kid.centredContent)
+    : node.centered;
   return node;
 }
 
@@ -191,6 +213,6 @@ function collectTree() {
 // function declaration; move to an injected script file when they grow past one module.
 export const PAGE_SOURCE = `(() => {
   const PAGE = ${JSON.stringify(PAGE)};
-  ${[bounds, union, segment, selectorOf, spacingOf, isDecorated, shownBox, isHidden, isCenteredBlock, readText, readChildren, buildNode, collectTree].map(String).join("\n")}
+  ${[bounds, union, segment, selectorOf, spacingOf, isDecorated, shownBox, isHidden, isCenteredBlock, readText, readChildren, svgNode, fillNode, buildNode, collectTree].map(String).join("\n")}
   return collectTree();
 })()`;
