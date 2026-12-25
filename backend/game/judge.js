@@ -15,8 +15,9 @@ const SCOPE_LIMIT = 30;
 // How long a call that gave no verdict is not repeated.
 const REMEMBER_MS = 30_000;
 // Refused before any call was made (the account has no call left), so the next player who typed
-// the text is tried. A busy service is not here: that call was sent and paid for.
-const REFUSED = new Set(["rate", "budget"]);
+// the text is tried. `share` is the account's own share of the day, `budget` the day as a whole;
+// a busy service is not here: that call was sent and paid for.
+const REFUSED = new Set(["rate", "budget", "share"]);
 // Those that play question bank answers; a mode with answers of its own is not judged.
 const BANK_RULESETS = new Set(["points", "quickdraw", "lives"]);
 // Fixed text: what a player typed reaches the service inside `state` only.
@@ -98,9 +99,12 @@ async function fetchVerdict(key, question, [payer, next]) {
   const own = await askAs(question, key.norm, payer);
   const retry = !own.ok && REFUSED.has(own.reason) && next;
   const reply = retry ? await askAs(question, key.norm, next) : own;
-  // A spent share is free to find out again, and another account may have some left. After
-  // anything else the service may have been called.
-  const spent = [own, reply].every((r) => !r.ok && r.reason === "budget");
+  // A spent share is free to find out again, and another account may have some left: a refusal of
+  // the day's caps (`share`, `budget`) sent nothing. After anything else the service may have been
+  // called.
+  const spent = [own, reply].every(
+    (r) => !r.ok && (r.reason === "budget" || r.reason === "share")
+  );
   if (!reply.ok) return spent ? false : null;
   const { same } = reply.answers;
   // Without the unique index two instances could each store a verdict of their own.
