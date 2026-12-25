@@ -26,6 +26,7 @@ interface ResyncReply {
   status?: string | null;
   gameState?: GameState | null;
   ownSelection?: OwnSelection | null;
+  squadChat?: ChatMessage[];
   serverNow?: ServerTime;
   // The roster and the settings: sent only when the player is in a lobby.
   players?: Players;
@@ -46,6 +47,8 @@ interface LobbyData {
   // What a player types to join; a lobby stored before room codes has none.
   code?: string;
   chat: ChatMessage[];
+  // The player's own team's lines, in a teams match.
+  squadChat: ChatMessage[];
   joinRequests: Players;
   gameState: GameState;
   ownSelection: OwnSelection | null;
@@ -60,6 +63,7 @@ const emptyLobby: LobbyData = {
   gameType: "",
   gameSettings: null,
   chat: null,
+  squadChat: [],
   joinRequests: null,
   gameState: null,
   ownSelection: null,
@@ -106,8 +110,8 @@ function useLobbyData() {
     (status: string) => {
       change({ status });
       dispatch(setStatusRedux(status));
-      // A lobby back in waiting starts the next game with no pick.
-      if (status === "waiting") change({ ownSelection: null });
+      // A lobby back in waiting starts the next game with no pick and no team lines.
+      if (status === "waiting") change({ ownSelection: null, squadChat: [] });
     },
     [change, dispatch]
   );
@@ -118,7 +122,10 @@ function useLobbyData() {
       const { v } = reply.gameState ?? {};
       if (typeof v === "number" && v < appliedV.current) return;
       applyState(reply.gameState);
-      change({ ownSelection: reply.ownSelection ?? null });
+      change({
+        ownSelection: reply.ownSelection ?? null,
+        squadChat: reply.squadChat ?? []
+      });
       // Who is ready or gone, and what was set, may have changed while the connection was down.
       // shortcut: the roster has no version of its own, so a change in the instant of a reconnect
       // can be overwritten until the next broadcast; add a counter if that is ever seen.
@@ -182,6 +189,13 @@ function useLobbyEvents(
             chat: data.chatMessage
               ? [...(current.chat ?? []), data.chatMessage]
               : data.chatMessages
+          }))
+      ],
+      [
+        "updateSquadChat",
+        (data: { chatMessage: ChatMessage }) =>
+          change((current) => ({
+            squadChat: [...current.squadChat, data.chatMessage]
           }))
       ],
       [
@@ -255,6 +269,7 @@ function useLobbyDetails(
           gameSettings: details.gameSettings,
           code: details.code,
           chat: details.chatMessages,
+          squadChat: details.squadChat ?? [],
           serverNow: data.serverNow,
           ...(applied && {
             ownSelection: details.gameState.ownSelection ?? null
@@ -323,14 +338,15 @@ export function useLobbySession(lobbyId: string | undefined) {
       ),
     [lobby.users]
   );
-  // The player's own pick rides with the state the quiz screen is given.
+  // The player's own pick and team lines ride with the state the quiz screen is given.
   const gameState = useMemo(
     () =>
       lobby.gameState && {
         ...lobby.gameState,
-        ownSelection: lobby.ownSelection ?? undefined
+        ownSelection: lobby.ownSelection ?? undefined,
+        squadChat: lobby.squadChat
       },
-    [lobby.gameState, lobby.ownSelection]
+    [lobby.gameState, lobby.ownSelection, lobby.squadChat]
   );
 
   return {
