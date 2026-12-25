@@ -1,6 +1,9 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
+import { playClickSound } from "../../utils/soundManager";
 import "../../styles/game.css";
 import "../../styles/phone-play.css";
+import "../../styles/ActionButton.css";
 import ModeSelect from "./subcomponents/ModeSelect";
 import SoundPage from "./subcomponents/SoundPage";
 
@@ -53,6 +56,13 @@ export const GameMainpage: React.FC = () => {
           <p>Select a game mode below</p>
         </div>
         <JoinWithCode />
+        <Link
+          className="action-button primary daily-entry"
+          to="/daily"
+          onClick={playClickSound}
+        >
+          Daily Meme
+        </Link>
         <div className="mode-selection">
           {cards.map((card) => (
             <ModeCard key={card.name} {...card} disabled={isSoundPopupOpen} />

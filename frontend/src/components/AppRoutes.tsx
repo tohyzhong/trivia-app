@@ -15,10 +15,12 @@ const QuestionRequestRoutes = lazy(
 );
 const ContactForm = lazy(() => import("./contact/ContactForm"));
 const NoAccess = lazy(() => import("./noaccess/NoAccess"));
+const DailyRoutes = lazy(() => import("./daily/DailyRoutes"));
 
 const PAGES = [
   { component: HomePage, path: "/" },
   { component: GameRoutes, path: "/play/*" },
+  { component: DailyRoutes, path: "/daily/*" },
   { component: LeaderboardRoutes, path: "/leaderboard/*" },
   { component: SettingsRoutes, path: "/settings/*" },
   { component: AboutPage, path: "/about/*" },

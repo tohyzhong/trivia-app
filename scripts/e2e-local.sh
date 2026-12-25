@@ -135,6 +135,8 @@ BACKEND_ENV=(
   "CONNECTION_STRING=$MONGO_URL" NODE_ENV=e2e FRONTEND_URL=http://localhost:5173 PORT=8080
   JWT_SECRET=e2e-only-secret-not-for-real-use-0123456789 STRICT_CONFIG=1 STRIPE_SECRET_KEY=sk_test_dummy STRIPE_WEBHOOK_SECRET=whsec_dummy
   EMAIL_USER=e2e@example.test EMAIL_PASS=dummy RATE_LIMIT_FACTOR=100 "E2E_OUT_DIR=$OUT"
+  # A past day, so there is a daily puzzle whatever day the run is on.
+  DAILY_EPOCH=2026-01-01
   "NODE_OPTIONS=--import=$(file_url "$ROOT/scripts/e2e/offline-guard.mjs") --import=$(file_url "$ROOT/scripts/e2e/mail-outbox.mjs")"
 )
 

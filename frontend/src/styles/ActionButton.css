@@ -23,15 +23,15 @@
   background: var(--color-blue);
 }
 
-button.action-button.success {
+:is(button, a).action-button.success {
   background: var(--color-green);
 }
 
-button.action-button.danger {
+:is(button, a).action-button.danger {
   background: var(--color-red);
 }
 
-button.action-button.plain {
+:is(button, a).action-button.plain {
   background: var(--color-panel-scores);
   border-color: var(--color-outline);
 }
@@ -48,7 +48,7 @@ a.action-button {
   filter: brightness(0.9);
 }
 
-button.action-button.disabled {
+:is(button, a).action-button.disabled {
   opacity: 0.6;
 }
 
@@ -57,6 +57,10 @@ button.action-button.disabled {
   outline: 2px solid var(--color-search);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px #fff;
+}
+
+a.action-button:hover {
+  color: #fff;
 }
 
 @media (min-width: 768px) {
