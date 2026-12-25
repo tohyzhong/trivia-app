@@ -1,0 +1,400 @@
+/* The prompt editor, its suggestion queue, and the way to them from the admin dashboard. */
+
+.admin-approval-dashboard.prompt-editor {
+  max-width: 1200px;
+  color: var(--color-bar);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* A phone's card already keeps its own width and margins. */
+@media (min-width: 768px) {
+  .admin-approval-dashboard.prompt-editor {
+    width: calc(100% - 2 * var(--space-5));
+  }
+}
+
+.prompt-head,
+.prompt-top,
+.prompt-label-row,
+.prompt-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.prompt-head {
+  margin-bottom: var(--space-5);
+}
+
+/* The pages' own headings and paragraphs are white, for the dark background. */
+.prompt-editor :is(h2, p) {
+  margin: 0;
+  color: var(--color-bar);
+  text-align: left;
+  text-shadow: none;
+}
+
+.prompt-editor h2 {
+  font-size: 24px;
+}
+
+.prompt-panes {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.prompt-side,
+.prompt-open,
+.prompt-form fieldset,
+.prompt-queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.prompt-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.prompt-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.prompt-editor :is(input[type="text"], select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-chat-input);
+  border-radius: var(--space-2);
+  color: var(--color-bar);
+  background: #fff;
+  font: inherit;
+}
+
+.prompt-muted,
+.prompt-columns {
+  color: var(--color-line);
+}
+
+.prompt-list,
+.prompt-answers,
+.prompt-queue ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Every button has one fixed height elsewhere; these grow with what they hold. */
+.prompt-list button,
+.prompt-collapsed,
+.prompt-tabs button,
+.prompt-top > button:first-child,
+.prompt-editor .meme-link {
+  border: 1px solid var(--color-chat-input);
+  border-radius: var(--space-2);
+  color: var(--color-bar);
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.prompt-list button,
+.prompt-collapsed,
+.prompt-tabs button,
+.prompt-top > button:first-child {
+  height: auto;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+}
+
+.prompt-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* The open prompt has a heavier frame, so it does not rest on colour. */
+.prompt-list button[aria-current] {
+  border-color: var(--color-bar);
+  box-shadow: inset 0 0 0 2px var(--color-bar);
+}
+
+.prompt-tabs,
+.prompt-actions,
+.prompt-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.prompt-tabs button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--color-bar);
+  font-weight: 600;
+}
+
+.prompt-pager {
+  justify-content: space-between;
+}
+
+/* One answer or suggestion is one card, and cards sit 24 apart. */
+.prompt-answers {
+  gap: var(--space-5);
+}
+
+.prompt-answer {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr) 176px 104px;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.prompt-suggestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 176px 104px 104px;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.prompt-players {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* One width in the rows, whatever the word. */
+.prompt-editor .prompt-answer button.action-button,
+.prompt-editor .prompt-suggestion button.action-button {
+  min-width: 0;
+  width: 100%;
+}
+
+.meme-link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 var(--space-5);
+  text-decoration: none;
+}
+
+/* The checkbox is the control; it lies, unseen, over the pill that shows it. */
+.prompt-switch {
+  position: relative;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.prompt-switch input {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: 104px;
+  height: 44px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.prompt-switch-look {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 104px;
+  height: 44px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  color: #fff;
+  background: var(--color-chat-input);
+  font-weight: 600;
+}
+
+.prompt-switch-look::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.prompt-switch input:checked + .prompt-switch-look {
+  flex-direction: row;
+  background: var(--color-green);
+}
+
+.prompt-editor :is(button, input, select, a):focus-visible,
+.prompt-switch input:focus-visible + .prompt-switch-look {
+  outline: 2px solid var(--color-search);
+  outline-offset: 2px;
+}
+
+.prompt-editor :is(button, input, select):disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Words a wide screen shows as column headings, or a button does not need to show. */
+.prompt-editor .prompt-phone-only {
+  display: none;
+}
+
+.prompt-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .prompt-panes {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .prompt-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .prompt-editor .meme-link {
+    min-height: 48px;
+  }
+
+  /* The shared phone rules are heavier than one class: these name the page too. */
+  div.phone-page.prompt-editor h2 {
+    font-size: 20px;
+  }
+
+  div.phone-page.prompt-editor :is(.prompt-form, .prompt-queue) {
+    gap: var(--space-4);
+  }
+
+  /* Suggestions are cards 24 apart; the bottom margin keeps the last clear of the tab bar. */
+  div.phone-page.prompt-editor .prompt-queue ul {
+    gap: var(--space-5);
+  }
+  div.phone-page.prompt-editor :is(.prompt-form, .prompt-queue) {
+    margin-bottom: var(--space-5);
+  }
+
+  /* The phone layout centres every button; the list keeps its own shape. */
+  div.phone-page.prompt-editor .prompt-list button {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 56px;
+    padding: var(--space-2) var(--space-4);
+  }
+
+  div.phone-page.prompt-editor .prompt-collapsed {
+    justify-content: space-between;
+    gap: var(--space-4);
+    width: 100%;
+    min-height: 48px;
+    overflow-wrap: anywhere;
+  }
+
+  .prompt-editor .prompt-columns {
+    display: none;
+  }
+
+  .prompt-editor .prompt-phone-only {
+    display: inline;
+  }
+
+  /* On a phone card the count reads with the sample beside it, from the same edge. */
+  div.phone-page.prompt-editor .prompt-players {
+    text-align: left;
+  }
+  /* The page prefix outweighs the phone reset, which would strip the cards' padding. */
+  div.phone-page.prompt-editor .prompt-answer,
+  div.phone-page.prompt-editor .prompt-suggestion {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: var(--space-5);
+    border: 1px solid var(--color-outline);
+    border-radius: var(--radius-card);
+  }
+
+  div.phone-page.prompt-editor .prompt-answer {
+    grid-template-areas:
+      "name remove"
+      "aliases aliases"
+      "tier tier";
+  }
+
+  .prompt-name {
+    grid-area: name;
+  }
+
+  .prompt-aliases {
+    grid-area: aliases;
+  }
+
+  .prompt-tier {
+    grid-area: tier;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 176px;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .prompt-editor .prompt-remove {
+    grid-area: remove;
+    align-self: end;
+  }
+
+  .prompt-suggestion > strong {
+    overflow-wrap: anywhere;
+  }
+
+  .prompt-suggestion > :is(input, select) {
+    grid-column: 1 / -1;
+  }
+
+  /* The tabs sit at the foot of the screen, clear of the screen's edge. */
+  .prompt-open {
+    padding-bottom: var(--space-8);
+  }
+
+  .prompt-tabs {
+    position: fixed;
+    z-index: 2;
+    right: var(--space-5);
+    bottom: var(--space-5);
+    left: var(--space-5);
+    flex-wrap: nowrap;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: #fff;
+    border: 1px solid var(--color-outline);
+    border-radius: var(--radius-card);
+  }
+
+  .prompt-tabs button {
+    flex: 1;
+  }
+}
