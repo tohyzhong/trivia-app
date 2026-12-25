@@ -321,3 +321,25 @@ describe("The other answers to the question", () => {
     expect(paths()).toEqual(["/api/lobby/startlobby/L1"]);
   });
 });
+
+describe("Start after the server refused the settings", () => {
+  it("still asks about them and starts nothing", async () => {
+    await openLobby({
+      gameType: "coop-classic",
+      save: () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({ message: "Refused." })
+      })
+    });
+    await press("Scoring: Points");
+    fireEvent.click(screen.getByRole("radio", { name: /^Quick Draw/ }));
+    await press("Choose");
+    await press("Update Settings");
+
+    await press("Start");
+
+    expect(listed()).toEqual(["Scoring: Points to Quick Draw"]);
+    expect(paths()).toEqual(["/api/lobby/updateSettings/L1"]);
+  });
+});

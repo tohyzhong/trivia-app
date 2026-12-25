@@ -27,7 +27,9 @@
     display: contents !important;
   }
 
-  .game-lobby-full .question-display-lobby-details p:not(.phone-title),
+  .game-lobby-full
+    .question-display-lobby-details
+    p:not(.phone-title, .quiz-mode-tag),
   .game-lobby-full .advance-lobby-button-container,
   .game-lobby-full .answer-history-bar:empty {
     display: none;
@@ -46,7 +48,15 @@
     order: -1;
   }
 
+  /* The wide screen's header is gone, so the mode sits above the question on its own. */
+  .game-lobby-full .quiz-mode-tag {
+    order: -1;
+    align-self: center;
+    margin: 0;
+  }
+
   .game-lobby-full .question-timer-container,
+  .game-lobby-full .round-reading,
   .game-lobby-full .round-waiting {
     order: 1;
     width: 100%;
@@ -183,6 +193,15 @@
     grid-area: 1 / 1;
     height: 8px;
     border-radius: var(--radius-sm);
+  }
+
+  /* The number's column and its gap are to the right of the bar. */
+  .game-lobby-full .question-timer-reading {
+    top: calc(50% - var(--space-2));
+    bottom: auto;
+    right: var(--space-8);
+    width: calc((100% - var(--space-8)) * var(--reading-share));
+    height: var(--space-4);
   }
 
   .game-lobby-full .numeric-timer {

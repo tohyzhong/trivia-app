@@ -1,0 +1,184 @@
+/* Quick Draw */
+/* Badges, not cards: they get their room from a least width and line height, with no padding. */
+.quiz-mode-tag,
+.place-badge {
+  display: inline-block;
+  min-width: var(--space-8);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
+  font-size: 16px;
+  font-weight: bold;
+  line-height: 24px;
+  text-align: center;
+}
+
+.quiz-mode-tag {
+  min-width: calc(2 * var(--space-8));
+}
+
+/* The name and its badge are two texts of one row. */
+.reveal-name:has(.place-badge) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+
+/* A long name sends the badge to a second line instead of squeezing the score. */
+.stats-chat-container
+  .player-stats-container
+  .player-stat-row:has(.player-first) {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.player-first {
+  display: flex;
+  margin-left: auto;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The rules icon beside the settings title, as large as any other control. */
+.rules-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.scoring-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 40px;
+  min-width: 160px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
+  background: white;
+  color: black;
+  font: inherit;
+  cursor: pointer;
+}
+
+.scoring-field:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.scoring-refusal {
+  margin: 0 0 var(--space-3);
+  color: var(--color-not-ready);
+  font-size: 16px;
+}
+
+.scoring-dialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 48px));
+  padding: 0;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-players);
+  color: white;
+}
+
+.scoring-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.scoring-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.scoring-body h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.scoring-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.scoring-option {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-option);
+  cursor: pointer;
+}
+
+/* The radio itself is kept for the keyboard; the tick and the heavier border show the choice. */
+.scoring-option input {
+  position: absolute;
+  opacity: 0;
+}
+
+.scoring-tick {
+  visibility: hidden;
+}
+
+/* A heavier border drawn inside, so the padding stays on the spacing scale and nothing moves. */
+.scoring-option:has(input:checked) {
+  border-color: white;
+  box-shadow: inset 0 0 0 2px white;
+}
+
+.scoring-option:has(input:checked) .scoring-tick {
+  visibility: visible;
+}
+
+.scoring-option:has(input:focus-visible) {
+  outline: 2px solid var(--color-name);
+  outline-offset: 2px;
+}
+
+.scoring-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.scoring-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+@media (max-width: 767px) {
+  .rules-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .scoring-field {
+    min-height: 48px;
+    width: 100%;
+  }
+
+  /* A sheet from the bottom edge. */
+  .scoring-dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+}
