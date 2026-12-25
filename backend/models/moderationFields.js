@@ -1,7 +1,7 @@
 /**
  * Adds what both question banks share for moderation and player submissions to `schema`: the
- * retired mark, the report count, the submission digest and waiting slot, and the indexes that
- * enforce them.
+ * retired mark, the report count, the submission digest and waiting slot, the screen's verdict,
+ * and the indexes that enforce them.
  */
 export function addModerationFields(schema) {
   schema.add({
@@ -12,7 +12,17 @@ export function addModerationFields(schema) {
     // Set on a player's submission: a digest of who sent which text, and which of the player's
     // waiting slots it holds. Older questions have neither.
     submissionKey: { type: String },
-    submissionSlot: { type: Number }
+    submissionSlot: { type: Number },
+    // What the judging service said of a player's submission (`quality` is 1 to 5, and may be a
+    // fraction); absent when it was not asked or gave no verdict. `reason` is set only when the
+    // service gave no verdict because of the submitter's own allowance, so the queue says the
+    // screen never read the words.
+    screen: {
+      verdict: { type: String, enum: ["ok", "hold", "reject"] },
+      quality: { type: Number },
+      reason: { type: String },
+      at: { type: Date }
+    }
   });
 
   // Counting a player's waiting questions.

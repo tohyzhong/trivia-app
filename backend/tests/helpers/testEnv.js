@@ -7,3 +7,5 @@ process.env.EMAIL_PASS = "dummy";
 process.env.FRONTEND_URL = "http://localhost:5173";
 // Fixture users are hashed at cost 4; a login upgrades them to this cost, which stays cheap here.
 process.env.BCRYPT_COST = "5";
+// The AI judge stays off whatever a developer has set; a file that needs it turns a fake on.
+process.env.JEV_ENABLED = "false";
