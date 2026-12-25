@@ -1,0 +1,345 @@
+/* The meme list and its editor, and the way to them from the admin dashboard. */
+
+.admin-approval-dashboard.meme-editor {
+  max-width: 1200px;
+  color: var(--color-bar);
+  font-size: 16px;
+}
+
+/* A phone's card already keeps its own width and margins. */
+@media (min-width: 768px) {
+  .admin-approval-dashboard.meme-editor {
+    width: calc(100% - 2 * var(--space-5));
+  }
+}
+
+.meme-head,
+.meme-top,
+.meme-label-row,
+.meme-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.meme-head {
+  margin-bottom: var(--space-5);
+}
+
+/* The pages' own headings and paragraphs are white, for the dark background. */
+.meme-editor :is(h2, p) {
+  margin: 0;
+  color: var(--color-bar);
+  text-align: left;
+  text-shadow: none;
+}
+
+.meme-editor h2 {
+  font-size: 24px;
+}
+
+.meme-panes {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.meme-side,
+.meme-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.meme-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.meme-editor input[type="text"],
+.meme-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-chat-input);
+  border-radius: var(--space-2);
+  color: var(--color-bar);
+  background: #fff;
+  font: inherit;
+}
+
+.meme-editor textarea {
+  min-height: 192px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.meme-muted {
+  color: var(--color-line);
+}
+
+.meme-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meme-list button,
+.meme-top > button:first-child,
+.meme-editor .meme-link,
+.admin-approval-dashboard .memes-link {
+  border: 1px solid var(--color-chat-input);
+  border-radius: var(--space-2);
+  color: var(--color-bar);
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Every button has one fixed height elsewhere; these grow with what they hold. */
+.meme-list button,
+.meme-top > button:first-child {
+  height: auto;
+  min-height: 40px;
+}
+
+.meme-top > button:first-child {
+  padding: 0 var(--space-4);
+}
+
+.meme-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* The open meme has a heavier frame, so it does not rest on colour. */
+.meme-list button[aria-current] {
+  border-color: var(--color-bar);
+  box-shadow: inset 0 0 0 2px var(--color-bar);
+}
+
+.meme-link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  text-decoration: none;
+}
+
+/* As the paging of the admin screens' grids: what is shown, then the turns, at the line's end. */
+.meme-pager,
+.meme-pager-turns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.meme-pager {
+  gap: var(--space-6);
+  border-top: 1px solid var(--color-outline);
+}
+
+.meme-pager-turns {
+  gap: var(--space-4);
+}
+
+.meme-pager button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  color: var(--color-bar);
+}
+
+.meme-pager svg {
+  width: 16px;
+  height: 16px;
+}
+
+.meme-pager button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.meme-list button:disabled,
+.meme-top > button:disabled,
+.meme-editor .meme-link[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.meme-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+/* The checkbox is the control; it lies, unseen, over the pill that shows it. */
+.meme-switch {
+  position: relative;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.meme-switch input {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: 96px;
+  height: 44px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.meme-switch-look {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 96px;
+  height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  color: #fff;
+  background: var(--color-chat-input);
+  font-weight: 600;
+}
+
+.meme-switch-look::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.meme-switch input:checked + .meme-switch-look {
+  flex-direction: row;
+  background: var(--color-green);
+}
+
+.meme-editor :is(button, input, textarea, a):focus-visible,
+.meme-switch input:focus-visible + .meme-switch-look {
+  outline: 2px solid var(--color-search);
+  outline-offset: 2px;
+}
+
+.meme-dialog {
+  width: min(400px, 100% - 2 * var(--space-5));
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-card);
+  color: var(--color-bar);
+  background: #fff;
+}
+
+.meme-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.meme-dialog .meme-actions {
+  justify-content: flex-end;
+  margin-top: var(--space-5);
+}
+
+/* The dashboard's title row: the title at its start, the way to the memes at its end. */
+.admin-approval-dashboard .admin-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.admin-approval-dashboard .admin-title-row .admin-header {
+  margin: 0;
+  text-align: left;
+}
+
+.admin-approval-dashboard .memes-link {
+  flex: none;
+}
+
+@media (max-width: 767px) {
+  .meme-panes {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .meme-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .meme-editor .meme-link {
+    min-height: 48px;
+  }
+
+  /* The shared phone rules are heavier than one class: these name the page too. */
+  div.phone-page.meme-editor h2 {
+    font-size: 20px;
+  }
+
+  div.phone-page.meme-editor .meme-form {
+    gap: var(--space-4);
+  }
+
+  div.phone-page.meme-editor .meme-pager,
+  div.phone-page.meme-editor .meme-pager-turns {
+    justify-content: center;
+    gap: var(--space-4);
+  }
+
+  div.phone-page.meme-editor .meme-pager button {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  /* The phone layout centres every button; these two stack their lines on the left. */
+  div.phone-page.meme-editor .meme-list button {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 56px;
+    padding: var(--space-2) var(--space-4);
+  }
+
+  /* A phone has the button in its own row under the title. */
+  .admin-approval-dashboard .admin-title-row {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+  }
+
+  div.admin-approval-dashboard .admin-title-row .admin-header {
+    text-align: center;
+  }
+
+  .admin-approval-dashboard .memes-link {
+    min-height: 48px;
+  }
+}
