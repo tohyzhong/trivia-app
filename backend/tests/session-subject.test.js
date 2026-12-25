@@ -9,6 +9,8 @@ import {
   signingSecret
 } from "../utils/session.js";
 import { signLink } from "../utils/links.js";
+import { resolveGuest, signSession } from "../utils/session.js";
+import { createUser, guestSession } from "./helpers/users.js";
 
 const secondsNow = () => Math.floor(Date.now() / 1000);
 
@@ -94,4 +96,20 @@ describe("another signed token with an oddly shaped subject", () => {
       expect(res.status).toBe(400);
     }
   );
+});
+// A guest session and an account session share the key and the audience, so only the shape of the
+// subject and the type tell them apart: an account's id must never read as a guest name.
+describe("what a cookie resolves to as a guest", () => {
+  it("resolves the guest session the guest route issued, and only that", async () => {
+    const guest = await guestSession(request);
+    const account = await createUser();
+
+    expect(resolveGuest(guest.cookie.split("=")[1])).toEqual({
+      username: guest.username,
+      guest: true
+    });
+    expect(
+      resolveGuest(signSession({ _id: account.id, tokenVersion: 0 }))
+    ).toBeNull();
+  });
 });
