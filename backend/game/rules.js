@@ -6,6 +6,10 @@
  * database and no clock, so the same rules can be ported and tested by hand calculation.
  */
 
+import { answerKey, answersMatch } from "./answerText.js";
+
+export { answerKey, answersMatch, normalizeAnswer } from "./answerText.js";
+
 /** @typedef {"classic" | "knowledge"} Format */
 /** @typedef {number | string} Option A classic option number or a typed knowledge answer. */
 /** @typedef {{ option?: Option, at?: Date | number }} StoredAnswer */
@@ -25,8 +29,9 @@
  * @property {Date | number} openedAt
  * @property {number} limitMs
  * @property {Date | number} [now]
+ * @property {Set<string>} [accepted] `answerKey`s of typed answers the judge took as right
  */
-/** @typedef {{ correctOption?: Option | null }} Question */
+/** @typedef {{ correctOption?: Option | null, aliases?: string[] }} Question */
 /** @typedef {{ teamScore?: number, teamAnswerHistory?: Record<string, unknown[]> }} Team */
 
 /** An answer inside this many seconds earns the full points. */
@@ -56,45 +61,6 @@ export const formatOf = (gameType) =>
 export const NOT_SOLO = { $not: /^solo-/ };
 
 /**
- * The words of an answer: case, punctuation and spacing do not matter, and neither do accents
- * on Latin letters. A mark in another script (a Japanese voiced sign, the diaeresis of a
- * Cyrillic letter, an Indic vowel sign) changes the letter, so it is kept.
- * @param {string} text
- */
-export const normalizeAnswer = (text) =>
-  text
-    .normalize("NFKD")
-    .replace(/(?<=\p{Script=Latin}\p{M}*)\p{M}+/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
-    .trim();
-
-// An answer made only of symbols has no words (decided before compatibility decomposition turns
-// a symbol such as a trademark sign into letters), so it is told apart by its trimmed
-// characters. Otherwise the key is the words without their spaces, so "dont" and "don't" match.
-/** @param {string} text */
-const answerKey = (text) =>
-  /[\p{L}\p{N}]/u.test(text)
-    ? normalizeAnswer(text).replaceAll(" ", "")
-    : text.normalize("NFKC").trim();
-
-/**
- * Whether a typed answer is the canonical one. An empty typed answer never matches, and a
- * canonical answer stored as a number is compared as its text.
- * @param {unknown} typed
- * @param {unknown} canonical
- */
-export const answersMatch = (typed, canonical) => {
-  const key = Number.isFinite(canonical) ? String(canonical) : canonical;
-  return (
-    typeof typed === "string" &&
-    typeof key === "string" &&
-    typed.trim() !== "" &&
-    answerKey(typed) === answerKey(key)
-  );
-};
-
-/**
  * Whether an option is an answer at all: a positive option number or a non-blank typed answer.
  * @param {unknown} option
  * @returns {option is Option}
@@ -116,6 +82,20 @@ export const answersOf = (roster, answers) =>
     .filter(isAnswer);
 
 /**
+ * Whether a typed answer is the canonical one itself, or one of its accepted spellings.
+ * @param {unknown} typed
+ * @param {unknown} canonical
+ * @param {string[]} aliases
+ */
+const isAccepted = (typed, canonical, aliases) =>
+  answersMatch(typed, canonical) ||
+  aliases.some((alias) => answersMatch(typed, alias));
+
+/** @param {Question | null | undefined} question - aliases a stored question may hold in any shape */
+const aliasesOf = (question) =>
+  Array.isArray(question?.aliases) ? question.aliases : [];
+
+/**
  * @param {Format} format
  * @param {unknown} selected
  * @param {Question | null | undefined} question
@@ -123,7 +103,7 @@ export const answersOf = (roster, answers) =>
 export const isCorrect = (format, selected, question) =>
   format === "classic"
     ? isAnswer(selected) && selected === question?.correctOption
-    : answersMatch(selected, question?.correctOption);
+    : isAccepted(selected, question?.correctOption, aliasesOf(question));
 
 /**
  * Points for a correct answer given after `elapsedMs` of a round of `limitMs`: full points in
@@ -161,7 +141,7 @@ export const coinsFor = (points) => Math.floor(points / POINTS_PER_COIN);
  * @param {Round} round
  * @param {boolean} hasExtraTime
  */
-const scoredElapsedMs = (answeredAt, round, hasExtraTime) => {
+export const scoredElapsedMs = (answeredAt, round, hasExtraTime) => {
   const elapsed = Number(answeredAt) - Number(round.openedAt);
   return hasExtraTime ? Math.min(elapsed, round.limitMs) : elapsed;
 };
@@ -188,7 +168,7 @@ function streakBonus(wasCorrect, round) {
  * @param {number} round
  * @param {T} missing
  */
-function withMissingRounds(history, round, missing) {
+export function withMissingRounds(history, round, missing) {
   const filled = { ...history };
   for (let i = round - 1; i >= 1; i--) filled[i] ??= missing;
   return filled;
@@ -205,15 +185,24 @@ const answerOf = (answers, username) =>
 const hasDoublePoints = (state) => state.powerups?.["Double Points"] === true;
 
 /**
+ * Whether a typed answer is one the judge took as right: its key is in the round's accepted set.
+ * @param {unknown} option
+ * @param {Set<string>} [accepted]
+ */
+const isJudged = (option, accepted) =>
+  typeof option === "string" && accepted?.has(answerKey(option)) === true;
+
+/**
  * How a player's round is marked: no answer, a wrong one or a right one.
  * @param {Format} format
  * @param {unknown} option
  * @param {Question} question
+ * @param {Set<string>} [accepted]
  */
-const markOf = (format, option, question) =>
+export const markOf = (format, option, question, accepted) =>
   !isAnswer(option)
     ? "missing"
-    : isCorrect(format, option, question)
+    : isCorrect(format, option, question) || isJudged(option, accepted)
       ? "correct"
       : "wrong";
 
@@ -238,7 +227,12 @@ export function scoreRound(players, answers, question, round) {
     );
     let correctScore = 0;
     let bonus = 0;
-    history[round.number] = markOf(round.format, option, question);
+    history[round.number] = markOf(
+      round.format,
+      option,
+      question,
+      round.accepted
+    );
     if (history[round.number] === "correct") {
       correctScore = speedScore(
         scoredElapsedMs(at, round, (state.extraMs ?? 0) > 0),
@@ -261,25 +255,31 @@ export function scoreRound(players, answers, question, round) {
 
 /**
  * The team's answer: the most voted answer, and when answers tie for most votes the team is
- * right if the right answer is among them. A player who did not answer is not in `votes`.
+ * right if the right answer is among them. A player who did not answer is not in `votes`; typed
+ * votes for the answer or an accepted spelling of it are one group.
  * @param {{ username: string, option: unknown }[]} votes
  * @param {Option | null | undefined} correct the right answer
+ * @param {Set<string>} [accepted] `answerKey`s of typed answers the judge took as right
+ * @param {string[]} [aliases] other accepted spellings of a typed answer
  * @returns {{ correct: boolean, maxVotes: number, votes: Record<string, string[]> }}
  */
-export function teamResult(votes, correct) {
+export function teamResult(votes, correct, accepted, aliases = []) {
   /** @type {Map<string, { option: Option, names: string[] }>} */
   const groups = new Map();
   for (const { username, option } of votes) {
     if (!isAnswer(option)) continue;
-    const key = typeof option === "number" ? `#${option}` : answerKey(option);
+    const key =
+      typeof option === "number"
+        ? `#${option}`
+        : isAccepted(option, correct, aliases)
+          ? "=correct"
+          : answerKey(option);
     const group = groups.get(key) ?? { option, names: [] };
     group.names.push(username);
     groups.set(key, group);
   }
-  const maxVotes = Math.max(
-    0,
-    ...[...groups.values()].map((g) => g.names.length)
-  );
+  const counts = [...groups.values()].map((g) => g.names.length);
+  const maxVotes = Math.max(0, ...counts);
   const leaders = [...groups.values()].filter(
     (g) => g.names.length === maxVotes
   );
@@ -292,7 +292,7 @@ export function teamResult(votes, correct) {
     correct: leaders.some((g) =>
       typeof g.option === "number"
         ? g.option === correct
-        : answersMatch(g.option, correct)
+        : isAccepted(g.option, correct, aliases) || isJudged(g.option, accepted)
     )
   };
 }
@@ -313,7 +313,12 @@ function markTeammates(players, answers, question, round) {
       "missing"
     );
     const { option } = answerOf(answers, username) ?? {};
-    history[round.number] = markOf(round.format, option, question);
+    history[round.number] = markOf(
+      round.format,
+      option,
+      question,
+      round.accepted
+    );
     marked[username] = {
       correctScore: 0,
       streakBonus: 0,
@@ -340,7 +345,9 @@ export function scoreTeamRound(players, answers, question, round, team) {
       username,
       option: answerOf(answers, username)?.option
     })),
-    question.correctOption
+    question.correctOption,
+    round.accepted,
+    Array.isArray(question.aliases) ? question.aliases : []
   );
   const history = withMissingRounds(
     team.teamAnswerHistory ?? {},
@@ -360,10 +367,9 @@ export function scoreTeamRound(players, answers, question, round, team) {
         names.some((username) => hasDoublePoints(players[username]))
       )
     : 0;
-  const teamStreakBonus =
-    teamCorrectScore > 0
-      ? streakBonus((i) => history[i][0] === "correct", round.number)
-      : 0;
+  const teamStreakBonus = teamCorrectScore
+    ? streakBonus((i) => history[i][0] === "correct", round.number)
+    : 0;
   return {
     players: markTeammates(players, answers, question, round),
     team: {
@@ -378,7 +384,8 @@ export function scoreTeamRound(players, answers, question, round, team) {
 /**
  * Where each player placed in a versus match: competition ranking (a player ranks one above
  * the number of players with a higher score) and a win for the top half of the field. A player
- * who scored nothing never wins, so a tie at zero credits no one.
+ * who scored nothing never wins, so a tie at zero credits no one. Settlement decides which of
+ * these wins the leaderboard counts.
  * @param {Record<string, number>} scores
  * @returns {Record<string, { rank: number, won: boolean }>}
  */
