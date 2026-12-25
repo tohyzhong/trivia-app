@@ -36,6 +36,10 @@ async function inBlocks(stored, size, blocks) {
       .toBuffer();
     if (stage.length <= MAX_STAGE_BYTES) break;
   }
+  if (stage.length > MAX_STAGE_BYTES)
+    throw new Error(
+      `Daily puzzle stage at ${blocks} blocks exceeds ${MAX_STAGE_BYTES} bytes after every encoding.`
+    );
   return stage;
 }
 

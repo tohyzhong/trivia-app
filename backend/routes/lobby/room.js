@@ -6,6 +6,7 @@ import { emitState, tryTick } from "../../game/clock.js";
 import { joinLobbyRoom } from "../../game/membership.js";
 import { PHASE, writeLobby } from "../../game/transition.js";
 import { ownSelection, publicGameState } from "../../game/publicState.js";
+import { memeModeRefusal } from "../../game/twentyqJudge.js";
 import { emitChat, emitUsers } from "../../game/roomEmits.js";
 import {
   boundedChatPush,
@@ -14,7 +15,14 @@ import {
 } from "../../game/chat.js";
 import router, { knowledgeRouter } from "./router.js";
 import { formatOf } from "../../game/rules.js";
+import {
+  UNFIT_MESSAGE,
+  rulesetFits,
+  storedModeFilter
+} from "../../game/rulesets.js";
 import { GAME_TYPE_OF } from "./shared.js";
+import { chooseTeam, sendSquadLine } from "./squad.js";
+import { squadLines } from "../../game/squads.js";
 
 const approvedCategories = async () => [
   ...(await listedCategories()),
@@ -81,7 +89,8 @@ router.post("/connect/:lobbyId", async (req, res) => {
         gameState: {
           ...publicGameState(updatedLobby),
           ownSelection: ownSelection(updatedLobby, username)
-        }
+        },
+        squadChat: squadLines(updatedLobby.gameState, username)
       },
       serverNow: new Date()
     });
@@ -94,7 +103,7 @@ router.post("/connect/:lobbyId", async (req, res) => {
 router.post("/chat/:lobbyId", chatGuards, async (req, res) => {
   try {
     const { lobbyId } = req.params;
-    const { message } = req.body;
+    const { message, team } = req.body;
     const username = req.user.username;
 
     if (req.user.chatBan)
@@ -107,6 +116,7 @@ router.post("/chat/:lobbyId", chatGuards, async (req, res) => {
       message,
       timestamp: new Date()
     };
+    if (team) return await sendSquadLine(req, res, newChatMessage);
 
     // Chat is not lobby activity: a chatty idle lobby must still expire.
     const { matchedCount } = await Lobby.collection.updateOne(
@@ -172,6 +182,10 @@ router.post("/ready/:lobbyId", async (req, res) => {
   }
 });
 
+const teamGuards = [validate({ body: schemas.team })];
+router.post("/team/:lobbyId", teamGuards, chooseTeam);
+knowledgeRouter.post("/team/:lobbyId", teamGuards, chooseTeam);
+
 async function knownCategories(req, res, next) {
   try {
     const allowedCategories = await approvedCategories();
@@ -201,7 +215,7 @@ function noCommunityForGuests(req, res, next) {
 async function refuseSettings(res, { lobbyId, host, format }) {
   const current = await Lobby.findOne(
     { lobbyId, host },
-    { gameType: 1 }
+    { gameType: 1, "gameState.phase": 1 }
   ).lean();
   if (!current) {
     return res
@@ -213,9 +227,58 @@ async function refuseSettings(res, { lobbyId, host, format }) {
       .status(400)
       .json({ message: "These settings do not fit this lobby." });
   }
+  // A waiting lobby of this format refused the write: its mode moved after it was checked.
+  if (current.gameState.phase === PHASE.LOBBY) {
+    return res
+      .status(409)
+      .json({ message: "The settings changed, try again." });
+  }
   return res.status(409).json({
     message: "Settings cannot be changed after the game has started."
   });
+}
+
+/**
+ * Judges the mode on the settings as they would be stored, the request over the stored ones.
+ * Returns whether they fit, with the filter term that holds the write to the stored mode the
+ * answer was given for, or null when no lobby matches `waiting`.
+ */
+async function checkMode(waiting, requested) {
+  const current = await Lobby.collection.findOne(waiting, {
+    projection: {
+      gameType: 1,
+      "gameSettings.ruleset": 1,
+      "gameSettings.teams": 1,
+      "gameSettings.lives": 1
+    }
+  });
+  if (!current) return null;
+  return {
+    fits: rulesetFits(current.gameType, {
+      ...current.gameSettings,
+      ...requested
+    }),
+    unchanged: storedModeFilter(current.gameSettings ?? {})
+  };
+}
+
+// Meme 20 Questions is saved only by an account, and only while its judge is switched on.
+async function playableMode(req, res, next) {
+  try {
+    const stored = await Lobby.collection.findOne(
+      { lobbyId: req.params.lobbyId },
+      { projection: { "gameSettings.ruleset": 1 } }
+    );
+    const refused = memeModeRefusal(
+      { ...stored?.gameSettings, ...req.body.gameSettings },
+      req.user.guest
+    );
+    if (refused) return res.status(refused[0]).json(refused[1]);
+    next();
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error updating game settings" });
+  }
 }
 
 /** Saves already validated settings of one format for the host of a waiting lobby. */
@@ -237,14 +300,23 @@ const saveSettings = (format) => async (req, res) => {
       ])
     );
 
+    const waiting = {
+      lobbyId,
+      [`players.${username}`]: { $exists: true },
+      host: username,
+      gameType: GAME_TYPE_OF[format],
+      "gameState.phase": PHASE.LOBBY
+    };
+    const mode = await checkMode(waiting, gameSettings);
+    if (!mode) {
+      return await refuseSettings(res, { lobbyId, host: username, format });
+    }
+    if (!mode.fits) {
+      return res.status(400).json({ message: UNFIT_MESSAGE });
+    }
+
     const updatedLobby = await writeLobby(
-      {
-        lobbyId,
-        [`players.${username}`]: { $exists: true },
-        host: username,
-        gameType: GAME_TYPE_OF[format],
-        "gameState.phase": PHASE.LOBBY
-      },
+      { ...waiting, ...mode.unchanged },
       {
         $set: { ...fields, lastActivity: new Date() },
         $push: {
@@ -274,6 +346,7 @@ const saveSettings = (format) => async (req, res) => {
 const settingsGuards = [
   validate({ body: schemas.classicSettings }),
   noCommunityForGuests,
+  playableMode,
   knownCategories
 ];
 router.post(
@@ -283,6 +356,10 @@ router.post(
 );
 knowledgeRouter.post(
   "/updateSettings/:lobbyId",
-  [validate({ body: schemas.knowledgeSettings }), noCommunityForGuests],
+  [
+    validate({ body: schemas.knowledgeSettings }),
+    noCommunityForGuests,
+    playableMode
+  ],
   saveSettings("knowledge")
 );

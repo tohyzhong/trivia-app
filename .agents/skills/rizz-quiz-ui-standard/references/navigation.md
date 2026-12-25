@@ -6,37 +6,43 @@ A step is one tap or click that opens something. Scrolling and closing do not co
 
 The home page is the first screen after sign-in. Path entries are the words on the buttons ("Play" in the desktop top bar, "Play Now" on the home page's mode cards); the coin button is the coin balance with a plus sign, and the submit icon is the fixed icon at the bottom right of the play page. State: built = in the game now; being built = on a branch; sketch = accepted drawing, not coded; planned = no drawing yet.
 
-Counted from the code and the accepted sketches on 2026-12-19, not yet on rendered screens. Count each row again on the page when its screen is accepted.
+Counted from the code on 2026-12-25, not yet on rendered screens. Count each row again on the page when its screen is accepted.
 
 ## Player destinations
 
-| Destination        | Desktop path                            | Steps | Phone path                                  | Steps | State                                       |
-| ------------------ | --------------------------------------- | ----- | ------------------------------------------- | ----- | ------------------------------------------- |
-| Solo game          | Play, Play Solo!, question type         | 3     | Play Now, Play Solo!, question type         | 3     | built                                       |
-| Public lobbies     | Play, Play Multiplayer!, Browse Lobbies | 3     | Play Now, Play Multiplayer!, Browse Lobbies | 3     | built                                       |
-| Join by room code  | Play, then type the code                | 1     | Play Now, then type the code                | 1     | being built                                 |
-| Shop               | Play, coin button                       | 2     | Play Now, coin button                       | 2     | built                                       |
-| Buy coins          | Play, coin button, pack                 | 3     | Play Now, coin button, pack                 | 3     | built                                       |
-| Shop cosmetics tab | Play, coin button, Cosmetics            | 3     | Play Now, coin button, Cosmetics            | 3     | sketch                                      |
-| Leaderboard        | Play, View                              | 2     | Play Now, View                              | 2     | built                                       |
-| Submit a question  | Play, submit icon, question type        | 3     | Play Now, submit icon, question type        | 3     | built                                       |
-| Profile            | Profile                                 | 1     | Menu, Profile                               | 2     | built                                       |
-| Settings           | Settings                                | 1     | Menu, Settings                              | 2     | built                                       |
-| Prestige dialog    | Profile, Prestige                       | 2     | Menu, Profile, Prestige                     | 3     | sketch                                      |
-| Daily Meme         | Play, Daily Meme                        | 2     | Play Now, Daily Meme                        | 2     | planned: the entry is added with the screen |
+| Destination        | Desktop path                            | Steps | Phone path                                  | Steps | State |
+| ------------------ | --------------------------------------- | ----- | ------------------------------------------- | ----- | ----- |
+| Solo game          | Play, Play Solo!, question type         | 3     | Play Now, Play Solo!, question type         | 3     | built |
+| Public lobbies     | Play, Play Multiplayer!, Browse Lobbies | 3     | Play Now, Play Multiplayer!, Browse Lobbies | 3     | built |
+| Join by room code  | Play, Join                              | 2     | Play Now, Join                              | 2     | built |
+| Shop               | Play, Shop                              | 2     | Play Now, Shop                              | 2     | built |
+| Buy coins          | Play, Shop, pack                        | 3     | Play Now, Shop, pack                        | 3     | built |
+| Shop cosmetics tab | Play, Shop, Cosmetics                   | 3     | Play Now, Shop, Cosmetics                   | 3     | built |
+| Shop from profile  | Profile, Shop                           | 2     | Menu, Profile, Shop                         | 3     | built |
+| Leaderboard        | Play, View                              | 2     | Play Now, View                              | 2     | built |
+| Submit a question  | Play, submit icon, question type        | 3     | Play Now, submit icon, question type        | 3     | built |
+| Profile            | Profile                                 | 1     | Menu, Profile                               | 2     | built |
+| Settings           | Settings                                | 1     | Menu, Settings                              | 2     | built |
+| About              | About                                   | 1     | Menu, About                                 | 2     | built |
+| Help               | Help                                    | 1     | Menu, Help                                  | 2     | built |
+| Other profile      | Play, View, player name                 | 3     | Play Now, View, player name                 | 3     | built |
+| Friends list       | Profile, Friends:                       | 2     | Menu, Profile, Friends:                     | 3     | built |
+| Match history      | Profile, Match History                  | 2     | Menu, Profile, Match History                | 3     | built |
+| Prestige dialog    | Profile, Prestige to P{n}               | 2     | Menu, Profile, Prestige to P{n}             | 3     | built |
+| Daily Meme         | Play, Daily Meme                        | 2     | Play Now, Daily Meme                        | 2     | built |
+| Daily archive      | Play, Daily Meme, Past puzzles          | 3     | Play Now, Daily Meme, Past puzzles          | 3     | built |
 
 ## Known gaps
 
-| Gap                                                                                                                                                                    | What closes it                                                               |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| The Shop opens only from the game pages: from the profile on a phone, buying coins or the cosmetics tab is 4 taps (Menu, Play, coin button, then the tab or the pack). | A Shop button on the profile's collection, added with the cosmetics screens. |
-| The coin button shows a number and a plus sign, with no word.                                                                                                          | The word "Shop" on the button, added with the Shop's cosmetics tab.          |
-| The Leaderboard button reads "View".                                                                                                                                   | Rename when the play page is next changed.                                   |
-| The header has a "Home" link but no logo that links home; sign-in pages hide the menu and offer only "Back".                                                           | Not scheduled.                                                               |
+| Gap                                                                                                          | What closes it                             |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| The Leaderboard button reads "View".                                                                         | Rename when the play page is next changed. |
+| The header has a "Home" link but no logo that links home; sign-in pages hide the menu and offer only "Back". | Not scheduled.                             |
 
 ## Named exceptions
 
-| Destination                                 | Steps     | Reason                                                                                                                                                                                  |
-| ------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Admin dashboard and its tabs                | 3 or more | Staff tools are not counted.                                                                                                                                                            |
-| Starting a game from the profile on a phone | 4         | The limit counts from the home page; Play sits in the menu on other pages. Buying from the profile is the same path and is listed under Known gaps, because a planned change closes it. |
+| Destination                                 | Steps     | Reason                                                                                                                       |
+| ------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Admin dashboard and its tabs                | 3 or more | Staff tools are not counted. The path is Play, submit icon, Go to Admin Dashboard, and only a staff role sees the last step. |
+| Manage User                                 | 4         | Staff tools are not counted. The path is Play, View, player name, Manage User, and only a staff role sees the last step.     |
+| Starting a game from the profile on a phone | 4         | The limit counts from the home page; Play sits in the menu on other pages.                                                   |

@@ -45,6 +45,26 @@ describe("an upload while another picture is being decoded", () => {
     expect(await running).toBe(201);
     expect((await send(second)).status).toBe(201);
   });
+
+  it("answers 503 while one is held open after an earlier decode finished", async () => {
+    const [first, second, third] = await Promise.all([
+      createUser(),
+      createUser(),
+      createUser()
+    ]);
+    expect((await send(first)).status).toBe(201);
+    const gate = Promise.withResolvers();
+    let started = 0;
+    beforeDecode(() => (++started === 1 ? gate.promise : undefined));
+    const running = send(second).then((res) => res.status);
+    await vi.waitFor(() => expect(started).toBe(1));
+
+    const refused = await send(third);
+
+    expect(refused.status).toBe(503);
+    gate.resolve();
+    expect(await running).toBe(201);
+  });
 });
 
 describe("a decode that takes too long", () => {
