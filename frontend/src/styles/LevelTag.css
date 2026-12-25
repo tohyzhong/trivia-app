@@ -1,0 +1,7 @@
+/* Beside a name in a row of a lobby or a leaderboard. */
+.level-tag {
+  margin-left: var(--space-4);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

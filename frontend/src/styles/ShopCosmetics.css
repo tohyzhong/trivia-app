@@ -1,0 +1,207 @@
+/* The layout of the Shop's cosmetics tab. How a cosmetic looks is defined in its own styles. */
+.cosmetics-shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  align-items: start;
+  gap: var(--space-5);
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the selected tile's ring inside the scrolling box. */
+  padding: var(--space-1);
+  color: #111;
+  font-size: 16px;
+}
+
+.cosmetics-list {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.cosmetics-section header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.cosmetics-section h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.cosmetics-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: #555;
+  font-variant-numeric: tabular-nums;
+}
+
+.cosmetics-section ul {
+  display: grid;
+  /* Three to a row in the full window, fewer in a narrower one. */
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cosmetic-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: 8px;
+}
+
+.cosmetic-tile--selected {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 2px var(--color-blue);
+}
+
+/* The whole tile picks the preview; the action button lies above it. */
+.cosmetic-tile-pick {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.cosmetic-tile-art,
+.cosmetic-tile-text,
+.cosmetic-tile-togo {
+  pointer-events: none;
+}
+
+.cosmetic-tile-art {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 80px;
+  border-radius: 8px;
+  background-color: var(--color-panel-scores);
+  color: #fff;
+}
+
+.cosmetic-tile-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cosmetic-tile-text > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.cosmetic-tile-name {
+  font-weight: bold;
+}
+
+.cosmetic-tile-owned {
+  color: var(--color-green-hover);
+}
+
+.cosmetic-tile-short {
+  color: var(--color-red-hover);
+}
+
+/* The look of each role is the site's action button; here only where it sits in a tile. */
+.cosmetics-shop .cosmetic-action,
+.cosmetics-failure .cosmetic-action {
+  /* Above the button that picks the tile. */
+  position: relative;
+  min-width: 0;
+}
+
+.cosmetic-tile-togo {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  color: #555;
+  text-align: center;
+}
+
+.cosmetics-preview {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: 8px;
+  background-color: var(--color-panel-scores);
+  color: #fff;
+  text-align: center;
+}
+
+.cosmetics-preview p {
+  margin: 0;
+}
+
+.cosmetics-preview-heading {
+  font-weight: bold;
+}
+
+.cosmetics-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  color: #111;
+}
+
+/* A phone: the preview above, one item to a row, and the whole Shop scrolls. */
+@media (max-width: 767px) {
+  .cosmetics-shop {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+    overflow: visible;
+  }
+
+  .cosmetics-list {
+    grid-row: 2;
+  }
+
+  .cosmetics-preview {
+    grid-column: 1;
+    position: static;
+  }
+
+  .cosmetics-section ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* As tall as the action button of a phone, so a locked tile matches its neighbours. */
+  .cosmetic-tile-togo {
+    min-height: 48px;
+  }
+}
+
+/* Read aloud only: what was just put on or taken off. */
+.cosmetics-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
