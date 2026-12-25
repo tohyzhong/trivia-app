@@ -66,7 +66,9 @@ describe("GET /api/profile/:username", () => {
       .set("Cookie", cookie);
 
     expect(res.status).toBe(200);
-    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(
+      res.headers["set-cookie"]?.some((c) => c.startsWith("token="))
+    ).toBeFalsy();
   });
 
   describe("Check Friend Logic", () => {

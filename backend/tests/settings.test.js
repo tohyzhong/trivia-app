@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import Profile from "../models/Profile.js";
 import { mail, tokenFromMail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { DEFAULT_PASSWORD, createUser } from "./helpers/users.js";
@@ -20,38 +19,6 @@ async function emailedChangePasswordToken() {
 }
 
 describe("Settings", () => {
-  describe("Update Profile Picture", () => {
-    it("should successfully update profile picture", async () => {
-      const newUrl = "https://i.imgur.com/testimage.png";
-
-      const response = await request
-        .post("/api/settings/update-profile-picture")
-        .set("Cookie", user.cookie)
-        .send({ username: user.username, profilePictureUrl: newUrl });
-
-      expect(response.status).toBe(200);
-      expect(response.body.message).toBe(
-        "Profile picture updated successfully"
-      );
-      expect(response.body.profilePicture).toBe(newUrl);
-
-      const updated = await Profile.findOne({ username: user.username });
-      expect(updated.profilePicture).toBe(newUrl);
-    });
-
-    it("should return 401 if not authenticated", async () => {
-      const response = await request
-        .post("/api/settings/update-profile-picture")
-        .send({
-          username: user.username,
-          profilePictureUrl: "unauthorised.png"
-        });
-
-      expect(response.status).toBe(401);
-      expect(response.body.message).toMatch(/Not authenticated/i);
-    });
-  });
-
   describe("Change Password Flow", () => {
     it("should send change-password email and successfully change password", async () => {
       // Request password change
@@ -136,7 +103,6 @@ describe("Settings", () => {
 
   describe("Acting for another username", () => {
     it.each([
-      ["update-profile-picture", { profilePictureUrl: "x.png" }],
       ["change-password", {}],
       ["change-email", { newEmail: "newemail@example.com" }],
       ["delete-account", {}]

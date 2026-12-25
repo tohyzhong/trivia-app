@@ -69,6 +69,7 @@ const LeaderboardTable: React.FC<Props> = ({ gameFormat, mode, category }) => {
           domLayout="autoHeight"
           onSortChanged={onSortChanged}
           multiSortKey={null}
+          suppressColumnVirtualisation={true}
         />
       </div>
     </div>

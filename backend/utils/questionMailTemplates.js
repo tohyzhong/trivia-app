@@ -1,4 +1,5 @@
 import { NOTHING, html, message } from "./mailMarkup.js";
+import { mailCid } from "./picturePath.js";
 
 const reasonBlock = (reason) =>
   typeof reason === "string" && reason.trim()
@@ -10,15 +11,17 @@ const reasonBlock = (reason) =>
         </p>`
     : NOTHING;
 
-// Only an http(s) address is shown; a stored name or any other scheme is not a picture the mail can load.
-const memeImage = (src) =>
-  /^https?:\/\//.test(src)
-    ? html`<img
-        src="${src}"
-        alt="Meme Question Image"
-        style="max-width: 150px; height: auto; border-radius: 8px;"
-      />`
-    : NOTHING;
+// An uploaded picture travels with the mail, which cannot load a path of the API. Of the other
+// stored values only an http(s) address is a picture the mail can load.
+const memeImage = (stored) => {
+  const cid = mailCid(stored);
+  if (!cid && !/^https?:\/\//.test(stored)) return NOTHING;
+  return html`<img
+    src="${cid ? `cid:${cid}` : stored}"
+    alt="Meme Question Image"
+    style="max-width: 150px; height: auto; border-radius: 8px;"
+  />`;
+};
 
 const questionMail = (subject, heading, color, parts) =>
   message(

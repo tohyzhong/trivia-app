@@ -2,6 +2,9 @@ import jwt from "jsonwebtoken";
 import { signingKeys } from "../config.js";
 import User from "../models/User.js";
 import { isStaff } from "./roles.js";
+import { decryptCookieValue, encryptCookieValue } from "./cookieCrypto.js";
+
+export { decryptCookieValue, encryptCookieValue } from "./cookieCrypto.js";
 
 export const ISSUER = "rizzquiz";
 const AUDIENCE = "rizzquiz-session";
@@ -43,12 +46,21 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 /** The authentication methods a session token that went through the second factor records (RFC 8176). */
 const MFA_METHODS = ["pwd", "mfa"];
 
+/** Every token this app signs as a cookie; `claims` may set the `iat` its lifetime runs from. */
+const signToken = (claims, audience, expiresIn) =>
+  jwt.sign(claims, signingSecret(), {
+    algorithm: "HS256",
+    expiresIn,
+    issuer: ISSUER,
+    audience
+  });
+
 /**
  * The signed session token for a user; `authAt` is when the user last logged in. `mfa` marks a
  * session that completed the second factor, which every staff session must have.
  */
 export function signSession(user, authAt = nowSeconds(), mfa = false) {
-  return jwt.sign(
+  return signToken(
     {
       typ: "session",
       sub: String(user._id),
@@ -56,22 +68,21 @@ export function signSession(user, authAt = nowSeconds(), mfa = false) {
       authAt,
       ...(mfa && { amr: MFA_METHODS })
     },
-    signingSecret(),
-    {
-      algorithm: "HS256",
-      expiresIn: SESSION_TTL,
-      issuer: ISSUER,
-      audience: AUDIENCE
-    }
+    AUDIENCE,
+    SESSION_TTL
   );
 }
 
 /** Sets the session cookie. A renewal passes the `authAt` and `mfa` of the session it replaces. */
 export function issueSession(res, user, authAt, mfa) {
-  res.cookie(sessionCookieName(), signSession(user, authAt, mfa), {
-    ...COOKIE_OPTS,
-    maxAge: SESSION_TTL * 1000
-  });
+  res.cookie(
+    sessionCookieName(),
+    encryptCookieValue(signSession(user, authAt, mfa)),
+    {
+      ...COOKIE_OPTS,
+      maxAge: SESSION_TTL * 1000
+    }
+  );
 }
 
 export function clearSession(res) {
@@ -86,6 +97,24 @@ export const accountSummary = (user) => ({
   chatBan: user.chatBan,
   gameBan: user.gameBan
 });
+
+/** How long a guest session lasts from its start; it is never renewed. */
+const GUEST_TTL = 2 * HOUR;
+
+/** Sets the cookie of a visitor with no account and returns when it ends. */
+export function issueGuestSession(res, username) {
+  const iat = nowSeconds();
+  const token = signToken(
+    { typ: "guest", sub: username, iat },
+    AUDIENCE,
+    GUEST_TTL
+  );
+  res.cookie(sessionCookieName(), encryptCookieValue(token), {
+    ...COOKIE_OPTS,
+    maxAge: GUEST_TTL * 1000
+  });
+  return new Date((iat + GUEST_TTL) * 1000);
+}
 
 function verifyToken(token, audience = AUDIENCE) {
   let failure;
@@ -103,6 +132,13 @@ function verifyToken(token, audience = AUDIENCE) {
   throw failure;
 }
 
+/** Verifies a sealed cookie value: decrypt first, then check the signature. */
+const verifyCookieValue = (sealed, audience) => {
+  const plain = decryptCookieValue(sealed);
+  if (!plain) throw new Error("Sealed cookie value is unreadable");
+  return verifyToken(plain, audience);
+};
+
 const MFA_AUDIENCE = "rizzquiz-mfa";
 /** How long the second-factor step lasts: a sign-in waiting for its code, or an enrolment. */
 const MFA_TTL = { "mfa-pending": 5 * 60, "mfa-enrol": 30 * 60 };
@@ -112,22 +148,17 @@ export const mfaCookieName = () => (isProduction() ? "__Host-mfa" : "mfa");
 
 /** Sets the step token: `typ` is `mfa-pending` (with the `jti` the account is waiting on) or `mfa-enrol`. */
 export function issueMfaStep(res, typ, user, jti) {
-  const token = jwt.sign(
+  const token = signToken(
     {
       typ,
       sub: String(user._id),
       tv: user.tokenVersion ?? 0,
       ...(jti && { jti })
     },
-    signingSecret(),
-    {
-      algorithm: "HS256",
-      expiresIn: MFA_TTL[typ],
-      issuer: ISSUER,
-      audience: MFA_AUDIENCE
-    }
+    MFA_AUDIENCE,
+    MFA_TTL[typ]
   );
-  res.cookie(mfaCookieName(), token, {
+  res.cookie(mfaCookieName(), encryptCookieValue(token), {
     ...COOKIE_OPTS,
     maxAge: MFA_TTL[typ] * 1000
   });
@@ -142,8 +173,29 @@ export function readMfaStep(req, typ) {
   const token = req.cookies?.[mfaCookieName()];
   if (!token) return null;
   try {
-    const claims = verifyToken(token, MFA_AUDIENCE);
-    return claims.typ === typ ? claims : null;
+    const claims = verifyCookieValue(token, MFA_AUDIENCE);
+    return claims.typ === typ && isAccountId(claims.sub) ? claims : null;
+  } catch {
+    return null;
+  }
+}
+
+// The shapes of `sub` the server signs. The claim reaches database lookups and field paths, so a
+// token with any other is no session, although its signature holds.
+const ACCOUNT_ID = /^[0-9a-f]{24}$/;
+const GUEST_NAME = /^Guest-[A-Z2-7]{8}$/;
+const isShaped = (sub, shape) => typeof sub === "string" && shape.test(sub);
+/** Whether a token's `sub` has the shape of an account id, as the server signs it. */
+export const isAccountId = (sub) => isShaped(sub, ACCOUNT_ID);
+
+/** The guest a session cookie value stands for, or null when it is not a live guest session. */
+export function resolveGuest(token) {
+  if (!token) return null;
+  try {
+    const { typ, sub } = verifyCookieValue(token);
+    return typ === "guest" && isShaped(sub, GUEST_NAME)
+      ? { username: sub, guest: true }
+      : null;
   } catch {
     return null;
   }
@@ -158,12 +210,13 @@ export async function resolveSession(token) {
   if (!token) return null;
   let claims;
   try {
-    claims = verifyToken(token);
+    claims = verifyCookieValue(token);
   } catch {
     return null;
   }
   if (claims.typ !== "session" || typeof claims.authAt !== "number")
     return null;
+  if (!isAccountId(claims.sub)) return null;
   if (nowSeconds() - claims.authAt > MAX_SESSION_AGE) return null;
 
   // lean() skips schema defaults: accounts stored before a field existed read as version 0 and role "user".

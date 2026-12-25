@@ -25,6 +25,7 @@ const renderUsers = (loggedIn, gameType = "coop-classic") => {
         profilePictures={{}}
         joinRequests={{ waiting3: {} }}
         gameType={gameType}
+        draft={{ changes: [] }}
         handleLeave={vi.fn()}
         host="host1"
       />
@@ -33,7 +34,7 @@ const renderUsers = (loggedIn, gameType = "coop-classic") => {
 };
 
 const row = (username) =>
-  within(screen.getByAltText(`${username}'s Profile Picture`).closest("ul"));
+  within(screen.getByAltText(`${username}'s Profile Picture`).closest("li"));
 const controls = (username) =>
   row(username)
     .queryAllByRole("button")
@@ -72,6 +73,14 @@ describe("The lobby's player rows", () => {
     expect(row("waiting3").queryByText(/ready/i)).not.toBeInTheDocument();
   });
 
+  // The word, not the grey text alone, says that a request is waiting.
+  it("say who is still waiting to be let in", () => {
+    renderUsers("guest2");
+
+    expect(row("waiting3").getByText("Pending")).toBeInTheDocument();
+    expect(row("guest2").queryByText("Pending")).not.toBeInTheDocument();
+  });
+
   it("open the report popup for another player, never for oneself", () => {
     renderUsers("host1");
 
@@ -90,7 +99,7 @@ describe("The lobby's player rows", () => {
       screen.getByRole("heading", { name: "Players" })
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Copy Invite Link" })
+      screen.queryByRole("button", { name: "Copy link" })
     ).not.toBeInTheDocument();
   });
 

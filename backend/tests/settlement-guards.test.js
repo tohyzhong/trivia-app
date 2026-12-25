@@ -59,6 +59,7 @@ describe("a finishing request that is late", () => {
       after: true,
       during: async () => {
         await lobby.advance(player);
+        await lobby.readyAll();
         await lobby.start();
         restarted = await lobby.document();
       }

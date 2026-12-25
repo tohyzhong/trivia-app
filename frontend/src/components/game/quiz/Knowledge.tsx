@@ -1,27 +1,52 @@
-import React, { useState } from "react";
+import React from "react";
 import { useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
-import { playClickSound } from "../../../utils/soundManager";
-import AnswerPopup from "./AnswerPopup";
-import type { KnowledgeQuestion, PlayerState } from "../../../types/lobby";
+import type { KnowledgeQuestion } from "../../../types/lobby";
 import type { RoundProps } from "./roundProps";
 import { useKnowledgeAnswer } from "./useKnowledgeAnswer";
 import KnowledgeHeader from "./KnowledgeHeader";
 import QuestionImage from "./QuestionImage";
 import KnowledgeAnswerInput from "./KnowledgeAnswerInput";
-import PlayersAnswers from "./PlayersAnswers";
+import RevealPanel, { CorrectAnswer } from "./RevealPanel";
 import ScoreLine from "./ScoreLine";
+import SubmittedAnswer from "./SubmittedAnswer";
+import { useIsPhone } from "../../../hooks/useIsPhone";
 
 interface KnowledgeQuestionProps extends RoundProps {
   knowledgeQuestion: KnowledgeQuestion;
   optionSelected: string;
 }
 
-// The server decides what counts as correct, so the colour follows its verdict, not exact text.
-const verdictClass = (player: PlayerState | undefined, round: number) =>
-  player?.answerHistory?.[round] === "correct"
-    ? "answer-correct"
-    : "answer-wrong";
+/** The closed round: the correct answer, everyone's answers and the score. */
+const KnowledgeReveal: React.FC<
+  Pick<
+    KnowledgeQuestionProps,
+    "playerStates" | "teamStates" | "profilePictures"
+  > & {
+    round: number;
+    question: KnowledgeQuestion;
+    user: string;
+    // The round's buttons, where a phone reads them.
+    children: React.ReactNode;
+  }
+> = ({ round, question, profilePictures, children, ...score }) => (
+  <>
+    {/* Still in sight: the reveal is where it can be reported as broken. */}
+    <QuestionImage src={question.question} small />
+    <CorrectAnswer
+      answer={question.correctOption}
+      createdBy={question.createdBy}
+    />
+    {children}
+    <RevealPanel
+      round={round}
+      playerStates={score.playerStates}
+      profilePictures={profilePictures}
+      team={!!score.teamStates}
+    />
+    <ScoreLine className="knowledge-score-display" {...score} />
+  </>
+);
 
 const Knowledge: React.FC<KnowledgeQuestionProps> = ({
   lobbyId,
@@ -38,7 +63,7 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
   renderActions
 }) => {
   const loggedInUser = useSelector((state: RootState) => state.user.username);
-
+  const phone = useIsPhone();
   const answer = useKnowledgeAnswer({
     lobbyId,
     currentQuestion,
@@ -47,68 +72,56 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
     inputsDisabled
   });
 
-  // Answer popup (for long answers)
-  const [showAnswer, setShowAnswer] = useState<boolean>(false);
-  const handleIconClick = () => {
-    playClickSound();
-    setShowAnswer(true);
-  };
+  const actions = () => renderActions(answer.typed !== optionSelected);
 
   return (
     <div className="knowledge-question-display">
-      {showAnswer && (
-        <AnswerPopup question={knowledgeQuestion} setActive={setShowAnswer} />
-      )}
-
-      {answerRevealed && (
-        <PlayersAnswers
-          round={currentQuestion}
-          playerStates={playerStates}
-          profilePictures={profilePictures}
-        />
-      )}
-
       <div
         className="knowledge-question-details"
-        style={!answerRevealed ? { width: "95%", maxWidth: "95%" } : {}}
+        style={{ width: "95%", maxWidth: "95%" }}
       >
         <KnowledgeHeader
           currentQuestion={currentQuestion}
           totalQuestions={totalQuestions}
-          knowledgeQuestion={knowledgeQuestion}
           answerRevealed={answerRevealed}
           playerStates={playerStates}
           teamStates={teamStates}
           user={loggedInUser}
-          onShowAnswer={handleIconClick}
         >
-          {renderActions(answer.typed !== optionSelected)}
+          {!phone && actions()}
         </KnowledgeHeader>
 
-        <QuestionImage src={knowledgeQuestion.question} />
-
-        <KnowledgeAnswerInput
-          className={
-            answerRevealed
-              ? verdictClass(playerStates[loggedInUser], currentQuestion)
-              : ""
-          }
-          placeholder={answer.placeholder}
-          value={inputsDisabled ? optionSelected : answer.answerInput}
-          onChange={answer.setAnswerInput}
-          onSubmit={answer.sendAnswer}
-          disabled={inputsDisabled}
-          canConfirm={answer.canConfirm}
-        />
-
-        <p className="submitted-answer-display">Submitted: {optionSelected}</p>
-
-        <ScoreLine
-          className="knowledge-score-display"
-          teamStates={teamStates}
-          playerStates={playerStates}
-          user={loggedInUser}
-        />
+        {answerRevealed ? (
+          <KnowledgeReveal
+            round={currentQuestion}
+            question={knowledgeQuestion}
+            playerStates={playerStates}
+            teamStates={teamStates}
+            profilePictures={profilePictures}
+            user={loggedInUser}
+          >
+            {phone && actions()}
+          </KnowledgeReveal>
+        ) : (
+          <>
+            <QuestionImage src={knowledgeQuestion.question} />
+            <KnowledgeAnswerInput
+              placeholder={answer.placeholder}
+              value={inputsDisabled ? optionSelected : answer.answerInput}
+              onChange={answer.setAnswerInput}
+              onSubmit={answer.sendAnswer}
+              disabled={inputsDisabled}
+              canConfirm={answer.canConfirm}
+            />
+            <SubmittedAnswer
+              answer={optionSelected}
+              teamStates={teamStates}
+              playerStates={playerStates}
+              user={loggedInUser}
+            />
+            {phone && actions()}
+          </>
+        )}
       </div>
     </div>
   );

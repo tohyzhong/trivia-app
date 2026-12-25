@@ -1,96 +1,96 @@
 import React, { useState } from "react";
 import { useDispatch } from "react-redux";
+import { useBusy } from "../../hooks/useBusy";
 import { setError } from "../../redux/errorSlice";
-import { useImageProbe } from "../../hooks/useImageProbe";
-import { useRequestAction } from "../../hooks/useRequestAction";
-import ActionButton from "../ActionButton";
+import {
+  jpegOf,
+  uploadPicture,
+  uploadProblemOf,
+  UNREADABLE_PICTURE,
+  type Area
+} from "../../utils/picture";
+import { pictureProps } from "../../utils/pictureSrc";
+import PickPictureButton from "../picture/PickPictureButton";
+import PictureError from "../picture/PictureError";
+import PhotoDialog from "./PhotoDialog";
+import "../../styles/picture.css";
+
+const SIDE = 256;
 
 interface ProfilePictureChangeProps {
   username: string;
-  onChanged: (profilePictureUrl: string) => void;
+  picture: string;
+  onChanged: (picture: string) => void;
 }
 
 const ProfilePictureChange: React.FC<ProfilePictureChangeProps> = ({
   username,
+  picture,
   onChanged
 }) => {
   const dispatch = useDispatch();
-  const [newProfilePictureUrl, setNewProfilePictureUrl] = useState<string>("");
-  const isValidImage = useImageProbe(newProfilePictureUrl);
-  const { busy, send } = useRequestAction();
-  const address = newProfilePictureUrl.trim();
+  const { busy, run } = useBusy();
+  const [photo, setPhoto] = useState<ImageBitmap | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  // Handle profile picture change
-  const handleProfilePictureChange = async () => {
-    if (!isValidImage) {
-      // The picture is checked a moment after typing: until then it is not wrong, just unknown.
-      const waiting = address !== "" && isValidImage === null;
-      dispatch(
-        setError({
-          errorMessage: waiting
-            ? "Wait for the image preview to load."
-            : "Please enter a valid image URL",
-          success: false
-        })
-      );
-      return;
+  const choose = async (file: File) => {
+    setProblem(null);
+    try {
+      setPhoto(await createImageBitmap(file));
+    } catch {
+      setProblem(UNREADABLE_PICTURE);
     }
-
-    const saved = await send("/api/settings/update-profile-picture", {
-      method: "POST",
-      body: { username, profilePictureUrl: address },
-      success: "Profile picture updated successfully!",
-      fallback: "Error updating profile picture"
-    });
-    if (!saved) return;
-    onChanged(address);
-    setNewProfilePictureUrl("");
   };
 
+  const save = (chosen: ImageBitmap, square: Area) =>
+    run(async () => {
+      setProblem(null);
+      try {
+        const size = { width: SIDE, height: SIDE };
+        const jpeg = await jpegOf(chosen, square, size);
+        onChanged(await uploadPicture("profile", jpeg));
+        setPhoto(null);
+        dispatch(
+          setError({
+            errorMessage: "Profile picture updated successfully!",
+            success: true
+          })
+        );
+      } catch (error) {
+        // The dialog stays, so the chosen square is not lost and Save tries again.
+        setProblem(uploadProblemOf(error));
+      }
+    });
+
   return (
-    <form
-      className="profile-picture-change"
-      onSubmit={(e) => {
-        e.preventDefault();
-        handleProfilePictureChange();
-      }}
-    >
-      <label htmlFor="profile-picture-url">
-        {/* The colon is shown but kept out of the input's accessible name. */}
-        New Profile Picture URL<span aria-hidden="true">:</span>
-      </label>
-      <small id="profile-picture-hint">
-        An https image address on one of: i.imgur.com,
-        avatars.githubusercontent.com, lh3.googleusercontent.com,
-        upload.wikimedia.org, cdn.discordapp.com, media.discordapp.net,
-        images.unsplash.com (up to 300 characters).
-      </small>
-      <input
-        id="profile-picture-url"
-        type="text"
-        aria-describedby="profile-picture-hint"
-        autoComplete="off"
-        value={newProfilePictureUrl}
-        onChange={(e) => setNewProfilePictureUrl(e.target.value)}
-        placeholder="Enter new profile picture URL"
-      />
-      <ActionButton type="submit" busy={busy}>
-        Update Profile Picture
-      </ActionButton>
-      {address && isValidImage ? (
-        <div className="image-preview">
-          <img
-            src={address}
-            alt="Preview"
-            style={{ maxWidth: "300px", marginTop: "12px" }}
-          />
+    <section className="picture-card">
+      <h2>Profile picture</h2>
+      <div className="picture-card-who">
+        <img {...pictureProps(picture)} alt={username} />
+        <div>
+          <strong>{username}</strong>
+          <PickPictureButton label="Choose a photo" onPick={choose} />
         </div>
-      ) : address && isValidImage === false ? (
-        <p role="alert" style={{ color: "red" }}>
-          ⚠️ Could not load image from provided URL.
-        </p>
-      ) : null}
-    </form>
+      </div>
+      <p>
+        Pick a photo from this device. You can zoom and move it before you save.
+      </p>
+      {!photo && <PictureError message={problem} />}
+      {photo && (
+        <PhotoDialog
+          photo={photo}
+          busy={busy}
+          problem={problem}
+          onSave={(square) => save(photo, square)}
+          // An upload under way cannot be taken back, so the dialog stays until it answers.
+          onCancel={() => {
+            if (busy) return;
+            setPhoto(null);
+            setProblem(null);
+          }}
+        />
+      )}
+    </section>
   );
 };
 

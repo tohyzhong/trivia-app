@@ -17,18 +17,12 @@
       "axe:color-contrast"
     ],
     "/play": ["axe:button-name", "axe:color-contrast", "axe:link-name"],
-    "/play/:id": [
-      "axe:button-name",
-      "axe:color-contrast",
-      "axe:label",
-      "axe:list"
-    ],
+    "/play/:id": ["axe:button-name", "axe:color-contrast"],
     "/play/lobbies": ["axe:button-name", "axe:color-contrast"],
     "/profile/qaplayer1": ["axe:color-contrast"],
     "/profile/qaplayer1/friends": ["axe:color-contrast"],
     "/profile/qaplayer1/manage": ["axe:color-contrast"],
     "/profile/qaplayer1/matchhistory": ["axe:color-contrast", "axe:list"],
-    "/profile/qaplayer4/matchhistory": ["axe:color-contrast"],
     "/question-request": ["axe:color-contrast"],
     "/question-request/admin-dashboard": [
       "axe:aria-required-children",
@@ -71,7 +65,6 @@
     "/profile/qaplayer1/friends": ["axe:color-contrast"],
     "/profile/qaplayer1/manage": ["axe:color-contrast"],
     "/profile/qaplayer1/matchhistory": ["axe:color-contrast", "axe:list"],
-    "/profile/qaplayer4/matchhistory": ["axe:color-contrast"],
     "/question-request": ["axe:color-contrast"],
     "/question-request/admin-dashboard": [
       "axe:aria-required-children",
@@ -91,11 +84,7 @@
       "off-scale": 192,
       "text-gap": 1
     },
-    "desktop-1080:home": {
-      "card-padding": 6,
-      "off-scale": 51,
-      "text-gap": 1
-    },
+    "desktop-1080:home": { "card-padding": 6, "off-scale": 51, "text-gap": 1 },
     "desktop-1080:leaderboard": {
       "card-padding": 30,
       "column-start": 1,
@@ -104,8 +93,7 @@
       "text-gap": 1
     },
     "desktop-1080:lobby-browser": {
-      "card-padding": 5,
-      "column-start": 1,
+      "card-padding": 2,
       "off-scale": 47,
       "text-gap": 1
     },
@@ -115,17 +103,11 @@
       "text-gap": 1
     },
     "desktop-1080:mode-select": {
-      "card-padding": 14,
-      "column-start": 1,
+      "card-padding": 11,
       "off-scale": 165,
       "text-gap": 1
     },
-    "desktop-1080:play": {
-      "card-padding": 8,
-      "column-start": 1,
-      "off-scale": 97,
-      "text-gap": 1
-    },
+    "desktop-1080:play": { "card-padding": 5, "off-scale": 97, "text-gap": 1 },
     "desktop-1080:profile": {
       "card-padding": 2,
       "column-start": 1,
@@ -138,92 +120,28 @@
       "off-scale": 42,
       "text-gap": 1
     },
-    "desktop-1080:quiz": {
-      "card-padding": 11,
-      "column-start": 2,
-      "off-scale": 106,
+    "desktop-1080:quiz": { "card-padding": 8, "off-scale": 106, "text-gap": 1 },
+    "desktop-1080:results": {
+      "card-padding": 6,
+      "off-scale": 72,
+      "text-gap": 1
+    },
+    "desktop-1080:results-share": {
+      "card-padding": 6,
+      "off-scale": 72,
       "text-gap": 1
     },
     "desktop-1080:settings": {
       "card-padding": 3,
-      "column-start": 1,
       "off-scale": 68,
       "text-gap": 1
     },
-    "desktop-1080:shop": {
-      "card-padding": 11,
-      "column-start": 1,
-      "off-scale": 137,
-      "text-gap": 1
-    },
+    "desktop-1080:shop": { "card-padding": 8, "off-scale": 137, "text-gap": 1 },
     "desktop-1080:waiting-lobby": {
-      "card-padding": 11,
-      "column-start": 1,
+      "card-padding": 8,
       "off-scale": 160,
       "text-gap": 1
     },
-    "phone-390:admin-dashboard": {
-      "card-padding": 45,
-      "column-start": 1,
-      "near-edge": 1,
-      "off-scale": 192,
-      "text-gap": 2
-    },
-    "phone-390:home": {
-      "card-padding": 6,
-      "off-scale": 51,
-      "text-gap": 1
-    },
-    "phone-390:leaderboard": {
-      "card-padding": 30,
-      "column-start": 1,
-      "near-edge": 1,
-      "off-scale": 270,
-      "text-gap": 10
-    },
-    "phone-390:lobby-browser": {
-      "card-padding": 5,
-      "column-start": 1,
-      "off-scale": 47,
-      "text-gap": 1
-    },
-    "phone-390:match-history": {
-      "card-padding": 2,
-      "off-scale": 39,
-      "text-gap": 1
-    },
-    "phone-390:mode-select": {
-      "card-padding": 14,
-      "column-start": 1,
-      "off-scale": 165,
-      "text-gap": 1
-    },
-    "phone-390:play": {
-      "card-padding": 8,
-      "column-start": 1,
-      "off-scale": 97,
-      "text-gap": 1
-    },
-    "phone-390:profile": {
-      "card-padding": 2,
-      "off-scale": 74,
-      "text-gap": 3
-    },
-    "phone-390:question-submission": {
-      "card-padding": 2,
-      "off-scale": 48,
-      "text-gap": 1
-    },
-    "phone-390:settings": {
-      "card-padding": 3,
-      "column-start": 1,
-      "off-scale": 68,
-      "text-gap": 1
-    },
-    "phone-390:shop": {
-      "card-padding": 11,
-      "off-scale": 137,
-      "text-gap": 1
-    }
+    "phone-390:shop": { "card-padding": 4, "off-scale": 65 }
   }
 }

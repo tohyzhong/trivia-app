@@ -51,6 +51,7 @@ describe("the limit on a route that costs mail", () => {
       10
     ],
     ["profile report", "/api/profile/report", fixtures.basic.cookie, 10],
+    ["question report", "/api/question-reports", fixtures.basic.cookie, 10],
     ["change-email", "/api/settings/change-email", fixtures.basic.cookie, 3],
     [
       "change-password",

@@ -1,6 +1,7 @@
 import { STAFF_ROLES } from "../utils/roles.js";
 import {
   renewSession,
+  resolveGuest,
   resolveSession,
   sessionCookieName
 } from "../utils/session.js";
@@ -19,6 +20,17 @@ const authenticate = async (req, res, next) => {
 };
 
 export default authenticate;
+
+/**
+ * A signed-in account or a guest. Only the routes a solo game needs use it; to `authenticate`, and
+ * so to every other route, a guest token is no session.
+ */
+export const authenticateOrGuest = (req, res, next) => {
+  const guest = resolveGuest(req.cookies[sessionCookieName()]);
+  if (!guest) return authenticate(req, res, next);
+  req.user = guest;
+  next();
+};
 
 const RANK = { user: 0, admin: 1, superadmin: 2 };
 
@@ -48,6 +60,10 @@ export const requireVerified = (req, res, next) =>
   req.user?.verified === true
     ? next()
     : res.status(403).json({ message: "Verify your email address first." });
+
+/** A guest has no email address to confirm. */
+export const requireVerifiedOrGuest = (req, res, next) =>
+  req.user.guest ? next() : requireVerified(req, res, next);
 
 /**
  * A game-banned account keeps sign-in, its profile and the pages that reach support, and loses the

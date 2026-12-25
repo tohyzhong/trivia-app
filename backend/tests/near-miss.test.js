@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { isNearMiss } from "../game/nearMiss.js";
+import { isNearAnswer, isNearMiss } from "../game/nearMiss.js";
 
 describe("isNearMiss", () => {
   it.each([
@@ -61,5 +61,17 @@ describe("isNearMiss", () => {
         }
       )
     );
+  });
+});
+
+describe("isNearAnswer", () => {
+  const question = { correctOption: "Distracted Boyfriend" };
+
+  it.each([
+    ["Distracted  boyfreind!", true],
+    ["distracted boyfriend", false],
+    ["bad luck brian", false]
+  ])("answers %j with %s", (typed, expected) => {
+    expect(isNearAnswer(typed, question)).toBe(expected);
   });
 });

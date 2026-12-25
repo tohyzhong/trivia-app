@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import app, { apiRouters } from "../server.js";
 import { request } from "./helpers/testApp.js";
+import { guestSession } from "./helpers/users.js";
 
-// The anonymous endpoints: who the caller is, sign-in, the second-factor steps (each checks its own step token),
-// account recovery and verification links, the contact form, the Stripe webhook.
+// The anonymous endpoints: who the caller is, starting as a guest, sign-in, the second-factor steps (each checks its own step token),
+// account recovery and verification links, the contact form, the Stripe webhook, stored pictures.
 const PUBLIC = [
   "GET /api/auth/me",
+  "POST /api/auth/guest",
   "POST /api/auth/register",
   "POST /api/auth/login",
   "POST /api/auth/logout",
@@ -20,7 +22,25 @@ const PUBLIC = [
   "POST /api/mfa/enrol/confirm",
   "POST /api/settings/contact",
   "POST /api/settings/verify-action",
-  "POST /api/shop/webhook"
+  "POST /api/shop/webhook",
+  "GET /api/pictures/x"
+];
+
+// What a guest session reaches besides them: the calls of a solo game.
+const GUEST = [
+  "GET /api/lobby/check",
+  "POST /api/lobby/create",
+  "POST /api/lobby/connect/x",
+  "POST /api/lobby/updateSettings/x",
+  "POST /api/lobby/startlobby/x",
+  "POST /api/lobby/submit/x",
+  "POST /api/lobby/lock/x",
+  "POST /api/lobby/ready/x",
+  "POST /api/lobby/intermission-ready/x",
+  "POST /api/lobby/leave/x",
+  "POST /api/knowledgelobby/create",
+  "POST /api/knowledgelobby/updateSettings/x",
+  "GET /api/knowledgelobby/search"
 ];
 
 /** Every `METHOD /api/<mount><route>` the routers register, read from Express's router stacks. */
@@ -42,7 +62,7 @@ describe("deny by default", () => {
 
   it("lists the anonymous endpoints exactly", () => {
     expect(PUBLIC.filter((route) => !routes.includes(route))).toEqual([]);
-    expect(PUBLIC).toHaveLength(16);
+    expect(PUBLIC).toHaveLength(18);
   });
 
   it("reads a route table large enough to mean something", () => {
@@ -84,11 +104,43 @@ describe("deny by default", () => {
       "jsonParser",
       "defaultBody",
       "cookieParser",
+      "requireCsrf",
+      "handle",
       "mailRefusalScope",
       "logger",
       "router",
       "requireCurrentClient",
+      "router",
       "router"
     ]);
+  });
+});
+
+describe("what a guest session reaches", () => {
+  const routes = registeredRoutes();
+  let cookie;
+  beforeEach(async () => {
+    ({ cookie } = await guestSession(request));
+  });
+
+  const send = (route) => {
+    const [method, path] = route.split(" ");
+    return request[method.toLowerCase()](path).set("Cookie", cookie);
+  };
+
+  it("names routes that exist", () => {
+    expect(GUEST.filter((route) => !routes.includes(route))).toEqual([]);
+  });
+
+  it.each(GUEST)("%s lets a guest in", async (route) => {
+    const res = await send(route);
+    expect(res.status).not.toBe(401);
+  });
+
+  it.each(
+    routes.filter((route) => !PUBLIC.includes(route) && !GUEST.includes(route))
+  )("%s answers 401 to a guest", async (route) => {
+    const res = await send(route);
+    expect(res.status).toBe(401);
   });
 });

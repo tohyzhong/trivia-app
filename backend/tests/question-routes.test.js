@@ -1,14 +1,15 @@
 import mongoose from "mongoose";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import { SEEDED_PICTURE as IMAGE, storedPicture } from "./helpers/pictures.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
+beforeEach(() => storedPicture());
 const MODELS = { classic: ClassicQuestion, knowledge: KnowledgeQuestion };
-const IMAGE = "https://cdn.example.test/meme.jpg";
 
 const classicDoc = (extra = {}) => ({
   question: "What is 1 + 1?",

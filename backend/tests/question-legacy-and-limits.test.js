@@ -1,13 +1,16 @@
 import mongoose from "mongoose";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import User from "../models/User.js";
+import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { mail } from "./helpers/fakes.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 
-const IMAGE = "https://cdn.example.test/meme.jpg";
+beforeEach(() => storedPicture());
+
+const IMAGE = SEEDED_PICTURE;
 
 const classicDoc = (extra = {}) => ({
   question: "What is 1 + 1?",
@@ -141,7 +144,7 @@ describe("an edit of a question stored before today's rules", () => {
     expect(res.status).toBe(200);
   });
 
-  it("refuses a changed image that is not https", async () => {
+  it("refuses a changed image that is not an uploaded picture", async () => {
     const stored = await KnowledgeQuestion.create(legacyKnowledge());
 
     const res = await editKnowledge(stored._id, { question: "/img/b.png" });
@@ -315,7 +318,7 @@ describe("a null character", () => {
 
   it("in the image address of a knowledge submission gets 400", async () => {
     const res = await submitKnowledge({
-      question: "https://cdn.example.test/a\0.jpg",
+      question: `${IMAGE}\0`,
       answer: "A",
       difficulty: 1
     });

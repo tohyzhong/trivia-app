@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { isWebhook } from "./limits.js";
+import { isPictureUpload, isWebhook } from "./limits.js";
 
 // The browser origins that may call the API and open a socket. The frontend's own origin comes from
 // FRONTEND_URL (http://localhost:5173 in development and e2e), reduced to its origin so a trailing
@@ -17,8 +17,9 @@ const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * Express middleware, mounted on `/api` before the body parsers. The session cookie rides along on
  * a request from any site, so a write is served only when the browser names one of ALLOWED_ORIGINS
  * (403), and only when its body, if any, is JSON (415): a form a foreign page can post without a
- * preflight never reaches a route. Reads pass, and so does the webhook: Stripe signs it, sends no
- * Origin, and its raw body is read before express.json(). `Sec-Fetch-Site` is not used: the
+ * preflight never reaches a route. A picture upload may send an image instead, which a form cannot.
+ * Reads pass, and so does the webhook: Stripe signs it, sends no Origin, and its raw body is read
+ * before express.json(). `Sec-Fetch-Site` is not used: the
  * page and the API are on different sites, so every legitimate call is cross-site.
  */
 export function requireAllowedOrigin(req, res, next) {
@@ -27,6 +28,8 @@ export function requireAllowedOrigin(req, res, next) {
     return res
       .status(403)
       .json({ message: "This request is not allowed from this site." });
+  // An upload is the one write whose body is an image; the route checks which image.
+  if (isPictureUpload(req) && req.is("image/*")) return next();
   // A body without a type is refused too; an empty POST with no type is just a call with no data.
   const notJson = req.get("Content-Type")
     ? req.is("application/json") === false

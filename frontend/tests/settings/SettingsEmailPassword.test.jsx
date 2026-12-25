@@ -114,7 +114,9 @@ describe("Settings Password Reset", () => {
     renderComponent();
 
     await waitFor(() => {
-      expect(screen.getByText(/New Profile Picture URL/i)).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Choose a photo" })
+      ).toBeInTheDocument();
     });
 
     const button = screen.getByRole("button", { name: /Password/i });
@@ -206,7 +208,9 @@ describe("Settings Email Change", () => {
     renderComponent();
 
     await waitFor(() => {
-      expect(screen.getByText(/New Profile Picture URL/i)).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Choose a photo" })
+      ).toBeInTheDocument();
     });
 
     const button = screen.getByText(/Change Email/i);

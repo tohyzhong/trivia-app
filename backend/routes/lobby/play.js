@@ -206,7 +206,8 @@ const searchGuards = [
     name: "answer-search",
     limit: 120,
     windowMs: 60_000,
-    key: (req) => req.user?.username ?? clientKey(req.ip)
+    // A guest can take a new name at will, so guests are counted by address.
+    key: (req) => (req.user.guest ? clientKey(req.ip) : req.user.username)
   }),
   validate({ query: z.strictObject({ q: z.string().max(100) }) })
 ];

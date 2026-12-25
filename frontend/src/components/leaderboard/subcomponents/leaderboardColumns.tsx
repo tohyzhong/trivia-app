@@ -12,6 +12,7 @@ const identityColumns = (loggedInUser: string): ColDef<RowData>[] => [
     headerName: "Rank",
     field: "rank",
     flex: 0.5,
+    minWidth: 72,
     autoHeight: true,
     sortable: false,
     resizable: false,
@@ -21,6 +22,7 @@ const identityColumns = (loggedInUser: string): ColDef<RowData>[] => [
     headerName: "Avatar",
     field: "profilePicture",
     flex: 0.5,
+    minWidth: 80,
     autoHeight: true,
     sortable: false,
     resizable: false,
@@ -33,6 +35,7 @@ const identityColumns = (loggedInUser: string): ColDef<RowData>[] => [
     resizable: false,
     filter: true,
     flex: 1.5,
+    minWidth: 160,
     // A new renderer each time, so the grid redraws the cell when the session's name arrives.
     cellRenderer: (params: ICellRendererParams<RowData>) => (
       <UsernameCell {...params} loggedInUser={loggedInUser} />
@@ -48,6 +51,7 @@ const countColumn = (
   headerName,
   field,
   flex: 0.6,
+  minWidth: 96,
   sortable: true,
   resizable: false,
   sortingOrder: ["desc"]
@@ -61,6 +65,7 @@ const rateColumn = (
   headerName,
   field,
   flex: 0.6,
+  minWidth: 96,
   sortable: false,
   resizable: false,
   valueFormatter: (params: ValueFormatterParams<RowData>) =>

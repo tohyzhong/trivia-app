@@ -111,8 +111,64 @@ export const newPlayerState = () => ({
   powerups: freshPowerups()
 });
 
+// An object with one entry per player still in the lobby, keyed like `players`.
+/** @param {Record<string, unknown>} value the aggregation expression of one entry */
+const perPlayer = (value) => ({
+  $arrayToObject: {
+    $map: {
+      input: { $objectToArray: "$players" },
+      as: "member",
+      in: { k: "$$member.k", v: value }
+    }
+  }
+});
+
+const playerNames = {
+  $map: {
+    input: { $objectToArray: "$players" },
+    as: "member",
+    in: "$$member.k"
+  }
+};
+
+/**
+ * The one rule of the stored last match: a result whose player is no longer in the lobby is marked
+ * `left`. A stage for every write that takes a player out or stores the results, placed after it, so
+ * it reads the players that write leaves. A mark is never taken off: coming back does not clear it.
+ */
+export const markLeftResults = {
+  $set: {
+    "gameState.lastMatch": {
+      $cond: [
+        { $ifNull: ["$gameState.lastMatch", false] },
+        {
+          $arrayToObject: {
+            $map: {
+              input: { $objectToArray: "$gameState.lastMatch" },
+              as: "result",
+              in: {
+                k: "$$result.k",
+                v: {
+                  $cond: [
+                    { $in: ["$$result.k", playerNames] },
+                    "$$result.v",
+                    { $mergeObjects: ["$$result.v", { left: true }] }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        // No match has ended here: a value would create the field.
+        "$$REMOVE"
+      ]
+    }
+  }
+};
+
 // The pipeline that returns a finished match to the waiting lobby: the questions, answers, scores
-// and the match's own fields go, and each player still in the lobby starts again from a fresh state.
+// and the match's own fields go, and each player still in the lobby starts again from a fresh state,
+// not ready for another.
 /** @param {Date} now */
 export const resetMatch = (now) => [
   {
@@ -123,15 +179,11 @@ export const resetMatch = (now) => [
       "gameState.answers": {},
       "gameState.locked": {},
       "gameState.lastUpdate": now,
-      "gameState.playerStates": {
-        $arrayToObject: {
-          $map: {
-            input: { $objectToArray: "$players" },
-            as: "member",
-            in: { k: "$$member.k", v: { ...newPlayerState(), ready: false } }
-          }
-        }
-      },
+      "gameState.playerStates": perPlayer({
+        ...newPlayerState(),
+        ready: false
+      }),
+      players: perPlayer({ $mergeObjects: ["$$member.v", { ready: false }] }),
       lastActivity: now
     }
   },
