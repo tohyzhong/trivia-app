@@ -4,8 +4,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import GameLoading from "./gamelobby/GameLoading";
 import GameLobby from "./gamelobby/GameLobby";
+import { useSettingsDraft } from "./gamelobby/useSettingsDraft";
 import ConnectionProblem from "./gamelobby/ConnectionProblem";
 import QuizDisplay from "./quiz/QuizDisplay";
+import { useOpenResults } from "./results/useOpenResults";
 import { clearLobby } from "../../redux/lobbySlice";
 import { setError } from "../../redux/errorSlice";
 import { useLobbySession } from "../../hooks/useLobbySession";
@@ -23,6 +25,13 @@ const LobbyHandler: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const session = useLobbySession(lobbyId);
+  // Held here: the lobby screen gives way to the loader while the connection is down.
+  const draft = useSettingsDraft(session.gameSettings, lobbyId);
+  const finished = useOpenResults(
+    lobbyId,
+    session.ready,
+    session.status === "waiting" ? session.gameState?.lastMatch : undefined
+  );
 
   const leaveWith = (errorMessage: string, success: boolean) => {
     dispatch(clearLobby());
@@ -47,14 +56,18 @@ const LobbyHandler: React.FC = () => {
   return session.status === "waiting" ? (
     <GameLobby
       lobbyId={lobbyId}
+      code={session.code}
       lobbySettings={session.gameSettings}
       lobbyUsers={session.users}
       joinRequests={session.joinRequests}
       lobbyChat={session.chat}
       gameType={session.gameType}
+      draft={draft}
       profilePictures={session.profilePictures}
       handleLeave={handleLeave}
       host={session.host}
+      lastMatch={finished.results}
+      onCloseResults={finished.close}
     />
   ) : (
     <QuizDisplay

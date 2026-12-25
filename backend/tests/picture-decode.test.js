@@ -69,10 +69,16 @@ describe("a decode that fails", () => {
       /^Server error$/
     ],
     ["ran out of memory", "VipsTracked: out of memory", 500, /^Server error$/],
-    ["met a damaged file", "vipspng: libpng read error", 415, /JPEG, PNG/]
+    [
+      "met a damaged file",
+      "vipspng: libpng read error",
+      415,
+      /JPEG, PNG/,
+      "An uploaded picture was not decoded:"
+    ]
   ])(
     "because it %s is logged without the player's name and answered",
-    async (_name, failure, status, message) => {
+    async (_name, failure, status, message, decodeLog) => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
       const player = await createUser();
       const failing = beforeDecode(() => {
@@ -85,6 +91,7 @@ describe("a decode that fails", () => {
       expect(answers[0].body.message).toMatch(message);
       const logged = log.mock.calls.flat().map(String).join("\n");
       expect(logged).toContain(failure);
+      if (decodeLog) expect(logged).toContain(decodeLog);
       expect(logged).not.toContain(player.username);
       expect(await Picture.countDocuments({})).toBe(0);
       // Both decodes gave their place back.

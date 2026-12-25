@@ -135,7 +135,10 @@ describe("AdminApprovalDashboard knowledge approval", () => {
         expect.objectContaining({
           method: "PUT",
           credentials: "include",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
+          },
           body: JSON.stringify({
             category: null,
             difficulty: 2
@@ -209,7 +212,8 @@ describe("AdminApprovalDashboard knowledge rejection", () => {
           method: "DELETE",
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           },
           body: JSON.stringify({ reason: "test reason" })
         })

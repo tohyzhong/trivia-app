@@ -7,6 +7,7 @@ import store from "../../src/redux/store.tsx";
 import { setLobby } from "../../src/redux/lobbySlice.tsx";
 import { setUser } from "../../src/redux/userSlice.tsx";
 import GameSettings from "../../src/components/game/gamelobby/GameSettings.tsx";
+import { WithDraft } from "./WithDraft";
 
 vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
 
@@ -22,12 +23,17 @@ const SETTINGS = {
 const renderSettings = (gameType, gameSettings = SETTINGS) =>
   render(
     <Provider store={store}>
-      <GameSettings
-        lobbyId="L1"
-        host="alice"
-        gameType={gameType}
-        gameSettings={gameSettings}
-      />
+      <WithDraft settings={gameSettings}>
+        {(draft) => (
+          <GameSettings
+            lobbyId="L1"
+            host="alice"
+            gameType={gameType}
+            gameSettings={gameSettings}
+            draft={draft}
+          />
+        )}
+      </WithDraft>
     </Provider>
   );
 

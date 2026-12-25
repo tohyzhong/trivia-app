@@ -269,9 +269,11 @@ describe("GET routes", () => {
     const [player] = lobby.players;
     const cookies = [player.cookie, fixtures.superadmin.cookie];
     const picture = await storedPicture();
+    const { code } = await lobby.document();
     const fill = (path) =>
       path
         .replace("/api/pictures/:file", picture)
+        .replace(/:code/g, code)
         .replace(/:lobbyId/g, lobby.lobbyId)
         .replace(/:username/g, player.username)
         .replace(/:type/g, "classic")

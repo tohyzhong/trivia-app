@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import { setUser } from "../../../redux/userSlice";
 import { clearError } from "../../../redux/errorSlice";
+import { clearLobby } from "../../../redux/lobbySlice";
 import { api } from "../../../utils/api";
 import { useBusy } from "../../../hooks/useBusy";
 import type { Socket } from "socket.io-client";
@@ -29,6 +30,8 @@ export const useLogin = (socket: Socket | null) => {
     socket?.disconnect().connect();
     // The "sign in to continue" notice has done its job.
     dispatch(clearError());
+    // A lobby joined as a guest is not the account's.
+    dispatch(clearLobby());
     dispatch(
       setUser({
         username: username,

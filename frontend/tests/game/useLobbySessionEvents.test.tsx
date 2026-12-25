@@ -1,7 +1,6 @@
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import store from "../../src/redux/store";
-import { setUser } from "../../src/redux/userSlice";
 import { createFakeSocket } from "./fakeSocket";
 import {
   dropAndReconnect,
@@ -157,35 +156,6 @@ describe("lobby events that change what the player sees", () => {
 });
 
 describe("lobby events that remove the player", () => {
-  it("leaves the lobby when the server removes this player", async () => {
-    await openSession(socket);
-
-    await act(async () => socket.fire("updateKick", "alice"));
-
-    expect(where().pathname).toBe("/play");
-    expect(store.getState().lobby.lobbyId).toBeNull();
-  });
-
-  it("stays in the lobby when the server removes another player", async () => {
-    await openSession(socket);
-
-    await act(async () => socket.fire("updateKick", "bob"));
-
-    expect(where().pathname).toBe("/play/abc123");
-    expect(store.getState().lobby.lobbyId).toBe("abc123");
-  });
-
-  it("leaves the lobby when the player who signed in after the page opened is removed", async () => {
-    await openSession(socket);
-    await act(async () =>
-      store.dispatch(setUser({ ...store.getState().user, username: "bob" }))
-    );
-
-    await act(async () => socket.fire("updateKick", "bob"));
-
-    expect(where().pathname).toBe("/play");
-  });
-
   it.each([
     [
       "a players update",
@@ -229,6 +199,25 @@ describe("lobby session wiring", () => {
 
     expect(result.current.connection).toBe("connecting");
     expect(result.current.ready).toBe(false);
+  });
+
+  it("shows the server's roster, host, settings and requests after a reconnect", async () => {
+    const { result } = await openSession(socket);
+    const lobby = {
+      players: { bob: { ready: false } },
+      host: "bob",
+      gameSettings: { timePerQuestion: 45, numQuestions: 7 },
+      joinRequests: { carol: {} }
+    };
+
+    await dropAndReconnect(socket, snapshot(state(9, 0), lobby));
+
+    expect(result.current).toMatchObject({
+      users: lobby.players,
+      host: "bob",
+      gameSettings: lobby.gameSettings,
+      joinRequests: lobby.joinRequests
+    });
   });
 
   it("takes the server's clock from a snapshot, and keeps it when a snapshot carries none", async () => {

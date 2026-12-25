@@ -1,6 +1,7 @@
 import React from "react";
 import { AgGridReact } from "ag-grid-react";
 import { ColDef, ICellRendererParams } from "ag-grid-community";
+import { useIsPhone } from "../../../hooks/useIsPhone";
 import ActionButton from "../../ActionButton";
 import { difficultyError } from "../submissionForm";
 import CategorySelect from "./CategorySelect";
@@ -22,13 +23,6 @@ interface QuestionGridProps {
   onDelete: (question: Question) => void;
 }
 
-const CENTERED = {
-  display: "flex",
-  flexDirection: "column",
-  justifyContent: "center",
-  alignItems: "center"
-} as const;
-
 const categoryColumn = ({
   queue: { categories },
   inputs: { selectedCategories, setSelectedCategories }
@@ -38,7 +32,7 @@ const categoryColumn = ({
   sortable: false,
   maxWidth: 180,
   flex: 2,
-  cellStyle: { ...CENTERED, gap: "8px" },
+  cellClass: "grid-cell-centered grid-cell-gap grid-cell-category",
   cellRenderer: ({ data }: Cell) =>
     inPlay(data) ? (
       <span>{(data as ClassicQuestion).category}</span>
@@ -67,7 +61,7 @@ const KNOWLEDGE_COLUMNS: ColDef<Question>[] = [
     filter: true,
     maxWidth: 180,
     flex: 2,
-    cellStyle: { ...CENTERED, gap: "8px" }
+    cellClass: "grid-cell-centered grid-cell-gap"
   },
   {
     headerName: "Contributor",
@@ -76,12 +70,7 @@ const KNOWLEDGE_COLUMNS: ColDef<Question>[] = [
     filter: true,
     maxWidth: 200,
     flex: 1.5,
-    cellStyle: {
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      fontStyle: "italic"
-    }
+    cellClass: "grid-cell-contributor"
   }
 ];
 
@@ -92,7 +81,7 @@ const difficultyColumn = ({
   field: "difficulty",
   maxWidth: 100,
   flex: 1,
-  cellStyle: CENTERED,
+  cellClass: "grid-cell-centered",
   cellRenderer: ({ data }: Cell) => {
     if (inPlay(data)) return <span>{data.difficulty}</span>;
     const text = editedDifficulties[data._id] ?? String(data.difficulty);
@@ -106,16 +95,29 @@ const difficultyColumn = ({
           setEditedDifficulties(withKey(data._id, e.target.value))
         }
         onClick={(e) => e.stopPropagation()}
-        className="category-select"
-        style={{
-          textAlign: "center",
-          width: "100%",
-          borderColor: difficultyError(text) ? "red" : "#ccc"
-        }}
+        className={`category-select difficulty-input${difficultyError(text) ? " invalid" : ""}`}
       />
     );
   }
 });
+
+const reasonsOf = ({ reportReasons }: Question) =>
+  reportReasons?.map(({ reason, count }) => `${reason} ${count}`).join(", ");
+
+// A phone has no Reports column, so a reported question says it under its own text.
+const phoneQuestion = ({ data }: Cell) => {
+  const times = data.reportCount === 1 ? "1 time" : `${data.reportCount} times`;
+  return (
+    <>
+      {data.question}
+      {data.reportCount > 0 && (
+        <span className="question-reports">
+          {[`Reported ${times}`, reasonsOf(data)].filter(Boolean).join(": ")}
+        </span>
+      )}
+    </>
+  );
+};
 
 const reportsColumn: ColDef<Question> = {
   headerName: "Reports",
@@ -131,11 +133,7 @@ const reportsColumn: ColDef<Question> = {
     data.reportCount ? (
       <div className="reports-summary">
         <strong>{data.reportCount}</strong>
-        <span>
-          {data.reportReasons
-            ?.map(({ reason, count }) => `${reason} ${count}`)
-            .join(", ")}
-        </span>
+        <span>{reasonsOf(data)}</span>
       </div>
     ) : null
 };
@@ -148,13 +146,11 @@ const actionsColumn = ({
   onDelete
 }: QuestionGridProps): ColDef<Question> => ({
   headerName: "Actions",
-  // Wide enough for one button, so none is cut off on a phone.
-  minWidth: 120,
   maxWidth: 320,
   sortable: false,
   flex: 2,
   autoHeight: true,
-  cellStyle: CENTERED,
+  cellClass: "grid-cell-centered grid-cell-actions",
   cellRenderer: ({ data }: Cell) => {
     const button = (look: string, label: string, onClick: () => void) => (
       <ActionButton
@@ -180,29 +176,36 @@ const actionsColumn = ({
   }
 });
 
+// A phone has room for the question and its actions only; the opened question shows the rest.
 const columnsOf = (
   props: QuestionGridProps,
+  phone: boolean,
   reported: boolean
 ): ColDef<Question>[] => [
   {
     headerName: "Question",
     field: "question",
-    minWidth: 180,
     flex: 3,
-    cellStyle: {
-      cursor: "pointer",
-      textDecoration: "underline",
-      wordBreak: "break-word",
-      textAlign: "center"
-    },
+    cellClass: "grid-cell-question",
     autoHeight: true,
     wrapText: true,
-    filter: true
+    filter: true,
+    ...(phone && { minWidth: 192, cellRenderer: phoneQuestion })
   },
-  ...(reported ? [reportsColumn] : []),
-  ...(props.mode === "Classic" ? [categoryColumn(props)] : KNOWLEDGE_COLUMNS),
-  difficultyColumn(props),
-  actionsColumn(props)
+  ...(phone
+    ? []
+    : [
+        ...(reported ? [reportsColumn] : []),
+        ...(props.mode === "Classic"
+          ? [categoryColumn(props)]
+          : KNOWLEDGE_COLUMNS),
+        difficultyColumn(props)
+      ]),
+  {
+    ...actionsColumn(props),
+    // Wide enough for one stacked button, so none is cut off.
+    ...(phone && { minWidth: 120 })
+  }
 ];
 
 /**
@@ -211,24 +214,21 @@ const columnsOf = (
  */
 const QuestionGrid: React.FC<QuestionGridProps> = (props) => {
   const { mode, queue, onOpen } = props;
+  const phone = useIsPhone();
   const waiting: Question[] =
     mode === "Classic" ? queue.classicQuestions : queue.knowledgeQuestions;
   if (queue.isLoading) return <p>Loading...</p>;
   if (queue.loadError)
     return (
       <div role="alert">
-        <p style={{ color: "black", textShadow: "none" }}>{queue.loadError}</p>
+        <p className="queue-message">{queue.loadError}</p>
         <button className="approve-button" onClick={queue.retry}>
           Retry
         </button>
       </div>
     );
   if (waiting.length === 0)
-    return (
-      <p style={{ color: "black", textShadow: "none" }}>
-        No questions to review.
-      </p>
-    );
+    return <p className="queue-message">No questions to review.</p>;
   return (
     <div className="ag-theme-alpine unapproved-questions-grid">
       <p>{queue.waitingTotal} to review</p>
@@ -236,16 +236,14 @@ const QuestionGrid: React.FC<QuestionGridProps> = (props) => {
         rowData={waiting}
         columnDefs={columnsOf(
           props,
+          phone,
           waiting.some((question) => question.reportCount > 0)
         )}
+        suppressColumnVirtualisation={phone}
         pagination={true}
         paginationPageSize={10}
         paginationPageSizeSelector={[10, 20, 50]}
         domLayout="autoHeight"
-        // Columns that do not fit a narrow screen scroll sideways instead of being squeezed; all
-        // stay rendered, so keyboard and screen-reader users reach the off-screen ones.
-        defaultColDef={{ minWidth: 100 }}
-        suppressColumnVirtualisation
         onCellClicked={(params) => {
           if (params.colDef.field === "question") onOpen(params.data);
         }}

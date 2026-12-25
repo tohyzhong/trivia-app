@@ -18,12 +18,13 @@ export const reply = (status, body) =>
     clone: () => ({ text: () => Promise.resolve(JSON.stringify(body)) })
   });
 
-export const renderList = (username) =>
+export const renderList = (username, otherRoutes) =>
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[`/profile/${username}/friends`]}>
         <Routes>
           <Route path="/profile/:username/friends" element={<FriendsList />} />
+          {otherRoutes}
         </Routes>
       </MemoryRouter>
     </Provider>
