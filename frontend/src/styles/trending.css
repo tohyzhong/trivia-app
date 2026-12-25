@@ -1,0 +1,225 @@
+/* The trending names on the staff dashboard: a row per name, a block per name on a phone. */
+.trending {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 24px;
+  text-align: left;
+}
+
+.trending p {
+  margin: 0;
+  color: var(--color-ink);
+  text-shadow: none;
+}
+
+.admin-approval-dashboard .trending label.trend-switch {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.trend-switch input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
+.trend-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-table :is(th, td) {
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.trend-table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.trend-table .trend-end {
+  text-align: right;
+}
+
+.trend-table th {
+  padding-block: var(--space-2);
+  color: var(--color-ink-muted);
+}
+
+.trend-table td {
+  height: 72px;
+}
+
+/* The row separators live on the rows: a cell with a border and padding would measure as a card. */
+.trend-table thead tr {
+  border-bottom: 1px solid var(--color-edge);
+}
+
+.trend-table tbody tr {
+  border-top: 1px solid var(--color-divider);
+}
+
+.trend-col-rank {
+  width: 56px;
+}
+
+.trend-col-known {
+  width: 184px;
+}
+
+.trend-col-screen {
+  width: 200px;
+}
+
+.trend-col-lookup {
+  width: 264px;
+}
+
+.trend-col-actions {
+  width: 368px;
+}
+
+.trend-known {
+  color: var(--color-green-hover);
+}
+
+.trend-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.trend-lookup a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--color-blue);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.trend-label {
+  display: none;
+}
+
+.trend-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+.trending .trend-actions button.action-button {
+  min-width: 96px;
+  white-space: nowrap;
+}
+
+.trend-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 1px dashed var(--color-edge);
+  border-radius: var(--radius-card);
+}
+
+.trending .trend-empty p {
+  text-align: center;
+}
+
+.trending .trend-empty .trend-note {
+  color: var(--color-ink-muted);
+}
+
+.trend-more {
+  display: flex;
+  justify-content: center;
+}
+
+/* Too narrow for five columns: each name is a block. */
+@media (max-width: 1099px) {
+  .trend-table,
+  .trend-table tbody {
+    display: block;
+  }
+
+  /* The headings stay for screen readers. */
+  .trend-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .trend-table tr {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: var(--space-4);
+    padding: var(--space-5) 0;
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .trend-table td {
+    grid-column: 1 / -1;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .trend-table td.trend-rank {
+    grid-column: 1;
+    /* the gutter is not a table column: the number reads from the block's own edge */
+    text-align: left;
+  }
+
+  .trend-table td.trend-name {
+    grid-column: 2;
+    font-weight: 600;
+  }
+
+  .trend-table td.trend-known {
+    grid-column: 2;
+  }
+
+  .trend-table td.trend-known:empty {
+    display: none;
+  }
+
+  .trend-lookup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+
+  .trend-lookup a {
+    min-height: 44px;
+  }
+
+  .trend-label {
+    display: inline;
+    color: var(--color-ink-muted);
+  }
+
+  .trend-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .trend-actions .trend-write {
+    grid-column: 1 / -1;
+  }
+}
