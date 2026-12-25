@@ -21,7 +21,7 @@ interface KnowledgeQuestionProps extends RoundProps {
 const KnowledgeReveal: React.FC<
   Pick<
     KnowledgeQuestionProps,
-    "playerStates" | "teamStates" | "profilePictures"
+    "playerStates" | "teamStates" | "profilePictures" | "quickDraw"
   > & {
     round: number;
     question: KnowledgeQuestion;
@@ -29,7 +29,7 @@ const KnowledgeReveal: React.FC<
     // The round's buttons, where a phone reads them.
     children: React.ReactNode;
   }
-> = ({ round, question, profilePictures, children, ...score }) => (
+> = ({ round, question, profilePictures, children, quickDraw, ...score }) => (
   <>
     {/* Still in sight: the reveal is where it can be reported as broken. */}
     <QuestionImage src={question.question} small />
@@ -43,6 +43,7 @@ const KnowledgeReveal: React.FC<
       playerStates={score.playerStates}
       profilePictures={profilePictures}
       team={!!score.teamStates}
+      quickDraw={quickDraw}
     />
     <ScoreLine className="knowledge-score-display" {...score} />
   </>
@@ -60,7 +61,8 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
   playerStates,
   teamStates,
   profilePictures,
-  renderActions
+  renderActions,
+  quickDraw
 }) => {
   const loggedInUser = useSelector((state: RootState) => state.user.username);
   const phone = useIsPhone();
@@ -99,6 +101,7 @@ const Knowledge: React.FC<KnowledgeQuestionProps> = ({
             teamStates={teamStates}
             profilePictures={profilePictures}
             user={loggedInUser}
+            quickDraw={quickDraw}
           >
             {phone && actions()}
           </KnowledgeReveal>

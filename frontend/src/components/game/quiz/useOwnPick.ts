@@ -26,13 +26,13 @@ export function useOwnPick(gameState: GameState) {
     []
   );
   useSocketEvent("ownSelection", applyOwnSelection);
-  const ownOption =
-    ownSelection?.round === gameState.currentQuestion
-      ? ownSelection.option
-      : null;
+  const current = ownSelection?.round === gameState.currentQuestion;
+  const ownOption = current ? ownSelection.option : null;
   const locked =
     ownSelection?.round === gameState.currentQuestion && ownSelection.locked;
   const hasPick = ownOption !== null;
 
-  return { ownOption, locked, hasPick, applyOwnSelection };
+  const ownGuesses = current ? ownSelection.guesses : undefined;
+
+  return { ownOption, ownGuesses, locked, hasPick, applyOwnSelection };
 }

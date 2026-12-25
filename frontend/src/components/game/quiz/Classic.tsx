@@ -13,6 +13,7 @@ import { useHintedOptions } from "./useHintedOptions";
 import ClassicOptions from "./ClassicOptions";
 import RevealPanel from "./RevealPanel";
 import { useIsPhone } from "../../../hooks/useIsPhone";
+import { isOut } from "./livesView";
 
 interface ClassicQuestionProps extends RoundProps {
   classicQuestion: ClassicQuestion;
@@ -31,7 +32,8 @@ const Classic: React.FC<ClassicQuestionProps> = ({
   playerStates,
   teamStates,
   profilePictures,
-  renderActions
+  renderActions,
+  quickDraw
 }) => {
   const loggedInUser = useSelector((state: RootState) => state.user.username);
   const phone = useIsPhone();
@@ -80,6 +82,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
         optionSelected={optionSelected}
         answerRevealed={answerRevealed}
         inputsDisabled={inputsDisabled}
+        out={isOut(playerStates, loggedInUser)}
         hintRevealedOptions={hintRevealedOptions}
         votes={teamStates && answerRevealed ? votes : {}}
         profilePictures={profilePictures}
@@ -94,6 +97,7 @@ const Classic: React.FC<ClassicQuestionProps> = ({
           profilePictures={profilePictures}
           options={classicQuestion.options}
           team={!!teamStates}
+          quickDraw={quickDraw}
         />
       )}
     </div>

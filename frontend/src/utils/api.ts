@@ -14,13 +14,19 @@ export const API_URL: string = configuredUrl;
 /** A call that failed: the server answered a failure status, or (status 0) no answer came. `message` reads well to a player. */
 export class ApiError extends Error {
   status: number;
+  /** The parsed reply of a failure that had one. */
+  body?: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.body = body;
   }
 }
+
+/** The message of a failure that came with none. */
+export const NO_MESSAGE = "Request failed";
 
 interface ApiOptions {
   method?: string;
@@ -113,7 +119,8 @@ const readReply = async <T>(res: Response, fallback: string): Promise<T> => {
     if (res.ok) return data as T;
     throw new ApiError(
       res.status,
-      messageOf(data && typeof data === "object" ? data : {}, fallback)
+      messageOf(data && typeof data === "object" ? data : {}, fallback),
+      data
     );
   }
 
@@ -169,7 +176,7 @@ const requestInit = (
 
 export const api = async <T = unknown>(
   path: string,
-  { method = "GET", body, fallback = "Request failed", signal }: ApiOptions = {}
+  { method = "GET", body, fallback = NO_MESSAGE, signal }: ApiOptions = {}
 ): Promise<T> => {
   let res: Response;
   try {
