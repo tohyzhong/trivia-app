@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useSelector } from "react-redux";
+import { useSearchParams } from "react-router-dom";
 import { RootState } from "../../redux/store";
 import SubmissionShell from "./SubmissionShell";
 import { difficultyError, useSubmitQuestion } from "./submissionForm";
@@ -7,10 +8,16 @@ import { useBusy } from "../../hooks/useBusy";
 import ActionButton from "../ActionButton";
 import QuestionPictureField from "../picture/QuestionPictureField";
 import { useQuestionPicture } from "../picture/useQuestionPicture";
+import RightsFields from "../picture/RightsFields";
+import { useRightsClaim } from "../picture/useRightsClaim";
+import type { RightsClaim } from "./questionTypes";
 
 const KnowledgeQuestionSubmissionForm: React.FC = () => {
   const picture = useQuestionPicture();
-  const [answer, setAnswer] = useState<string>("");
+  const rights = useRightsClaim();
+  const [query] = useSearchParams();
+  // A trending name arrives in the address; read once, then it is the field's own text.
+  const [answer, setAnswer] = useState(() => query.get("answer") ?? "");
   // Text, so the field can be emptied; it becomes a number on submit.
   const [difficulty, setDifficulty] = useState("1");
   const username = useSelector((state: RootState) => state.user.username);
@@ -26,7 +33,7 @@ const KnowledgeQuestionSubmissionForm: React.FC = () => {
     return difficultyError(difficulty);
   };
 
-  const send = async (photo: ImageBitmap) => {
+  const send = async (photo: ImageBitmap, claim: RightsClaim) => {
     setProblem(null);
     const question = await picture.upload(photo);
     if (!question) return;
@@ -35,10 +42,12 @@ const KnowledgeQuestionSubmissionForm: React.FC = () => {
       question,
       answer: answer.trim(),
       difficulty: Number(difficulty),
-      createdBy: username
+      createdBy: username,
+      rights: claim
     });
     if (!accepted) return;
     picture.clear();
+    rights.clear();
     setAnswer("");
     setDifficulty("1");
   };
@@ -46,8 +55,11 @@ const KnowledgeQuestionSubmissionForm: React.FC = () => {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const invalid = validateForm();
+    // Checked even when something else is wrong, so every problem shows at once.
+    const claim = rights.check();
     if (invalid) await submit(invalid, null);
-    else await uploading.run(() => send(picture.chosen!.photo));
+    else if (claim)
+      await uploading.run(() => send(picture.chosen!.photo, claim));
   };
 
   return (
@@ -74,6 +86,7 @@ const KnowledgeQuestionSubmissionForm: React.FC = () => {
           onChange={(e) => setDifficulty(e.target.value)}
           required
         />
+        <RightsFields rights={rights} />
         <ActionButton type="submit" variant="success" busy={sending}>
           {sending ? "Submitting..." : "Submit Question"}
         </ActionButton>

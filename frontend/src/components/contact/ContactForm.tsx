@@ -58,6 +58,10 @@ const ContactForm = () => {
             {SUPPORT_EMAIL}
           </a>
         </div>
+        <p className="takedown-line">
+          If a picture or question infringes your rights, tell us here and name
+          the question; we remove it within 3 business days.
+        </p>
         <form className="contact-form" onSubmit={handleSubmit}>
           <ContactFields
             formData={formData}

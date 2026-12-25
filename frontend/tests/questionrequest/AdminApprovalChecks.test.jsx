@@ -48,7 +48,7 @@ describe("approving one of several waiting questions", () => {
     await approve(second);
 
     expect(sent()).toEqual([
-      ["approve-classic/9", { category: "General", difficulty: 3 }]
+      ["approve-classic/9", { category: "General", difficulty: 3, __v: 0 }]
     ]);
     expect(toast()).toMatchObject({
       errorMessage: "Question approved successfully!",
@@ -72,7 +72,7 @@ describe("approving one of several waiting questions", () => {
 
     expect(sent()[1]).toEqual([
       "approve-classic/9",
-      { category: "Space", difficulty: 3 }
+      { category: "Space", difficulty: 3, __v: 0 }
     ]);
   });
 });

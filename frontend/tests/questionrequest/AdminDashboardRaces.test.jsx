@@ -186,7 +186,8 @@ describe("the admin dashboard keeps only the latest answer", () => {
     expect(url).toContain("/api/questions/approve-classic/2");
     expect(JSON.parse(init.body)).toEqual({
       category: "General",
-      difficulty: 1
+      difficulty: 1,
+      __v: 0
     });
   });
 });
