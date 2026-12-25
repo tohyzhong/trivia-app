@@ -23,12 +23,12 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "husky": "^9.1.7",
-    "knip": "^6.56.0",
+    "knip": "^6.57.0",
     "otplib": "^13.6.0",
     "prettier": "3.10.3"
   },
