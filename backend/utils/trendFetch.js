@@ -1,9 +1,19 @@
 // Reads the trending meme ranking. The reply is untrusted: only an id, a name and the position survive.
 import { z } from "zod";
+import AnswerName from "../models/AnswerName.js";
 import { isAllowed } from "./textSafety.js";
 
 /** Whether the owner has switched the trend intake on. */
 export const isTrendIntakeOn = () => process.env.TREND_INTAKE === "on";
+
+/** The norms among `rows` that a live knowledge question already has as its answer. */
+export async function knownNorms(rows) {
+  const norms = await AnswerName.find({
+    norm: { $in: rows.map((row) => row.norm) },
+    count: { $gt: 0 }
+  }).distinct("norm");
+  return new Set(norms);
+}
 
 export const TRENDS_URL = "https://api.imgflip.com/get_memes";
 const TIMEOUT_MS = 10_000;

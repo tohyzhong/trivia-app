@@ -3,10 +3,9 @@ import express from "express";
 import { isValidObjectId } from "mongoose";
 import { z } from "zod";
 import { staff } from "./authMiddleware.js";
-import AnswerName from "../models/AnswerName.js";
 import TrendSuggestion from "../models/TrendSuggestion.js";
 import { audited } from "../utils/audit.js";
-import { isTrendIntakeOn } from "../utils/trendFetch.js";
+import { isTrendIntakeOn, knownNorms } from "../utils/trendFetch.js";
 import { validate } from "../utils/validate.js";
 
 const router = express.Router();
@@ -19,7 +18,8 @@ const listQuery = z.strictObject({
     .string()
     .regex(/^([1-9]?\d|100)$/, "Invalid page.")
     .optional(),
-  showKnown: z.enum(["true", "false"], "Invalid filter.").optional()
+  showKnown: z.enum(["true", "false"], "Invalid filter.").optional(),
+  showUnsafe: z.enum(["true", "false"], "Invalid filter.").optional()
 });
 const idGuards = [
   staff,
@@ -44,30 +44,27 @@ async function latestRanking() {
     .lean();
 }
 
-// The names among `rows` that a live knowledge question already has as its answer.
-async function knownNorms(rows) {
-  const norms = await AnswerName.find({
-    norm: { $in: rows.map((row) => row.norm) },
-    count: { $gt: 0 }
-  }).distinct("norm");
-  return new Set(norms);
-}
-
 router.get("/", staff, validate({ query: listQuery }), async (req, res) => {
   const start = Number(req.query.page ?? 0) * PAGE_SIZE;
   const rows = await latestRanking();
   const known = await knownNorms(rows);
   // Filtered before paging, so a page is full and `hasMore` counts only what can be shown.
+  // Unscreened rows have no `screen` and stay; only a screened unsafe one is hidden by default.
   const shown = rows
-    .map(({ _id, name, rank, status, norm, firstSeenAt }) => ({
+    .map(({ _id, name, rank, status, norm, firstSeenAt, screen }) => ({
       _id,
       name,
       rank,
       status,
       known: known.has(norm),
-      firstSeenAt
+      firstSeenAt,
+      ...(screen && { screen })
     }))
-    .filter((row) => req.query.showKnown === "true" || !row.known);
+    .filter(
+      (row) =>
+        (req.query.showKnown === "true" || !row.known) &&
+        (req.query.showUnsafe === "true" || row.screen?.safe !== false)
+    );
   res.json({
     trends: shown.slice(start, start + PAGE_SIZE),
     hasMore: shown.length > start + PAGE_SIZE,
