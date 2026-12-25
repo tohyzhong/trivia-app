@@ -48,6 +48,14 @@ describe("PasswordReset", () => {
     expect(
       screen.getByRole("button", { name: /Send Email/i })
     ).toBeInTheDocument();
+    // Back and submit look as they do on the sign-in page.
+    expect(screen.getByRole("button", { name: /Send Email/i })).toHaveClass(
+      "action-button",
+      "success"
+    );
+    expect(screen.getByRole("link", { name: "Back" })).toHaveClass(
+      "back-button"
+    );
   });
 
   it("shows countdown at 60 when email sent", async () => {

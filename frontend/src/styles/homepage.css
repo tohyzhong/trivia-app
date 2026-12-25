@@ -145,15 +145,25 @@
   line-height: 1.5;
 }
 
+/* The header's sentences have no width cap below the content column's, so the page holds them
+   24 px from the screen edge; the modes' inner main then pads no more, for one edge overall. */
+@media (max-width: 1199px) {
+  div.home-container {
+    padding-right: var(--space-5);
+    padding-left: var(--space-5);
+  }
+
+  div.home-container.phone-page main {
+    padding-inline: 0;
+  }
+}
+
 /* A phone stacks the three modes; the large padding leaves the navigation its place. */
 @media (max-width: 767px) {
   div.home-container {
     min-height: 100dvh;
     --home-padding-top: var(--space-8);
     --home-padding-bottom: var(--space-5);
-
-    padding-right: var(--space-5);
-    padding-left: var(--space-5);
   }
 
   div.home-container :is(header, main, .game-modes, .progress, .modes, .mode) {
@@ -217,7 +227,7 @@
   height: 48px;
   margin: 0;
   padding: 0;
-  border-radius: var(--space-2);
+  border-radius: var(--radius-control);
   color: #fff;
   font: inherit;
   font-weight: 700;

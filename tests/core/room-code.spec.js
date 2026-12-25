@@ -1,6 +1,6 @@
 import { test, expect } from "../fixtures";
 import { loginViaAPI } from "../utils/login";
-import { openSection } from "../utils/phone";
+import { openSection, rectOf } from "../utils/phone";
 
 const CLIPBOARD = { permissions: ["clipboard-read", "clipboard-write"] };
 
@@ -27,9 +27,13 @@ test(
       .getByRole("textbox", { name: "Join with code" })
       .fill(code.toLowerCase());
     await guestPage.getByRole("button", { name: "Join", exact: true }).click();
-    await expect(
-      guestPage.getByText("Waiting for host to approve your request")
-    ).toBeVisible();
+    const waiting = guestPage.getByRole("heading", {
+      name: "Waiting for host to approve your request..."
+    });
+    await expect(waiting).toBeVisible();
+    const { left, right } = await rectOf(waiting);
+    expect(left).toBeGreaterThanOrEqual(24);
+    expect(right).toBeLessThanOrEqual(guestPage.viewportSize().width - 24);
 
     await hostPage.locator("button.approve-join").click();
     await expect(guestPage.getByText(code, { exact: true })).toBeVisible();

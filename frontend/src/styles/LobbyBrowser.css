@@ -6,6 +6,7 @@
   justify-content: start;
   padding-top: 120px;
   width: 70%;
+  max-width: 1200px;
   align-self: center;
   margin: 0 auto;
 
@@ -292,6 +293,13 @@
   cursor: default;
 }
 
+/* A name is shown whole, on as many lines as it takes. */
+.lobby-browser-container .lobby-open {
+  line-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 767px) {
   /* The menu holds the balance and the shop; power-ups are used in a round, not here. */
   div:has(> .lobby-browser-container) > .currency-bar-container {
@@ -321,8 +329,6 @@
     min-height: 44px;
     box-sizing: border-box;
     padding: 0 var(--space-2);
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   /* Last in the column: fixed over a narrow screen it would cover the grid. */

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import type { RootState } from "../../../redux/store";
 import type { MatchResult } from "../../../types/lobby";
 
 const recall = (key: string) => {
@@ -20,7 +22,7 @@ const remember = (key: string, match: string | null) => {
 };
 
 /**
- * A finished match's results until the player closes them. The choice outlives a reconnect and a
+ * A finished match's results, for a player of it who has not left since, until they close them. The choice outlives a reconnect and a
  * reload, and is dropped once the loaded lobby has no results to show, so the next ones appear.
  */
 export function useOpenResults(
@@ -29,8 +31,11 @@ export function useOpenResults(
   results?: Record<string, MatchResult>
 ) {
   const key = `results-closed:${lobbyId}`;
-  // A match has no id: its results are what tells it from another one.
-  const match = results ? JSON.stringify(results) : null;
+  const me = useSelector((state: RootState) => state.user.username);
+  const own = results?.[me];
+  // A match has no id: the player's own line tells it from another one. Another player's line
+  // changes when they leave, which must not reopen what was closed.
+  const match = own && !own.left ? JSON.stringify(own) : null;
   // Writing to storage renders nothing, and it may be blocked.
   const [closed, setClosed] = useState<string | null>(null);
 

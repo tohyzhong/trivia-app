@@ -1,9 +1,16 @@
 import { test, expect } from "../fixtures";
+import { auditPage } from "../../scripts/ui-audit.mjs";
 import { loginViaAPI, loginAdminViaAPI } from "../utils/login";
 import { lockIn } from "../utils/round";
-import { openMenu, openSection, settle } from "../utils/phone";
+import { isPhone, openMenu, openSection, rectOf, settle } from "../utils/phone";
 
 const QUESTIONS = 3;
+
+// What the spacing audit finds on the elements of one class.
+const findingsOn = async (page, className) =>
+  (await auditPage(page, className)).filter(({ selector }) =>
+    selector.includes(className)
+  );
 
 // Opens a solo lobby of the given mode, saves the settings and starts the match.
 async function startSolo(
@@ -36,6 +43,38 @@ async function startSolo(
   await expect(page.getByText(`Question 1 / ${QUESTIONS}`)).toBeVisible();
 }
 
+/** The report button is as high as the round's button beside it, and big enough to hit. */
+async function expectReportButtonHeight(page) {
+  const report = page.getByRole("button", { name: "Report this question" });
+  await expect(report).toBeVisible();
+  const { height } = await rectOf(report);
+  const next = await rectOf(page.getByRole("button", { name: /^Ready/ }));
+  expect(Math.round(height)).toBe(Math.round(next.height));
+  expect(height).toBeGreaterThanOrEqual(isPhone(page) ? 44 : 40);
+  expect(Math.round(height)).toBe(isPhone(page) ? 48 : 40);
+}
+
+/** A phone's results are read, and tabbed through, from the top bar down. */
+async function expectTabFromTheTop(page) {
+  if (!isPhone(page)) {
+    for (const text of [/^Lobby ID:/, /^Host:/]) {
+      await expect(page.getByText(text)).toHaveCSS("font-size", "16px");
+    }
+    return;
+  }
+  await expect(page.locator("nav.navbar")).toBeFocused();
+  for (const name of [
+    "Menu",
+    "Leave",
+    "Play again",
+    "Back to lobby",
+    "Share"
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name, exact: true })).toBeFocused();
+  }
+}
+
 /** The results a finished match leaves in the lobby, and the way back to it. */
 async function closeResults(page, auditScreen) {
   await expect(
@@ -43,6 +82,7 @@ async function closeResults(page, auditScreen) {
   ).toHaveCount(1);
   // the screen fades in on a phone, and a fading screen fails the contrast check
   await settle(page);
+  await expectTabFromTheTop(page);
   await auditScreen(page, "results");
   await page.getByRole("button", { name: "Share" }).click();
   await expect(page.getByRole("dialog", { name: "Copied" })).toContainText(
@@ -55,7 +95,7 @@ async function closeResults(page, auditScreen) {
 
 const advanceButton = (page, question) =>
   page.getByRole("button", {
-    name: question === QUESTIONS ? /Back to Lobby/ : /Next Question/
+    name: question === QUESTIONS ? /Results/ : /Next Question/
   });
 
 test.describe("Solo matches", () => {
@@ -78,6 +118,16 @@ test.describe("Solo matches", () => {
         await correct.click();
         await lockIn(page);
         await expect(correct).toHaveClass(/correct/);
+        if (question === 1) {
+          await expectReportButtonHeight(page);
+          // the label read aloud is no text beside the points
+          await expect(page.locator(".reveal-sr").first()).toHaveCSS(
+            "opacity",
+            "0"
+          );
+          await settle(page);
+          expect(await findingsOn(page, "reveal-sr")).toEqual([]);
+        }
         await advanceButton(page, question).click();
       }
 
@@ -158,6 +208,27 @@ test.describe("Solo matches", () => {
         .click();
       const first = admin.locator('.ag-row[row-index="0"]');
       await expect(first.getByText("Not suitable 1")).toBeVisible();
+      if (!isPhone(admin)) {
+        // the count and the reasons under it start on one edge
+        await expect(first.locator(".reports-summary")).toBeVisible();
+        expect(await findingsOn(admin, "reports-summary")).toEqual([]);
+      }
+      // every action is reachable as the queue stands: inside the screen, nothing scrolled sideways
+      const actions = first.getByRole("button");
+      await expect(actions).toHaveCount(3);
+      const { width } = admin.viewportSize();
+      for (const action of await actions.all()) {
+        const box = await action.boundingBox();
+        expect.soft(box.x).toBeGreaterThanOrEqual(0);
+        expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      const hidden = await admin
+        .locator(".unapproved-questions-grid .ag-center-cols-viewport")
+        .evaluate((grid) => grid.scrollWidth - grid.clientWidth);
+      expect.soft(hidden, "width the grid scrolls sideways").toBe(0);
+      expect(
+        await admin.evaluate(() => document.documentElement.scrollWidth)
+      ).toBe(width);
       await first.getByRole("button", { name: "Keep" }).click();
       await expect(admin.getByText("Question kept.")).toBeVisible();
       await expect(admin.getByText("Not suitable 1")).toHaveCount(0);
@@ -181,6 +252,69 @@ test.describe("Solo matches", () => {
 
       await expect(stock).toHaveText(String(before - 1));
       await expect(page.locator("button.option:disabled")).toHaveCount(2);
+
+      await page.getByRole("button", { name: "Leave" }).click();
+    }
+  );
+});
+
+// --color-outline: at least 3 to 1 on the panel and on the dialog.
+const OUTLINE = "rgb(138, 151, 166)";
+
+/** Three buttons of one width, the list on the text's edge, and a boundary that shows. */
+async function expectDialogLayout(dialog) {
+  const widths = [];
+  for (const name of ["Save and start", "Undo and start", "Keep editing"]) {
+    const { width } = await rectOf(dialog.getByRole("button", { name }));
+    widths.push(Math.round(width));
+  }
+  expect(new Set(widths).size, `widths ${widths}`).toBe(1);
+  await expect(dialog.getByRole("button", { name: "Keep editing" })).toHaveCSS(
+    "border-top-color",
+    OUTLINE
+  );
+  // the bullets sit on the heading's edge: an item starts there, and its words after the bullet
+  const edge = (await rectOf(dialog.getByRole("heading"))).x;
+  const item = dialog.getByRole("listitem").first();
+  expect((await rectOf(item)).x).toBe(edge);
+  const words = await item.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().x;
+  });
+  expect(words).toBeGreaterThan(edge);
+}
+
+test.describe("The scoring rules in a lobby", () => {
+  test(
+    "open from a button, scroll and close by keyboard",
+    { tag: "@core" },
+    async ({ page, checkA11y }) => {
+      await loginViaAPI(page, 1);
+      await page.getByRole("button", { name: "Play Solo!" }).click();
+      await page.getByRole("heading", { name: "Classic", exact: true }).click();
+      await openSection(page, "Settings");
+      await expect(
+        page.getByRole("heading", {
+          name: "Lobby Settings - Classic",
+          exact: true
+        })
+      ).toBeVisible();
+
+      const opener = page.getByRole("button", { name: "Scoring rules" });
+      const size = await rectOf(opener);
+      const least = isPhone(page) ? 44 : 40;
+      expect([size.width, size.height]).toEqual([least, least]);
+      await opener.focus();
+      await page.keyboard.press("Enter");
+      const rules = page.getByRole("dialog", { name: "Scoring rules" });
+      await expect(rules).toBeVisible();
+      await expect(rules.locator(".popup-content")).toBeFocused();
+      await checkA11y(page);
+      await page.keyboard.press("Escape");
+      await expect(rules).toBeHidden();
+      await expect(opener).toBeFocused();
+      await expect(opener).toHaveCSS("outline-style", "solid");
 
       await page.getByRole("button", { name: "Leave" }).click();
     }
@@ -212,6 +346,9 @@ test.describe("Start with settings that are not saved", () => {
         // The notice must not move the form under the host's pointer.
         await expect(page.getByText("Unsaved changes")).toBeVisible();
         expect(await field.boundingBox()).toEqual(place);
+        await expect(
+          page.getByRole("button", { name: "Undo Changes" })
+        ).toHaveCSS("border-top-color", OUTLINE);
         await openSection(page, "Players");
         await page.getByRole("button", { name: "Ready", exact: true }).click();
         await expect(
@@ -224,6 +361,7 @@ test.describe("Start with settings that are not saved", () => {
           name: "You have unsaved settings"
         });
         await expect(question).toContainText("Number of Questions: 10 to 5");
+        await expectDialogLayout(question);
         await expect(
           question.getByRole("button", { name: "Keep editing" })
         ).toBeFocused();

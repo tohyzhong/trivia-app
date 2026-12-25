@@ -75,7 +75,8 @@
     display: none;
   }
 
-  .game-lobby-full:has(.sheet:not([hidden])) .knowledge-question-image {
+  .game-lobby-full:has(.sheet:not([hidden]))
+    .knowledge-question-image:not(.small) {
     height: 160px;
   }
 
@@ -205,6 +206,10 @@
     width: 100%;
     height: 224px;
     border-radius: var(--radius-card);
+  }
+
+  .game-lobby-full .knowledge-question-image.small {
+    height: 128px;
   }
 
   .game-lobby-full .knowledge-question-input {

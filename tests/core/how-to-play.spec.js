@@ -1,5 +1,16 @@
 import { test, expect } from "../fixtures";
 import { loginViaAPI } from "../utils/login";
+import { isPhone, openMenu, rectOf } from "../utils/phone";
+
+/** Each card 24 from the next, in the row of a wide screen or the column of a phone. */
+async function expectCardsApart(page, cards) {
+  const items = await cards.getByRole("listitem").all();
+  const [first, second] = await Promise.all(items.map(rectOf));
+  const gap = isPhone(page)
+    ? second.top - first.bottom
+    : second.left - first.right;
+  expect(Math.round(gap)).toBe(24);
+}
 
 // A browser that has not seen the cards.
 test.use({ howToPlaySeen: false });
@@ -23,5 +34,21 @@ test(
       page.getByRole("heading", { name: "Welcome to The Rizz Quiz" })
     ).toBeVisible();
     await expect(cards).toBeHidden();
+
+    // The navigation brings the cards back on any page, and takes the focus back afterwards.
+    await page.goto("/about");
+    await openMenu(page);
+    const entry = page.getByRole("button", { name: "How to play" });
+    const help = page.getByRole("link", { name: "Help", exact: true });
+    if (!isPhone(page)) {
+      expect((await rectOf(entry)).top).toBe((await rectOf(help)).top);
+    }
+    await entry.focus();
+    await page.keyboard.press("Enter");
+    await expect(cards).toBeVisible();
+    await expectCardsApart(page, cards);
+    await page.keyboard.press("Escape");
+    await expect(cards).toBeHidden();
+    await expect(entry).toBeFocused();
   }
 );

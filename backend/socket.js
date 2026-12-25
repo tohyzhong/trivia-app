@@ -79,14 +79,30 @@ async function announceDeparture(username) {
 // What a client that missed a broadcast needs: the lobby it is in now and the public state a
 // broadcast carries, or nothing when it is in none.
 function resyncReply(lobby, username) {
+  const serverNow = new Date();
+  // `lobbyId` names the lobby the answer is for: null when the player is in none.
+  if (!lobby) {
+    return {
+      lobbyId: null,
+      status: null,
+      gameState: null,
+      ownSelection: null,
+      serverNow
+    };
+  }
+  const { gameState } = lobby;
   return {
-    // Names the lobby the answer is for: null when the player is in none.
-    lobbyId: lobby?.lobbyId ?? null,
+    lobbyId: lobby.lobbyId,
     // Whether it is waiting or in a match: a client that missed the change learns it here.
-    status: lobby?.status ?? null,
-    gameState: lobby?.gameState ? publicGameState(lobby) : null,
-    ownSelection: lobby?.gameState ? ownSelection(lobby, username) : null,
-    serverNow: new Date()
+    status: lobby.status ?? null,
+    gameState: gameState ? publicGameState(lobby) : null,
+    ownSelection: gameState ? ownSelection(lobby, username) : null,
+    // Who is in the lobby and how it is set: their broadcasts are not sent again either.
+    players: lobby.players,
+    host: lobby.host,
+    gameSettings: lobby.gameSettings,
+    joinRequests: lobby.joinRequests ?? {},
+    serverNow
   };
 }
 
@@ -99,7 +115,11 @@ async function answerResync(username, ack) {
       lobbyId: 1,
       status: 1,
       gameType: 1,
-      gameState: 1
+      gameState: 1,
+      players: 1,
+      host: 1,
+      gameSettings: 1,
+      joinRequests: 1
     });
     ack(resyncReply(lobby, username));
   } catch (err) {

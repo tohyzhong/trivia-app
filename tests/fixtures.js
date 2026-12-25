@@ -151,6 +151,11 @@ export const test = base.extend({
   auditScreen: async ({ uiLog, checkA11y }, use, testInfo) => {
     await use(async (page, name) => {
       const screen = `${testInfo.project.name}:${name}`;
+      // A screen is audited settled: a pop-up message dismisses itself after five seconds, and its
+      // own spacing would count against whatever screen it lies over.
+      await expect(page.locator(".invalid-token:visible")).toHaveCount(0, {
+        timeout: 10_000
+      });
       await checkA11y(page);
       if (SPACING_OFF) return;
       uiLog.spacing.screens.add(screen);
