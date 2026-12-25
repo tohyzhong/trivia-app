@@ -21,6 +21,9 @@ import CurrencyBar from "../subcomponents/CurrencyBar";
 import SoundPage from "../subcomponents/SoundPage";
 import ShareDialog from "./ShareDialog";
 import Standings from "./Standings";
+import XpSummary from "./XpSummary";
+import { averagesFrom, squadsFrom, teamVerdict } from "../gamelobby/teams";
+import "../../../styles/teams.css";
 import "./ResultsScreen.css";
 
 const MODE_NAMES: Record<string, string> = {
@@ -170,12 +173,57 @@ const ResultActions: React.FC<
   );
 };
 
+/** The way back to the game for a guest whose scores would be kept from now on. */
+const SignupOffer: React.FC<{ onSignUp: () => void }> = ({ onSignUp }) => (
+  <Link
+    className="action-button primary results-signup"
+    to="/auth/signup"
+    onClick={(event) => {
+      if (opensElsewhere(event)) return;
+      event.preventDefault();
+      onSignUp();
+    }}
+  >
+    Sign up to keep your scores from now on
+  </Link>
+);
+
+/** The card of the finished match: its verdict, the standings, the XP it paid and the actions. */
+const ResultsCard: React.FC<
+  ResultsScreenProps & {
+    verdict?: string;
+    xp?: import("../../../types/lobby").MatchXp;
+    guest: boolean;
+    busy: boolean;
+    onPlayAgain: () => void;
+    onSignUp: () => void;
+  }
+> = (props) => {
+  const { verdict, xp, guest, busy, onPlayAgain, onSignUp, ...rest } = props;
+  return (
+    <div className="results-card">
+      {!useIsPhone() && <h2>Results · {modeName(rest.gameType)}</h2>}
+      {verdict && <p className="results-teams">{verdict}</p>}
+      <Standings
+        results={rest.results}
+        profilePictures={rest.profilePictures}
+        members={rest.lobbyUsers}
+      />
+      {xp && <XpSummary xp={xp} />}
+      {guest && <SignupOffer onSignUp={onSignUp} />}
+      <ResultActions {...rest} busy={busy} onPlayAgain={onPlayAgain} />
+    </div>
+  );
+};
 /** What the lobby shows its players after a match, until they go back to it. */
 const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
   const { lobbyId, gameType, host, results, profilePictures } = props;
   const phone = useIsPhone();
   const guest = useIsGuest();
   const requests = useResultRequests(props);
+  const verdict = teamVerdict(results);
+  const me = useSelector((state: RootState) => state.user.username);
+  const xp = results[me]?.xp;
 
   // The screen took the question's place. Tab would go on from where the question's controls were
   // and reach the menu last, so it starts again at the top bar. Only as the results appear: a
@@ -209,28 +257,15 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
                 </>
               )}
             </div>
-            <div className="results-card">
-              {!phone && <h2>Results · {modeName(gameType)}</h2>}
-              <Standings results={results} profilePictures={profilePictures} />
-              {guest && (
-                <Link
-                  className="action-button primary results-signup"
-                  to="/auth/signup"
-                  onClick={(event) => {
-                    if (opensElsewhere(event)) return;
-                    event.preventDefault();
-                    requests.signUp();
-                  }}
-                >
-                  Sign up to keep your scores from now on
-                </Link>
-              )}
-              <ResultActions
-                {...props}
-                busy={requests.busy}
-                onPlayAgain={requests.playAgain}
-              />
-            </div>
+            <ResultsCard
+              {...props}
+              verdict={verdict}
+              xp={xp}
+              guest={guest}
+              busy={requests.busy}
+              onPlayAgain={requests.playAgain}
+              onSignUp={requests.signUp}
+            />
           </div>
           {!phone && (
             <GameChat
@@ -239,6 +274,9 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
               playerStates={summaryStates(results, props.lobbyUsers)}
               gameType={gameType}
               profilePictures={profilePictures}
+              players={props.lobbyUsers}
+              squads={squadsFrom(results)}
+              averages={averagesFrom(results)}
             />
           )}
           <SoundPage />
