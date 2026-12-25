@@ -1,0 +1,205 @@
+/* The head of a profile and the prestige dialog. */
+.progress-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-5);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-scores);
+  color: #fff;
+  font-size: 16px;
+}
+
+.progress-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.progress-card h1,
+.progress-card p,
+.prestige-dialog h2,
+.prestige-dialog h3,
+.prestige-dialog p,
+.prestige-dialog ul {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  text-shadow: none;
+}
+
+/* Out of sight: the name stands in its aura beside the picture. */
+.progress-card .profile-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.progress-ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* Black on orange: white would reach only 3.2 to 1. */
+.prestige-dialog {
+  /* Centred without auto margins, which compute to sizes off the spacing scale. */
+  position: fixed;
+  inset: 50% auto auto 50%;
+  box-sizing: border-box;
+  width: 480px;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  translate: -50% -50%;
+  padding: var(--space-5);
+  overflow-x: hidden;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: var(--color-panel-chat);
+  color: #fff;
+  font-size: 16px;
+  isolation: isolate;
+}
+
+.prestige-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.prestige-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.prestige-dialog h2 {
+  font-size: 24px;
+}
+
+.prestige-dialog h3 {
+  margin-bottom: var(--space-2);
+  font-size: 16px;
+}
+
+.prestige-dialog ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.prestige-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5);
+}
+
+.prestige-gift {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.prestige-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+/* Once, at the edges, behind the text and out of the pointer's way. */
+.prestige-confetti {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.prestige-confetti i {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  width: 8px;
+  height: 12px;
+  opacity: 0;
+  background: var(--color-unsaved);
+  animation: prestige-fall 2.4s ease-in 1 forwards;
+}
+
+.prestige-confetti i:nth-child(even) {
+  right: 4px;
+  left: auto;
+  background: var(--color-name);
+}
+
+.prestige-confetti i:nth-child(3n) {
+  background: var(--color-ready);
+}
+
+.prestige-confetti i:nth-child(n + 3) {
+  animation-delay: 0.3s;
+}
+
+.prestige-confetti i:nth-child(n + 5) {
+  animation-delay: 0.6s;
+}
+
+.prestige-confetti i:nth-child(n + 7) {
+  animation-delay: 0.9s;
+}
+
+@keyframes prestige-fall {
+  from {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(320px) rotate(240deg);
+  }
+}
+
+@media (max-width: 767px) {
+  .progress-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+  }
+
+  /* The stacked body reads from the avatar's own edge, not the aura glow around it. */
+  .progress-card > .progress-body {
+    padding-left: var(--space-2);
+  }
+
+  .progress-card > .cosmetic-avatar {
+    align-self: center;
+  }
+
+  .progress-ready button.action-button {
+    width: 100%;
+  }
+
+  /* A sheet at the foot of the screen. */
+  .prestige-dialog {
+    inset: auto 0 0;
+    width: 100%;
+    translate: none;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+
+  .prestige-buttons {
+    flex-direction: column-reverse;
+  }
+}

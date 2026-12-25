@@ -1,3 +1,4 @@
+import { balanceOf } from "../game/wallet.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AuditLog from "../models/AuditLog.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
@@ -32,7 +33,7 @@ const asStaff = (method, path, fixture = fixtures.admin) =>
 
 const rowsOf = (action) => AuditLog.find({ action }).lean();
 const coinsOf = async (player) =>
-  (await Profile.findById(player.profile._id)).currency;
+  balanceOf(await Profile.findById(player.profile._id).lean());
 
 async function storedQuestion(contributor) {
   const question = await ClassicQuestion.create({

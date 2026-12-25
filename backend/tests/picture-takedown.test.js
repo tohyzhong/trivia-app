@@ -16,33 +16,28 @@ import {
   storedPicture,
   upload
 } from "./helpers/pictures.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
 import { removeUnshown } from "../utils/pictures.js";
-
 // Three files that stay different once cropped to a square: black, grey and red.
 const BLACK = [png(9, 9), "image/png"];
 const GREY = [jpeg(8, 8), "image/jpeg"];
 const RED = [gif(8, 8), "image/gif"];
-
 const wear = async (player, [bytes, type]) =>
   (await upload("profile", player, bytes, type)).body.picture;
 const isStored = async (path) =>
   Boolean(await Picture.exists({ _id: path.slice(14, -5) }));
-
 describe("a profile picture that a new upload replaces", () => {
   it("is removed", async () => {
     const player = await createUser();
     const old = await wear(player, BLACK);
-
     const current = await wear(player, GREY);
-
     expect([await isStored(old), await isStored(current)]).toEqual([
       false,
       true
     ]);
   });
-
   it("is kept when the new upload is the same picture", async () => {
     const player = await createUser();
     await wear(player, BLACK);
@@ -288,7 +283,12 @@ describe("the question pictures a player uploaded and never used", () => {
     const submitted = await request
       .post("/api/questions/requestknowledge")
       .set("Cookie", player.cookie)
-      .send({ question: waiting, answer: "Sigma", difficulty: 2 });
+      .send({
+        question: waiting,
+        answer: "Sigma",
+        difficulty: 2,
+        rights: RIGHTS
+      });
 
     expect([refused.status, submitted.status]).toEqual([415, 201]);
     expect(await isStored(waiting)).toBe(true);
@@ -326,7 +326,12 @@ describe("the picture an edit replaces", () => {
     const res = await request
       .put(`/api/questions/update-knowledge/${_id}`)
       .set("Cookie", fixtures.admin.cookie)
-      .send({ question: picture, correctOption: "Sigma", difficulty: 1 });
+      .send({
+        question: picture,
+        correctOption: "Sigma",
+        difficulty: 1,
+        rights: RIGHTS
+      });
 
     expect(res.status).toBe(200);
     expect([await isStored(old), await isStored(picture)]).toEqual([

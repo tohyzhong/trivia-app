@@ -84,6 +84,16 @@
       "off-scale": 192,
       "text-gap": 1
     },
+    "desktop-1080:admin-trending": {
+      "card-padding": 1,
+      "off-scale": 34,
+      "text-gap": 1
+    },
+    "desktop-1080:contact": {
+      "card-padding": 2,
+      "off-scale": 32,
+      "text-gap": 1
+    },
     "desktop-1080:home": { "card-padding": 6, "off-scale": 51, "text-gap": 1 },
     "desktop-1080:leaderboard": {
       "card-padding": 30,

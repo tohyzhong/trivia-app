@@ -69,6 +69,27 @@ async function expectQueueLayout(page) {
   expect(select.right).toBeLessThanOrEqual(cell.right);
 }
 
+/** The signed-in player's leaderboard row, with their level. */
+async function expectOwnRow(page) {
+  const row = page.getByRole("row", { name: /qaplayer1 \(You\)/ });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText(/Lv \d+/);
+}
+
+/** The head of a profile, with the XP in figures. */
+async function expectProgress(page) {
+  const head = page.getByRole("region", { name: "Progress" });
+  await expect(head.getByText(/^\d+ \/ \d+ XP$/)).toBeVisible();
+}
+
+// with the Shop open
+const auditCosmeticsTab = async (page, auditScreen) => {
+  await page.getByRole("tab", { name: "Cosmetics" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Common", exact: true })
+  ).toBeVisible();
+  await auditScreen(page, "shop-cosmetics");
+};
 test.describe("Screens: accessibility, spacing and content", () => {
   test(
     "player screens: home, play and mode select",
@@ -111,12 +132,12 @@ test.describe("Screens: accessibility, spacing and content", () => {
 
       await test.step("shop", async () => {
         await open(page, "/play");
-        // the shop opens from an icon-only button that has no accessible name
         await page.locator("button.plus-button").click();
         await expect(
-          page.getByRole("heading", { name: "Currency Shop" })
+          page.getByRole("heading", { name: "Shop", exact: true })
         ).toBeVisible();
         await auditScreen(page, "shop");
+        await auditCosmeticsTab(page, auditScreen);
       });
 
       await test.step("lobby browser", async () => {
@@ -137,9 +158,7 @@ test.describe("Screens: accessibility, spacing and content", () => {
 
       await test.step("leaderboard", async () => {
         await open(page, "/leaderboard");
-        await expect(
-          page.getByRole("row", { name: /qaplayer1 \(You\)/ })
-        ).toBeVisible();
+        await expectOwnRow(page);
         await auditScreen(page, "leaderboard");
       });
 
@@ -149,6 +168,7 @@ test.describe("Screens: accessibility, spacing and content", () => {
           page.getByRole("heading", { name: `${process.env.USER1}'s Profile` })
         ).toBeVisible();
         await expect(page.getByText("Total Matches:")).toHaveCount(2);
+        await expectProgress(page);
         await auditScreen(page, "profile");
       });
 

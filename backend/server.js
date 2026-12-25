@@ -26,6 +26,7 @@ import questionReportRoutes from "./routes/questionReport.js";
 import corpusRoutes from "./routes/corpus.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
+import promptRoutes from "./routes/prompts.js";
 import pictureRoutes from "./routes/pictures.js";
 import dailyRoutes from "./routes/daily.js";
 import trendRoutes from "./routes/trends.js";
@@ -44,6 +45,7 @@ import {
 } from "./utils/http.js";
 import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
 import { requireCurrentClient } from "./utils/clientVersion.js";
+import { csrfTokenRoute, requireCsrf } from "./utils/csrf.js";
 import { ALLOWED_ORIGINS, requireAllowedOrigin } from "./utils/origin.js";
 import { securityEvents } from "./utils/logger.js";
 
@@ -95,9 +97,30 @@ app.use("/api", requireAllowedOrigin);
 // Stripe signs the raw body, so the webhook is read as bytes before express.json() runs.
 app.use("/api/shop/webhook", express.raw({ type: "application/json" }));
 app.use("/api", limits.anyRequest);
-app.use(express.json({ limit: "20kb" }));
+// Express matches its routes case-insensitively on the decoded path, so the prompt routes are
+// skipped the same way: a raw prefix check would read a body the staff guard must refuse first.
+const PROMPTS_PREFIX = /^\/api\/prompts(\/|$)/i;
+
+// A prompt is larger than any other body, so the prompt routes read their own, after their guard.
+app.use(
+  express.json({
+    limit: "20kb",
+    type: (req) => {
+      let path = req.path;
+      try {
+        path = decodeURIComponent(path);
+      } catch {
+        // A path that cannot be decoded matches no route; parsing it decides nothing.
+      }
+      return req.is("application/json") && !PROMPTS_PREFIX.test(path);
+    }
+  })
+);
 app.use(defaultBody);
 app.use(cookieParser());
+// CSRF tokens are checked before any router reads a cookie; safe calls issue one.
+app.use("/api", requireCsrf);
+app.get("/api/csrf-token", csrfTokenRoute);
 app.use(mailRefusalScope);
 
 let isConnected = false;
@@ -154,6 +177,8 @@ export const apiRouters = {
   "/question-reports": questionReportRoutes,
   // What play says about the question bank, for admins
   "/admin/corpus": corpusRoutes,
+  // The staff prompt editor and its suggestion queue
+  "/prompts": promptRoutes,
   // Leaderboard
   "/leaderboard": leaderboardRoutes,
   // Shop

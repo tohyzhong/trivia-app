@@ -44,6 +44,18 @@ vi.mock("framer-motion", async () => {
 describe("ContactForm", () => {
   let fetchMock;
 
+  it("says under the email address how to have a picture or question removed", () => {
+    renderWithStore();
+
+    const line = screen.getByText(
+      "If a picture or question infringes your rights, tell us here and name the question; we remove it within 3 business days."
+    );
+    const email = screen.getByRole("link", { name: "therizzquiz@gmail.com" });
+    expect(email.compareDocumentPosition(line)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     fetchMock = vi.spyOn(global, "fetch");

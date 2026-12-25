@@ -26,7 +26,7 @@ const PUBLIC = [
   "GET /api/pictures/x"
 ];
 
-// What a guest session reaches besides them: the calls of a solo game.
+// What a guest session reaches besides them: the calls of a solo game and of the daily puzzle.
 const GUEST = [
   "GET /api/lobby/check",
   "POST /api/lobby/create",
@@ -40,7 +40,12 @@ const GUEST = [
   "POST /api/lobby/leave/x",
   "POST /api/knowledgelobby/create",
   "POST /api/knowledgelobby/updateSettings/x",
-  "GET /api/knowledgelobby/search"
+  "GET /api/knowledgelobby/search",
+  "GET /api/daily/archive",
+  "GET /api/daily/today",
+  "GET /api/daily/x",
+  "GET /api/daily/x/stage/x",
+  "POST /api/daily/x/guess"
 ];
 
 /** Every `METHOD /api/<mount><route>` the routers register, read from Express's router stacks. */

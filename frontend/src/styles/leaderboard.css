@@ -246,7 +246,6 @@
   justify-content: center;
   width: 100%;
   margin: 10px;
-  padding: 10px;
   border-top-left-radius: 20px;
   border-top-right-radius: 20px;
   border: 1px solid black;
@@ -272,22 +271,6 @@
 .podium-3 .podium-stand {
   height: 60px !important;
   background-color: brown !important;
-}
-
-.podium-1 .podium-stand img {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-}
-.podium-2 .podium-stand img {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-}
-.podium-3 .podium-stand img {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
 }
 
 /* Leaderboard Dropdown */
@@ -540,4 +523,21 @@
     width: 44px;
     height: 44px;
   }
+}
+
+/* A phone has no width for title plates: the crest on the picture stands for the title. */
+@media (max-width: 767px) {
+  .leaderboard-container .username-link .cosmetic-plate {
+    display: none;
+  }
+}
+
+/* Read aloud only: the name stands above the stand. */
+.podium-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

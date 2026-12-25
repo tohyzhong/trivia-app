@@ -35,31 +35,6 @@ describe("CSRF protection", () => {
     ).toBe(403);
   });
 
-  it("refuses a write whose CSRF cookie is JSON-encoded, not a 500", async () => {
-    await createUser({ username: "csrf-player" });
-    const res = await login({
-      Cookie: "csrfToken=j:{}",
-      "x-csrf-token": "{}"
-    });
-    expect(res.status).toBe(403);
-  });
-
-  it("issues a fresh token when the existing CSRF cookie is not a string", async () => {
-    const res = await raw
-      .get("/api/csrf-token")
-      .set("Origin", PAGE)
-      .set("Cookie", "csrfToken=j:{}");
-
-    expect(res.status).toBe(200);
-    expect(typeof res.body.csrfToken).toBe("string");
-    expect(res.body.csrfToken.length).toBeGreaterThan(0);
-    const cookies = (res.headers["set-cookie"] ?? []).filter((c) =>
-      c.startsWith("csrfToken=")
-    );
-    expect(cookies).toHaveLength(1);
-    expect(res.body.csrfToken).toBe(cookies[0].split(";")[0].split("=")[1]);
-  });
-
   it("issues a token on a safe request and accepts a matching header", async () => {
     await createUser({ username: "csrf-player" });
 

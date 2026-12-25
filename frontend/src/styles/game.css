@@ -363,3 +363,16 @@
   flex-direction: row;
   gap: 10px;
 }
+
+/* The play page's way into the Daily Meme keeps its height and clear space below it. */
+.game-mainpage .daily-entry {
+  flex: none;
+  margin-bottom: var(--space-5);
+}
+
+/* The phone's page spaces its parts itself. */
+@media (max-width: 767px) {
+  .game-mainpage .daily-entry {
+    margin-bottom: 0;
+  }
+}

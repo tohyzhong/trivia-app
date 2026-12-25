@@ -141,7 +141,8 @@ describe("AdminApprovalDashboard knowledge approval", () => {
           },
           body: JSON.stringify({
             category: null,
-            difficulty: 2
+            difficulty: 2,
+            __v: 0
           })
         })
       );

@@ -21,8 +21,22 @@ const stepOf = (ms) => Math.floor(ms / 1000 / STEP_SECONDS);
 // the clock instead.
 let lastStep = -1;
 
+// The CSRF token the writes below echo: page.request shares the browser context's
+// cookie jar, so the csrfToken cookie this GET sets is sent on the following POSTs.
+async function csrfToken(page) {
+  const res = await page.request.get(`${API}/csrf-token`, { headers: HEADERS });
+  if (!res.ok()) {
+    throw new Error(`CSRF token request failed with status ${res.status()}`);
+  }
+  const body = await res.json().catch(() => ({}));
+  if (body.csrfToken) return body.csrfToken;
+  const match = res.headers()["set-cookie"]?.match(/csrfToken=([^;]+)/);
+  if (match) return match[1];
+  throw new Error("No CSRF token in response");
+}
+
 // A staff login ends in a code step; the seeded staff accounts hold E2E_STAFF_MFA_SECRET.
-async function completeSecondFactor(page) {
+async function completeSecondFactor(page, headers) {
   for (let attempt = 0; attempt < 3; attempt++) {
     if (lastStep + 1 > stepOf(Date.now()) + 1) {
       await page.waitForTimeout(
@@ -35,7 +49,7 @@ async function completeSecondFactor(page) {
       epoch: lastStep * STEP_SECONDS
     });
     const res = await page.request.post(`${API}/mfa/verify`, {
-      headers: HEADERS,
+      headers,
       data: { code }
     });
     if (res.ok()) return res;
@@ -51,8 +65,12 @@ async function signInViaAPI(page, credentials) {
   await page.goto("/");
   // the next navigation aborts requests still in flight and logs a console error for each
   await page.waitForLoadState("networkidle");
+  const headers = {
+    ...HEADERS,
+    "x-csrf-token": await csrfToken(page)
+  };
   let res = await page.request.post(`${API}/auth/login`, {
-    headers: HEADERS,
+    headers,
     data: credentials
   });
 
@@ -60,7 +78,7 @@ async function signInViaAPI(page, credentials) {
     throw new Error(`Login failed with status ${res.status()}`);
   }
   if ((await res.json()).mfa === "code") {
-    res = await completeSecondFactor(page);
+    res = await completeSecondFactor(page, headers);
   }
 
   const cookiesHeader = res.headers()["set-cookie"];
@@ -102,15 +120,17 @@ async function leaveEarlierLobby(page) {
   await expect(page).toHaveURL(/\/play$/);
 }
 
+// Players 4 to 6 are seeded accounts with no variables of their own: they share the first password.
+const playerCredentials = (userIndex) =>
+  userIndex > 3
+    ? { username: `qaplayer${userIndex}`, password: process.env.PASSWORD1 }
+    : {
+        username: process.env[`USER${userIndex}`],
+        password: process.env[`PASSWORD${userIndex}`]
+      };
+
 export async function loginViaAPI(page, userIndex) {
-  await signInViaAPI(
-    page,
-    userIndex === 1
-      ? { username: process.env.USER1, password: process.env.PASSWORD1 }
-      : userIndex === 2
-        ? { username: process.env.USER2, password: process.env.PASSWORD2 }
-        : { username: process.env.USER3, password: process.env.PASSWORD3 }
-  );
+  await signInViaAPI(page, playerCredentials(userIndex));
 
   await page.goto("http://localhost:5173");
   // a reload while the token check is in flight aborts it and logs a console error
