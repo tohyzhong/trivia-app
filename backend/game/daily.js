@@ -9,6 +9,7 @@ import { PICTURE_PATH, hashOf } from "../utils/picturePath.js";
 import { PLAYABLE } from "./questionBank.js";
 import { answerKey } from "./rules.js";
 import { shuffle } from "./shuffle.js";
+import { isDuplicateKey } from "../utils/http.js";
 
 /**
  * The daily puzzle: which question a day gets, how days are counted, what a finished puzzle shares
@@ -35,8 +36,9 @@ const keyOf = (/** @type {{ correctOption?: unknown }} */ question) =>
   answerKey(String(question.correctOption));
 
 /**
- * The first candidate, in the order given, whose answer was no puzzle's in the last 180 days; when
- * all were, the one whose answer was used longest ago, so the pool never runs dry.
+ * The first candidate, in the order given, whose answer was last a puzzle's at least 180 days
+ * before; when all were used sooner, the one whose answer was used longest ago, so the pool never
+ * runs dry.
  * @template {{ correctOption?: unknown }} T
  * @param {T[]} candidates
  * @param {Map<string, string>} lastUsedByAnswer the last day each answer key was the puzzle's
@@ -48,7 +50,7 @@ export function pickQuestion(candidates, lastUsedByAnswer, date) {
     lastUsedByAnswer.get(keyOf(candidate));
   const fresh = candidates.find((candidate) => {
     const day = usedOn(candidate);
-    return !day || daysBetween(day, date) > RECENT_DAYS;
+    return !day || daysBetween(day, date) >= RECENT_DAYS;
   });
   if (fresh) return fresh;
   // Every candidate has a day here, and days compare as text.
@@ -120,7 +122,7 @@ async function pictureQuestions() {
 export async function logPoolSize() {
   const answers = new Set((await pictureQuestions()).map(keyOf)).size;
   console.info(
-    `Daily puzzle pool: ${answers} distinct answers; ${RECENT_DAYS + 1} are needed for none to repeat within ${RECENT_DAYS} days.`
+    `Daily puzzle pool: ${answers} distinct answers; ${RECENT_DAYS} are needed for none to repeat within ${RECENT_DAYS} days.`
   );
 }
 
@@ -154,7 +156,7 @@ async function chooseQuestion(date) {
     date
   );
   const used = picked && lastUsed.get(keyOf(picked));
-  if (used && daysBetween(used, date) <= RECENT_DAYS)
+  if (used && daysBetween(used, date) < RECENT_DAYS)
     console.warn(
       `Daily puzzle: every answer in the pool was used in the last ${RECENT_DAYS} days, so one is repeated.`
     );
@@ -178,19 +180,27 @@ async function storedOrBuilt(/** @type {string} */ date) {
   // date, so both read the one puzzle. On a new database that index has to be built first.
   await DailyPuzzle.init();
   // An upsert that answers the document as it is afterwards always has one.
-  const stored = /** @type {any} */ (
-    await DailyPuzzle.findOneAndUpdate(
-      { date },
-      {
-        $setOnInsert: {
-          questionId: question._id,
-          picture: question.question,
-          stages
-        }
-      },
-      { upsert: true, returnDocument: "after", projection: WITHOUT_STAGES }
-    ).lean()
-  );
+  let stored;
+  try {
+    stored = /** @type {any} */ (
+      await DailyPuzzle.findOneAndUpdate(
+        { date },
+        {
+          $setOnInsert: {
+            questionId: question._id,
+            picture: question.question,
+            stages
+          }
+        },
+        { upsert: true, returnDocument: "after", projection: WITHOUT_STAGES }
+      ).lean()
+    );
+  } catch (error) {
+    if (!isDuplicateKey(/** @type {{ code?: number }} */ (error))) throw error;
+    stored = await DailyPuzzle.findOne({ date }, WITHOUT_STAGES).lean();
+    // The winner could have been withdrawn before this read.
+    if (!stored) throw error;
+  }
   // A question taken down during the build left its removal no record to take.
   if (await questionOf(stored)) return stored;
   await withdrawPuzzles({ _id: stored._id });

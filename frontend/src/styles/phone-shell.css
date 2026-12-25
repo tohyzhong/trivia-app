@@ -285,12 +285,6 @@
     padding: 0;
   }
 
-  .game-lobby-full .game-lobby-users-list img {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-  }
-
   .game-lobby-full .game-lobby-users-list .username-lobby {
     display: flex;
     flex-wrap: wrap;

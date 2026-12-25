@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -76,6 +76,23 @@ describe("rules text", () => {
       );
       expect(leaderboard).not.toContain("÷");
       expect(history).not.toMatch(/team/i);
+    }
+  );
+
+  it.each(["versus-classic", "versus-knowledge"])(
+    "states which wins of %s the leaderboard counts",
+    (gameType) => {
+      const { rules, leaderboard } = gameDescription(gameType);
+      const text = rules.join("\n");
+
+      expect(text).toContain(
+        "at least one opponent answered at least half of the questions"
+      );
+      expect(text).toContain(
+        "A win stops counting once you have 3 counted wins that day (UTC) against every opponent who played in it"
+      );
+      expect(text).toContain("coins and points are not affected");
+      expect(leaderboard).toContain("a win for the top half when it counts");
     }
   );
 
@@ -158,7 +175,9 @@ describe("rules popup of the lobby settings", () => {
       screen.getByText(/^1 coin for every 100 points/)
     ).toBeInTheDocument();
     expect(screen.queryByText(/÷/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/team/i)).not.toBeInTheDocument();
+    // The rules popup, not the settings behind it, which offer a versus lobby teams.
+    const popup = within(document.querySelector(".popup-content"));
+    expect(popup.queryByText(/team/i)).not.toBeInTheDocument();
   });
 });
 
@@ -183,6 +202,81 @@ describe("scoring constants", () => {
       STREAK_ROUNDS: server.STREAK_ROUNDS,
       POINTS_PER_COIN: server.POINTS_PER_COIN
     });
+  });
+
+  it("mirror the server's Quick Draw, crowd and Meme 20 Questions figures", async () => {
+    const [shown, quickDraw, crowd, twentyq, server] = await Promise.all([
+      import("../../src/components/game/gamelobby/gameRules.ts"),
+      import("../../../backend/game/quickDraw.js"),
+      import("../../../backend/game/crowd.js"),
+      import("../../../backend/game/twentyq.js"),
+      import("../../../backend/utils/validate.js")
+    ]);
+
+    expect(shown.QUICKDRAW_COIN_DIVISOR).toBe(quickDraw.QUICKDRAW_COIN_DIVISOR);
+    const scores = quickDraw.quickDrawScores(
+      { fast: 0, slow: 10_000 },
+      10_000,
+      0
+    );
+    expect(scores.fast.coinPoints).toBe(
+      shown.QUICKDRAW_BASE_POINTS + shown.QUICKDRAW_SPEED_POINTS
+    );
+    expect(scores.fast.points - scores.fast.coinPoints).toBe(
+      shown.QUICKDRAW_RANK_POINTS
+    );
+    expect(
+      quickDraw.readingWindowMs({ question: "two words" }, "classic")
+    ).toBe(shown.QUICKDRAW_MIN_READING_SECONDS * 1000);
+    expect(
+      quickDraw.readingWindowMs(
+        { question: Array(100).fill("word").join(" ") },
+        "classic"
+      )
+    ).toBe(shown.QUICKDRAW_MAX_READING_SECONDS * 1000);
+    expect(quickDraw.readingWindowMs({ question: "x" }, "knowledge")).toBe(
+      shown.QUICKDRAW_PICTURE_READING_SECONDS * 1000
+    );
+
+    const crowdTable = Object.fromEntries(
+      ["rarehunt", "crowdmatch"].map((ruleset) => [
+        ruleset,
+        Object.fromEntries(
+          crowd.CROWD_TIERS.map((tier) => [
+            tier,
+            crowd.crowdPoints(ruleset, tier)
+          ])
+        )
+      ])
+    );
+    expect(shown.CROWD_POINTS).toEqual(crowdTable);
+    expect(Object.keys(shown.CROWD_POINTS.rarehunt)).toEqual(crowd.CROWD_TIERS);
+
+    expect({
+      questions: shown.TWENTYQ_QUESTIONS,
+      guesses: shown.TWENTYQ_GUESSES,
+      roundSeconds: shown.TWENTYQ_ROUND_SECONDS
+    }).toEqual({
+      questions: twentyq.MAX_QUESTIONS,
+      guesses: twentyq.MAX_GUESSES,
+      roundSeconds: twentyq.TWENTYQ_ROUND_SECONDS
+    });
+
+    const longest = "a".repeat(shown.TWENTYQ_MAX_LENGTH);
+    expect(
+      server.schemas.twentyq.safeParse({ round: 1, text: longest }).success
+    ).toBe(true);
+    expect(
+      server.schemas.twentyq.safeParse({ round: 1, text: `${longest}a` })
+        .success
+    ).toBe(false);
+    const answer = "a".repeat(shown.CROWD_ANSWER_MAX);
+    expect(server.schemas.submit.safeParse({ option: answer }).success).toBe(
+      true
+    );
+    expect(
+      server.schemas.submit.safeParse({ option: `${answer}a` }).success
+    ).toBe(false);
   });
 });
 

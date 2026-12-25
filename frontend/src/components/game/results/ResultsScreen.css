@@ -117,6 +117,44 @@
   flex-grow: 1;
 }
 
+/* The match's XP sits under the table and the buttons stay at the foot of the card. */
+.results-xp {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+}
+
+.results-level-up {
+  color: var(--color-ready);
+}
+
+@media (min-width: 768px) {
+  .results .results-table:has(+ .results-xp) {
+    flex-grow: 0;
+  }
+
+  /* Takes the spare height in the table's place. An auto margin would read as off the scale. */
+  .results-xp {
+    flex-grow: 1;
+  }
+
+  /* A lower podium makes the room. */
+  .results:has(.results-xp) .results-step.place-1 {
+    height: 96px;
+  }
+
+  .results:has(.results-xp) .results-step.place-2 {
+    height: 72px;
+  }
+
+  .results:has(.results-xp) .results-step.place-3 {
+    height: 48px;
+  }
+}
+
 .results-table,
 .results-body {
   display: flex;
@@ -127,7 +165,7 @@
 
 .results-row {
   display: grid;
-  grid-template-columns: 40px 1fr 96px 112px 128px 112px;
+  grid-template-columns: 1fr 96px 112px 128px 112px;
   align-items: center;
   gap: var(--space-4);
   min-height: 48px;
@@ -138,16 +176,13 @@
   color: var(--color-text-muted);
 }
 
-/* "Player" starts where the names do, past the pictures. */
+/* "Player" starts where the names do, past the pictures and the aura's spacing. */
 .results-head .results-player-head {
-  grid-column: 2;
+  padding-inline-start: var(--space-8);
 }
 
-.results-row img {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
+.results-who {
+  min-width: 0;
 }
 
 .results-player,
@@ -213,22 +248,30 @@
   user-select: all;
 }
 
-/* Between the phone and the wide screen the six fixed columns no longer fit: the figures take
-   only the width their words need, and the name takes what is left (it may wrap anywhere). */
+/* Between the phone and the wide screen the fixed columns no longer fit: the figures take
+   only the width their words need, and the name takes what is left (it may wrap anywhere).
+   The picture needs no rule here: it is sized inline by PlayerLook, not by CSS. */
 @media (min-width: 768px) and (max-width: 1279px) {
   .results-row {
     grid-template-columns:
-      32px minmax(0, 1fr) max-content max-content max-content
-      max-content;
-  }
-
-  .results-row img {
-    width: 32px;
-    height: 32px;
+      minmax(0, 1fr)
+      max-content max-content max-content max-content;
   }
 }
 
 @media (max-width: 767px) {
+  /* On a phone the XP comes before the table, as a card of its own. */
+  .results-xp {
+    padding: var(--space-5);
+    border: 1px solid var(--color-outline);
+    border-radius: var(--radius-card);
+    background: var(--color-panel-scores);
+  }
+
+  .results .results-table {
+    order: 1;
+  }
+
   /* The buttons stick to the foot of the screen, so no height is reserved for them. */
   .game-lobby-full:has(.results) {
     padding-bottom: 0;
@@ -268,8 +311,8 @@
     height: 48px;
   }
 
-  .results-row img {
-    display: none;
+  .results-head .results-player-head {
+    padding-inline-start: 0;
   }
 
   /* Out of sight, and still the headings a screen reader gives each value. */
@@ -335,7 +378,7 @@
     position: sticky;
     z-index: 2;
     bottom: 0;
-    order: 1;
+    order: 2;
     display: grid;
     grid-template-columns: 1fr 1fr;
     padding: var(--space-5) 0 max(var(--space-5), env(safe-area-inset-bottom));
