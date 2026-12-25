@@ -30,6 +30,7 @@ interface UserLobby {
   };
   status: string;
   chatBan: boolean;
+  twentyqAvailable: boolean;
 }
 
 // The id in a link is typed by whoever made the link, and the lobby screens put it into API paths:
@@ -71,7 +72,8 @@ function useLobbyLookup(lobbyId: string | null, pathname: string) {
               categories: data.categories,
               currency: data.currency,
               powerups: data.powerups,
-              status: data.status
+              status: data.status,
+              twentyqAvailable: data.twentyqAvailable
             })
           );
 
