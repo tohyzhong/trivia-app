@@ -55,7 +55,8 @@ export const calls = [];
 // refused: a path answered with a refusal. held: a path answered once its promise settles.
 export const server = {};
 
-export async function openLobby(over) {
+// beside: what the page shows next to the lobby, such as the navigation bar.
+export async function openLobby(over, beside) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url) => {
@@ -78,6 +79,7 @@ export async function openLobby(over) {
     render(
       <Provider store={store}>
         <MemoryRouter initialEntries={["/play/abc123"]}>
+          {beside}
           <Routes>
             <Route path="/play/:lobbyId" element={<LobbyHandler />} />
           </Routes>

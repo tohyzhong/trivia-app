@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import "../../styles/homepage.css";
+import "../../styles/phone-pages.css";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import { motion } from "framer-motion";
@@ -20,7 +21,7 @@ const HomePage: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="home-container">
+      <div className="home-container phone-page">
         <header>
           <h1>The Rizz Quiz</h1>
           <p>Welcome to The Rizz Quiz!</p>

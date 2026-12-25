@@ -113,7 +113,7 @@ p.picture-error {
   height: 256px;
   overflow: hidden;
   border: 1px solid var(--color-outline);
-  border-radius: var(--space-2);
+  border-radius: var(--radius-control);
   background: var(--color-screen);
   cursor: grab;
   /* A drag moves the photo, not the page. */

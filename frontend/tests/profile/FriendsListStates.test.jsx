@@ -90,6 +90,8 @@ describe("FriendsList states", () => {
       await screen.findByText("Add friends to invite them to a match.")
     ).toBeInTheDocument();
     const next = screen.getByRole("link", { name: "Find players" });
+    // the primary button's look, from the one place it has
+    expect(next).toHaveClass("action-button", "primary");
     expect(next).toHaveAttribute("href", "/leaderboard");
     fireEvent.click(next);
 
@@ -125,8 +127,14 @@ describe("FriendsList states", () => {
     );
 
     expect(
-      screen.getByText("You have no incoming friend requests.")
+      screen.getByRole("heading", {
+        name: "You have no incoming friend requests."
+      })
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Find players" })).toHaveAttribute(
+      "href",
+      "/leaderboard"
+    );
   });
 
   it("gives each avatar the friend's own name as its text", async () => {

@@ -79,6 +79,17 @@ describe("guest entry", () => {
     expect(screen.queryByText("Get Started")).not.toBeInTheDocument();
   });
 
+  // The game modes are read from their top, however far down the button was.
+  it("shows the game modes from the top of the page", async () => {
+    vi.stubGlobal("scrollTo", vi.fn());
+    open("/");
+
+    await press("Play as Guest");
+    await screen.findByText("Game page");
+
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
   it.each([
     ["home", "/", "Play as Guest"],
     ["login", "/auth/login", "Play as guest"]

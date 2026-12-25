@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import "../../styles/friendslist.css";
+import "../../styles/phone-pages.css";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import { motion } from "framer-motion";
@@ -12,10 +13,15 @@ import { friendColumns } from "./friendColumns";
 import { useFriendLists } from "./useFriendLists";
 import { useFriendResponses } from "./useFriendResponses";
 
-// The requests view needs no next step of its own: its way back to the list sits above it.
+// Both views lead to the players: one with no request has friends to find.
 const emptyFor = (incoming: boolean, isOwner: boolean, username: string) =>
   incoming ? (
-    <p>You have no incoming friend requests.</p>
+    <EmptyState
+      icon="📭"
+      title="You have no incoming friend requests."
+      action="Find players"
+      to="/leaderboard"
+    />
   ) : (
     <EmptyState
       icon="👥"
@@ -75,7 +81,7 @@ const FriendsList: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="friendslist-container">
+      <div className="friendslist-container phone-page phone-card">
         <h2 ref={headingRef} tabIndex={-1}>
           {" "}
           {username}&apos;s Friends

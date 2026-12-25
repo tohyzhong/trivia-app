@@ -48,7 +48,7 @@ const LockedShop: React.FC = () => {
 
   return (
     <div className="currency-bar-container">
-      <div className="bar-container-coins currency-bar">
+      <div className="bar-container-coins currency-bar locked">
         <div className="icon-value">
           <FaCoins className="coin-icon" />
         </div>

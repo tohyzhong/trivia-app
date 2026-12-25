@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import ActionButton from "../../ActionButton";
 import { useDispatch } from "react-redux";
 import ReturnButton from "./ReturnButton";
 import { setError } from "../../../redux/errorSlice";
@@ -94,9 +95,13 @@ const ResetRequestForm: React.FC<{ linkOutOfDate: boolean }> = ({
       )}
       <div className="buttons-container">
         <ReturnButton />
-        <button type="submit" className="submit-button send-email-button">
+        <ActionButton
+          type="submit"
+          variant="success"
+          className="send-email-button"
+        >
           Send Email
-        </button>
+        </ActionButton>
       </div>
     </form>
   );

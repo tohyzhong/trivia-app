@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import LeaderboardTable from "./subcomponents/LeaderboardTable";
 import "../../styles/leaderboard.css";
+import "../../styles/phone-pages.css";
 import { useInitSound } from "../../hooks/useInitSound";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import LeaderboardDropdown from "./subcomponents/LeaderboardDropdown";
@@ -44,7 +45,7 @@ const Leaderboard: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="leaderboard-container-full">
+      <div className="leaderboard-container-full phone-page">
         <h1 className="leaderboard-header">{headerTitle(board)}</h1>
 
         <LeaderboardDropdown
