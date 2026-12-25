@@ -1,29 +1,33 @@
 import express from "express";
+import { answersMatch } from "../game/rules.js";
 import { audited } from "../utils/audit.js";
-import { mailer } from "../utils/mail.js";
+import { BUMP, atStamp, isStale, stamped } from "../utils/changeStamp.js";
+import { respondModerated } from "../utils/moderationMail.js";
+import {
+  refuseApproval,
+  refuseSave,
+  refuseUnmatched
+} from "../utils/moderationRefusals.js";
 import {
   questionApproved,
   questionDeleted,
   questionEdited,
   questionRejected
 } from "../utils/questionMailTemplates.js";
+import { withdrawPuzzles } from "../models/DailyPuzzle.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { settleReports } from "../models/QuestionReport.js";
 import { adjustAnswerName } from "../models/AnswerName.js";
-import {
-  isQuestionPicture,
-  mailAttachments,
-  removeUnshown
-} from "../utils/pictures.js";
+import { isQuestionPicture, removeUnshown } from "../utils/pictures.js";
 import { hashOf } from "../utils/picturePath.js";
 import {
   MODELS,
   UNFINISHED_REMOVAL,
+  dropCorpusRows,
   isPlayable,
   removeQuestion
 } from "../game/questionBank.js";
-import User from "../models/User.js";
 import { requireVerifiedPlayer, staff } from "./authMiddleware.js";
 import {
   queuePage,
@@ -33,6 +37,7 @@ import {
 } from "../utils/validate.js";
 import {
   checkUpdate,
+  pictureRights,
   questionSchemas,
   validateBodyByType
 } from "../utils/questionSchemas.js";
@@ -41,44 +46,31 @@ import {
   saveSubmission,
   searchPageOf
 } from "../utils/questionQueue.js";
+import { changesScreenedText, screenSubmission } from "../utils/screen.js";
 
 const router = express.Router();
 
-// Mails the contributor of `question`; true when there is nobody to tell or the mail went out.
-const notify = async (user, question, build) =>
-  user
-    ? mailer.sendMail({
-        to: user.email,
-        optional: true,
-        attachments: await mailAttachments(
-          question.question,
-          question.takenDown
-        ),
-        ...build(user.username)
-      })
-    : true;
-
-const contributorOf = (question) =>
-  question.createdBy
-    ? User.findOne({ username: question.createdBy }).lean()
-    : null;
-
-// Mails the contributor of a stored question and answers 200 with the outcome. The write is
-// done, so a failed lookup or mail only turns `mailSent` false.
-const respondModerated = async (res, question, message, build) => {
-  let mailSent = false;
-  try {
-    mailSent = await notify(await contributorOf(question), question, build);
-  } catch (error) {
-    console.error("Error mailing the contributor of a question:", error);
-  }
-  res.status(200).json({ message, mailSent });
-};
+// What is stored of a claim: the name comes from the session, never from the body.
+const rightsOf = ({ user }, { source }) => ({
+  confirmedBy: user.username,
+  source: new URL(source).href,
+  at: new Date()
+});
 
 const refuseMissingPicture = (res) =>
   respondInvalid(res, {
     issues: [{ message: "Upload a picture for this question." }]
   });
+
+// A new picture has to be a stored upload with a claim of its own. Answers what to store of the
+// claim, or sends the 400 and answers nothing.
+async function rightsForNewPicture(req, res, picture) {
+  if (!(await isQuestionPicture(picture)))
+    return void refuseMissingPicture(res);
+  const claim = pictureRights.safeParse(req.body.rights);
+  if (!claim.success) return void respondInvalid(res, claim.error);
+  return rightsOf(req, claim.data);
+}
 
 // Whether a waiting knowledge question names an uploaded picture it may not show. An outside
 // address stored under an earlier rule passes: approving changes no picture.
@@ -106,16 +98,6 @@ async function keepAnswerNames(type, moves) {
   }
 }
 
-// A moderation that matched nothing: 404 when the question is gone (a retired one is deleted as far
-// as moderators are concerned), 409 when it was moderated already.
-async function refuseUnmatched(res, Model, _id) {
-  if (await Model.exists({ _id, retired: { $ne: true } }))
-    return res
-      .status(409)
-      .json({ message: "This question was already moderated." });
-  return res.status(404).json({ message: "Question not found." });
-}
-
 // The audit row of a removal, committed by `removeQuestion` with the retirement of the question.
 const removalRow = (req, action) => ({
   action,
@@ -138,6 +120,7 @@ const approveGuards = [
   validateBodyByType(questionSchemas.approve)
 ];
 const reasonGuards = [...idGuards, validate({ body: questionSchemas.reason })];
+const saveGuards = [...idGuards, validate({ body: stamped })];
 
 router.get("/fetch-:type", queueGuards, async (req, res) => {
   const { type } = req.params;
@@ -174,12 +157,20 @@ router.put("/approve-:type/:questionId", approveGuards, async (req, res) => {
   const Model = MODELS[type];
   if (await lacksPicture(type, questionId)) return refuseMissingPicture(res);
 
-  // Only a waiting question matches, so two approvals cannot both win and mail.
+  // Only a waiting question matches, so two approvals cannot both win and mail; and only the
+  // version the moderator saw.
+  const { __v: stamp, ...change } = req.body;
   const approved = await audited(req, async (txn, record) => {
     const stored = await Model.findOneAndUpdate(
-      { _id: questionId, approved: false, retired: { $ne: true } },
       {
-        $set: { ...req.body, approved: true, approvedBy: req.user.username },
+        _id: questionId,
+        approved: false,
+        retired: { $ne: true },
+        ...atStamp(stamp)
+      },
+      {
+        $set: { ...change, approved: true, approvedBy: req.user.username },
+        $inc: BUMP,
         // Approval is a decision on the reports too: the question leaves the review queue.
         $unset: { reportCount: "" }
       },
@@ -194,7 +185,7 @@ router.put("/approve-:type/:questionId", approveGuards, async (req, res) => {
     }
     return stored;
   });
-  if (!approved) return refuseUnmatched(res, Model, questionId);
+  if (!approved) return refuseApproval(res, Model, questionId);
   await keepAnswerNames(type, [[approved.correctOption, 1]]);
 
   await respondModerated(
@@ -257,35 +248,66 @@ router.delete("/delete-:type/:questionId", reasonGuards, async (req, res) => {
   );
 });
 
-router.put("/update-:type/:questionId", idGuards, async (req, res) => {
+// A new answer or new options ask for something else than what was played so far. A Knowledge
+// answer changed only in what typing ignores, such as its case or spacing, is the same answer.
+const asksAnew = (type, data, stored) =>
+  data.options !== undefined ||
+  (data.correctOption !== undefined &&
+    !(
+      type === "knowledge" &&
+      answersMatch(data.correctOption, stored.correctOption)
+    ));
+
+// The write of an edit. One that asks anew also starts the play figures over and forgets the
+// accepted spellings; when the question was last shown stays. One that changes the words the
+// screen read drops its mark.
+const editOf = (type, data, anew) => {
+  const unset = {
+    ...(anew && { "stats.picks": "", aliases: "" }),
+    ...(changesScreenedText(type, data) && { screen: "" })
+  };
+  return {
+    $set: anew ? { ...data, "stats.answered": 0, "stats.correct": 0 } : data,
+    ...(Object.keys(unset).length > 0 && { $unset: unset })
+  };
+};
+
+router.put("/update-:type/:questionId", saveGuards, async (req, res) => {
   const { type, questionId } = req.params;
   const Model = MODELS[type];
 
   // A retired question is gone for moderators: a running game may still read it, nobody edits it.
   const live = { _id: questionId, retired: { $ne: true } };
   const stored = await Model.findOne(live).lean();
-  if (!stored) return res.status(404).json({ message: "Question not found." });
-  const { data, error } = checkUpdate(type, req.body ?? {}, stored);
+  // Before the fields are checked: a stale copy also differs where somebody else changed them.
+  if (!stored || isStale(req.body.__v, stored))
+    return refuseSave(res, Model, live);
+  const { data, error } = checkUpdate(type, req.body, stored);
   if (error) return respondInvalid(res, error);
   // `data` holds only changed fields, so a picture stored under an earlier rule stays editable.
-  if (
-    type === "knowledge" &&
-    data.question !== undefined &&
-    !(await isQuestionPicture(data.question))
-  )
-    return refuseMissingPicture(res);
+  // Without a new picture no claim is read: the dashboard sends the stored question back whole,
+  // and a stored claim stays with the picture it was made for.
+  if (type === "knowledge" && data.question !== undefined) {
+    data.rights = await rightsForNewPicture(req, res, data.question);
+    if (!data.rights) return;
+  }
 
+  const anew = asksAnew(type, data, stored);
   // The document as it was at the moment of the write, so the old answer is the one this write
   // replaced even when two edits or an approval land together.
   const before = await audited(req, async (txn, record) => {
     const replaced = await Model.findOneAndUpdate(
-      live,
-      { $set: data },
+      { ...live, ...atStamp(req.body.__v) },
+      { ...editOf(type, data, anew), $inc: BUMP },
       { returnDocument: "before", session: txn }
     ).lean();
     // A replaced picture is taken down.
-    if (replaced && type === "knowledge" && data.question !== undefined)
+    if (replaced && type === "knowledge" && data.question !== undefined) {
       await removeUnshown(replaced.question, txn);
+      await withdrawPuzzles({ questionId: replaced._id }, txn);
+    }
+    // The old answer's tally and dismissal rows do not fit a asked-anew answer.
+    if (replaced && anew) await dropCorpusRows([questionId], txn);
     if (replaced)
       await record({
         action: "question_update",
@@ -294,7 +316,7 @@ router.put("/update-:type/:questionId", idGuards, async (req, res) => {
       });
     return replaced;
   });
-  if (!before) return res.status(404).json({ message: "Question not found." });
+  if (!before) return refuseSave(res, Model, live);
   const updated = { ...before, ...data };
   if (isPlayable(before) && before.correctOption !== updated.correctOption)
     await keepAnswerNames(type, [
@@ -309,6 +331,12 @@ router.put("/update-:type/:questionId", idGuards, async (req, res) => {
     (username) => questionEdited({ type, username, q: updated })
   );
 });
+
+// The submission is stored: answered at once, and screened without being waited for.
+function acceptSubmission(res, question) {
+  res.status(201).json({ message: "Question submitted successfully." });
+  screenSubmission(question);
+}
 
 router.post(
   "/request",
@@ -337,7 +365,7 @@ router.post(
     });
 
     if (await saveSubmission(res, newQuestion, question))
-      res.status(201).json({ message: "Question submitted successfully." });
+      acceptSubmission(res, newQuestion);
   }
 );
 
@@ -346,18 +374,19 @@ router.post(
   requireVerifiedPlayer,
   validate({ body: questionSchemas.requestKnowledge }),
   async (req, res) => {
-    const { question, answer, difficulty } = req.body;
+    const { question, answer, difficulty, rights } = req.body;
     if (!(await isQuestionPicture(question))) return refuseMissingPicture(res);
     const newQuestion = new KnowledgeQuestion({
       question,
       correctOption: answer,
       difficulty,
+      rights: rightsOf(req, rights),
       approved: false,
       createdBy: req.user.username
     });
 
     if (await saveSubmission(res, newQuestion, question))
-      res.status(201).json({ message: "Question submitted successfully." });
+      acceptSubmission(res, newQuestion);
   }
 );
 

@@ -20,12 +20,18 @@ import "./routes/lobby/lifecycle.js";
 import "./routes/lobby/room.js";
 import "./routes/lobby/play.js";
 import "./routes/lobby/code.js";
+import "./routes/lobby/twentyq.js";
 import questionRoutes from "./routes/question.js";
 import questionReportRoutes from "./routes/questionReport.js";
+import corpusRoutes from "./routes/corpus.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
 import pictureRoutes from "./routes/pictures.js";
+import dailyRoutes from "./routes/daily.js";
+import trendRoutes from "./routes/trends.js";
+import twentyqMemeRoutes from "./routes/twentyqMemes.js";
 import authenticate, { authenticateOrGuest } from "./routes/authMiddleware.js";
+import JevUsage from "./models/JevUsage.js";
 import Profile from "./models/Profile.js";
 import User from "./models/User.js";
 import {
@@ -38,7 +44,6 @@ import {
 } from "./utils/http.js";
 import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
 import { requireCurrentClient } from "./utils/clientVersion.js";
-import { csrfTokenRoute, requireCsrf } from "./utils/csrf.js";
 import { ALLOWED_ORIGINS, requireAllowedOrigin } from "./utils/origin.js";
 import { securityEvents } from "./utils/logger.js";
 
@@ -93,18 +98,16 @@ app.use("/api", limits.anyRequest);
 app.use(express.json({ limit: "20kb" }));
 app.use(defaultBody);
 app.use(cookieParser());
-// CSRF tokens are checked before any router reads a cookie; safe calls issue one.
-app.use("/api", requireCsrf);
-app.get("/api/csrf-token", csrfTokenRoute);
 app.use(mailRefusalScope);
 
 let isConnected = false;
 
-// The case-insensitive unique indexes are built at startup; a build that fails (for example on an
-// existing duplicate) is logged by name, without the offending value, and the server keeps running.
+// The indexes a rule relies on (names unique whatever their case, one usage row to count on) are
+// built at startup; a build that fails (for example on an existing duplicate) is logged by name,
+// without the offending value, and the server keeps running.
 export const buildIdentityIndexes = async () => {
   try {
-    await Promise.all([User.init(), Profile.init()]);
+    await Promise.all([User.init(), Profile.init(), JevUsage.init()]);
   } catch (err) {
     console.error(`Index build failed: ${err.codeName ?? err.name}`);
   }
@@ -149,12 +152,20 @@ export const apiRouters = {
   // Question Requests
   "/questions": questionRoutes,
   "/question-reports": questionReportRoutes,
+  // What play says about the question bank, for admins
+  "/admin/corpus": corpusRoutes,
   // Leaderboard
   "/leaderboard": leaderboardRoutes,
   // Shop
   "/shop": shopRoutes,
   // Uploaded profile and question pictures
-  "/pictures": pictureRoutes
+  "/pictures": pictureRoutes,
+  // The daily picture puzzle
+  "/daily": dailyRoutes,
+  // Trending meme names for the staff to write questions from
+  "/admin/trends": trendRoutes,
+  // The memes of Meme 20 Questions, for staff
+  "/twentyq-memes": twentyqMemeRoutes
 };
 
 // The only anonymous endpoints, as "METHOD path under /api". A new route is not on this list, so it needs a session.
@@ -190,7 +201,8 @@ app.use("/api", endpointLimits);
 app.use("/api/lobby", requireCurrentClient);
 
 // Routers that accept other token types (guest sessions, MFA pre-auth) mount here, before the guard.
-// The only routes a guest session reaches, the calls of a solo game; every other route refuses it.
+// The only routes a guest session reaches, the calls of a solo game and of the daily puzzle; every
+// other route refuses it.
 const guestRouter = express.Router();
 for (const path of [
   "/lobby/create",
@@ -203,10 +215,17 @@ for (const path of [
   "/lobby/intermission-ready/:lobbyId",
   "/lobby/leave/:lobbyId",
   "/knowledgelobby/create",
-  "/knowledgelobby/updateSettings/:lobbyId"
+  "/knowledgelobby/updateSettings/:lobbyId",
+  "/daily/:date/guess"
 ])
   guestRouter.post(path, authenticateOrGuest);
-for (const path of ["/lobby/check", "/knowledgelobby/search"])
+for (const path of [
+  "/lobby/check",
+  "/knowledgelobby/search",
+  // "today" and "archive" read as a date here; the daily router refuses a guest the archive.
+  "/daily/:date",
+  "/daily/:date/stage/:n"
+])
   guestRouter.get(path, authenticateOrGuest);
 app.use("/api", guestRouter);
 

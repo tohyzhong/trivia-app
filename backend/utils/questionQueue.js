@@ -36,10 +36,14 @@ async function withReportReasons(questions) {
   }));
 }
 
+// A waiting submission the screen rejected. An approved one is an admin's decision and stays listed.
+const REJECTED_BY_SCREEN = { approved: false, "screen.verdict": "reject" };
+
 /**
  * One page of the unapproved questions, oldest first, each marked with `type`, with the page
  * number and the counts. With `reported=1` it also lists the reported approved questions, puts the
- * most reported first and adds each question's report reasons.
+ * most reported first and adds each question's report reasons. What the screen rejected is left
+ * out of the page and the counts unless `screened=1` asks for it.
  */
 export async function queuePageOf(Model, query, type) {
   const page = Number(query.page ?? 1);
@@ -50,7 +54,8 @@ export async function queuePageOf(Model, query, type) {
     ...(reported
       ? { $or: [waiting, { reportCount: { $gte: REPORTS_TO_LIST } }] }
       : waiting),
-    retired: { $ne: true }
+    retired: { $ne: true },
+    ...(query.screened !== "1" && { $nor: [REJECTED_BY_SCREEN] })
   };
   const [questions, total] = await Promise.all([
     Model.find(filter)
