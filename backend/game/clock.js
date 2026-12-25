@@ -1,10 +1,12 @@
 import Lobby from "../models/Lobby.js";
 import { getSocketIO } from "../socket.js";
 import { tallyWrongAnswers } from "./answerTally.js";
+import { judgeNearMisses } from "./judge.js";
 import { publicGameState } from "./publicState.js";
 import { MODELS } from "./questionBank.js";
 import { roundStats } from "./roundStats.js";
 import { answersOf, formatOf } from "./rules.js";
+import { readingFields } from "./quickDraw.js";
 import { isCoop, roundScores } from "./roundScores.js";
 import { matchResults, settleMatch } from "./settlement.js";
 import { emitUsers } from "./roomEmits.js";
@@ -65,7 +67,9 @@ const dueSnapshot = (lobby) => ({
 /**
  * Scores the open round once, moves the lobby to CLOSED with its intermission and tells the
  * players. Returns the closed lobby, or null when the lobby no longer matches `snapshot` (by
- * default the round and answers `lobby` was read with).
+ * default the round and answers `lobby` was read with). A Knowledge round with near misses may
+ * first wait for the judge: at most two asks (about 4 s), when the first account has no call left
+ * and the next player's is tried.
  */
 export async function closeRound(
   lobby,
@@ -75,14 +79,19 @@ export async function closeRound(
   const { lobbyId, gameState } = lobby;
   // A round closed late (a restart) is scored as if it closed at its deadline.
   const deadline = new Date(gameState.deadlineAt ?? now);
+  const accepted = await judgeNearMisses(lobby);
+  // Waiting for the judge, in this attempt or one before it, never shortens the reveal.
+  const revealFrom = accepted
+    ? Math.max(now.getTime(), Date.now())
+    : now.getTime();
   const closed = await transitionLobby(
     lobbyId,
     snapshot,
     { phase: PHASE.CLOSED, round: gameState.round },
     {
       $set: {
-        ...roundScores(lobby, deadline < now ? deadline : now),
-        "gameState.intermissionEnd": new Date(now.getTime() + INTERMISSION_MS),
+        ...roundScores(lobby, deadline < now ? deadline : now, accepted),
+        "gameState.intermissionEnd": new Date(revealFrom + INTERMISSION_MS),
         lastActivity: now
       }
     }
@@ -194,6 +203,7 @@ async function openNextRound(lobby, here, now) {
       $set: {
         ...clearedRoundMarks(Object.keys(gameState.playerStates)),
         ...openedRound(now, lobby.gameSettings.timePerQuestion),
+        ...readingFields(lobby, question),
         "gameState.question": question,
         "gameState.answers": {},
         "gameState.locked": {},

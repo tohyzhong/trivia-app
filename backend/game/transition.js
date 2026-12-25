@@ -194,7 +194,8 @@ export const resetMatch = (now) => [
       "gameState.roster",
       "gameState.deadlineAt",
       "gameState.closeAt",
-      "gameState.intermissionEnd"
+      "gameState.intermissionEnd",
+      "gameState.readingMs"
     ]
   }
 ];

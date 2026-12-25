@@ -77,11 +77,11 @@ describe.each([classic, knowledge])(
       );
 
       expect(res.status).toBe(200);
-      expect(await stored()).toEqual(route.settings);
+      expect(await stored()).toEqual({ ...route.settings, ruleset: "points" });
       expect(socketFake.emitted).toContainEqual({
         room: lobbyId,
         event: "updateSettings",
-        payload: { gameSettings: route.settings }
+        payload: { gameSettings: { ...route.settings, ruleset: "points" } }
       });
       const chat = socketFake.emitted.findLast(
         (frame) => frame.event === "updateChat" && frame.room === lobbyId
