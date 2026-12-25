@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { COSMETIC_KINDS } from "../game/cosmetics.js";
+import { RULESETS } from "../game/rulesets.js";
+import { SQUADS } from "../game/squads.js";
 import { ROOM_CODE_PATTERN } from "../game/roomCode.js";
 import { validatePassword } from "./passwordPolicy.js";
 import { BLOCKED_MESSAGE, hasProfanity, isAllowed } from "./textSafety.js";
-
 const CLASSIC_GAME_TYPES = ["solo-classic", "coop-classic", "versus-classic"];
 const KNOWLEDGE_GAME_TYPES = [
   "solo-knowledge",
@@ -16,28 +18,23 @@ export const POWERUP_FIELDS = new Map([
   ["Double Points", "doublePoints"]
 ]);
 const POWERUP_NAMES = [...POWERUP_FIELDS.keys()];
-
 // Coins offered in the shop -> price in cents.
 export const TOP_UP_PRICES = new Map([
   [100, 149],
   [500, 499],
   [1000, 799]
 ]);
-
 // Every key of Object.prototype, "prototype", and the lobby chat sender.
 const RESERVED_USERNAMES = new Set(
   [...Object.getOwnPropertyNames(Object.prototype), "prototype", "system"].map(
     (name) => name.toLowerCase()
   )
 );
-
 /** Escapes text so it matches itself literally inside a regular expression. */
 export const escapeRegex = (text) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** A text MongoDB can search for and store: it refuses a null character inside a pattern. */
 export const noNul = (text) => !text.includes("\0");
-
 // A category becomes a field name in a counter path, so one that would split the path or read as
 // an operator cannot be stored as a statistic.
 /** @param {unknown} name */
@@ -47,13 +44,11 @@ export const isPathSafe = (name) =>
   !name.includes(".") &&
   !name.includes("\u0000") &&
   !name.startsWith("$");
-
 /** Sends the 400 every invalid request gets: `message` for new clients, `errors[].msg` for existing ones. */
 export function respondInvalid(res, error) {
   const errors = error.issues.map((issue) => ({ msg: issue.message }));
   return res.status(400).json({ message: errors[0].msg, errors });
 }
-
 /**
  * Express middleware that checks `req.body`, `req.params` and `req.query` against zod schemas and
  * answers 400 on the first part that fails. A passing body is replaced by the parsed value.
@@ -72,10 +67,8 @@ export function validate({ body, params, query }) {
     next();
   };
 }
-
 // A field older clients still send that the server now takes from the session or the lobby.
 export const ignoredLegacy = z.unknown().optional();
-
 // A username that arrives in a body and becomes part of a MongoDB field path. Legacy accounts may
 // predate the signup charset, so only the characters that break a path are refused.
 const existingUsername = z
@@ -86,7 +79,6 @@ const existingUsername = z
     (value) => !/[.$]/.test(value) && !value.includes("\0"),
     "Invalid username."
   );
-
 // A value that is not text gets the message of the first rule.
 const passwordRules = z
   .string(validatePassword(""))
@@ -94,7 +86,6 @@ const passwordRules = z
     const message = validatePassword(value);
     if (message) ctx.addIssue({ code: "custom", message });
   });
-
 // HTML5 address grammar, plus a dot in the domain: "a@b" and "user@localhost" are refused.
 // Addresses are stored trimmed and in lower case, so one inbox is one account.
 const email = (message) =>
@@ -108,22 +99,16 @@ const email = (message) =>
         .max(254, message)
         .refine((value) => value.includes(".", value.indexOf("@")), message)
     );
-
 const token = z.string().min(1).max(2048);
-
 const filledText = (message, max) => z.string(message).min(1, message).max(max);
-
 export const intBetween = (min, max, message) =>
   z.int(message).min(min, message).max(max, message);
-
 // `?page` of a list, 1-based.
 const pageNumber = z
   .string()
   .regex(/^[1-9]\d{0,5}$/, "Invalid page.")
   .optional();
-
 const nameError = "Lobby name must be between 5 and 30 characters (inclusive).";
-
 // The settings both lobby kinds have, with the texts the settings form shows.
 const commonSettings = {
   name: z
@@ -146,9 +131,18 @@ const commonSettings = {
     5,
     "Difficulty must be between 1 and 5 (inclusive)."
   ),
-  publicVisible: z.boolean("Public visibility must be true or false.")
+  publicVisible: z.boolean("Public visibility must be true or false."),
+  // Absent means points.
+  ruleset: z.enum(RULESETS, "Unknown scoring mode.").optional(),
+  // A save without it keeps the stored value, so only false turns teams off.
+  teams: z.boolean("Teams must be true or false.").optional(),
+  // Read only when the ruleset is lives.
+  lives: intBetween(
+    1,
+    5,
+    "Lives must be between 1 and 5 (inclusive)."
+  ).optional()
 };
-
 // Whether each name exists is checked against the question bank by the route.
 const classicCategories = z
   .array(z.string("Unknown category selected."), "Unknown category selected.")
@@ -157,7 +151,6 @@ const classicCategories = z
     (names) => names.length === 1 || !names.includes("Community"),
     "Community Mode cannot be selected with other modes."
   );
-
 export const schemas = {
   classicLobbyCreate: z.strictObject({
     gameType: z.enum(CLASSIC_GAME_TYPES, "Invalid game type."),
@@ -205,6 +198,16 @@ export const schemas = {
       ),
     user: ignoredLegacy
   }),
+  // A question to the judge or a guess at the hidden meme, in one round.
+  twentyq: z.strictObject({
+    round: z.int("Invalid round.").min(1, "Invalid round."),
+    text: z
+      .string("Text must be text.")
+      .trim()
+      .min(1, "Text cannot be empty.")
+      .max(100, "Text must be at most 100 characters long.")
+      .refine(isAllowed, BLOCKED_MESSAGE)
+  }),
   // The round the client advances from; without it the lobby advances from the round it is in.
   advance: z.strictObject({
     round: z.int("Invalid round.").min(1, "Invalid round.").optional()
@@ -215,6 +218,7 @@ export const schemas = {
     locked: z.boolean("Invalid lock flag.")
   }),
   sessionPlayer: z.strictObject({ player: ignoredLegacy }),
+  team: z.strictObject({ team: z.enum(SQUADS, "Unknown team.") }),
   chat: z.strictObject({
     message: z
       .string("Message must be text.")
@@ -222,10 +226,17 @@ export const schemas = {
       .min(1, "Message cannot be empty.")
       .max(300, "Message must be at most 300 characters long.")
       .refine(isAllowed, BLOCKED_MESSAGE),
+    // Sent to the writer's team only.
+    team: z.boolean("Team flag must be true or false.").optional(),
     player: ignoredLegacy
   }),
   powerup: z.strictObject({
     powerupName: z.enum(POWERUP_NAMES, "Invalid power-up.")
+  }),
+  buyCosmetic: z.strictObject({ id: z.string().max(40) }),
+  equipCosmetic: z.strictObject({
+    kind: z.enum(COSMETIC_KINDS),
+    id: z.string().max(40).nullable()
   }),
   checkout: z.strictObject({
     amount: z.literal([...TOP_UP_PRICES.keys()], "Invalid top-up amount.")
@@ -322,7 +333,6 @@ export const schemas = {
     message: filledText("Message is required", 5000)
   })
 };
-
 // What the report forms offer; the report route counts reports per reason.
 export const REPORT_REASONS = [
   "Inappropriate Username",
@@ -330,7 +340,6 @@ export const REPORT_REASONS = [
   "Harassment or Abusive Communications",
   "Spam"
 ];
-
 // A player's report of another player, from a lobby or from a profile page.
 export const reportSchema = z.strictObject({
   reported: existingUsername,
@@ -341,7 +350,6 @@ export const reportSchema = z.strictObject({
     .min(1, "Select at least one reason.")
     .max(REPORT_REASONS.length)
 });
-
 // Staff moderation bodies. `unban` is required: a missing flag must not read as "ban".
 export const moderationSchemas = {
   ban: z.strictObject({
@@ -353,9 +361,19 @@ export const moderationSchemas = {
     role: z.enum(["user", "admin", "superadmin"], "Invalid role")
   })
 };
-
-// The review queue's page; `reported=1` asks for the reported questions too.
+// An https address without a login in it.
+export function isHttpsUrl(value) {
+  try {
+    const { protocol, username, password } = new URL(value);
+    return protocol === "https:" && !username && !password;
+  } catch {
+    return false;
+  }
+}
+// The review queue's page; `reported=1` asks for the reported questions too, and `screened=1` for
+// the submissions the screen rejected.
 export const queuePage = z.strictObject({
   page: pageNumber,
-  reported: z.literal("1", "Invalid reported filter.").optional()
+  reported: z.literal("1", "Invalid reported filter.").optional(),
+  screened: z.literal("1", "Invalid screened filter.").optional()
 });
