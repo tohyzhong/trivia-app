@@ -41,6 +41,19 @@ describe("production CSP meta tag", () => {
     ]);
   });
 
+  it.each([
+    ["https://api.example.test", ["https://api.example.test"]],
+    ["http://localhost:8080/", ["http://localhost:8080"]],
+    [undefined, []]
+  ])("lets pictures load from the API at %s", (apiUrl, origins) => {
+    expect(policyFor(apiUrl)["img-src"]).toEqual([
+      "'self'",
+      "data:",
+      "https:",
+      ...origins
+    ]);
+  });
+
   it("allows scripts only from the app itself and forbids plugins, base rewrites and foreign form posts", () => {
     const csp = policyFor("https://api.example.test");
     expect(csp["script-src"]).toEqual(["'self'"]);

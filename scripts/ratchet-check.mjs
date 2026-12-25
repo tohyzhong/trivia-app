@@ -4,7 +4,12 @@
 // Reads the base version of each file with `git show origin/<base>:<path>`, so fetch the base first.
 // A ratchet file that does not exist on the base is new and is accepted as it is.
 //   vitest.config.ts (frontend, backend)          no coverage threshold goes down or disappears
-//   tests/ui-baseline.json                        no new page entry, no higher or new spacing count
+//   tests/ui-baseline.json                        on a page or spacing screen the base has: no new
+//                                                 page entry, no new or higher spacing count. A
+//                                                 brand-new screen may be recorded with its stored
+//                                                 spacing counts (owner's ruling: they hold the
+//                                                 findings of the older shared parts around it),
+//                                                 but a new page still records no axe entries.
 //   tests/phone-known.json                        no new entry
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -38,19 +43,32 @@ function thresholdDrops(file, base, head) {
     );
 }
 
+function pageGrowth(project, page, entries, known) {
+  // A brand-new screen may be recorded, but never with axe entries: the exception covers
+  // the stored spacing counts of the older shared parts around it, nothing else.
+  if (known == null) {
+    return entries.map(
+      (entry) => `${UI_BASELINE}: ${project} ${page} ${entry} (new page)`
+    );
+  }
+  return entries
+    .filter((entry) => !known.includes(entry))
+    .map((entry) => `${UI_BASELINE}: ${project} ${page} ${entry}`);
+}
+
 function uiBaselineGrowth(base, head) {
   const { spacing: headSpacing = {}, ...headPages } = head;
   const { spacing: baseSpacing = {}, ...basePages } = base;
   const problems = [];
   for (const [project, pages] of Object.entries(headPages)) {
     for (const [page, entries] of Object.entries(pages)) {
-      const known = basePages[project]?.[page] ?? [];
-      for (const entry of entries.filter((e) => !known.includes(e))) {
-        problems.push(`${UI_BASELINE}: ${project} ${page} ${entry}`);
-      }
+      problems.push(
+        ...pageGrowth(project, page, entries, basePages[project]?.[page])
+      );
     }
   }
   for (const g of grownCounts(headSpacing, baseSpacing)) {
+    if (!(g.screen in baseSpacing)) continue; // a new screen's stored counts are accepted
     problems.push(
       `${UI_BASELINE}: spacing ${g.screen} ${g.rule} ${g.base} -> ${g.head}`
     );

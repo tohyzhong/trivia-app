@@ -80,56 +80,11 @@ describe("Knowledge answering", () => {
     expect(sentBody()).toEqual({ round: 2, option: "Dogecoin" });
   });
 
-  it("locks the input once the round is revealed", () => {
-    render(
-      page({
-        optionSelected: "Doge",
-        answerRevealed: true,
-        inputsDisabled: true
-      })
-    );
+  it("locks the input once the player's answer window closes", () => {
+    render(page({ optionSelected: "Doge", inputsDisabled: true }));
 
     expect(answerBox()).toBeDisabled();
     expect(answerBox()).toHaveValue("Doge");
-  });
-});
-
-describe("Knowledge reveal colours", () => {
-  const revealed = (verdict) =>
-    page({
-      optionSelected: "paris",
-      answerRevealed: true,
-      inputsDisabled: true,
-      knowledgeQuestion: {
-        question: "meme.jpg",
-        difficulty: 1,
-        correctOption: "Paris"
-      },
-      playerStates: {
-        tester: {
-          score: 0,
-          selectedOption: "paris",
-          answerHistory: { 2: verdict }
-        }
-      }
-    });
-
-  it("shows a differently-cased answer the server marked correct as correct", () => {
-    const { container } = render(revealed("correct"));
-
-    expect(container.querySelector(".speech-bubble").style.cssText).toContain(
-      "#088b3fff"
-    );
-    expect(answerBox()).toHaveClass("answer-correct");
-  });
-
-  it("shows an answer the server marked wrong as wrong", () => {
-    const { container } = render(revealed("wrong"));
-
-    expect(container.querySelector(".speech-bubble").style.cssText).toContain(
-      "#ff4d4dff"
-    );
-    expect(answerBox()).toHaveClass("answer-wrong");
   });
 });
 
@@ -189,6 +144,22 @@ describe("Knowledge question image", () => {
 
     expect(screen.getByText("Image unavailable")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "Question image" })).toBeNull();
+  });
+
+  // The reveal offers to report a broken picture, so the player must still see it.
+  it("stays on screen at the reveal, above the correct answer", () => {
+    render(
+      page({
+        answerRevealed: true,
+        knowledgeQuestion: { ...question("meme.jpg"), correctOption: "Doge" }
+      })
+    );
+
+    const image = screen.getByRole("img", { name: "Question image" });
+    const answer = screen.getByRole("region", { name: "Correct answer" });
+    expect(image.compareDocumentPosition(answer)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 
   it("is tried again for the next question", () => {

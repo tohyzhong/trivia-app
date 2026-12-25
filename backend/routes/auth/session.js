@@ -1,7 +1,9 @@
 // Sign-in, sign-out and who the caller is.
+import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import router from "./router.js";
-import authenticate from "../authMiddleware.js";
+import { authenticateOrGuest } from "../authMiddleware.js";
+import Lobby from "../../models/Lobby.js";
 import User from "../../models/User.js";
 import { serverError } from "../../utils/http.js";
 import {
@@ -14,9 +16,12 @@ import { isStaff } from "../../utils/roles.js";
 import {
   accountSummary,
   clearSession,
+  issueGuestSession,
   issueSession,
+  resolveSession,
   sessionCookieName
 } from "../../utils/session.js";
+import { hasProfanity } from "../../utils/textSafety.js";
 import { schemas, validate } from "../../utils/validate.js";
 
 const BAD_CREDENTIALS = { error: "Invalid username or password" };
@@ -24,15 +29,52 @@ const BAD_CREDENTIALS = { error: "Invalid username or password" };
 // A visitor without a session cookie is a guest; a cookie goes through the usual session check.
 const guestOrSession = (req, res, next) =>
   req.cookies[sessionCookieName()]
-    ? authenticate(req, res, next)
+    ? authenticateOrGuest(req, res, next)
     : res.json({ guest: true });
 
 router.get("/me", guestOrSession, (req, res) => {
+  if (req.user.guest) {
+    return res.json({
+      ...req.user,
+      verified: true,
+      role: "guest",
+      email: null
+    });
+  }
   res.json({
     guest: false,
     username: req.user.username,
     ...accountSummary(req.user)
   });
+});
+
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+// 256 is a multiple of 32, so each letter is equally likely. The hyphen keeps the name apart from
+// every account: signup takes letters and numbers only.
+const randomGuestName = () =>
+  `Guest-${Array.from(crypto.randomBytes(8), (byte) => BASE32[byte % 32]).join("")}`;
+
+// A name no live lobby is hosted under, and one that could be shown to anyone.
+async function freeGuestName() {
+  for (;;) {
+    const name = randomGuestName();
+    if (!hasProfanity(name) && !(await Lobby.exists({ host: name })))
+      return name;
+  }
+}
+
+router.post("/guest", async (req, res) => {
+  try {
+    // The guest cookie would replace the account's in every tab of this browser.
+    if (await resolveSession(req.cookies[sessionCookieName()]))
+      return res.status(409).json({ message: "You are already signed in." });
+    const username = await freeGuestName();
+    const expiresAt = issueGuestSession(res, username);
+    res.json({ username, guest: true, expiresAt });
+  } catch (err) {
+    serverError(res, err);
+  }
 });
 
 // Login

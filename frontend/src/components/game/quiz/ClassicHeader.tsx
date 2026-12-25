@@ -1,6 +1,7 @@
 import React from "react";
 import type { PlayerState, TeamStates } from "../../../types/lobby";
 import AnswerHistoryBar from "./AnswerHistoryBar";
+import { useIsPhone } from "../../../hooks/useIsPhone";
 
 interface ClassicHeaderProps {
   currentQuestion: number;
@@ -22,22 +23,29 @@ const ClassicHeader: React.FC<ClassicHeaderProps> = ({
   teamStates,
   user,
   children
-}) => (
-  <div className="question-header-details">
-    <div className="question-number-container">
-      <p>
-        Question {currentQuestion} / {totalQuestions}
-      </p>
-      <AnswerHistoryBar
-        teamStates={teamStates}
-        playerStates={playerStates}
-        user={user}
-      />
-    </div>
+}) => {
+  const phone = useIsPhone();
 
-    {children}
-    <p>Category: {category}</p>
-  </div>
-);
+  return (
+    <div className="question-header-details">
+      <div className="question-number-container">
+        {/* A phone shows the number in its top bar. */}
+        {!phone && (
+          <p>
+            Question {currentQuestion} / {totalQuestions}
+          </p>
+        )}
+        <AnswerHistoryBar
+          teamStates={teamStates}
+          playerStates={playerStates}
+          user={user}
+        />
+      </div>
+
+      {children}
+      <p>Category: {category}</p>
+    </div>
+  );
+};
 
 export default ClassicHeader;

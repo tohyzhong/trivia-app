@@ -67,6 +67,23 @@
   opacity: 0.5;
 }
 
+@media (max-width: 767px) {
+  .invalid-token {
+    /* Below the game's top bar, so Leave and the menu stay reachable. */
+    top: var(--space-8);
+    width: max-content;
+    max-width: calc(100vw - 48px);
+    margin-top: var(--space-5);
+    padding: var(--space-5);
+  }
+
+  .invalid-token .close-icon {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .error-message p {
   color: red;
   text-shadow: none;
@@ -74,18 +91,18 @@
   margin-bottom: 10px;
 }
 
-.success {
+.invalid-token.success {
   background-color: green;
 }
 
-.success .information-icon {
+.invalid-token.success .information-icon {
   color: white;
 }
 
-.success p {
+.invalid-token.success p {
   color: white;
 }
 
-.success .close-icon {
+.invalid-token.success .close-icon {
   color: white;
 }

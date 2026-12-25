@@ -30,45 +30,38 @@ describe("AdminApprovalDashboard classic questions", () => {
       .fn()
       .mockResolvedValueOnce({
         ok: true,
-        json: () =>
-          Promise.resolve({
-            questions: mockClassicQuestions,
-            categories: ["General", "Meme God"]
-          })
+        json: async () => ({
+          questions: mockClassicQuestions,
+          categories: ["General", "Meme God"]
+        })
       })
       .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
-
     await renderWithProviders();
-
     await waitFor(() => {
       expect(screen.getByText("What is 2 + 2?")).toBeInTheDocument();
     });
-
     await act(() => {
       const dropdowns = document.querySelectorAll("select.category-select");
       dropdowns.forEach((dropdown) => {
         fireEvent.change(dropdown, { target: { value: "General" } });
       });
     });
-
     fireEvent.click(screen.getByText("Approve"));
-
     await waitFor(() => {
       expect(global.fetch).toHaveBeenLastCalledWith(
         expect.stringContaining("/api/questions/approve-classic/2"),
         expect.objectContaining({
           method: "PUT",
           credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            category: "General",
-            difficulty: 1
-          })
+          headers: {
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
+          },
+          body: JSON.stringify({ category: "General", difficulty: 1 })
         })
       );
     });
   });
-
   it("displays classic questions by default and allows approval (custom category)", async () => {
     global.fetch = vi
       .fn()
@@ -112,7 +105,10 @@ describe("AdminApprovalDashboard classic questions", () => {
         expect.objectContaining({
           method: "PUT",
           credentials: "include",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
+          },
           body: JSON.stringify({
             category: "Test Category",
             difficulty: 1
@@ -121,7 +117,6 @@ describe("AdminApprovalDashboard classic questions", () => {
       );
     });
   });
-
   it("reject classic question approval without category", async () => {
     global.fetch = vi
       .fn()
@@ -150,7 +145,6 @@ describe("AdminApprovalDashboard classic questions", () => {
       });
     });
   });
-
   it("allows rejecting a classic question", async () => {
     global.fetch = vi
       .fn()
@@ -190,7 +184,8 @@ describe("AdminApprovalDashboard classic questions", () => {
           method: "DELETE",
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           },
           body: JSON.stringify({ reason: "test reason" })
         })

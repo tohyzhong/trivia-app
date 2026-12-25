@@ -7,6 +7,8 @@
   background-color: black;
   align-items: center;
   justify-content: center;
+  padding: 0 var(--space-5);
+  text-align: center;
   z-index: 100;
 }
 
@@ -50,7 +52,7 @@
   justify-content: space-evenly;
   width: 30%;
   height: 100%;
-  background-color: #333;
+  background-color: var(--color-panel-settings);
   color: white;
   padding: 20px;
   box-sizing: border-box;
@@ -75,7 +77,7 @@
   flex-direction: column;
   width: 40%;
   height: 100%;
-  background-color: #444;
+  background-color: var(--color-panel-players);
   color: white;
   padding: 20px;
   box-sizing: border-box;
@@ -96,6 +98,21 @@
   margin: 0;
   font-size: 1.5rem;
   color: white;
+}
+
+.game-lobby-settings-header .rules-button {
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 0 0 var(--space-2);
+  padding: 0;
+}
+
+.rules-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 .game-lobby-settings-content {
@@ -119,7 +136,7 @@
 }
 
 .community-mode-warning {
-  color: rgb(243, 62, 62);
+  color: var(--color-not-ready);
   text-align: left;
   position: absolute;
   word-break: break-word;
@@ -128,24 +145,44 @@
 
 .game-lobby-settings-footer {
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
+  /* Room for the notice is kept, so its coming and going does not move the form. */
+  align-content: flex-end;
   align-items: center;
   justify-content: center;
-  margin-top: 20px;
+  gap: var(--space-2) var(--space-4);
+  min-height: 72px;
+  margin-top: var(--space-5);
 }
 
-.save-settings-button {
-  padding: 10px 20px;
-  margin-top: 10px;
+/* On its own line above the two buttons. */
+.game-lobby-settings-footer .unsaved-notice {
+  flex-basis: 100%;
+  text-align: center;
+}
+
+.unsaved-notice {
+  margin: 0;
+  color: var(--color-unsaved);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.save-settings-button,
+.undo-settings-button {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-5);
+  margin: 0;
   border: none;
   border-radius: 4px;
-  background-color: #088b3f;
+  background-color: var(--color-green);
   color: white;
   cursor: pointer;
 }
 
 .save-settings-button:hover {
-  background-color: #45a049;
+  background-color: var(--color-green-hover);
   transition: background-color 0.2s;
 }
 
@@ -156,6 +193,112 @@
 .save-settings-button.disabled {
   cursor: default !important;
   background-color: #555 !important;
+}
+
+.undo-settings-button {
+  border: 1px solid var(--color-outline);
+  border-radius: 4px;
+  background-color: var(--color-line);
+  color: white;
+  cursor: pointer;
+}
+
+.save-settings-button:focus-visible,
+.undo-settings-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* The question Start asks about unsaved settings. */
+/* Centred without `margin: auto`, so the box has no margins of its own. */
+.unsaved-dialog {
+  inset: 50% auto auto 50%;
+  width: min(560px, 100% - 2 * var(--space-5));
+  max-height: calc(100dvh - 2 * var(--space-5));
+  overflow-y: auto;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-bubble);
+  background: var(--color-panel-scores);
+  color: #fff;
+}
+
+.unsaved-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.unsaved-body {
+  box-sizing: border-box;
+  max-height: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.unsaved-body h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 24px;
+  line-height: 32px;
+  text-shadow: none;
+}
+
+.unsaved-body p,
+.unsaved-body ul {
+  margin: 0;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The list gives up height first, so the title and the buttons stay on a short screen. Each
+   item starts on the list's edge and draws its own bullet there; the words sit after it, so
+   every line of a change shares one left edge and the bullet is on the heading's edge. */
+.unsaved-body ul {
+  /* One line: a list of one change takes no more than it needs. */
+  min-height: var(--space-5);
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.unsaved-body li {
+  padding-left: var(--space-5);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Ccircle cx='3.5' cy='3.5' r='3' fill='%23fff'/%3E%3C/svg%3E")
+    no-repeat 0 8px / 7px 7px;
+}
+
+.unsaved-body ul:focus-visible {
+  outline: 2px solid #fff;
+}
+
+.unsaved-buttons button.action-button.plain {
+  background: var(--color-line);
+}
+
+.unsaved-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+/* Side by side on a wide screen, and on any landscape one: stacked, they outgrow its height. */
+@media (min-width: 768px), (orientation: landscape) {
+  .unsaved-buttons {
+    flex-direction: row;
+  }
+
+  /* Equal shares of the row: three of the shared button's least width overflow the dialog. */
+  .unsaved-buttons button.action-button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
 
 /* Stats + Chat */
@@ -175,7 +318,7 @@
   width: 100%;
   margin: 0;
   padding: 10px;
-  background: #222;
+  background: var(--color-panel-scores);
   overflow-y: auto;
 }
 
@@ -279,7 +422,7 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
-  background-color: #555;
+  background-color: var(--color-panel-chat);
   color: white;
   box-sizing: border-box;
 }
@@ -317,7 +460,7 @@
 }
 
 .chat-message.system .chat-bubble {
-  background-color: #f1f1f1;
+  background-color: var(--color-notice-bg);
   padding: 4px 12px;
   border-radius: 12px;
   position: relative;
@@ -346,7 +489,7 @@
 }
 
 .chat-bubble {
-  background-color: #f1f1f1;
+  background-color: var(--color-notice-bg);
   padding: 8px 12px;
   border-radius: 12px;
   position: relative;
@@ -388,8 +531,12 @@
   margin: 5px;
   border: none;
   border-radius: 4px;
-  background-color: #888;
+  background-color: var(--color-chat-input);
   color: white;
+}
+
+.chat-input::placeholder {
+  color: var(--color-placeholder);
 }
 
 .chat-send-button {
@@ -397,7 +544,7 @@
   margin: 5px;
   border: none;
   border-radius: 4px;
-  background-color: #055096;
+  background-color: var(--color-blue);
   color: white;
   cursor: pointer;
 }
@@ -431,24 +578,6 @@
   translate: 105px;
 }
 
-.game-lobby-users-header .invite-link {
-  background-color: #055096;
-  color: white;
-  cursor: pointer;
-  width: 150px;
-  justify-content: center;
-  border-radius: 4px;
-}
-
-.game-lobby-users-header .invite-link:hover {
-  background-color: #1a5a96;
-  transition: background-color 0.2s;
-}
-
-.game-lobby-users-header .invite-link:active {
-  background-color: #3478b8;
-}
-
 .game-lobby-users h1 {
   margin: 0;
   font-size: 1.5rem;
@@ -462,8 +591,9 @@
   overflow-y: auto;
   align-items: center;
   justify-content: left;
-  margin-top: 20px;
-  padding: 10px;
+  margin: var(--space-5) 0 0;
+  padding: var(--space-3);
+  list-style: none;
   border: 1px solid #666;
   height: 80%;
   width: 100%;
@@ -474,11 +604,16 @@
   min-width: 240px;
 }
 
+.game-lobby-users-list .state-pending {
+  display: block;
+  color: var(--color-text-muted);
+}
+
 .game-lobby-users-list .state-ready {
-  color: #45a049;
+  color: var(--color-ready);
 }
 .game-lobby-users-list .state-notready {
-  color: rgb(243, 62, 62);
+  color: var(--color-not-ready);
 }
 
 .game-lobby-user {
@@ -525,7 +660,7 @@
 }
 
 .game-lobby-users-list .approve-join {
-  background-color: #088b3f;
+  background-color: var(--color-green);
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -538,7 +673,7 @@
 }
 
 .game-lobby-users-list .kick-user {
-  background-color: #ff4d4d;
+  background-color: var(--color-red);
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -580,11 +715,11 @@
 }
 
 .game-lobby-buttons .ready-button {
-  background-color: #088b3f;
+  background-color: var(--color-green);
 }
 
 .game-lobby-buttons .ready-button:hover {
-  background-color: #45a049;
+  background-color: var(--color-green-hover);
   transition: background-color 0.2s;
 }
 
@@ -593,12 +728,12 @@
 }
 
 .game-lobby-buttons .leave-button {
-  background-color: #ff4d4d;
+  background-color: var(--color-red);
 }
 
 .game-lobby-buttons .leave-button:hover {
   transition: background-color 0.2s;
-  background-color: #e53935;
+  background-color: var(--color-red-hover);
 }
 
 .game-lobby-buttons .leave-button:active {
@@ -606,7 +741,7 @@
 }
 
 .game-lobby-buttons .start-button {
-  background-color: #055096;
+  background-color: var(--color-blue);
 }
 
 .game-lobby-buttons .start-button:hover {
@@ -638,12 +773,12 @@
 }
 
 .question-display-lobby-details .leave-button {
-  background-color: #ff4d4d;
+  background-color: var(--color-red);
 }
 
 .question-display-lobby-details .leave-button:hover {
   transition: background-color 0.2s;
-  background-color: #e53935;
+  background-color: var(--color-red-hover);
 }
 
 .question-display-lobby-details .leave-button:active {
@@ -696,7 +831,7 @@
   font-weight: bold;
   font-size: 14px;
   cursor: pointer;
-  background-color: #088b3f;
+  background-color: var(--color-green);
   align-items: center;
 }
 
@@ -785,11 +920,11 @@
 }
 
 .wrong {
-  background-color: #ff4d4d !important;
+  background-color: var(--color-red) !important;
 }
 
 .correct {
-  background-color: #088b3f !important;
+  background-color: var(--color-green) !important;
 }
 
 .disabled {
@@ -920,8 +1055,13 @@
 .explanation-popup-close {
   position: absolute;
   cursor: pointer;
-  top: 5px;
-  right: 5px;
+  top: 1px;
+  right: 1px;
+  justify-content: center;
+  align-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
 }
 
 .answer-history-bar {
@@ -1007,29 +1147,6 @@
   position: relative;
 }
 
-.knowledge-question-answer .contribution-credit {
-  margin-block-start: 10px;
-  font-size: 14px;
-  width: 90%;
-  text-align: center;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  text-wrap: pretty;
-}
-
-.knowledge-question-answer h4 {
-  margin-block-start: 0px;
-  margin-block-end: 0px;
-  margin-top: 5px;
-  margin-bottom: 5px;
-  width: 90%;
-  max-width: 90%;
-  text-align: center;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .advance-lobby-button-container {
   display: flex;
   justify-content: center;
@@ -1054,6 +1171,12 @@
   width: 100%;
   object-fit: contain;
   border-radius: 25px;
+}
+
+/* At the reveal: the answers below need the height. */
+.knowledge-question-image.small {
+  flex: none;
+  height: 160px;
 }
 
 /* Answer Input */
@@ -1084,14 +1207,6 @@
   border-radius: 5px;
   text-align: center;
   font-size: 16px;
-}
-
-.input-search .answer-correct {
-  background-color: #088b3fe5 !important;
-}
-
-.input-search .answer-wrong {
-  background-color: #ff4d4de5 !important;
 }
 
 .input-dropdown {
@@ -1137,7 +1252,7 @@
   width: 15%;
   border: none;
   border-radius: 4px;
-  background-color: #088b3f;
+  background-color: var(--color-green);
   color: white;
   cursor: pointer;
   display: flex;
@@ -1148,67 +1263,4 @@
 .confirm-button.disabled {
   cursor: not-allowed;
   filter: grayscale(0.7);
-}
-
-/* Knowledge Mode Players' Selected Option Display */
-.players-display {
-  border-top-left-radius: 25px;
-  border-bottom-left-radius: 25px;
-  flex: 3;
-  height: 100%;
-  width: 30%;
-  max-width: 30%;
-  background: #222;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-}
-
-.player-display-item {
-  flex: 0 0 20%;
-  display: flex;
-  flex-direction: row;
-  padding: 10px;
-  align-items: center;
-  position: relative;
-}
-
-.player-display-item img {
-  height: 60%;
-  aspect-ratio: 1 / 1;
-  position: absolute;
-  border-radius: 50%;
-  left: 7%;
-  object-fit: cover;
-}
-
-.speech-bubble {
-  background: var(--bg-color, #f0f0f0);
-  border-radius: 10px;
-  padding: 10px 15px;
-  width: fit-content;
-  max-width: 10%;
-  height: fit-content;
-  min-height: 40%;
-  max-width: 300px;
-  font-size: 16px;
-  color: #333;
-  position: absolute;
-  left: 35%;
-  margin: 15px;
-  word-break: break-all;
-  border: 1px solid black;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.speech-bubble::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  transform: translate(0, -50%);
-  left: -25px;
-  border: 15px solid transparent;
-  border-right-color: var(--bg-color, #f0f0f0);
 }

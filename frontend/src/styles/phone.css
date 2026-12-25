@@ -1,0 +1,54 @@
+/*
+ * The game screens under 768 px: controls a finger can hit and no margin or padding off the spacing
+ * scale. `div` raises these above the wide screen's rules for one class and keeps them below a phone
+ * rule for one element of one screen. The menu's own rules are in navbar.css.
+ */
+@media (max-width: 767px) {
+  div.game-lobby-full button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    height: 48px;
+    margin: 0;
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-control);
+    font-weight: 600;
+  }
+
+  div.game-lobby-full input:not([type="range"]) {
+    min-width: 0;
+    height: 48px;
+    margin: 0;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-control);
+    font: inherit;
+  }
+
+  div.game-lobby-full input[type="checkbox"] {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+  }
+
+  div.game-lobby-full :is(h1, h2, h3, h4, p, ul) {
+    margin: 0;
+    padding: 0;
+    font-size: 16px;
+  }
+
+  div.game-lobby-full .icon-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-outline);
+    border-radius: var(--radius-control);
+    background: var(--color-panel-scores);
+    font-size: 24px;
+  }
+}

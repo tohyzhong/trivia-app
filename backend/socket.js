@@ -7,7 +7,11 @@ import { ownSelection, publicGameState } from "./game/publicState.js";
 import { OUTDATED_MESSAGE, isCurrentClient } from "./utils/clientVersion.js";
 import { hit } from "./utils/limits.js";
 import { ALLOWED_ORIGINS } from "./utils/origin.js";
-import { resolveSession, sessionCookieName } from "./utils/session.js";
+import {
+  resolveGuest,
+  resolveSession,
+  sessionCookieName
+} from "./utils/session.js";
 
 // A rejected promise must not stop live games; an uncaught exception still crashes so the host restarts the process.
 process.on("unhandledRejection", (reason) => {
@@ -75,14 +79,30 @@ async function announceDeparture(username) {
 // What a client that missed a broadcast needs: the lobby it is in now and the public state a
 // broadcast carries, or nothing when it is in none.
 function resyncReply(lobby, username) {
+  const serverNow = new Date();
+  // `lobbyId` names the lobby the answer is for: null when the player is in none.
+  if (!lobby) {
+    return {
+      lobbyId: null,
+      status: null,
+      gameState: null,
+      ownSelection: null,
+      serverNow
+    };
+  }
+  const { gameState } = lobby;
   return {
-    // Names the lobby the answer is for: null when the player is in none.
-    lobbyId: lobby?.lobbyId ?? null,
+    lobbyId: lobby.lobbyId,
     // Whether it is waiting or in a match: a client that missed the change learns it here.
-    status: lobby?.status ?? null,
-    gameState: lobby?.gameState ? publicGameState(lobby) : null,
-    ownSelection: lobby?.gameState ? ownSelection(lobby, username) : null,
-    serverNow: new Date()
+    status: lobby.status ?? null,
+    gameState: gameState ? publicGameState(lobby) : null,
+    ownSelection: gameState ? ownSelection(lobby, username) : null,
+    // Who is in the lobby and how it is set: their broadcasts are not sent again either.
+    players: lobby.players,
+    host: lobby.host,
+    gameSettings: lobby.gameSettings,
+    joinRequests: lobby.joinRequests ?? {},
+    serverNow
   };
 }
 
@@ -95,7 +115,11 @@ async function answerResync(username, ack) {
       lobbyId: 1,
       status: 1,
       gameType: 1,
-      gameState: 1
+      gameState: 1,
+      players: 1,
+      host: 1,
+      gameSettings: 1,
+      joinRequests: 1
     });
     ack(resyncReply(lobby, username));
   } catch (err) {
@@ -139,9 +163,10 @@ export function initSocket(server) {
     const parsed = cookie.parse(cookies || "");
 
     try {
-      const session = await resolveSession(parsed[sessionCookieName()]);
-      if (!session) return next(new Error("Authentication error"));
-      socket.user = session.user;
+      const token = parsed[sessionCookieName()];
+      const user = resolveGuest(token) ?? (await resolveSession(token))?.user;
+      if (!user) return next(new Error("Authentication error"));
+      socket.user = user;
       next();
     } catch (err) {
       // The session may be fine: the client retries instead of signing the player out.

@@ -1,5 +1,5 @@
 import React from "react";
-import defaultAvatar from "../../../assets/default-avatar.jpg";
+import { pictureProps } from "../../../utils/pictureSrc";
 import { Link } from "react-router-dom";
 import type { RowData } from "./useRankedRows";
 
@@ -42,18 +42,13 @@ const LeaderboardPodium: React.FC<LeaderboardPodiumProps> = ({
             <strong>{getUserDetail(data)}</strong>
           </div>
           <div className="podium-user-detail podium-username">
-            <Link to={`/profile/${data.username}`} style={{ all: "unset" }}>
+            <Link to={`/profile/${data.username}`} className="plain-link">
               <strong>{data.username}</strong>
             </Link>
           </div>
           <div className="podium-stand">
-            <Link to={`/profile/${data.username}`} style={{ all: "unset" }}>
-              <img
-                src={data.profilePicture || defaultAvatar}
-                alt={data.username}
-                onError={(e) => (e.currentTarget.src = defaultAvatar)}
-                style={{ backgroundColor: "#0000008c" }}
-              />
+            <Link to={`/profile/${data.username}`} className="plain-link">
+              <img {...pictureProps(data.profilePicture)} alt={data.username} />
             </Link>
           </div>
         </div>

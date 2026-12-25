@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import "../../styles/manageuser.css";
+import "../../styles/phone-pages.css";
 import { Link, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
@@ -35,7 +36,7 @@ const ManageUser: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="manage-container">
+      <div className="manage-container phone-page phone-card">
         <div className="profile-header">
           <Link to={`/profile/${paramUsername}`}>
             <button className="back-button">← Back</button>

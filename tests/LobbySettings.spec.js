@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures";
 import { loginViaAPI } from "./utils/login";
 import { DESKTOP_1080 } from "./utils/viewport";
 import dotenv from "dotenv";
+import { openSection } from "./utils/phone";
 dotenv.config();
 
 test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
@@ -13,6 +14,7 @@ test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
     await page.click("text=Play Solo!");
     await page.click("text=Classic");
 
+    await openSection(page, "Settings");
     await expect(page.locator("label:has-text('Categories:')")).toBeVisible();
     await expect(page.locator('input[name="publicVisible"]')).toHaveCount(0);
     const count = await page.locator('input[name="categories"]').count();
@@ -29,6 +31,7 @@ test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
     await loginViaAPI(page, 1);
     await page.click("text=Play Multiplayer!");
     await page.click("text=Co-op - Knowledge");
+    await openSection(page, "Settings");
     await expect(page.locator('input[name="publicVisible"]')).toBeVisible();
     await page.check('input[name="community"]');
     await context.close();
@@ -43,6 +46,7 @@ test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
     await loginViaAPI(page, 1);
     await page.click("text=Play Multiplayer!");
     await page.click("text=Versus - Knowledge");
+    await openSection(page, "Settings");
     await expect(page.locator('input[name="publicVisible"]')).toBeVisible();
     await page.check('input[name="community"]');
     await context.close();
@@ -55,6 +59,7 @@ test.describe("Lobby Settings Rendering", { tag: "@core" }, () => {
     await loginViaAPI(page, 1);
     await page.click("text=Play Multiplayer!");
     await page.click("text=Versus - Classic");
+    await openSection(page, "Settings");
     await expect(page.locator('input[name="publicVisible"]')).toBeVisible();
     await expect(page.locator("label:has-text('Categories:')")).toBeVisible();
     const count = await page.locator('input[name="categories"]').count();

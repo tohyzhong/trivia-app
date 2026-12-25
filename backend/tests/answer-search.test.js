@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import { backfillAnswerNames, buildAnswerNames } from "../game/answerNames.js";
 import AnswerName from "../models/AnswerName.js";
+import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { concurrently } from "./helpers/concurrently.js";
 import { request } from "./helpers/testApp.js";
 import { fixtures } from "./helpers/users.js";
 
-const image = "https://cdn.example.test/meme.jpg";
+beforeEach(() => storedPicture());
+
+const image = SEEDED_PICTURE;
 
 const store = (names, extra = {}) =>
   KnowledgeQuestion.insertMany(

@@ -64,7 +64,7 @@ const ContactForm = () => {
             onChange={handleChange}
             signedIn={user.isAuthenticated}
           />
-          <ActionButton type="submit" busy={busy}>
+          <ActionButton type="submit" variant="success" busy={busy}>
             Send Message
           </ActionButton>
         </form>

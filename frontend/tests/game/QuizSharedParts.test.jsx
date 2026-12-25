@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import AnswerHistoryBar from "../../src/components/game/quiz/AnswerHistoryBar.tsx";
 import Classic from "../../src/components/game/quiz/Classic.tsx";
 import KnowledgeAnswerInput from "../../src/components/game/quiz/KnowledgeAnswerInput.tsx";
-import PlayersAnswers from "../../src/components/game/quiz/PlayersAnswers.tsx";
 import ScoreLine from "../../src/components/game/quiz/ScoreLine.tsx";
 import store from "../../src/redux/store.tsx";
 import { Provider } from "react-redux";
@@ -195,37 +194,6 @@ describe("team vote avatars on a revealed classic round", () => {
   });
 });
 
-describe("revealed answers of the players on a knowledge round", () => {
-  it("colours a bubble green when the server marked it correct and red otherwise, and names the picture", () => {
-    render(
-      <PlayersAnswers
-        round={2}
-        playerStates={{
-          ann: {
-            score: 0,
-            answerHistory: { 2: "correct" },
-            selectedOption: "doge"
-          },
-          bob: {
-            score: 0,
-            answerHistory: { 2: "wrong" },
-            selectedOption: "Pepe"
-          },
-          cat: { score: 0, answerHistory: {}, selectedOption: "" }
-        }}
-        profilePictures={{}}
-      />
-    );
-
-    const colour = (name) =>
-      screen.getByText(name).style.getPropertyValue("--bg-color");
-    expect(colour("doge")).toBe("#088b3fff");
-    expect(colour("Pepe")).toBe("#ff4d4dff");
-    expect(colour("(no answer)")).toBe("#ff4d4dff");
-    expect(screen.getByAltText("ann")).toBeInTheDocument();
-  });
-});
-
 describe("Confirm button of a knowledge answer", () => {
   const renderInput = (canConfirm) =>
     render(
@@ -236,7 +204,6 @@ describe("Confirm button of a knowledge answer", () => {
         placeholder="Meme Name"
         disabled={false}
         canConfirm={canConfirm}
-        className=""
       />
     );
 

@@ -129,7 +129,7 @@ export const renderQuiz = async (
   gameType = "solo-classic",
   handleLeave = () => {}
 ) => {
-  render(
+  const screenOf = (gameState) => (
     <Provider store={store}>
       <MemoryRouter>
         <QuizDisplay
@@ -137,7 +137,7 @@ export const renderQuiz = async (
           lobbyChat={[]}
           profilePictures={{}}
           gameType={gameType}
-          gameState={state}
+          gameState={gameState}
           serverNow={new Date(iso(0))}
           timeLimit={30}
           totalQuestions={3}
@@ -147,7 +147,13 @@ export const renderQuiz = async (
       </MemoryRouter>
     </Provider>
   );
+  const view = render(screenOf(state));
   await passTime(0);
+  // The same screen with a newer state from the server.
+  return async (next) => {
+    view.rerender(screenOf(next));
+    await passTime(0);
+  };
 };
 
 export const optionButtons = () =>

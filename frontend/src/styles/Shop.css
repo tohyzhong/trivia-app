@@ -20,8 +20,15 @@
 
 .close-button {
   position: absolute;
-  top: 15px;
-  right: 15px;
+  /* The icon is drawn in the corner, in the middle of a target a finger can hit. */
+  top: 1px;
+  right: 1px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   color: #555;
   cursor: pointer;
 }
@@ -62,7 +69,7 @@
   justify-content: space-between;
   align-items: center;
   background-color: #fef9c3;
-  color: #92400e;
+  color: var(--color-hint);
   border-radius: 8px;
   padding: 10px 12px;
   margin-bottom: 8px;
@@ -112,7 +119,7 @@
 
 .powerup-button {
   background-color: #fde68a;
-  color: #92400e;
+  color: var(--color-hint);
   border: none;
   padding: 6px 10px;
   border-radius: 6px;
@@ -131,4 +138,94 @@
 
 .powerup-button:hover {
   background-color: #fcd34d;
+}
+
+/*
+ * On a phone the shop is a full screen that scrolls inside itself: nothing is cut off on a short
+ * screen, and every control is a finger wide.
+ */
+@media (max-width: 767px) {
+  /* The open shop covers the navigation, whose button lies where the way back is. */
+  div.shop-overlay {
+    z-index: 1001;
+  }
+
+  div.shop-window {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    overflow-y: auto;
+    /* A swipe past the end must not move the page behind. */
+    overscroll-behavior: contain;
+    border-radius: 0;
+    box-shadow: none;
+    padding-top: 0;
+  }
+
+  /* The way back stays in one place, on the title's band, while the offers scroll under both. */
+  div.shop-window .close-button {
+    position: fixed;
+    top: var(--space-5);
+    right: var(--space-5);
+    z-index: 1;
+  }
+
+  div.shop-window .shop-title {
+    position: sticky;
+    top: 0;
+    box-sizing: content-box;
+    gap: var(--space-2);
+    min-height: 44px;
+    margin: 0;
+    padding-top: var(--space-5);
+    background-color: #fff;
+    font-size: 24px;
+  }
+
+  div.shop-window .section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    margin: var(--space-7) 0 0;
+  }
+
+  div.shop-window .section-title {
+    margin: 0;
+  }
+
+  div.shop-window .shop-item {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  div.shop-window .topup {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 var(--space-4);
+  }
+
+  /* Icon beside its text, the price button across the card under both. */
+  div.shop-window .powerup {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-4) var(--space-2);
+    padding: var(--space-5);
+  }
+
+  div.shop-window .powerup-icon {
+    margin: 0;
+  }
+
+  div.shop-window .desc {
+    font-size: 16px;
+  }
+
+  div.shop-window .powerup-button {
+    grid-column: 1 / -1;
+    display: flex;
+    min-height: 48px;
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+    font-size: 16px;
+  }
 }

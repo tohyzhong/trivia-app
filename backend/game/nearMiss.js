@@ -1,4 +1,5 @@
 // @ts-check
+import { isCorrect, normalizeAnswer } from "./rules.js";
 
 const STOP_WORDS = new Set(["the", "and", "with", "meme"]);
 const MIN_WORD = 3;
@@ -55,3 +56,15 @@ export function isNearMiss(typed, canonical) {
     typed.split(" ").every((word) => canonicalWords.has(word))
   );
 }
+
+/**
+ * Whether a typed knowledge answer is wrong but a near miss of the question's answer.
+ * @param {string} typed
+ * @param {import("./rules.js").Question} question
+ */
+export const isNearAnswer = (typed, question) =>
+  !isCorrect("knowledge", typed, question) &&
+  isNearMiss(
+    normalizeAnswer(typed),
+    normalizeAnswer(String(question.correctOption))
+  );

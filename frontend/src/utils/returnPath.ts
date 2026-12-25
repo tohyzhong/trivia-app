@@ -2,6 +2,12 @@
 export const loginUrlFor = (path: string) =>
   `/auth/login?error=login_required&next=${encodeURIComponent(path)}`;
 
+/** `page`, carrying where to return to once signed in; `next` is vetted, never passed on raw. */
+export const withReturnPath = (page: string, next: string | null) => {
+  const path = safeReturnPath(next);
+  return path === "/" ? page : `${page}?next=${encodeURIComponent(path)}`;
+};
+
 /**
  * Where to go after sign-in. `next` comes from the address bar, so only a path on this site is
  * followed: not another site and not a sign-in page again. The browser's own URL parser decides

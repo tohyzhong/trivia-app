@@ -8,6 +8,14 @@ import CoopKnowledgeLogo from "../../assets/coop_knowledge.png";
 import VersusClassicLogo from "../../assets/versus_classic.png";
 import VersusKnowledgeLogo from "../../assets/versus_knowledge.png";
 import BrowseLogo from "../../assets/browse.png";
+import {
+  FAST_ANSWER_SECONDS,
+  MAX_ANSWER_POINTS,
+  MIN_ANSWER_POINTS
+} from "./gamelobby/gameRules";
+
+// One line on both mode cards: the speed score holds in every mode.
+const SCORING_RULE = `Full ${MAX_ANSWER_POINTS} points within ${FAST_ANSWER_SECONDS} seconds, at least ${MIN_ANSWER_POINTS} if right.`;
 
 export interface SubMode {
   name: string;
@@ -21,13 +29,15 @@ export const modes = [
     name: "Solo Mode",
     description: "Play alone and test your meme knowledge!",
     logo: SoloModeLogo,
-    buttonText: "Play Solo!"
+    buttonText: "Play Solo!",
+    rule: SCORING_RULE
   },
   {
     name: "Multiplayer Mode",
     description: "Compete with friends or players worldwide!",
     logo: MultiplayerModeLogo,
-    buttonText: "Play Multiplayer!"
+    buttonText: "Play Multiplayer!",
+    rule: SCORING_RULE
   },
   {
     name: "Leaderboard",

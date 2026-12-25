@@ -1,4 +1,5 @@
 import React from "react";
+import { pictureProps } from "../../../utils/pictureSrc";
 import ReportButton from "./ReportButton";
 
 interface LobbyUserRowProps {
@@ -61,17 +62,19 @@ const LobbyUserRow: React.FC<LobbyUserRowProps> = (props) => {
   const { username, picture, isPending, isReady, host, loggedInUser } = props;
 
   return (
-    <ul
+    <li
       className={
         isPending ? "game-lobby-user-pending-approval" : "game-lobby-user"
       }
     >
-      <img src={picture} alt={username + "'s Profile Picture"} />
+      <img {...pictureProps(picture)} alt={username + "'s Profile Picture"} />
       <h3 className="username-lobby">
         {username === host ? host + " (Host)" : username}
         {username !== loggedInUser && (
           <ReportButton onClick={() => props.onReport(username)} />
         )}
+        {/* Under the name, so the row is no wider for the host's two buttons. */}
+        {isPending && <span className="state-pending">Pending</span>}
       </h3>
 
       {!isPending && (
@@ -81,7 +84,7 @@ const LobbyUserRow: React.FC<LobbyUserRowProps> = (props) => {
       )}
 
       <HostControls {...props} />
-    </ul>
+    </li>
   );
 };
 
