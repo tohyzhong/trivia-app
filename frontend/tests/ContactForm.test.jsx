@@ -82,7 +82,10 @@ describe("ContactForm", () => {
         expect.stringContaining("/api/settings/contact"),
         expect.objectContaining({
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
+          },
           body: JSON.stringify({
             name: "John Doe",
             username: "testuser",

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import User from "../models/User.js";
 import { decryptSecret, isCurrentKey } from "../utils/mfaCrypto.js";
 import {
+  decryptCookieValue,
+  encryptCookieValue,
   mfaCookieName,
   sessionCookieName,
   signSession
@@ -98,10 +100,12 @@ describe("the code step", () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ role: "admin", email: admin.email });
     const session = cookieNamed(res, sessionCookieName());
-    expect(jwt.decode(session.split("=")[1])).toMatchObject({
-      typ: "session",
-      amr: ["pwd", "mfa"]
-    });
+    expect(jwt.decode(decryptCookieValue(session.split("=")[1]))).toMatchObject(
+      {
+        typ: "session",
+        amr: ["pwd", "mfa"]
+      }
+    );
     expect((await whoAmI(session)).body.username).toBe(admin.username);
   });
 
@@ -279,7 +283,7 @@ describe("a recovery code", () => {
 
 describe("a staff session", () => {
   const sessionFor = (account, mfa) =>
-    `${sessionCookieName()}=${signSession({ _id: account.id, tokenVersion: 0 }, undefined, mfa)}`;
+    `${sessionCookieName()}=${encryptCookieValue(signSession({ _id: account.id, tokenVersion: 0 }, undefined, mfa))}`;
 
   it("without the second factor is refused, so one from before it existed signs out", async () => {
     expect((await whoAmI(sessionFor(admin, false))).status).toBe(401);
@@ -294,7 +298,10 @@ describe("a staff session", () => {
 
     expect(res.status).toBe(200);
     const renewed = cookieNamed(res, sessionCookieName());
-    expect(jwt.decode(renewed.split("=")[1]).amr).toEqual(["pwd", "mfa"]);
+    expect(jwt.decode(decryptCookieValue(renewed.split("=")[1])).amr).toEqual([
+      "pwd",
+      "mfa"
+    ]);
   });
 
   it("is not needed for a user account", async () => {

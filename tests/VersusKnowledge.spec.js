@@ -37,22 +37,18 @@ async function playUnansweredRound({ hostPage, guestPage }) {
 
   // Check that correct answer revealed
   await expect(
-    hostPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-  ).toBeVisible();
+    hostPage.getByRole("region", { name: "Correct answer" })
+  ).toContainText("Correct Answer");
   await expect(
-    guestPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-  ).toBeVisible();
+    guestPage.getByRole("region", { name: "Correct answer" })
+  ).toContainText("Correct Answer");
 
-  // Check "(no answer)"
-  const speechBubblesHost = await hostPage.locator(".speech-bubble").all();
-  for (const bubble of speechBubblesHost) {
-    const text = await bubble.innerText();
-    expect(text.trim()).toBe("(no answer)");
-  }
-  const speechBubblesGuest = await guestPage.locator(".speech-bubble").all();
-  for (const bubble of speechBubblesGuest) {
-    const text = await bubble.innerText();
-    expect(text.trim()).toBe("(no answer)");
+  // Check that each player's row shows (no answer)
+  for (const page of [hostPage, guestPage]) {
+    const rows = page
+      .getByRole("list", { name: "Answers" })
+      .getByRole("listitem");
+    await expect(rows).toHaveText([/\(no answer\)/, /\(no answer\)/]);
   }
 }
 
@@ -88,22 +84,18 @@ async function playHintRound({ hostPage, guestPage }) {
 
   // Check that correct answer revealed
   await expect(
-    hostPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-  ).toBeVisible();
+    hostPage.getByRole("region", { name: "Correct answer" })
+  ).toContainText("Correct Answer");
   await expect(
-    guestPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-  ).toBeVisible();
+    guestPage.getByRole("region", { name: "Correct answer" })
+  ).toContainText("Correct Answer");
 
-  // Check that player answers are correct
-  const speechBubblesHost = await hostPage.locator(".speech-bubble").all();
-  for (const bubble of speechBubblesHost) {
-    const text = await bubble.innerText();
-    expect(text.trim()).toBe("Correct Answer");
-  }
-  const speechBubblesGuest = await guestPage.locator(".speech-bubble").all();
-  for (const bubble of speechBubblesGuest) {
-    const text = await bubble.innerText();
-    expect(text.trim()).toBe("Correct Answer");
+  // Check that each player's row shows Correct Answer
+  for (const page of [hostPage, guestPage]) {
+    const rows = page
+      .getByRole("list", { name: "Answers" })
+      .getByRole("listitem");
+    await expect(rows).toHaveText([/Correct Answer/, /Correct Answer/]);
   }
 }
 
@@ -127,11 +119,11 @@ async function playLastRound({ hostPage, guestPage }) {
 
   // Check that correct answer revealed
   await expect(
-    hostPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-  ).toBeVisible();
+    hostPage.getByRole("region", { name: "Correct answer" })
+  ).toContainText("Correct Answer");
   await expect(
-    guestPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-  ).toBeVisible();
+    guestPage.getByRole("region", { name: "Correct answer" })
+  ).toContainText("Correct Answer");
 }
 
 async function expectScores({ hostPage, guestPage }) {

@@ -18,7 +18,7 @@ const DangerSection: React.FC<SectionProps> = ({
   });
 
   return (
-    <div className="delete-account">
+    <div className="delete-account phone-form">
       <ActionButton
         onClick={() => request()}
         busy={busy}

@@ -1,11 +1,11 @@
 import Lobby from "../models/Lobby.js";
 import { getSocketIO } from "../socket.js";
-import { emitChat, emitJoinRequests, emitUsers } from "./roomEmits.js";
+import { emitChat, emitJoinRequests, emitOut, emitUsers } from "./roomEmits.js";
 import { boundedChatPipeline, systemLine } from "./chat.js";
 import { emitState } from "./clock.js";
 import { tryFinishEarly } from "./earlyFinish.js";
 import { memberOf } from "./membership.js";
-import { PHASE, writeLobby } from "./transition.js";
+import { PHASE, markLeftResults, writeLobby } from "./transition.js";
 
 const playerCount = { $size: { $objectToArray: "$players" } };
 
@@ -51,7 +51,8 @@ async function removePlayer(lobbyId, username) {
         },
         lastActivity: new Date()
       }
-    }
+    },
+    markLeftResults
   ];
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -80,6 +81,7 @@ export async function leaveLobby(lobbyId, username) {
 
   const socketIO = getSocketIO();
   socketIO.in(`user:${username}`).socketsLeave(lobbyId);
+  emitOut(username, lobbyId);
   if (lobby !== "deleted") {
     emitChat(lobbyId, lobby);
     emitUsers(lobbyId, lobby);
@@ -93,7 +95,8 @@ export async function leaveLobby(lobbyId, username) {
 /**
  * Removes a deleted account from every lobby it is in or has asked to join, so a new account of
  * the same name inherits neither host rights nor a match in progress. The name also leaves the
- * roster of a running match first, so no settlement is paid to it.
+ * roster of a running match first, so no settlement is paid to it, and from the results a waiting
+ * lobby still shows.
  */
 export async function leaveAllLobbies(username) {
   const request = `joinRequests.${username}`;
@@ -105,6 +108,11 @@ export async function leaveAllLobbies(username) {
     .find(memberOf(username), { projection: { lobbyId: 1 } })
     .toArray();
   for (const { lobbyId } of lobbies) await leaveLobby(lobbyId, username);
+  const result = `gameState.lastMatch.${username}`;
+  await Lobby.collection.updateMany(
+    { [result]: { $exists: true } },
+    { $unset: { [result]: "" } }
+  );
 
   const asked = await Lobby.collection
     .find({ [request]: { $exists: true } }, { projection: { lobbyId: 1 } })

@@ -82,6 +82,10 @@ describe("computeSettlements", () => {
 
     const [a, , gone] = settlements;
     expect(a.currency).toBe(2);
+    // The result shows each player the share they were paid, not the team total.
+    expect([a.result.score, a.result.coins]).toEqual([200, 2]);
+    expect([gone.result.score, gone.result.coins]).toEqual([0, 0]);
+    expect(gone.result.rounds).toEqual(["none", "none", "none"]);
     expect(gone.currency).toBe(0);
     expect(gone.inc["leaderboardStats.classic.coop.overall.score"]).toBe(0);
   });

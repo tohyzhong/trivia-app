@@ -1,4 +1,5 @@
 import Lobby from "../models/Lobby.js";
+import { emitJoinRequests, emitUsers } from "./roomEmits.js";
 
 /** The filter that matches the lobbies the account is a player of. */
 export const memberOf = (username) => ({
@@ -28,6 +29,36 @@ export async function reportedChat(reported, lobbyId, reporter) {
   if (!(await isMember(reporter, lobbyId))) return null;
   const lobby = await Lobby.findOne({ lobbyId: { $eq: lobbyId } });
   return lobby?.chatMessages?.filter((m) => m.sender === reported) ?? null;
+}
+
+// Writes `picture` into the entry at `path` of every lobby that has one; answers those lobbies.
+async function repicture(path, picture) {
+  const entry = { [path]: { $exists: true } };
+  const found = await Lobby.collection
+    .find(entry, { projection: { lobbyId: 1 } })
+    .toArray();
+  const written = await Promise.all(
+    found.map(({ lobbyId }) =>
+      Lobby.collection.findOneAndUpdate(
+        { lobbyId, ...entry },
+        { $set: { [`${path}.profilePicture`]: picture } },
+        { returnDocument: "after" }
+      )
+    )
+  );
+  // One whose entry went in the meantime answers null.
+  return written.filter(Boolean);
+}
+
+/**
+ * Gives the lobby copies of the account's profile picture the path `picture` and tells those rooms.
+ * Join requests go first, so an approval in between carries the new path into `players`.
+ */
+export async function replaceLobbyPicture(username, picture) {
+  for (const lobby of await repicture(`joinRequests.${username}`, picture))
+    emitJoinRequests(lobby.lobbyId, lobby.joinRequests);
+  for (const lobby of await repicture(`players.${username}`, picture))
+    emitUsers(lobby.lobbyId, lobby);
 }
 
 /**

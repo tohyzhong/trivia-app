@@ -5,22 +5,6 @@
 }
 
 @media (max-width: 767px) {
-  /* A long contributor line must not squeeze the revealed answer out of its box, and the box
-     grows over the picture, not under it. */
-  .game-lobby-full .knowledge-question-header {
-    height: auto;
-  }
-
-  .game-lobby-full .knowledge-question-answer {
-    max-height: none;
-  }
-
-  /* The answer is read in full, not cut to an ellipsis. */
-  .game-lobby-full .knowledge-question-answer h4 {
-    overflow: visible;
-    white-space: normal;
-  }
-
   /* A panel's own display would otherwise show it while it carries the hidden attribute. */
   .game-lobby-full [hidden] {
     display: none !important;

@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { RootState } from "../../redux/store";
 import GameBanNotice from "../GameBanNotice";
 import "../../styles/questionsubmissionform.css";
+import "../../styles/phone-pages.css";
 
 /** The page around a question form: back link, title, and the ban notice in place of the form. */
 const SubmissionShell: React.FC<{
@@ -21,7 +22,7 @@ const SubmissionShell: React.FC<{
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="question-submission-page">
+      <div className="question-submission-page phone-page phone-card">
         <Link to="/question-request">
           <button className="back-button">Back</button>
         </Link>

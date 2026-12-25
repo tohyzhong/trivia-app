@@ -68,7 +68,10 @@ describe("loading the lobby", () => {
     expect(url).toMatch(/\/api\/lobby\/connect\/abc123$/);
     expect(options).toEqual({
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-csrf-token": "test-csrf-token"
+      },
       credentials: "include",
       body: JSON.stringify({ player: "alice" })
     });

@@ -8,13 +8,13 @@ function createMailFake() {
     sent,
     // The transport the shared mailer sends through (see utils/mail.js `setTransport`).
     transport: {
-      async sendMail({ to, subject, text, html }) {
+      async sendMail({ to, subject, text, html, attachments }) {
         if (nextFailure) {
           const failure = nextFailure;
           nextFailure = null;
           throw failure;
         }
-        sent.push({ to, subject, text, html });
+        sent.push({ to, subject, text, html, attachments });
       }
     },
     rejectNext() {

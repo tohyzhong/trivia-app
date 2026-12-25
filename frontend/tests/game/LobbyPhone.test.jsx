@@ -8,6 +8,7 @@ import store from "../../src/redux/store";
 import { setUser } from "../../src/redux/userSlice";
 import { setLobby } from "../../src/redux/lobbySlice";
 import GameLobby from "../../src/components/game/gamelobby/GameLobby.tsx";
+import { WithDraft } from "./WithDraft";
 import { stubPhone } from "../utils/phone";
 
 vi.mock("../../src/utils/soundManager", () => ({
@@ -41,17 +42,22 @@ const settings = {
 const lobby = (chat) => (
   <Provider store={store}>
     <MemoryRouter>
-      <GameLobby
-        lobbyId="L1"
-        lobbySettings={settings}
-        lobbyUsers={{ host1: { ready: false }, guest2: { ready: true } }}
-        joinRequests={{}}
-        lobbyChat={chat}
-        profilePictures={{}}
-        gameType="coop-classic"
-        handleLeave={vi.fn()}
-        host="host1"
-      />
+      <WithDraft settings={settings}>
+        {(draft) => (
+          <GameLobby
+            draft={draft}
+            lobbyId="L1"
+            lobbySettings={settings}
+            lobbyUsers={{ host1: { ready: false }, guest2: { ready: true } }}
+            joinRequests={{}}
+            lobbyChat={chat}
+            profilePictures={{}}
+            gameType="coop-classic"
+            handleLeave={vi.fn()}
+            host="host1"
+          />
+        )}
+      </WithDraft>
     </MemoryRouter>
   </Provider>
 );
@@ -95,7 +101,7 @@ describe("Lobby sections on a phone", () => {
       screen.getByText("Classic · 10 questions · 30 s · difficulty 3")
     ).toBeVisible();
     expect(screen.getByText("host1's Lobby")).toBeVisible();
-    expect(button("Copy Invite Link")).toBeVisible();
+    expect(button("Copy link")).toBeVisible();
   });
 
   it("folds one section when the other opens", () => {
@@ -121,7 +127,7 @@ describe("Lobby sections on a phone", () => {
 
     expectInReadingOrder(button("Players"), button("Settings"));
     expect(screen.getByText("host1's Lobby")).toBeVisible();
-    expect(button("Copy Invite Link")).toBeVisible();
+    expect(button("Copy link")).toBeVisible();
   });
 
   it("reads Leave, then the players, then Ready and Start", () => {
@@ -129,7 +135,7 @@ describe("Lobby sections on a phone", () => {
 
     expectInReadingOrder(
       button("Leave"),
-      button("Copy Invite Link"),
+      button("Copy link"),
       button("Players"),
       screen.getByText("guest2"),
       button("Settings"),

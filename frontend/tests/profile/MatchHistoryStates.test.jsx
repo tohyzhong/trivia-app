@@ -11,6 +11,8 @@ import { clearError } from "../../src/redux/errorSlice";
 
 process.env.TZ = "UTC";
 
+vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
+
 const reply = (status, body) =>
   Promise.resolve({
     ok: status < 400,
@@ -28,6 +30,7 @@ const renderHistory = (username) =>
             path="/profile/:username/matchhistory"
             element={<MatchHistory />}
           />
+          <Route path="/play" element={<p>Play page</p>} />
         </Routes>
       </MemoryRouter>
     </Provider>
@@ -63,6 +66,17 @@ describe("MatchHistory states", () => {
       await screen.findByText("You have not played any matches yet.")
     ).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("leads from an empty history to the play page", async () => {
+    global.fetch = vi.fn(() => reply(200, { matchHistory: [] }));
+    renderHistory("me");
+
+    const next = await screen.findByRole("link", { name: "Play now" });
+    expect(next).toHaveAttribute("href", "/play");
+    fireEvent.click(next);
+
+    expect(screen.getByText("Play page")).toBeInTheDocument();
   });
 
   it("names the other player when their history is empty", async () => {

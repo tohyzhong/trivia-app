@@ -149,7 +149,7 @@ describe("the admin question dashboard tells the truth", () => {
       await waitFor(() => expect(message).toBeVisible());
       expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
       expect(
-        screen.queryByText("You have no unapproved questions.")
+        screen.queryByText("No questions to review.")
       ).not.toBeInTheDocument();
     });
 

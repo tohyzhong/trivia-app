@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "../../../styles/signuppage.css";
+import "../../../styles/auth-buttons.css";
 import PasswordChecklist from "./PasswordChecklist";
 import ReturnButton from "./ReturnButton";
 import ErrorList from "./ErrorList";
@@ -15,7 +16,7 @@ const SignupPage: React.FC = () => {
   const [password, setPassword] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [passwordConfirmation, setPasswordConfirmation] = useState<string>("");
-  const { busy, errorMessages, handleRegister } = useSignup({
+  const { busy, errorMessages, handleRegister, loginUrl } = useSignup({
     email,
     username,
     password,
@@ -79,11 +80,11 @@ const SignupPage: React.FC = () => {
             />
           </div>
           <p className="register-message">
-            Have an account? <Link to="/auth/login">Log in here!</Link>
+            Have an account? <Link to={loginUrl}>Log in here!</Link>
           </p>
           <div className="buttons-container">
             <ReturnButton />
-            <ActionButton type="submit" className="register-button" busy={busy}>
+            <ActionButton type="submit" variant="success" busy={busy}>
               Register
             </ActionButton>
           </div>

@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 export function cspPlugin(apiUrl) {
   const api = apiUrl ? new URL(apiUrl) : null;
   const socketScheme = api?.protocol === "https:" ? "wss:" : "ws:";
+  const images = ["'self'", "data:", "https:", ...(api ? [api.origin] : [])];
   const connect = api
     ? ["'self'", api.origin, `${socketScheme}//${api.host}`]
     : ["'self'"];
@@ -14,8 +15,9 @@ export function cspPlugin(apiUrl) {
     "script-src 'self'",
     // React sets inline style attributes.
     "style-src 'self' 'unsafe-inline'",
-    // Question and avatar images come from any https host; small bundled images are inlined as data URIs.
-    "img-src 'self' data: https:",
+    // Uploaded pictures come from the API, stored outside addresses from any https host, and small
+    // bundled images are inlined as data URIs.
+    `img-src ${images.join(" ")}`,
     `connect-src ${connect.join(" ")}`,
     "object-src 'none'",
     "base-uri 'none'",

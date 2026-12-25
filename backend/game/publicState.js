@@ -3,7 +3,7 @@
 import { formatOf } from "./rules.js";
 
 /** @typedef {Record<string, unknown>} Doc */
-/** @typedef {{ option?: number | string, at?: Date }} StoredAnswer */
+/** @typedef {{ option?: number | string, at?: Date, near?: boolean }} StoredAnswer */
 /**
  * The part of a stored lobby the game state is built from.
  * @typedef {object} GameLobby
@@ -48,6 +48,14 @@ const PLAYER_KEYS = [
   "absent",
   "extraMs"
 ];
+const RESULT_KEYS = [
+  "score",
+  "accuracy",
+  "bestStreak",
+  "coins",
+  "rounds",
+  "left"
+];
 const QUESTION_KEYS = {
   classic: {
     open: ["_id", "question", "options", "category", "difficulty"],
@@ -71,11 +79,26 @@ const pick = (source, keys) =>
   );
 
 /**
+ * What a player answered, as the revealed round shows it. A player who did not answer has the
+ * `unanswered` pick and nothing else.
+ * @param {StoredAnswer | undefined} answer
+ * @param {unknown} openedAt
+ * @param {number | string} unanswered
+ */
+const revealedAnswer = (answer, openedAt, unanswered) => ({
+  selectedOption: answer?.option ?? unanswered,
+  ...(answer && { answerTimeMs: Number(answer.at) - Number(openedAt) }),
+  ...(answer?.near !== undefined && { near: answer.near })
+});
+
+/**
  * The game state every player in the lobby may see. Before the round is revealed it holds no
  * answer key, explanation or pick, only whether each player has answered; the revealed round adds
- * the key and each player's pick (the first option, or an empty answer, for a player who did not
- * answer). Who has locked an answer in stays private: only how many have, and each player's own
- * flag in `ownSelection`.
+ * the key and, for each player, the pick (the first option, or an empty answer, for a player who
+ * did not answer), the milliseconds from the round's opening to the answer and, for a typed
+ * answer, whether it was wrong but nearly right. Who has locked an answer in stays private: only
+ * how many have, and each player's own flag in `ownSelection`. A lobby waiting after a match also
+ * holds that match's results, by player, in `lastMatch`.
  * @param {GameLobby} lobby
  * @returns {Doc}
  */
@@ -92,9 +115,12 @@ export function publicGameState({ gameType, gameState }) {
   const playerState = (name, state) => ({
     ...pick(state, PLAYER_KEYS),
     submitted: Object.hasOwn(answers, name),
-    ...(revealed && {
-      selectedOption: answers[name]?.option ?? (classic ? 0 : "")
-    })
+    ...(revealed &&
+      revealedAnswer(
+        Object.hasOwn(answers, name) ? answers[name] : undefined,
+        gameState.lastUpdate,
+        classic ? 0 : ""
+      ))
   });
 
   const playerStates = gameState.playerStates ?? {};
@@ -102,8 +128,20 @@ export function publicGameState({ gameType, gameState }) {
     ([name, locked]) => locked === true && playerStates[name]?.absent !== true
   ).length;
 
+  const lastMatch = /** @type {Record<string, Doc> | undefined} */ (
+    gameState.lastMatch
+  );
+
   return {
     ...pick(gameState, GAME_KEYS),
+    ...(lastMatch && {
+      lastMatch: Object.fromEntries(
+        Object.entries(lastMatch).map(([name, result]) => [
+          name,
+          pick(result, RESULT_KEYS)
+        ])
+      )
+    }),
     lockedCount,
     question: gameState.question
       ? pick(gameState.question, questionKeys)

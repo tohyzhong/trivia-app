@@ -40,7 +40,9 @@ const HIDDEN_KEYS = [
   "answers",
   "timeSubmitted",
   "questionIds",
-  "powerups"
+  "powerups",
+  "answerTimeMs",
+  "near"
 ];
 const ANSWER_KEYS = HIDDEN_KEYS.slice(0, 4);
 

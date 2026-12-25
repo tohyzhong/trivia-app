@@ -1,6 +1,5 @@
 import express from "express";
 import User from "../models/User.js";
-import Profile from "../models/Profile.js";
 import { deleteAccount } from "../utils/accountDeletion.js";
 import { audited } from "../utils/audit.js";
 import { mailer } from "../utils/mail.js";
@@ -22,12 +21,7 @@ import { matchesPassword } from "../utils/passwordHash.js";
 import { isDuplicateKey, serverError } from "../utils/http.js";
 import { closeUserSockets } from "../utils/revoke.js";
 import { clearSession } from "../utils/session.js";
-import {
-  pictureUrl,
-  respondInvalid,
-  schemas,
-  validate
-} from "../utils/validate.js";
+import { schemas, validate } from "../utils/validate.js";
 import { contactRoute } from "./contact.js";
 
 const router = express.Router();
@@ -62,36 +56,6 @@ async function changeEmail(req, claims, by) {
   if (!notified) console.error("Email change notice not sent");
   return null;
 }
-
-// Change Profile Picture
-router.post("/update-profile-picture", async (req, res) => {
-  const { username, profilePictureUrl } = req.body;
-
-  if (req.user.username !== username)
-    return res.status(403).json({ message: "Request Unauthorised." });
-
-  const picture = pictureUrl.safeParse(profilePictureUrl);
-  if (!picture.success) return respondInvalid(res, picture.error);
-
-  try {
-    const user = await Profile.findOneAndUpdate(
-      { username: { $eq: username } },
-      { $set: { profilePicture: picture.data } },
-      { returnDocument: "after" }
-    );
-
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
-
-    res.json({
-      message: "Profile picture updated successfully",
-      profilePicture: user.profilePicture
-    });
-  } catch (err) {
-    serverError(res, err);
-  }
-});
 
 const WRONG_PASSWORD = { message: "Current password is incorrect." };
 

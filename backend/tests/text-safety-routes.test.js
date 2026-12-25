@@ -4,9 +4,12 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
 import User from "../models/User.js";
 import fixture from "../../test-fixtures/text-safety.json" with { type: "json" };
+import { SEEDED_PICTURE, storedPicture } from "./helpers/pictures.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
+
+beforeEach(() => storedPicture());
 
 // A slur from the shared fixture: the entries are named by position, never printed here.
 const blocked = fixture.blocked.find((entry) => entry.expected).input;
@@ -126,7 +129,7 @@ describe("question submissions", () => {
   });
 
   const knowledge = {
-    question: "https://example.com/doge.png",
+    question: SEEDED_PICTURE,
     answer: "Doge",
     difficulty: 2
   };

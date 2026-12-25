@@ -1,0 +1,67 @@
+/* The button's own looks, one per role, also for a link that leads on. A button without a
+   variant takes its page's styles. */
+:is(button, a).action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  /* Grows with a label that wraps: the pages give every button a fixed height. */
+  height: auto;
+  min-height: 48px;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:is(button, a).action-button.primary {
+  background: var(--color-blue);
+}
+
+button.action-button.success {
+  background: var(--color-green);
+}
+
+button.action-button.danger {
+  background: var(--color-red);
+}
+
+button.action-button.plain {
+  background: var(--color-panel-scores);
+  border-color: var(--color-outline);
+}
+
+/* A link is as high as its least height; its sides take the place of a card's padding. */
+a.action-button {
+  box-sizing: border-box;
+  padding: 0 var(--space-5);
+  color: #fff;
+  text-decoration: none;
+}
+
+:is(button, a).action-button:hover {
+  filter: brightness(0.9);
+}
+
+button.action-button.disabled {
+  opacity: 0.6;
+}
+
+:is(button, a).action-button:focus-visible {
+  /* Two rings, so one of them shows on a dark card and on a light page. */
+  outline: 2px solid var(--color-search);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+@media (min-width: 768px) {
+  :is(button, a).action-button {
+    min-width: 176px;
+    min-height: 40px;
+  }
+}

@@ -158,6 +158,7 @@ describe("settling a match by its roster", () => {
     for (let match = 1; match <= 2; match++) {
       await playToTheLastAdvance(lobby, [player], { [player.username]: 300 });
       expect((await lobby.advance(player)).status).toBe(200);
+      await lobby.readyAll();
     }
 
     const profile = await profileOf(player);

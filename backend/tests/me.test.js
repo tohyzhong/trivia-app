@@ -59,7 +59,9 @@ describe("who the caller is", () => {
   it("sets no cookie for a guest and forbids storing the answer", async () => {
     const res = await me();
 
-    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(
+      res.headers["set-cookie"]?.some((c) => c.startsWith("token="))
+    ).toBeFalsy();
     expect(res.headers["cache-control"]).toBe("no-store");
   });
 

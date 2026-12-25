@@ -1,0 +1,289 @@
+/*
+ * A question on a phone, as one column: history, score, question, time, answers, the round's button
+ * and the power-ups.
+ */
+@media (max-width: 767px) {
+  .game-lobby-full .question-display-container {
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: var(--space-5);
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* The wide screen's boxes dissolve, so their parts take their places in the column. */
+  .game-lobby-full .question-details,
+  .game-lobby-full .question-header-details,
+  .game-lobby-full .question-number-container,
+  .game-lobby-full .knowledge-question-display,
+  .game-lobby-full .knowledge-question-details,
+  .game-lobby-full .knowledge-question-header,
+  .game-lobby-full .question-display-lobby-details {
+    display: contents;
+  }
+
+  .game-lobby-full .question-number-answer-history {
+    display: contents !important;
+  }
+
+  .game-lobby-full .question-display-lobby-details p:not(.phone-title),
+  .game-lobby-full .advance-lobby-button-container,
+  .game-lobby-full .answer-history-bar:empty {
+    display: none;
+  }
+
+  .game-lobby-full .answer-history-bar {
+    position: static;
+    order: -2;
+    width: auto;
+    margin: 0;
+    padding: 0 !important;
+    gap: var(--space-1);
+  }
+
+  .game-lobby-full .knowledge-score-display {
+    order: -1;
+  }
+
+  .game-lobby-full .question-timer-container,
+  .game-lobby-full .round-waiting {
+    order: 1;
+    width: 100%;
+  }
+
+  .game-lobby-full .question-options-grid,
+  .game-lobby-full .knowledge-question-answer,
+  .game-lobby-full .knowledge-question-input,
+  .game-lobby-full .submitted-answer-display {
+    order: 2;
+  }
+
+  .game-lobby-full .advance-lobby-button {
+    order: 3;
+  }
+
+  .game-lobby-full .advance-lobby-button {
+    width: 100%;
+    margin: 0;
+    font-size: 16px;
+  }
+
+  /* An open sheet takes the lower screen; the question and the time stay above it. */
+  .game-lobby-full:has(.sheet:not([hidden])) .score-display,
+  .game-lobby-full:has(.sheet:not([hidden])) .knowledge-score-display {
+    display: none;
+  }
+
+  .game-lobby-full:has(.sheet:not([hidden]))
+    .knowledge-question-image:not(.small) {
+    height: 160px;
+  }
+
+  /* On a short screen the sheet of a round stops under the timer. */
+  .game-lobby-full:has(.question-display-container) .sheet {
+    height: min(456px, 100dvh - 384px);
+  }
+
+  .game-lobby-full .question-question {
+    width: 100%;
+    height: auto;
+    padding: var(--space-5);
+    border-radius: var(--radius-card);
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .game-lobby-full .question-explanation-icon {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    padding: var(--space-3);
+  }
+
+  /* The explanation's icon has its own space beside the text. */
+  .game-lobby-full
+    :is(.question-question, .knowledge-question-answer):has(
+      .question-explanation-icon
+    ) {
+    padding-inline: var(--space-7);
+  }
+
+  .game-lobby-full .question-options-grid {
+    grid-template-rows: none;
+    /* A row with voters is as tall as the others. */
+    grid-auto-rows: 1fr;
+    gap: var(--space-4);
+    width: 100%;
+    height: auto;
+    margin: 0;
+  }
+
+  .game-lobby-full .option-container {
+    align-items: stretch;
+  }
+
+  .game-lobby-full .option {
+    flex: 1;
+    gap: var(--space-1);
+    height: auto;
+    min-height: 80px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-option);
+    font-size: 16px;
+  }
+
+  .game-lobby-full .vote-avatars {
+    gap: var(--space-1);
+  }
+
+  /* The voters' pictures sit under the option's text, not on it. */
+  .game-lobby-full .option-container:has(.vote-avatars) .option {
+    padding-bottom: var(--space-7);
+  }
+
+  /* A pick and a result show a mark as well as a colour. The first line of each pair is for
+     browsers that reject the second, which hides the mark from screen readers. */
+  .game-lobby-full .option.selected::before,
+  .game-lobby-full .option.correct::before {
+    content: "✓";
+    content: "✓" / "";
+  }
+
+  .game-lobby-full .option.wrong::before {
+    content: "✗";
+    content: "✗" / "";
+  }
+
+  .game-lobby-full .verdict-mark {
+    flex: none;
+    font-size: 24px;
+  }
+
+  .game-lobby-full .question-timer-border {
+    display: grid;
+    grid-template-columns: 1fr 48px;
+    gap: var(--space-4);
+    align-items: center;
+    width: 100%;
+    height: auto;
+    border: 0;
+  }
+
+  .game-lobby-full .question-timer-border::before {
+    content: "";
+    grid-area: 1 / 1;
+    height: 8px;
+    border-radius: var(--radius-sm);
+    background: var(--color-line);
+  }
+
+  .game-lobby-full .question-timer {
+    grid-area: 1 / 1;
+    height: 8px;
+    border-radius: var(--radius-sm);
+  }
+
+  .game-lobby-full .numeric-timer {
+    position: static;
+    grid-area: 1 / 2;
+    justify-self: center;
+    transform: none;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .game-lobby-full .knowledge-question-answer {
+    width: 100%;
+    max-width: 100%;
+    max-height: none;
+    min-height: 48px;
+    padding: 0;
+  }
+
+  .game-lobby-full .knowledge-question-image {
+    width: 100%;
+    height: 224px;
+    border-radius: var(--radius-card);
+  }
+
+  .game-lobby-full .knowledge-question-image.small {
+    height: 128px;
+  }
+
+  .game-lobby-full .knowledge-question-input {
+    flex-direction: column;
+    gap: var(--space-4);
+    width: 100%;
+    height: auto;
+  }
+
+  .game-lobby-full .knowledge-question-input .input-search,
+  .game-lobby-full .confirm-button {
+    width: 100%;
+  }
+
+  .game-lobby-full .knowledge-question-input .input-search input {
+    height: 48px;
+  }
+
+  .game-lobby-full .input-dropdown {
+    margin-top: var(--space-1);
+  }
+
+  .game-lobby-full .input-dropdown li {
+    min-height: 44px;
+    padding: var(--space-3);
+  }
+
+  .game-lobby-full .explanation-popup-full {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
+  }
+
+  .game-lobby-full .explanation-popup {
+    padding: var(--space-7) var(--space-5) var(--space-5);
+  }
+
+  /* The browser's own link blue is unreadable on the popup's black. */
+  .game-lobby-full .explanation-popup a {
+    color: var(--color-name);
+  }
+
+  .game-lobby-full .explanation-popup-close {
+    top: var(--space-1);
+    right: var(--space-1);
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 24px;
+  }
+
+  .game-lobby-full .currency-bar-container {
+    position: static;
+    z-index: auto;
+    order: 5;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-4);
+  }
+
+  .game-lobby-full .bar-container-coins {
+    display: none;
+  }
+
+  .game-lobby-full .bar-container {
+    justify-content: center;
+    height: 44px;
+    min-width: 0;
+    gap: var(--space-2);
+    font-size: 16px;
+    /* Longhands: each power-up sets its own border colour. */
+    border-width: 1px;
+    border-style: solid;
+    border-radius: var(--radius-pill);
+  }
+}
