@@ -1,0 +1,59 @@
+/* Last Meme Standing */
+.player-lives {
+  display: flex;
+  margin-left: auto;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Shape tells a life from a lost one; the colour only helps. */
+.hearts {
+  color: var(--color-not-ready);
+  font-size: 24px;
+  line-height: 24px;
+}
+
+/* A long name sends the hearts to a second line instead of squeezing the score. */
+.stats-chat-container
+  .player-stats-container
+  .player-stat-row:has(.player-lives) {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.player-stat-row.player-out :is(.player-name, .player-score, .hearts) {
+  color: var(--color-outline);
+}
+
+/* The tag and its sentence are two texts of one row. */
+.lives-banner {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* A player who is out cannot pick: the answers say so by shape, as the banner does in words. */
+.option.option-out {
+  outline: 2px dashed var(--color-outline);
+  outline-offset: 2px;
+}
+
+.lives-status {
+  margin: 0;
+  font-size: 16px;
+  text-align: right;
+}
+
+@media (max-width: 767px) {
+  .game-lobby-full .lives-status {
+    order: -1;
+    width: 100%;
+  }
+
+  /* The banner takes the shared notice style but reads above the question, not by the timer. */
+  .game-lobby-full .round-waiting.lives-banner {
+    order: -1;
+  }
+}

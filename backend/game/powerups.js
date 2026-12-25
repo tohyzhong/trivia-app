@@ -2,8 +2,10 @@ import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
 import { POWERUP_FIELDS } from "../utils/validate.js";
 import { arm } from "./clock.js";
+import { OUT_MESSAGE, isOut, isSudden } from "./lives.js";
 import { isCoop } from "./roundScores.js";
 import { formatOf } from "./rules.js";
+import { refusesPowerup } from "./rulesets.js";
 import { shuffle } from "./shuffle.js";
 import { GRACE_MS, PHASE, writeLobby } from "./transition.js";
 
@@ -163,6 +165,18 @@ async function refundUnlessApplied(lobby, username, name) {
   }
 }
 
+// Why the rules never let this player use this power-up in this lobby, or null.
+function refusedUse(lobby, username, name) {
+  if (isOut(lobby, username)) return OUT_MESSAGE;
+  // A sudden-death question scores nothing, so there is nothing to double.
+  if (name === "Double Points" && isSudden(lobby)) {
+    return "Double Points cannot be used in sudden death.";
+  }
+  return refusesPowerup(lobby, name)
+    ? `${name} cannot be used in this scoring mode.`
+    : null;
+}
+
 /**
  * Uses a power-up, charged once and only when its effect applies: one conditional debit takes it
  * from the stock, then one conditional write on the lobby marks it used and applies it; a write
@@ -175,6 +189,10 @@ async function refundUnlessApplied(lobby, username, name) {
  * @param {string} name
  */
 export async function usePowerup(lobby, username, name) {
+  // Before the debit: a refused power-up is never charged.
+  const refused = refusedUse(lobby, username, name);
+  if (refused) return { status: 409, body: { message: refused } };
+
   const now = new Date();
   const hint = name === HINT ? hintFor(lobby) : [];
 
