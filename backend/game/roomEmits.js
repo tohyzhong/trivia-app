@@ -9,3 +9,7 @@ export const emitChat = (lobbyId, { chatMessages }) =>
 
 export const emitJoinRequests = (lobbyId, joinRequests) =>
   getSocketIO().to(lobbyId).emit("updateJoinRequests", joinRequests);
+
+// To every tab of one account, wherever it is: it is out of this lobby, having left or been kicked.
+export const emitOut = (username, lobbyId) =>
+  getSocketIO().to(`user:${username}`).emit("updateKick", lobbyId);

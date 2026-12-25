@@ -6,6 +6,7 @@
   justify-content: start;
   padding-top: 120px;
   width: 70%;
+  max-width: 1200px;
   align-self: center;
   margin: 0 auto;
 
@@ -290,4 +291,53 @@
 .lobby-refresh-button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* A name is shown whole, on as many lines as it takes. */
+.lobby-browser-container .lobby-open {
+  line-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  /* The menu holds the balance and the shop; power-ups are used in a round, not here. */
+  div:has(> .lobby-browser-container) > .currency-bar-container {
+    display: none;
+  }
+
+  /* A panel like the other pages' cards, so the text reads over the picture behind. */
+  div.lobby-browser-container.phone-card {
+    background: var(--color-panel-scores);
+  }
+
+  div.lobby-browser-container h1 {
+    font-size: 24px;
+    text-align: center;
+  }
+
+  div.lobby-browser-container h3 {
+    text-align: center;
+  }
+
+  /* The name is how a player joins: the whole cell's height answers a finger. */
+  div.lobby-browser-container .lobby-open {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 0 var(--space-2);
+  }
+
+  /* Last in the column: fixed over a narrow screen it would cover the grid. */
+  div.lobby-browser-container .sound-settings-icon {
+    position: static;
+    order: 1;
+    align-self: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
 }

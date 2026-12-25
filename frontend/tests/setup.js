@@ -6,6 +6,16 @@ import { provideGlobalGridOptions } from "ag-grid-community";
 // timer then fires after jsdom is torn down ("window is not defined").
 provideGlobalGridOptions({ animateRows: false });
 
+// jsdom has no modal dialogs: opening one only marks it open.
+if (globalThis.HTMLDialogElement) {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+  };
+}
+
 // Every module that reaches the server reads the address from `utils/api`, which refuses to load without one.
 vi.stubEnv("VITE_API_URL", "http://api.test");
 

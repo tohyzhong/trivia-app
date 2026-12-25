@@ -1,15 +1,18 @@
 import React, { useState } from "react";
 import "../../styles/game.css";
+import "../../styles/phone-play.css";
 import ModeSelect from "./subcomponents/ModeSelect";
 import SoundPage from "./subcomponents/SoundPage";
 
 import { useInitSound } from "../../hooks/useInitSound";
 import { motion } from "framer-motion";
 import CurrencyBar from "./subcomponents/CurrencyBar";
-import { modes, multiplayerSubmodes, soloSubmodes } from "./gameModes";
+import { multiplayerSubmodes, soloSubmodes } from "./gameModes";
+import { useModeCards } from "./useModeCards";
 import ModeCard from "./ModeCard";
 import MainpageLinks from "./MainpageLinks";
 import JoinWithCode from "./gamelobby/JoinWithCode";
+import HowToPlay from "./HowToPlay";
 
 export const GameMainpage: React.FC = () => {
   useInitSound("Lobby");
@@ -22,6 +25,7 @@ export const GameMainpage: React.FC = () => {
     setPopupMode(mode);
     setIsPopupOpen(true);
   };
+  const cards = useModeCards(handleModeClick);
 
   return (
     <motion.div
@@ -31,6 +35,7 @@ export const GameMainpage: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <CurrencyBar />
+      <HowToPlay />
       <div
         className={`game-mainpage ${isSoundPopupOpen ? "dimmed-background" : ""}`}
       >
@@ -49,18 +54,17 @@ export const GameMainpage: React.FC = () => {
         </div>
         <JoinWithCode />
         <div className="mode-selection">
-          {modes.map((mode) => (
-            <ModeCard
-              key={mode.name}
-              {...mode}
-              disabled={isSoundPopupOpen}
-              onSelect={handleModeClick}
-            />
+          {cards.map((card) => (
+            <ModeCard key={card.name} {...card} disabled={isSoundPopupOpen} />
           ))}
         </div>
-        <SoundPage hoverClass="hover-text" onOpenChange={setIsSoundPopupOpen} />
-
-        <MainpageLinks />
+        <div className="mainpage-shortcuts">
+          <SoundPage
+            hoverClass="hover-text"
+            onOpenChange={setIsSoundPopupOpen}
+          />
+          <MainpageLinks />
+        </div>
       </div>
     </motion.div>
   );

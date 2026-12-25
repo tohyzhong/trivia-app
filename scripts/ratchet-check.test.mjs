@@ -41,12 +41,59 @@ test("ui baseline: a new page entry grows, a removed one does not", () => {
   assert.deepEqual(grew(UI, base, ui({ "/": [] })), []);
 });
 
+test("ui baseline: a brand-new screen is accepted, axe entries on it are not", () => {
+  const base = ui({ "/": ["axe:label"] }, padding(2));
+  // a new page with no entries and a new spacing screen with its stored counts: accepted
+  assert.deepEqual(
+    grew(
+      UI,
+      base,
+      ui(
+        { "/": ["axe:label"], "/results": [] },
+        {
+          ...padding(2),
+          "desktop-1080:results": { "card-padding": 6, "off-scale": 72 }
+        }
+      )
+    ),
+    []
+  );
+  // an axe entry on the new page still fails
+  assert.equal(
+    grew(
+      UI,
+      base,
+      ui(
+        { "/": ["axe:label"], "/results": ["axe:color-contrast"] },
+        {
+          ...padding(2),
+          "desktop-1080:results": { "card-padding": 6, "off-scale": 72 }
+        }
+      )
+    ).length,
+    1
+  );
+  // a higher or new count on a screen the base has still fails
+  assert.equal(
+    grew(
+      UI,
+      base,
+      ui({}, { ...padding(3), "desktop-1080:results": { "card-padding": 6 } })
+    ).length,
+    1
+  );
+});
+
 test("ui baseline: a higher or new spacing count grows, a lower or removed one does not", () => {
   const base = ui({}, padding(2));
   assert.deepEqual(grew(UI, base, base), []);
   assert.equal(grew(UI, base, ui({}, padding(3))).length, 1);
-  const withShop = { ...padding(2), "desktop-1080:shop": { "text-gap": 1 } };
-  assert.equal(grew(UI, base, ui({}, withShop)).length, 1);
+  // a count on a screen the base has never heard of is a new screen's stored counts, accepted
+  const withNewScreen = {
+    ...padding(2),
+    "desktop-1080:results-share": { "text-gap": 1 }
+  };
+  assert.deepEqual(grew(UI, base, ui({}, withNewScreen)), []);
   assert.equal(grew(UI, base, ui({}, padding(2, { "text-gap": 1 }))).length, 1);
   assert.deepEqual(grew(UI, base, ui({}, padding(1))), []);
   assert.deepEqual(grew(UI, base, ui({})), []);

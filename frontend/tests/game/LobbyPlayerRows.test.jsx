@@ -25,6 +25,7 @@ const renderUsers = (loggedIn, gameType = "coop-classic") => {
         profilePictures={{}}
         joinRequests={{ waiting3: {} }}
         gameType={gameType}
+        draft={{ changes: [] }}
         handleLeave={vi.fn()}
         host="host1"
       />

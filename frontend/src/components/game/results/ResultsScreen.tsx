@@ -1,13 +1,11 @@
-import React, { useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import React, { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import type { RootState } from "../../../redux/store";
-import { setError } from "../../../redux/errorSlice";
-import { api, failureOf } from "../../../utils/api";
 import { playClickSound } from "../../../utils/soundManager";
-import { useBusy } from "../../../hooks/useBusy";
 import { useIsPhone } from "../../../hooks/useIsPhone";
-import { useLeaveLobby } from "../../../hooks/useLeaveLobby";
+import { useIsGuest } from "../../../hooks/useIsGuest";
 import type {
   ChatMessage,
   MatchResult,
@@ -15,6 +13,10 @@ import type {
 } from "../../../types/lobby";
 import ActionButton from "../../ActionButton";
 import GameChat from "../gamelobby/GameChat";
+import UnsavedSettingsDialog from "../gamelobby/UnsavedSettingsDialog";
+import { useLobbyActions } from "../gamelobby/useLobbyActions";
+import type { SettingsDraft } from "../gamelobby/useSettingsDraft";
+import { useStartCheck } from "../gamelobby/useStartCheck";
 import CurrencyBar from "../subcomponents/CurrencyBar";
 import SoundPage from "../subcomponents/SoundPage";
 import ShareDialog from "./ShareDialog";
@@ -62,6 +64,14 @@ const summaryStates = (
     ])
   );
 
+// A click that opens a link in another tab or window, or downloads it.
+const opensElsewhere = (event: React.MouseEvent) =>
+  event.button !== 0 ||
+  event.metaKey ||
+  event.ctrlKey ||
+  event.shiftKey ||
+  event.altKey;
+
 interface ResultsScreenProps {
   lobbyId: string;
   gameType: string;
@@ -70,54 +80,69 @@ interface ResultsScreenProps {
   lobbyUsers: Users;
   lobbyChat: ChatMessage[];
   profilePictures: { [username: string]: string };
+  draft: SettingsDraft;
   handleLeave: () => void;
   /** Shows the waiting lobby instead. */
   onClose: () => void;
 }
 
-/** The three buttons under the results, and the card Share opens. */
-const ResultActions: React.FC<ResultsScreenProps> = ({
+/**
+ * Play again and Leave, through the lobby's own actions: one request at a time for both, and a
+ * match starts only by way of the start check.
+ */
+const useResultRequests = ({
   lobbyId,
   gameType,
-  results,
   lobbyUsers,
+  draft,
+  handleLeave,
   onClose
-}) => {
+}: ResultsScreenProps) => {
   const me = useSelector((state: RootState) => state.user.username);
-  const dispatch = useDispatch();
-  const { busy, run } = useBusy();
+  const actions = useLobbyActions(lobbyId, gameType, handleLeave);
+  const navigate = useNavigate();
+  // The route toggles, so a player who is already ready is left alone.
+  const ready = Boolean(lobbyUsers[me]?.ready);
+  const check = useStartCheck({
+    lobbyId,
+    gameType,
+    draft,
+    busy: actions.busy,
+    start: (before) =>
+      actions.start(
+        async () =>
+          (ready || (await actions.readyUp())) && (!before || (await before()))
+      )
+  });
+
+  const playAgain = () => {
+    // A solo match starts here and takes the screen with it. Closing as well could land after
+    // that start and hide the replay's results.
+    if (gameType.startsWith("solo")) return check.onStart();
+    if (!ready) return actions.readyThen(onClose);
+    playClickSound();
+    onClose();
+  };
+
+  return {
+    busy: actions.busy,
+    leave: actions.leave,
+    // Left first, as by Leave: a lobby nobody can return to would stay behind.
+    signUp: () => actions.leaveThen(() => navigate("/auth/signup")),
+    question: check.question,
+    playAgain
+  };
+};
+
+/** The three buttons under the results, and the card Share opens. */
+const ResultActions: React.FC<
+  ResultsScreenProps & { busy: boolean; onPlayAgain: () => void }
+> = ({ gameType, results, onClose, busy, onPlayAgain }) => {
+  const me = useSelector((state: RootState) => state.user.username);
   const [shared, setShared] = useState<{
     text: string;
     copied: boolean;
   } | null>(null);
-  const mode = gameType.split("-")[0];
-
-  const playAgain = () => {
-    playClickSound();
-    return run(async () => {
-      try {
-        // The route toggles, so a player who is already ready is left alone.
-        if (!lobbyUsers[me]?.ready) {
-          await api(`/api/lobby/ready/${lobbyId}`, { method: "POST" });
-        }
-        // A solo match starts here and takes the screen with it. Closing as well could land
-        // after that start and hide the replay's results.
-        if (mode === "solo") {
-          await api(`/api/lobby/startlobby/${lobbyId}`, { method: "POST" });
-        } else {
-          onClose();
-        }
-      } catch (error) {
-        dispatch(
-          setError({
-            errorMessage: failureOf(error, "Unable to play again."),
-            success: false
-          })
-        );
-      }
-    });
-  };
-
   const share = async () => {
     playClickSound();
     const text = shareText(modeName(gameType), results[me]);
@@ -131,7 +156,7 @@ const ResultActions: React.FC<ResultsScreenProps> = ({
 
   return (
     <div className="results-actions">
-      <ActionButton variant="success" busy={busy} onClick={playAgain}>
+      <ActionButton variant="success" busy={busy} onClick={onPlayAgain}>
         Play again
       </ActionButton>
       <ActionButton variant="primary" onClick={onClose}>
@@ -149,8 +174,18 @@ const ResultActions: React.FC<ResultsScreenProps> = ({
 const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
   const { lobbyId, gameType, host, results, profilePictures } = props;
   const phone = useIsPhone();
-  const leave = useLeaveLobby(lobbyId, props.handleLeave);
-  const { run } = useBusy();
+  const guest = useIsGuest();
+  const requests = useResultRequests(props);
+
+  // The screen took the question's place. Tab would go on from where the question's controls were
+  // and reach the menu last, so it starts again at the top bar. Only as the results appear: a
+  // screen turned later leaves the focus where the player has it.
+  const [openedOnPhone] = useState(phone);
+  useEffect(() => {
+    if (openedOnPhone && document.activeElement === document.body) {
+      document.querySelector<HTMLElement>("nav.navbar")?.focus();
+    }
+  }, [openedOnPhone]);
 
   return (
     <motion.div
@@ -164,7 +199,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
           <div className="results">
             <div className="question-display-lobby-details">
               {phone && <h1 className="phone-title">Results</h1>}
-              <button className="leave-button" onClick={() => run(leave)}>
+              <button className="leave-button" onClick={requests.leave}>
                 Leave
               </button>
               {!phone && (
@@ -177,7 +212,24 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
             <div className="results-card">
               {!phone && <h2>Results · {modeName(gameType)}</h2>}
               <Standings results={results} profilePictures={profilePictures} />
-              <ResultActions {...props} />
+              {guest && (
+                <Link
+                  className="action-button primary results-signup"
+                  to="/auth/signup"
+                  onClick={(event) => {
+                    if (opensElsewhere(event)) return;
+                    event.preventDefault();
+                    requests.signUp();
+                  }}
+                >
+                  Sign up to keep your scores from now on
+                </Link>
+              )}
+              <ResultActions
+                {...props}
+                busy={requests.busy}
+                onPlayAgain={requests.playAgain}
+              />
             </div>
           </div>
           {!phone && (
@@ -190,6 +242,9 @@ const ResultsScreen: React.FC<ResultsScreenProps> = (props) => {
             />
           )}
           <SoundPage />
+          {requests.question && (
+            <UnsavedSettingsDialog {...requests.question} />
+          )}
         </div>
       </div>
     </motion.div>

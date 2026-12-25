@@ -3,10 +3,11 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import store from "../../src/redux/store.tsx";
 import { setUser } from "../../src/redux/userSlice.tsx";
 import GameSettings from "../../src/components/game/gamelobby/GameSettings.tsx";
+import { WithDraft } from "./WithDraft";
 import { gameDescription } from "../../src/components/game/gamelobby/gameRules.ts";
 
 vi.mock("../../src/utils/soundManager", () => ({ playClickSound: vi.fn() }));
@@ -100,11 +101,8 @@ describe("rules popup of the lobby settings", () => {
     render(
       <Provider store={store}>
         <MemoryRouter>
-          <GameSettings
-            lobbyId="L1"
-            host="alice"
-            gameType={gameType}
-            gameSettings={{
+          <WithDraft
+            settings={{
               numQuestions: 5,
               timePerQuestion: 20,
               difficulty: 3,
@@ -112,7 +110,24 @@ describe("rules popup of the lobby settings", () => {
               name: "Friday",
               publicVisible: false
             }}
-          />
+          >
+            {(draft) => (
+              <GameSettings
+                lobbyId="L1"
+                host="alice"
+                gameType={gameType}
+                gameSettings={{
+                  numQuestions: 5,
+                  timePerQuestion: 20,
+                  difficulty: 3,
+                  categories: [],
+                  name: "Friday",
+                  publicVisible: false
+                }}
+                draft={draft}
+              />
+            )}
+          </WithDraft>
         </MemoryRouter>
       </Provider>
     );
@@ -168,5 +183,28 @@ describe("scoring constants", () => {
       STREAK_ROUNDS: server.STREAK_ROUNDS,
       POINTS_PER_COIN: server.POINTS_PER_COIN
     });
+  });
+});
+
+describe("the mode cards' scoring rules", () => {
+  // The suite runs in shuffled order, so a later import must get the real constants again.
+  afterEach(() => {
+    vi.doUnmock("../../src/components/game/gamelobby/gameRules.ts");
+    vi.resetModules();
+  });
+
+  it("are generated from those constants", async () => {
+    vi.resetModules();
+    vi.doMock("../../src/components/game/gamelobby/gameRules.ts", () => ({
+      FAST_ANSWER_SECONDS: 7,
+      MAX_ANSWER_POINTS: 900,
+      MIN_ANSWER_POINTS: 11
+    }));
+    const { modes } = await import("../../src/components/game/gameModes.ts");
+
+    expect(modes.map((mode) => mode.rule).filter(Boolean)).toEqual([
+      "Full 900 points within 7 seconds, at least 11 if right.",
+      "Full 900 points within 7 seconds, at least 11 if right."
+    ]);
   });
 });

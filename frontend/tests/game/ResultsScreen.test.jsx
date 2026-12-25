@@ -1,7 +1,9 @@
+import React from "react";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 import store from "../../src/redux/store";
+import NavigationBar from "../../src/components/navigationbar/NavigationBar";
 import { createFakeSocket } from "./fakeSocket";
 import { resetStore } from "./lobbySessionHarness";
 import { stubPhone } from "../utils/phone";
@@ -179,6 +181,16 @@ describe("end-of-match results", () => {
     await press("Leave");
 
     expect(calls).toEqual(["/api/lobby/leave/abc123"]);
+  });
+
+  // The question's controls are gone, so without this Tab would go on from where they were and
+  // reach the menu last.
+  it("starts the tab order at the top bar on a phone", async () => {
+    stubPhone();
+
+    await openLobby(undefined, <NavigationBar />);
+
+    expect(screen.getByRole("navigation")).toHaveFocus();
   });
 
   // The short label keeps one player's figures on one line of a phone.
