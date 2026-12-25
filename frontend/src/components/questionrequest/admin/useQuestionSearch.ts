@@ -53,9 +53,9 @@ export function useQuestionSearch(onFailure: (message: string) => void) {
       setQuery("");
       clear();
     },
-    /** The search list shows a question that was just saved or deleted as it now is. */
-    replace: (saved: Question) =>
-      setResults((prev) => prev.map((q) => (q._id === saved._id ? saved : q))),
+    /** The search list shows a question that was just saved or changed as it now is. */
+    update: (change: (question: Question) => Question) =>
+      setResults((prev) => prev.map(change)),
     remove: (id: string) =>
       setResults((prev) => prev.filter((q) => q._id !== id))
   };

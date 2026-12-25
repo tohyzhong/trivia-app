@@ -3,6 +3,9 @@ import { api, failureOf } from "../../../utils/api";
 
 const LOAD_FAILED = "Failed to load the waiting questions.";
 
+const queuePath = (mode: string, showRejected: boolean) =>
+  `/api/questions/fetch-${mode.toLowerCase()}?reported=1${showRejected ? "&screened=1" : ""}`;
+
 interface QueueCount {
   total: number;
   fetched: number;
@@ -39,12 +42,13 @@ function useQuestionActions() {
 /**
  * The moderation queue of one question type at a time. The server sends it 50 questions at a time
  * and says how many are waiting in all: what is still waiting is what the moderator has not yet
- * cleared, and once every loaded question is cleared the next ones are loaded.
+ * cleared, and once every loaded question is cleared the next ones are loaded. Those the screen
+ * rejected are left out, by the server, unless `showRejected`.
  */
 export function useQuestionQueue<
   C extends { _id: string },
   K extends { _id: string }
->(mode: string) {
+>(mode: string, showRejected: boolean) {
   const [classicQuestions, setClassicQuestions] = useState<C[]>([]);
   const [knowledgeQuestions, setKnowledgeQuestions] = useState<K[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -67,9 +71,7 @@ export function useQuestionQueue<
           questions: (C | K)[];
           categories: string[];
           total?: number;
-        }>(`/api/questions/fetch-${mode.toLowerCase()}?reported=1`, {
-          fallback: LOAD_FAILED
-        });
+        }>(queuePath(mode, showRejected), { fallback: LOAD_FAILED });
         if (stale) return;
         const fetched = data.questions.length;
         const total = data.total ?? fetched;
@@ -89,7 +91,7 @@ export function useQuestionQueue<
     return () => {
       stale = true;
     };
-  }, [mode, reloadKey]);
+  }, [mode, showRejected, reloadKey]);
 
   const listLength =
     mode === "Classic" ? classicQuestions.length : knowledgeQuestions.length;
