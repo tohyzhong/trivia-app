@@ -7,6 +7,9 @@ import { ownSelection } from "../../game/publicState.js";
 import { emitState, tryTick } from "../../game/clock.js";
 import { PHASE, writeLobby } from "../../game/transition.js";
 import { formatOf } from "../../game/rules.js";
+import { OUT_MESSAGE, isOut } from "../../game/lives.js";
+import { ANSWERED_LOBBIES } from "../../game/rulesets.js";
+import { playsMemes } from "../../game/twentyq.js";
 import { addRoundRoutes } from "../round.js";
 import { startLobby } from "./start.js";
 import router, { knowledgeRouter } from "./router.js";
@@ -30,6 +33,7 @@ router.post("/startlobby/:lobbyId", startLobby);
 function recordAnswer({ lobbyId, username, round, option }, at) {
   const filter = {
     lobbyId,
+    ...ANSWERED_LOBBIES,
     "gameState.phase": PHASE.OPEN,
     gameType:
       GAME_TYPE_OF[typeof option === "number" ? "classic" : "knowledge"],
@@ -38,7 +42,8 @@ function recordAnswer({ lobbyId, username, round, option }, at) {
     // An answer after the player's own cutoff (the deadline, the grace and that player's Add Time) is late.
     $expr: { $gt: [answerCutoff(username), at] },
     // A locked answer stays until its player unlocks it.
-    [`gameState.locked.${username}`]: { $ne: true }
+    [`gameState.locked.${username}`]: { $ne: true },
+    [`gameState.playerStates.${username}.out`]: { $ne: true }
   };
   // Clients older than the round number answer for the round that is open.
   if (round !== undefined) filter["gameState.round"] = round;
@@ -69,11 +74,13 @@ async function rejectAnswer(res, { lobbyId, username, round, option }) {
     {
       projection: {
         gameType: 1,
+        gameSettings: 1,
         "gameState.phase": 1,
         "gameState.round": 1,
         "gameState.closeAt": 1,
         [`gameState.answers.${username}`]: 1,
         [`gameState.locked.${username}`]: 1,
+        [`gameState.playerStates.${username}.out`]: 1,
         // The write counter orders this reply against the confirmations the client already has.
         "gameState.v": 1
       }
@@ -91,6 +98,9 @@ async function rejectAnswer(res, { lobbyId, username, round, option }) {
   if (lobby.gameState.phase === PHASE.LOBBY) {
     return res.status(409).json({ message: "The game has not started." });
   }
+  if (playsMemes(lobby)) {
+    return res.status(409).json({ message: "Name the meme with Guess." });
+  }
   if (round !== undefined && round !== lobby.gameState.round) {
     return res.status(409).json({ message: "That round is over." });
   }
@@ -100,7 +110,9 @@ async function rejectAnswer(res, { lobbyId, username, round, option }) {
       .status(200)
       .json({ message: "Answer already recorded.", ownSelection: own });
   }
-  const message = await refuseChange(lobby, lobbyId, own.locked);
+  const message = isOut(lobby, username)
+    ? OUT_MESSAGE
+    : await refuseChange(lobby, lobbyId, own.locked);
   return res.status(409).json({ message });
 }
 

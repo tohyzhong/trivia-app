@@ -4,6 +4,17 @@ import { draw } from "../../game/questionBank.js";
 import { arm, emitState } from "../../game/clock.js";
 import { PHASE, openedRound, transitionLobby } from "../../game/transition.js";
 import { formatOf, modeOf } from "../../game/rules.js";
+import {
+  UNFIT_MESSAGE,
+  rulesetFits,
+  rulesetOf,
+  sourceOf
+} from "../../game/rulesets.js";
+import { readingFields } from "../../game/quickDraw.js";
+import { squadRefusal, squadsOf } from "../../game/squads.js";
+import { openingLives } from "../../game/lives.js";
+import { freshRound, playsMemes, roundSeconds } from "../../game/twentyq.js";
+import { memeModeRefusal } from "../../game/twentyqJudge.js";
 
 // The player's lobby with the accounts of its game-banned players, or undefined.
 async function findStartingLobby(lobbyId, username) {
@@ -46,8 +57,21 @@ async function findStartingLobby(lobbyId, username) {
   return lobby;
 }
 
+/**
+ * The settings part of a start refusal: the mode must fit the lobby type, and the meme modes need
+ * their judge.
+ * @param {{ gameType: string, gameSettings: object }} lobby
+ * @param {boolean} guest
+ */
+function settingsRefusal(lobby, guest) {
+  if (!rulesetFits(lobby.gameType, lobby.gameSettings)) {
+    return [409, { message: UNFIT_MESSAGE }];
+  }
+  return memeModeRefusal(lobby.gameSettings, guest);
+}
+
 /** The reply that stops this player from starting the lobby, as [status, body], or null. */
-function startRefusal(lobby, username, players) {
+function startRefusal(lobby, { username, guest }, players) {
   if (lobby.gameState.phase !== PHASE.LOBBY) {
     return [409, { message: "Lobby has already started." }];
   }
@@ -55,6 +79,9 @@ function startRefusal(lobby, username, players) {
   if (lobby.host !== username) {
     return [403, { message: "Only host can start the game." }];
   }
+
+  const refusedMode = settingsRefusal(lobby, guest);
+  if (refusedMode) return refusedMode;
 
   if (lobby.bannedPlayers.length > 0) {
     return [
@@ -77,14 +104,17 @@ function startRefusal(lobby, username, players) {
       { message: "You can't start a multiplayer game with only 1 player." }
     ];
 
-  return null;
+  const teamless = lobby.gameSettings.teams && squadRefusal(lobby.players);
+  return teamless ? [403, { message: teamless }] : null;
 }
 
 // Opens round 1 with the drawn questions, or returns null when the lobby changed since it was read.
 function openFirstRound(lobbyId, lobby, players, drawn) {
-  const { questionIds, question, questionCategories } = drawn;
+  const { questionIds, question, questionCategories, promptDocs } = drawn;
   const now = new Date();
+  const teams = Boolean(lobby.gameSettings.teams);
   const fields = {
+    ...(teams && { squads: squadsOf(lobby.players, players) }),
     questionIds,
     question,
     questionCategories,
@@ -92,11 +122,13 @@ function openFirstRound(lobbyId, lobby, players, drawn) {
     locked: {},
     // Settlement pays this roster and keys the payout by the start, whoever is in the lobby at the end.
     startedAt: now,
-    roster: players
+    roster: players,
+    ...(promptDocs && { promptDocs })
   };
 
   // The questions were drawn for these settings and this roster of a waiting lobby; anything else
-  // changed it since. The players are compared by count and membership, because a stored
+  // changed it since, a player moving to the other team included. The players are compared by
+  // count and membership, because a stored
   // document only equals another with its fields in the same order.
   return transitionLobby(
     lobbyId,
@@ -108,7 +140,11 @@ function openFirstRound(lobbyId, lobby, players, drawn) {
         $eq: [{ $size: { $objectToArray: "$players" } }, players.length]
       },
       ...Object.fromEntries(
-        players.map((u) => [`players.${u}`, { $exists: true }])
+        players.map((u) =>
+          teams
+            ? [`players.${u}.team`, lobby.players[u].team]
+            : [`players.${u}`, { $exists: true }]
+        )
       )
     },
     { phase: PHASE.OPEN, round: 1 },
@@ -120,7 +156,10 @@ function openFirstRound(lobbyId, lobby, players, drawn) {
             value
           ])
         ),
-        ...openedRound(now, lobby.gameSettings.timePerQuestion),
+        ...openedRound(now, roundSeconds(lobby)),
+        ...readingFields(lobby, question),
+        ...openingLives(lobby, players),
+        ...(playsMemes(lobby) && freshRound()),
         lastActivity: now
       },
       $unset: { "gameState.lastMatch": "" }
@@ -139,19 +178,22 @@ export async function startLobby(req, res) {
     }
 
     const players = Object.keys(lobby.players);
-    const refusal = startRefusal(lobby, loggedInUser, players);
+    const refusal = startRefusal(lobby, req.user, players);
     if (refusal) {
       const [status, body] = refusal;
       return res.status(status).json(body);
     }
 
     // Configure game state
+    const source = sourceOf(rulesetOf(lobby));
     const drawn = await draw({
-      type: formatOf(lobby.gameType),
+      type: source === "bank" ? formatOf(lobby.gameType) : source,
       count: lobby.gameSettings.numQuestions,
       difficulty: lobby.gameSettings.difficulty,
       categories: lobby.gameSettings.categories,
-      community: lobby.gameSettings.community
+      community: lobby.gameSettings.community,
+      // This lobby's previous match showed its memes; this one draws others while any are left.
+      ...(source === "memes" && { except: lobby.gameState.lastPrompts })
     });
     const { length } = drawn.questionIds;
 
