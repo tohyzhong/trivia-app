@@ -66,13 +66,13 @@
 
 .reveal-row {
   display: grid;
-  grid-template-columns: 40px 128px 1fr 64px 128px;
+  grid-template-columns: 40px minmax(128px, 192px) minmax(128px, 1fr) 64px 128px;
   gap: var(--space-4);
   align-items: center;
 }
 
 .reveal-team .reveal-row {
-  grid-template-columns: 40px 128px 1fr 64px;
+  grid-template-columns: 40px minmax(128px, 192px) minmax(128px, 1fr) 64px;
 }
 
 .reveal-heading {
@@ -97,8 +97,12 @@
   overflow-wrap: anywhere;
 }
 
+/* One line: a guest's name would break at its hyphen. Cut only when it cannot fit. */
 .reveal-name {
+  overflow: hidden;
   color: var(--color-name);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .reveal-who,
@@ -186,4 +190,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+  /* Clipped text still has a size; this says it is not there to be seen. */
+  opacity: 0;
 }

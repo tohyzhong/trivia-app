@@ -17,7 +17,7 @@
 .profile-header .back-button {
   position: absolute;
   color: white;
-  background-color: #f44336;
+  background-color: var(--color-red);
   border: none;
   cursor: pointer;
   top: 4%;
@@ -173,4 +173,55 @@
   gap: 6px;
   max-width: 420px;
   margin: 12px 0;
+}
+
+/* A phone stacks the account, its role actions and the ban forms. */
+@media (max-width: 767px) {
+  div.manage-container .profile-header {
+    gap: var(--space-4);
+    margin: 0;
+  }
+
+  div.manage-container .back-button {
+    position: static;
+    align-self: flex-start;
+  }
+
+  div.manage-container .profile-name {
+    padding: 0;
+  }
+
+  div.manage-container .mfa-code-field {
+    gap: var(--space-2);
+    max-width: none;
+    margin: 0;
+  }
+
+  div.manage-container :is(.user-info-container, .user-info) {
+    flex-direction: column;
+    gap: var(--space-4);
+    width: 100%;
+  }
+
+  div.manage-container :is(.user-info-details p, .ban-info-details p) {
+    min-height: 0;
+    font-size: 16px;
+  }
+
+  div.manage-container .role-update-actions {
+    width: 100%;
+  }
+
+  div.manage-container :is(.admin-actions, .ban-info-details, form) {
+    width: 100%;
+  }
+
+  div.manage-container .admin-actions.phone-form {
+    gap: var(--space-4);
+    padding: var(--space-5);
+  }
+
+  div.manage-container form input {
+    margin: 0;
+  }
 }

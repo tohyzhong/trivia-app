@@ -19,12 +19,13 @@ import lobbyRoutes, {
 import "./routes/lobby/lifecycle.js";
 import "./routes/lobby/room.js";
 import "./routes/lobby/play.js";
+import "./routes/lobby/code.js";
 import questionRoutes from "./routes/question.js";
 import questionReportRoutes from "./routes/questionReport.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import shopRoutes from "./routes/shop.js";
 import pictureRoutes from "./routes/pictures.js";
-import authenticate from "./routes/authMiddleware.js";
+import authenticate, { authenticateOrGuest } from "./routes/authMiddleware.js";
 import Profile from "./models/Profile.js";
 import User from "./models/User.js";
 import {
@@ -37,6 +38,7 @@ import {
 } from "./utils/http.js";
 import { accountLimits, endpointLimits, limits } from "./utils/limits.js";
 import { requireCurrentClient } from "./utils/clientVersion.js";
+import { csrfTokenRoute, requireCsrf } from "./utils/csrf.js";
 import { ALLOWED_ORIGINS, requireAllowedOrigin } from "./utils/origin.js";
 import { securityEvents } from "./utils/logger.js";
 
@@ -91,6 +93,9 @@ app.use("/api", limits.anyRequest);
 app.use(express.json({ limit: "20kb" }));
 app.use(defaultBody);
 app.use(cookieParser());
+// CSRF tokens are checked before any router reads a cookie; safe calls issue one.
+app.use("/api", requireCsrf);
+app.get("/api/csrf-token", csrfTokenRoute);
 app.use(mailRefusalScope);
 
 let isConnected = false;
@@ -156,6 +161,7 @@ export const apiRouters = {
 const PUBLIC_ENDPOINTS = new Set([
   // Answers a visitor without a session cookie as a guest; routes/auth/session.js checks a cookie itself.
   "GET /auth/me",
+  "POST /auth/guest",
   "POST /auth/register",
   "POST /auth/login",
   "POST /auth/logout",
@@ -184,6 +190,26 @@ app.use("/api", endpointLimits);
 app.use("/api/lobby", requireCurrentClient);
 
 // Routers that accept other token types (guest sessions, MFA pre-auth) mount here, before the guard.
+// The only routes a guest session reaches, the calls of a solo game; every other route refuses it.
+const guestRouter = express.Router();
+for (const path of [
+  "/lobby/create",
+  "/lobby/connect/:lobbyId",
+  "/lobby/updateSettings/:lobbyId",
+  "/lobby/startlobby/:lobbyId",
+  "/lobby/submit/:lobbyId",
+  "/lobby/lock/:lobbyId",
+  "/lobby/ready/:lobbyId",
+  "/lobby/intermission-ready/:lobbyId",
+  "/lobby/leave/:lobbyId",
+  "/knowledgelobby/create",
+  "/knowledgelobby/updateSettings/:lobbyId"
+])
+  guestRouter.post(path, authenticateOrGuest);
+for (const path of ["/lobby/check", "/knowledgelobby/search"])
+  guestRouter.get(path, authenticateOrGuest);
+app.use("/api", guestRouter);
+
 const publicRouter = express.Router();
 publicRouter.use((req, res, next) =>
   // Express routes "/x/" like "/x", so the match ignores one trailing slash.

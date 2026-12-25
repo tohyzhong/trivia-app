@@ -263,3 +263,21 @@ describe("a lobby lookup whose answer is not JSON", () => {
     );
   });
 });
+
+describe("signing out on a lobby's page", () => {
+  it("asks the server nothing about the lobby that was just left", async () => {
+    const fetchSpy = vi.fn(async () => checkReply(LOBBY_ID));
+    vi.stubGlobal("fetch", fetchSpy);
+    store.dispatch(setLobby({ lobbyId: LOBBY_ID, powerups: {} }));
+    renderAt(`/play/${LOBBY_ID}`);
+    await screen.findByText("Lobby screen");
+
+    // What signing out does, while the page is still on screen.
+    await act(async () => {
+      store.dispatch(logout());
+      store.dispatch(clearLobby());
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

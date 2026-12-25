@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import "../../styles/adminapprovaldashboard.css";
+import "../../styles/phone-pages.css";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import NoAccess from "../noaccess/NoAccess";
@@ -61,7 +62,7 @@ const AdminApprovalDashboard: React.FC = () => {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="admin-approval-dashboard">
+      <div className="admin-approval-dashboard phone-page phone-card">
         <h2 className="admin-header">Admin Question Approval Dashboard</h2>
         <SearchPanel
           modes={MODES}

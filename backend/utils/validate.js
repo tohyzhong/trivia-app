@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROOM_CODE_PATTERN } from "../game/roomCode.js";
 import { validatePassword } from "./passwordPolicy.js";
 import { BLOCKED_MESSAGE, hasProfanity, isAllowed } from "./textSafety.js";
 
@@ -169,6 +170,9 @@ export const schemas = {
   approve: z.strictObject({
     usernameToApprove: existingUsername,
     gameType: ignoredLegacy
+  }),
+  roomCode: z.object({
+    code: z.string().regex(ROOM_CODE_PATTERN, "Invalid room code.")
   }),
   kick: z.strictObject({
     usernameToKick: existingUsername,

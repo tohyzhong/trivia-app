@@ -1,9 +1,26 @@
 import { useDispatch } from "react-redux";
+import type { Dispatch } from "@reduxjs/toolkit";
 import { playClickSound } from "../../../utils/soundManager";
 import { setError } from "../../../redux/errorSlice";
 import { api, failureOf } from "../../../utils/api";
 import { useBusy } from "../../../hooks/useBusy";
 import { useLeaveLobby } from "../../../hooks/useLeaveLobby";
+
+/** Readies the player: false, with the reason shown, when that did not work. */
+const sendReady = async (lobbyId: string, dispatch: Dispatch) => {
+  try {
+    await api(`/api/lobby/ready/${lobbyId}`, { method: "POST" });
+    return true;
+  } catch {
+    dispatch(
+      setError({
+        errorMessage: "Unable to change ready status",
+        success: false
+      })
+    );
+    return false;
+  }
+};
 
 /** Every button of the players panel. */
 export const useLobbyActions = (
@@ -24,25 +41,21 @@ export const useLobbyActions = (
       })
     );
 
-  const ready = () => {
+  const readyUp = () => sendReady(lobbyId, dispatch);
+
+  /** Readies the player, then runs `after` under the same guard. */
+  const readyThen = (after?: () => void) => {
     playClickSound();
     return run(async () => {
-      try {
-        await api(`/api/lobby/ready/${lobbyId}`, { method: "POST" });
-      } catch {
-        dispatch(
-          setError({
-            errorMessage: "Unable to change ready status",
-            success: false
-          })
-        );
-      }
+      if (await readyUp()) after?.();
     });
   };
 
-  const start = () => {
+  /** `before` runs under the same guard; the lobby starts only if it answers true. */
+  const start = (before?: () => Promise<boolean>) => {
     playClickSound();
     return run(async () => {
+      if (before && !(await before())) return;
       try {
         await api(`/api/lobby/startlobby/${lobbyId}`, { method: "POST" });
       } catch (error) {
@@ -83,9 +96,12 @@ export const useLobbyActions = (
 
   return {
     busy,
-    ready,
+    ready: () => readyThen(),
+    readyThen,
+    readyUp,
     start,
-    leave: () => run(leave),
+    leave: () => run(() => leave()),
+    leaveThen: (after: () => void) => run(() => leave(after)),
     approve,
     removePlayer
   };

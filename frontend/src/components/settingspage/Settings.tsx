@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import "../../styles/Settings.css";
+import "../../styles/phone-pages.css";
 import { motion } from "framer-motion";
 import { setError } from "../../redux/errorSlice";
 import AccountSection from "./AccountSection";
@@ -46,7 +47,7 @@ const Settings: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="settings-container">
+      <div className="settings-container phone-page phone-card">
         <h1>Profile Settings</h1>
         <AccountSection user={user} username={username} />
 

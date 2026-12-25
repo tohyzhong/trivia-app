@@ -49,8 +49,13 @@ function useLobbyLookup(lobbyId: string | null, pathname: string) {
   const dispatch = useDispatch();
   const [checkedPath, setCheckedPath] = useState<string | null>(null);
 
+  // Signing out leaves this page mounted for a moment: there is then no lobby to ask about.
+  const signedIn = Boolean(
+    useSelector((state: RootState) => state.user.username)
+  );
+
   useEffect(() => {
-    if (lobbyId) return;
+    if (lobbyId || !signedIn) return;
     let cancelled = false;
     const checkLobby = async () => {
       try {
@@ -95,7 +100,7 @@ function useLobbyLookup(lobbyId: string | null, pathname: string) {
     return () => {
       cancelled = true;
     };
-  }, [dispatch, navigate, pathname, lobbyId]);
+  }, [dispatch, navigate, pathname, lobbyId, signedIn]);
 
   return checkedPath;
 }

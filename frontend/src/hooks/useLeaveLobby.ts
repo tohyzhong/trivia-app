@@ -9,7 +9,8 @@ export const useLeaveLobby = (lobbyId: string, onLeft: () => void) => {
   const dispatch = useDispatch();
   const player = useSelector((state: RootState) => state.user.username);
 
-  return async () => {
+  /** `after` runs once the player is out, and not when leaving failed. */
+  return async (after?: () => void) => {
     playClickSound();
     try {
       await api(`/api/lobby/leave/${lobbyId}`, {
@@ -26,5 +27,6 @@ export const useLeaveLobby = (lobbyId: string, onLeft: () => void) => {
       }
     }
     onLeft();
+    after?.();
   };
 };

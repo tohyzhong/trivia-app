@@ -3,6 +3,7 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
+import { LocationSpy } from "./locationSpy.tsx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AllCommunityModule, ModuleRegistry } from "ag-grid-community";
 import store from "../../src/redux/store.tsx";
@@ -30,11 +31,14 @@ const reply = (status, body) => ({
   json: () => Promise.resolve(body)
 });
 
+let path;
+
 const renderBrowser = () =>
   render(
     <Provider store={store}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/play/lobbies"]}>
         <LobbyBrowser />
+        <LocationSpy onLocation={({ pathname }) => (path = pathname)} />
       </MemoryRouter>
     </Provider>
   );
@@ -63,6 +67,17 @@ describe("Lobby browser", () => {
     renderBrowser();
 
     expect(await screen.findByText("No Lobbies Found")).toBeInTheDocument();
+  });
+
+  it("offers to host a game when there is no lobby to join", async () => {
+    global.fetch.mockResolvedValue(reply(200, { lobbies: [] }));
+    renderBrowser();
+
+    const next = await screen.findByRole("link", { name: "Host a game" });
+    expect(next).toHaveAttribute("href", "/play");
+    fireEvent.click(next);
+
+    expect(path).toBe("/play");
   });
 
   it("says the lobbies could not be loaded instead of claiming there are none", async () => {
