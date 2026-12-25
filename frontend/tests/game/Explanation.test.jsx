@@ -46,4 +46,34 @@ describe("explanation popup", () => {
     expect(second).toHaveBeenCalledWith(false);
     expect(first).not.toHaveBeenCalled();
   });
+
+  it.each(["https://en.wikipedia.org/wiki/Mars", "http://example.com/mars"])(
+    "opens %s in a new tab, so the match page stays",
+    (address) => {
+      render(popup(vi.fn(), `Because. [Source](${address})`));
+
+      const link = screen.getByRole("link", {
+        name: "Source (opens in a new tab)"
+      });
+
+      expect(link).toHaveAttribute("href", address);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link.getAttribute("rel").split(" ")).toContain("noopener");
+      expect(link.getAttribute("rel").split(" ")).toContain("noreferrer");
+    }
+  );
+
+  // Players write the explanations of their own questions.
+  it.each([
+    "javascript:alert(1)",
+    "mailto:someone@example.com",
+    "/leaderboard",
+    "#top",
+    "//example.com/mars"
+  ])("shows the text of a link to %s without making it a link", (address) => {
+    render(popup(vi.fn(), `[Source](${address})`));
+
+    expect(screen.getByText("Source")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
 });
