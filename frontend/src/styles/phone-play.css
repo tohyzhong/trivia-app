@@ -228,3 +228,62 @@
     text-align: center;
   }
 }
+
+/*
+ * Between the phone and the wide screen the same parts collide: the wallet, the shortcuts and the
+ * cards' fixed height all lie over the page. They go into the flow, as on a phone, so nothing
+ * covers anything; the cards keep their row and their pictures.
+ */
+@media (min-width: 768px) and (max-width: 1199px) {
+  div:has(> div.game-mainpage) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    box-sizing: border-box;
+    border-top: var(--space-8) solid transparent;
+    background: var(--color-page);
+  }
+
+  div:has(> div.game-mainpage) > .currency-bar-container {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0 var(--space-5);
+    background: var(--color-page);
+  }
+
+  div.game-mainpage {
+    flex: 1;
+    height: auto;
+  }
+
+  div.game-mainpage .mode-card {
+    height: auto;
+    min-height: 50vh;
+  }
+
+  /* The picture's 40% needs a definite card height, which `auto` is not. */
+  div.game-mainpage .mode-logo {
+    height: 180px;
+  }
+
+  div.game-mainpage .mainpage-shortcuts {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  div.game-mainpage
+    .mainpage-shortcuts
+    :is(.sound-settings-icon, .question-submit-icon, .help-icon) {
+    position: static;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+  }
+}

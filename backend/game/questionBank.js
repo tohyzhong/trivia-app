@@ -3,7 +3,7 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby, { IN_A_MATCH, heldQuestionIds } from "../models/Lobby.js";
 import QuestionReport from "../models/QuestionReport.js";
 import { audited } from "../utils/audit.js";
-import { removeUnshown } from "../utils/pictures.js";
+import { duePictures, removeUnshown } from "../utils/pictures.js";
 
 export const MODELS = {
   classic: ClassicQuestion,
@@ -68,6 +68,10 @@ export async function draw({
   };
 }
 
+/** The reply when a removal retired its question and could not finish. */
+export const UNFINISHED_REMOVAL =
+  "The question is hidden. Its picture is removed shortly.";
+
 /**
  * Takes a question out of the bank: it is retired at once, so no new match draws it, and deleted
  * when no match uses it (otherwise the purge deletes it when the match is gone). `filter` says
@@ -75,7 +79,8 @@ export async function draw({
  * uploaded picture that nothing else shows is removed with it and answered as `takenDown`, unless a
  * match holds the question: then the purge removes it. Its reports go too. The
  * audit row `entry` of the request `req` commits with both: a row that cannot be written undoes
- * them and throws, and the queries after it cannot lose the row.
+ * them and throws, and the queries after it cannot lose the row. A failure after that leaves the
+ * question retired for the purge, and is answered as `unfinished`.
  */
 export async function removeQuestion(type, filter, req, entry) {
   const Model = MODELS[type];
@@ -96,17 +101,22 @@ export async function removeQuestion(type, filter, req, entry) {
     return { ...retired, takenDown };
   });
   if (!before) return null;
-  const inUse = await Lobby.exists({
-    ...IN_A_MATCH,
-    "gameState.questionIds": before._id
-  });
-  if (!inUse) {
-    await Model.deleteOne({ _id: before._id, retired: true });
-    // A match that ended since the write above had the picture kept, and the purge no longer
-    // finds the question: the picture goes here.
-    if (type === "knowledge")
-      before.takenDown =
-        (await removeUnshown(before.question)) ?? before.takenDown;
+  try {
+    const inUse = await Lobby.exists({
+      ...IN_A_MATCH,
+      "gameState.questionIds": before._id
+    });
+    if (!inUse) {
+      // A match that ended since the write above had the picture kept: it goes here, before the
+      // question, so a failure leaves the question retired for the purge to retry.
+      if (type === "knowledge")
+        before.takenDown =
+          (await removeUnshown(before.question)) ?? before.takenDown;
+      await Model.deleteOne({ _id: before._id, retired: true });
+    }
+  } catch (error) {
+    console.error(error);
+    return { ...before, unfinished: true };
   }
   return before;
 }
@@ -150,5 +160,7 @@ export async function purgeRetiredQuestions() {
     });
     purged += deletedCount;
   }
+  // Pictures that were replaced or removed while a round still showed them.
+  await withoutPictures(await duePictures());
   return purged;
 }

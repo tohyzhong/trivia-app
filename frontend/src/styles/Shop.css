@@ -145,8 +145,8 @@
  * screen, and every control is a finger wide.
  */
 @media (max-width: 767px) {
-  /* The currency bar's own layer is below the navigation; the open shop has to cover it. */
-  div.currency-bar-container:has(.shop-overlay) {
+  /* The open shop covers the navigation, whose button lies where the way back is. */
+  div.shop-overlay {
     z-index: 1001;
   }
 

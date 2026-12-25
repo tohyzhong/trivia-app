@@ -18,6 +18,7 @@ import {
 } from "./helpers/pictures.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
+import { removeUnshown } from "../utils/pictures.js";
 
 // Three files that stay different once cropped to a square: black, grey and red.
 const BLACK = [png(9, 9), "image/png"];
@@ -349,5 +350,45 @@ describe("a picture two questions show", () => {
     expect(answers.map((res) => res.status)).toEqual([200, 200]);
     expect(await isStored(picture)).toBe(false);
     expect(await AuditLog.countDocuments({})).toBe(2);
+  });
+});
+
+// A picture the open round of a match shows is not taken down: it is marked for the purge,
+// which takes it once the match no longer shows it.
+describe("the picture the open round of a match shows", () => {
+  async function onScreen() {
+    const author = await createUser();
+    const lobby = await createLobby({ type: "versus-knowledge" });
+    await lobby.start();
+    const picture = await storedPicture("on screen", {
+      uploader: author.username
+    });
+    await Lobby.updateOne(
+      { lobbyId: lobby.lobbyId },
+      { $set: { "gameState.question.question": picture } }
+    );
+    return { author, picture };
+  }
+
+  it("is marked for the purge, and no other picture with it", async () => {
+    const bystander = await storedPicture("bystander");
+    const { picture } = await onScreen();
+
+    expect(await removeUnshown(picture)).toBeNull();
+
+    const [marked, other] = await Promise.all([
+      Picture.findById(picture.slice(14, -5)).lean(),
+      Picture.findById(bystander.slice(14, -5)).lean()
+    ]);
+    expect(marked.removalDue).toBe(true);
+    expect(other.removalDue).toBeUndefined();
+  });
+
+  it("is kept when its uploader's next upload cleans up", async () => {
+    const { author, picture } = await onScreen();
+
+    await upload("question", author, png(4, 4));
+
+    expect(await isStored(picture)).toBe(true);
   });
 });

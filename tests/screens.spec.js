@@ -53,9 +53,9 @@ const expectColumn = async (locator) =>
 async function expectQueueLayout(page) {
   await expectColumn(page.locator(".admin-approval-dashboard"));
   const grid = page.locator(".unapproved-questions-grid");
-  expect(
-    await contrastOf(grid.getByText(/ to review$/))
-  ).toBeGreaterThanOrEqual(4.5);
+  const count = grid.getByText(/ to review$/);
+  expect(await contrastOf(count)).toBeGreaterThanOrEqual(4.5);
+  await expect(count).toHaveCSS("color", "rgb(0, 0, 0)");
   const row = grid.locator('.ag-row[row-index="0"]');
   await expect(row.locator(".ag-cell").first()).toHaveCSS("font-size", "16px");
   const actions = row.getByRole("button");

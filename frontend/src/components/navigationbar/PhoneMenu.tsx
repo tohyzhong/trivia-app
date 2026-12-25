@@ -1,18 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { FaCoins, FaPlus } from "react-icons/fa";
 import { IoClose, IoMenu } from "react-icons/io5";
 import { RootState } from "../../redux/store";
 import { useIsPhone } from "../../hooks/useIsPhone";
-import Shop from "../game/subcomponents/Shop";
 import { HowToPlayEntry } from "../game/HowToPlay";
 import LoginBar from "./LoginBar";
 import LogoutButton from "./LogoutButton";
 import PlayButton from "./PlayButton";
 import ProfileSearch from "./ProfileSearch";
 import type { useProfileSearch } from "./useProfileSearch";
-import "../../styles/phone.css";
 
 /**
  * The balance, which only the game pages read from the server. A wider screen's page shows its own
@@ -109,18 +107,30 @@ const MenuBody = ({
 };
 
 /** The navigation as a button that opens a full-screen menu. */
-const PhoneMenu: React.FC<PhoneMenuProps> = ({
+const PhoneMenu: React.FC<PhoneMenuProps & { onShop: () => void }> = ({
   links,
   search,
-  authPending
+  authPending,
+  onShop
 }) => {
   const [open, setOpen] = useState(false);
-  const [shopOpen, setShopOpen] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (open) closer.current?.focus();
+  }, [open]);
+
+  // The bar outlives the sheet when the width crosses the breakpoint: focus goes to it, not to the
+  // page. A layout effect runs while the sheet and its focus are still there.
+  useLayoutEffect(() => {
+    const menu = sheet.current;
+    if (!menu) return;
+    const bar = menu.closest("nav");
+    return () => {
+      if (menu.contains(document.activeElement)) bar?.focus();
+    };
   }, [open]);
 
   const close = () => {
@@ -141,6 +151,7 @@ const PhoneMenu: React.FC<PhoneMenuProps> = ({
       </button>
       {open && (
         <div
+          ref={sheet}
           className="phone-menu"
           role="dialog"
           aria-modal="true"
@@ -175,18 +186,10 @@ const PhoneMenu: React.FC<PhoneMenuProps> = ({
             onShop={() => {
               // The shop opens over the page, not over the menu.
               close();
-              setShopOpen(true);
+              onShop();
             }}
           />
         </div>
-      )}
-      {shopOpen && (
-        <Shop
-          onClose={() => {
-            setShopOpen(false);
-            opener.current?.focus();
-          }}
-        />
       )}
     </>
   );

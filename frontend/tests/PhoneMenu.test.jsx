@@ -185,9 +185,8 @@ describe("Coins in the phone menu", () => {
       screen.getByRole("button", { name: "5000 coins, open the shop" })
     );
 
-    expect(
-      screen.getByRole("heading", { name: "Currency Shop" })
-    ).toBeInTheDocument();
+    const title = screen.getByRole("heading", { name: "Currency Shop" });
+    expect(title.closest(".shop-overlay").parentElement).toBe(document.body);
 
     fireEvent.click(screen.getByRole("button", { name: "Close shop" }));
 
