@@ -113,16 +113,18 @@ async function claim(day, user, cap) {
 // The account first: a call it is refused must not use up anyone else's share. Its unit is given
 // back when the app's day is then full, because no call is made for it.
 /**
+ * Claims a call from the account's share of the day, then from the app's whole day.
  * @param {string | undefined} user
  * @param {number} cap
+ * @returns {Promise<"share" | "budget" | null>} which day's cap refused the call, or null
  */
 async function claimCall(user, cap) {
   // Nothing is counted without the unique index; a failed build stays failed, so calls stay refused.
   await JevUsage.init();
   const day = new Date().toISOString().slice(0, 10);
   const own = Math.max(10, Math.floor(cap / 20));
-  if (user && !(await claim(day, user, own))) return false;
-  if (await claim(day, null, cap)) return true;
+  if (user && !(await claim(day, user, own))) return "share";
+  if (await claim(day, null, cap)) return null;
   if (user) {
     await JevUsage.updateOne(
       { day, user },
@@ -130,10 +132,10 @@ async function claimCall(user, cap) {
       { collation: CASE_INSENSITIVE }
     );
   }
-  return false;
+  return "budget";
 }
 
-/** @param {"off" | "budget" | "rate" | "busy" | "timeout" | "error"} reason */
+/** @param {"off" | "budget" | "share" | "rate" | "busy" | "timeout" | "error"} reason */
 const refused = (reason) => ({ ok: /** @type {const} */ (false), reason });
 
 /** @param {unknown} value */
@@ -224,8 +226,8 @@ async function answer({ state, questions, scope }, signal) {
     return refused("error");
   const { key, limit, windowMs, user } = limits.data;
   if (!hit(`jev:${key}`, limit, windowMs).allowed) return refused("rate");
-  if (!(await claimCall(user, env.data.JEV_DAILY_CALLS)))
-    return refused("budget");
+  const spentDay = await claimCall(user, env.data.JEV_DAILY_CALLS);
+  if (spentDay) return refused(spentDay);
   // Nothing is sent for a caller that has already been answered.
   signal.throwIfAborted();
   const reply = await send({ state, questions }, signal);
@@ -256,7 +258,7 @@ async function answer({ state, questions, scope }, signal) {
  * @returns {Promise<
  *   | { ok: true, answers: Record<string,
  *       { type: "noul", noul: number } | { type: "score", score: number }> }
- *   | { ok: false, reason: "off" | "budget" | "rate" | "busy" | "timeout" | "error" }
+ *   | { ok: false, reason: "off" | "budget" | "share" | "rate" | "busy" | "timeout" | "error" }
  * >}
  */
 export async function ask(request) {
@@ -271,6 +273,8 @@ export async function ask(request) {
   try {
     return await Promise.race([answer(request, deadline.signal), expired]);
   } catch (error) {
+    // A busy service (429, 529) is the service itself, not the caller's rate limit; every other
+    // failure is an error like any other.
     return refused(isBusy(error) ? "busy" : "error");
   } finally {
     clearTimeout(timer);
