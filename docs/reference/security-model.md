@@ -58,9 +58,8 @@ A visitor with no account can play as a guest. A guest session:
 
 - lasts 2 hours and is never renewed
 - is a signed token that is not checked against the database, so it cannot be revoked
-- reaches only the routes of a solo game and the socket
-
-One client address can start at most 5 guest sessions and 20 guest lobbies an hour.
+- reaches only the solo game routes, the daily puzzle routes (not the archive) and the socket
+- is limited per client address to 5 guest sessions and 20 guest lobbies an hour
 
 ### Signing out everywhere
 
