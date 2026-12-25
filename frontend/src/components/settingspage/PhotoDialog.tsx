@@ -1,7 +1,9 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MAX_ZOOM, squareOf, viewOf, type Area } from "../../utils/picture";
 import ActionButton from "../ActionButton";
 import PictureCanvas from "../picture/PictureCanvas";
+import PictureError from "../picture/PictureError";
 
 const ZOOM_STEP = 0.25;
 // One arrow press moves the photo this part of the frame.
@@ -79,6 +81,8 @@ const placed = (photo: ImageBitmap, square: Area) => ({
 interface PhotoDialogProps {
   photo: ImageBitmap;
   busy: boolean;
+  /** Why the last Save was refused. */
+  problem: string | null;
   onSave: (square: Area) => void;
   onCancel: () => void;
 }
@@ -87,6 +91,7 @@ interface PhotoDialogProps {
 const PhotoDialog: React.FC<PhotoDialogProps> = ({
   photo,
   busy,
+  problem,
   onSave,
   onCancel
 }) => {
@@ -100,7 +105,8 @@ const PhotoDialog: React.FC<PhotoDialogProps> = ({
     return () => element.close();
   }, []);
 
-  return (
+  // Beside the page, not in the card: it lies over the page and is no part of its layout.
+  return createPortal(
     <dialog
       ref={dialog}
       className="photo-dialog"
@@ -140,6 +146,7 @@ const PhotoDialog: React.FC<PhotoDialogProps> = ({
           onChange={(event) => crop.zoomTo(() => Number(event.target.value))}
         />
       </label>
+      <PictureError message={problem} />
       <div className="photo-buttons">
         <ActionButton variant="plain" onClick={onCancel}>
           Cancel
@@ -152,7 +159,8 @@ const PhotoDialog: React.FC<PhotoDialogProps> = ({
           Save
         </ActionButton>
       </div>
-    </dialog>
+    </dialog>,
+    document.body
   );
 };
 

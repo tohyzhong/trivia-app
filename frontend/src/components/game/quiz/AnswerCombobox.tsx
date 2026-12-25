@@ -116,7 +116,6 @@ interface AnswerComboboxProps {
   onSubmit: () => void;
   disabled?: boolean;
   placeholder?: string;
-  className?: string;
 }
 
 /**
@@ -130,8 +129,7 @@ const AnswerCombobox: React.FC<AnswerComboboxProps> = ({
   onChange,
   onSubmit,
   disabled = false,
-  placeholder,
-  className
+  placeholder
 }) => {
   const listId = useId();
   const { names, expanded, active, setActive, close, search } =
@@ -167,7 +165,6 @@ const AnswerCombobox: React.FC<AnswerComboboxProps> = ({
   return (
     <div className="input-search">
       <input
-        className={className}
         type="text"
         role="combobox"
         aria-label={label}

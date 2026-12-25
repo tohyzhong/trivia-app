@@ -1,25 +1,14 @@
-import React, { useState } from "react";
-import { pictureSrc } from "../../../utils/pictureSrc";
+import React from "react";
+import QuestionPicture from "../../picture/QuestionPicture";
 
-/** The picture a knowledge question asks about, or a notice when it cannot be loaded. */
-const QuestionImage: React.FC<{ src: string }> = ({ src }) => {
-  // The picture that did not load: another question's picture is tried again.
-  const [failedImage, setFailedImage] = useState<string | null>(null);
-
-  return (
-    <div className="knowledge-question-image">
-      {failedImage === src ? (
-        <p>Image unavailable</p>
-      ) : (
-        <img
-          src={pictureSrc(src)}
-          alt="Question image"
-          referrerPolicy="no-referrer"
-          onError={() => setFailedImage(src)}
-        />
-      )}
-    </div>
-  );
-};
+/** The picture a knowledge question asks about. */
+const QuestionImage: React.FC<{ src: string; small?: boolean }> = ({
+  src,
+  small
+}) => (
+  <div className={`knowledge-question-image ${small ? "small" : ""}`}>
+    <QuestionPicture stored={src} alt="Question image" />
+  </div>
+);
 
 export default QuestionImage;

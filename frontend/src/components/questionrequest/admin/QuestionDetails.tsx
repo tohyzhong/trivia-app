@@ -1,6 +1,6 @@
 import React from "react";
 import ActionButton from "../../ActionButton";
-import { pictureSrc } from "../../../utils/pictureSrc";
+import QuestionPicture from "../../picture/QuestionPicture";
 import ClassicEditor from "./ClassicEditor";
 import KnowledgeEditor from "./KnowledgeEditor";
 import type { Queue } from "./moderationTypes";
@@ -16,14 +16,12 @@ interface QuestionDetailsProps {
   onSave: ReturnType<typeof makeSaveEdit>;
 }
 
-const ACTIONS_STYLE = { display: "flex", gap: "10px", marginTop: "20px" };
-
 const Actions: React.FC<{
   busy: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }> = ({ busy, onEdit, onDelete }) => (
-  <div className="action-buttons" style={ACTIONS_STYLE}>
+  <div className="action-buttons editor-row">
     <button className="approve-button" onClick={onEdit}>
       ✏️ Edit
     </button>
@@ -76,8 +74,9 @@ const KnowledgeView: React.FC<{ question: KnowledgeQuestion }> = ({
     <label>
       <strong>Image:</strong>
     </label>
-    <img
-      src={pictureSrc(question.question)}
+    <QuestionPicture
+      stored={question.question}
+      alt="Question image"
       style={{ display: "block", marginTop: "10px", height: "300px" }}
     />
     <label>
@@ -119,7 +118,7 @@ const QuestionDetails: React.FC<QuestionDetailsProps> = ({
           question={question}
           categories={queue.categories}
           busy={busy}
-          onSave={(edited, category) => onSave(edited, { category })}
+          onSave={onSave}
           onCancel={stopEditing}
         />
       )}
@@ -128,7 +127,7 @@ const QuestionDetails: React.FC<QuestionDetailsProps> = ({
           key={question._id}
           question={question}
           busy={busy}
-          onSave={(edited, pictureLoads) => onSave(edited, { pictureLoads })}
+          onSave={onSave}
           onCancel={stopEditing}
         />
       )}

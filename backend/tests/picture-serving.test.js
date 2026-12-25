@@ -83,6 +83,7 @@ describe("GET /api/pictures/<hash>.webp", () => {
     const res = await request.get(`/api/pictures/${file}`);
 
     expect(res.status).toBe(404);
+    expect(res.body).toEqual({ message: "Picture not found." });
     expect(res.headers["cache-control"]).toBe("no-store");
     expect(res.headers["cross-origin-resource-policy"]).toBe("same-site");
   });

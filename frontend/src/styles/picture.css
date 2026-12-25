@@ -58,6 +58,11 @@
   gap: var(--space-2);
 }
 
+/* Beside the avatar a phone leaves too little width for the usual side padding. */
+.picture-card-who button.action-button {
+  padding-inline: var(--space-3);
+}
+
 .picture-card-who strong {
   color: var(--color-name);
   overflow-wrap: anywhere;
@@ -65,8 +70,6 @@
 
 .picture-card p.picture-error,
 p.picture-error {
-  display: flex;
-  gap: var(--space-2);
   margin: 0;
   color: var(--color-not-ready);
   font-size: 16px;
@@ -74,7 +77,17 @@ p.picture-error {
   text-shadow: none;
 }
 
+.picture-error span {
+  margin-right: var(--space-2);
+}
+
+/* Centred by position: the browser's own auto margins are not steps of the spacing scale. */
 .photo-dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  translate: -50% -50%;
+  box-sizing: border-box;
   width: min(560px, calc(100% - 48px));
   max-height: calc(100% - 48px);
   background: var(--color-panel-settings);
@@ -100,7 +113,7 @@ p.picture-error {
   height: 256px;
   overflow: hidden;
   border: 1px solid var(--color-outline);
-  border-radius: var(--space-2);
+  border-radius: var(--radius-control);
   background: var(--color-screen);
   cursor: grab;
   /* A drag moves the photo, not the page. */
@@ -180,5 +193,55 @@ p.picture-error {
 
   .photo-buttons button.action-button {
     min-width: 120px;
+  }
+}
+
+/* The knowledge editor's Save and Cancel. */
+.picture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+/* The question's picture, on a light page. */
+.picture-field {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+
+.picture-field-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.picture-field p.picture-error {
+  color: var(--color-badge);
+}
+
+.picture-field img,
+.picture-field canvas {
+  justify-self: center;
+  max-width: 100%;
+  max-height: 160px;
+  border-radius: var(--radius-card);
+}
+
+@media (min-width: 768px) {
+  .picture-field {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-6);
+  }
+
+  .picture-field img,
+  .picture-field canvas {
+    max-height: 224px;
   }
 }

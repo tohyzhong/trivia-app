@@ -1,6 +1,12 @@
 import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { Provider } from "react-redux";
 import store from "../../src/redux/store";
@@ -10,7 +16,8 @@ import {
   jsonReply,
   pictureFile,
   stubPictureApis,
-  textOf
+  textOf,
+  UPLOAD_REFUSALS
 } from "../pictureStubs";
 
 const SAVED = `/api/pictures/${"b".repeat(64)}.webp`;
@@ -86,7 +93,10 @@ describe("changing the profile picture", () => {
     const [url, init] = global.fetch.mock.calls[0];
     expect(url).toBe("http://api.test/api/pictures/profile");
     expect(init.method).toBe("POST");
-    expect(init.headers).toEqual({ "Content-Type": "image/jpeg" });
+    expect(init.headers).toEqual({
+      "Content-Type": "image/jpeg",
+      "x-csrf-token": "test-csrf-token"
+    });
     expect(await textOf(init.body)).toBe("256x256");
     await waitFor(() =>
       expect(screen.getByRole("img", { name: "ann" })).toHaveAttribute(
@@ -168,33 +178,38 @@ describe("changing the profile picture", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [
-      413,
-      "Request body too large.",
-      "That picture is over the 4 MB limit. Choose a different one."
-    ],
-    [415, "Upload a JPEG, PNG, WebP or GIF picture."],
-    [429, "Too many uploads. Try again later."]
-  ])("explains a %i", async (status, message, shown = message) => {
-    global.fetch = vi.fn(() => jsonReply(status, { message }));
-    await choose();
+  it.each(UPLOAD_REFUSALS)(
+    "keeps the chosen square and says why after a %i",
+    async (status, message, shown) => {
+      global.fetch = vi.fn(() => jsonReply(status, { message }));
+      await choose();
+      press("+", 4);
 
-    save();
+      save();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(shown);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
+      const dialog = screen.getByRole("dialog");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(shown);
+      expect(zoom()).toHaveValue("2");
 
-  it("does not show a server error's own words", async () => {
+      global.fetch = vi.fn(() => jsonReply(201, { picture: SAVED }));
+      save();
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      );
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    }
+  );
+
+  it("drops the refusal with the dialog", async () => {
     global.fetch = vi.fn(() => jsonReply(500, { message: "Server error" }));
     await choose();
-
     save();
+    await screen.findByRole("alert");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The picture could not be uploaded. Try again."
-    );
+    fireEvent.click(screen.getByText("Cancel"));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("says so when the file cannot be read as a picture", async () => {

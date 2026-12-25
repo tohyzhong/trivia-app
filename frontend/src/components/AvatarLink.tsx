@@ -1,7 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import defaultAvatar from "../assets/default-avatar.jpg";
-import { pictureSrc } from "../utils/pictureSrc";
+import { pictureProps } from "../utils/pictureSrc";
 
 interface AvatarLinkProps {
   username: string;
@@ -21,9 +20,8 @@ const AvatarLink: React.FC<AvatarLinkProps> = ({
 }) => (
   <Link className={className} to={`/profile/${username}`} style={SIZE}>
     <img
-      src={pictureSrc(picture)}
+      {...pictureProps(picture)}
       alt={alt}
-      onError={(e) => (e.currentTarget.src = defaultAvatar)}
       style={{
         ...SIZE,
         borderRadius: "50%",

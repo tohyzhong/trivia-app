@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import "../../styles/matchhistory.css";
+import "../../styles/phone-pages.css";
 import { motion } from "framer-motion";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import { sameUser } from "./sameUser";
 import MatchEntry from "./MatchEntry";
+import EmptyState from "../EmptyState";
 import { useMatchHistory } from "./useMatchHistory";
 
 const MatchHistory: React.FC = () => {
@@ -39,7 +41,7 @@ const MatchHistory: React.FC = () => {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="match-history-div-full">
+      <div className="match-history-div-full phone-page phone-card">
         <div className="match-history-div-header">
           <h1>
             <Link className="user-name" to={`/profile/${username}`}>
@@ -51,12 +53,12 @@ const MatchHistory: React.FC = () => {
         <div className="match-history-container">
           {failed && <p>Could not load the match history.</p>}
           {!failed && matchHistory.length === 0 && (
-            <p>
-              {sameUser(username, loggedInUser)
-                ? "You have"
-                : `${username} has`}{" "}
-              not played any matches yet.
-            </p>
+            <EmptyState
+              icon="🏆"
+              title={`${sameUser(username, loggedInUser) ? "You have" : `${username} has`} not played any matches yet.`}
+              action="Play now"
+              to="/play"
+            />
           )}
           {matchHistory.map((match, index) => (
             <MatchEntry

@@ -15,17 +15,7 @@ import { setUser } from "../../src/redux/userSlice";
 import { clearError } from "../../src/redux/errorSlice";
 import KnowledgeQuestionSubmissionForm from "../../src/components/questionrequest/KnowledgeQuestionSubmissionForm.tsx";
 import ClassicQuestionSubmissionForm from "../../src/components/questionrequest/ClassicQuestionSubmissionForm.tsx";
-
-// jsdom never loads images: the preview loads.
-const stubImageLoads = () =>
-  vi.stubGlobal(
-    "Image",
-    class {
-      set src(_url) {
-        setTimeout(() => this.onload?.(), 0);
-      }
-    }
-  );
+import { pictureFile, stubPictureApis } from "../pictureStubs";
 
 const renderForm = (form) =>
   render(
@@ -43,33 +33,23 @@ beforeEach(() => {
     Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve({}) })
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("Knowledge submission form", () => {
   const fill = async (answer) => {
-    stubImageLoads();
+    stubPictureApis();
     renderForm(<KnowledgeQuestionSubmissionForm />);
-    fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
-      target: { value: "  https://i.imgur.com/a.png  " }
+    fireEvent.change(screen.getByLabelText("Choose a picture file"), {
+      target: { files: [pictureFile()] }
     });
+    await screen.findByRole("img", { name: "Preview of the chosen picture" });
     fireEvent.change(screen.getByLabelText("Answer:"), {
       target: { value: answer }
     });
-    await screen.findByAltText("Preview");
   };
-
-  it("sends the question and the answer without the spaces around them", async () => {
-    await fill("  Doge  ");
-
-    fireEvent.submit(screen.getByRole("button", { name: "Submit Question" }));
-
-    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
-    const body = JSON.parse(global.fetch.mock.calls[0][1].body);
-    expect(body).toMatchObject({
-      question: "https://i.imgur.com/a.png",
-      answer: "Doge"
-    });
-  });
 
   it("refuses a difficulty that is not a whole number", async () => {
     await fill("Doge");
@@ -97,7 +77,7 @@ describe("Knowledge submission form", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Submit Question" }));
 
-    expect(lastToast()).toBe("Question is required.");
+    expect(lastToast()).toBe("Choose a picture for the question.");
   });
 });
 
@@ -157,20 +137,6 @@ describe("Classic submission form", () => {
 });
 
 describe("Question form feedback", () => {
-  it("asks the player to wait, not that the address is invalid, while the picture is still loading", () => {
-    renderForm(<KnowledgeQuestionSubmissionForm />);
-    fireEvent.change(screen.getByLabelText("Question: (Image URL)"), {
-      target: { value: "https://i.imgur.com/a.png" }
-    });
-    fireEvent.change(screen.getByLabelText("Answer:"), {
-      target: { value: "Doge" }
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Submit Question" }));
-
-    expect(lastToast()).toBe("Wait for the image preview to load.");
-  });
-
   it("shows the validation message on the page too, as an alert", () => {
     renderForm(<ClassicQuestionSubmissionForm />);
 

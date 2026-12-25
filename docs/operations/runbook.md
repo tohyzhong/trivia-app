@@ -66,7 +66,9 @@ The signing key is `JWT_SECRET`. To rotate it without signing everyone out:
    reset below.
 
 When `JWT_SECRETS` is unset the list is `[JWT_SECRET]`. Rotating the key also changes the link key
-unless `LINK_SECRET` is set (next section).
+unless `LINK_SECRET` is set (next section). Session cookie values are encrypted under
+`COOKIE_ENCRYPTION_KEY` when set, else under a key derived from the newest session key, so the same
+rotation keeps them readable while the old key stays listed.
 
 ## Change the link key
 

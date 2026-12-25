@@ -48,3 +48,30 @@ export const textOf = (blob) =>
     reader.onload = () => resolve(reader.result);
     reader.readAsText(blob);
   });
+
+// Every refusal of an upload: the status, the server's own line, and the line a player reads.
+export const UPLOAD_REFUSALS = [
+  [403, "Verify your email address first.", "Verify your email address first."],
+  [404, "Profile not found.", "Profile not found."],
+  [
+    413,
+    "Request body too large.",
+    "That picture is over the 4 MB limit. Choose a different one."
+  ],
+  [
+    415,
+    "Upload a JPEG, PNG, WebP or GIF picture of at most 16 million pixels.",
+    "Upload a JPEG, PNG, WebP or GIF picture of at most 16 million pixels."
+  ],
+  [
+    429,
+    "Too many requests. Please try again later.",
+    "Picture uploads are limited per hour. Try again later."
+  ],
+  [500, "Server error", "The picture could not be uploaded. Try again."],
+  [
+    503,
+    "The server is busy with other pictures. Please try again.",
+    "The server is busy with other pictures. Wait a few seconds, then try again."
+  ]
+];

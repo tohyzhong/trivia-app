@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AuditLog from "../models/AuditLog.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
@@ -6,6 +7,7 @@ import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Picture from "../models/Picture.js";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
+import QuestionReport from "../models/QuestionReport.js";
 import User from "../models/User.js";
 import { signLink } from "../utils/links.js";
 import { jpeg, png, storedPicture, upload } from "./helpers/pictures.js";
@@ -14,6 +16,13 @@ import { createUser } from "./helpers/users.js";
 
 const linkFor = ({ id, email }) =>
   signLink("delete-account", { sub: id, email }, "1h");
+
+const reportQuestion = (user) =>
+  QuestionReport.create({
+    questionId: new mongoose.Types.ObjectId(),
+    reporter: user.username,
+    reason: "Unclear"
+  });
 
 const deleteAccount = (user, token = linkFor(user)) =>
   request
@@ -69,6 +78,8 @@ async function leaveTraces() {
       { sender: stays.username, message: "see you" }
     ]
   });
+  await reportQuestion(leaver);
+  await reportQuestion(stays);
   return { leaver, stays };
 }
 
@@ -92,6 +103,7 @@ describe("a deleted account", () => {
       { from: stays.username, to: "someone" }
     ]);
     expect(await chatSenders()).toEqual([stays.username]);
+    expect(await QuestionReport.distinct("reporter")).toEqual([stays.username]);
     const lobby = await Lobby.findOne({ lobbyId: "left-earlier" }).lean();
     expect(lobby.joinRequests).toEqual({});
     expect(await Profile.exists({ username: leaver.username })).toBeNull();
@@ -131,6 +143,7 @@ describe("a deleted account", () => {
     expect(await User.exists({ _id: leaver.id })).not.toBeNull();
     expect(await Profile.exists({ username: leaver.username })).not.toBeNull();
     expect(await Friend.countDocuments()).toBe(3);
+    expect(await QuestionReport.countDocuments()).toBe(2);
     expect(await reportsOn(stays)).toEqual({
       someone: ["Cheating"],
       [leaver.username]: ["Spam"]

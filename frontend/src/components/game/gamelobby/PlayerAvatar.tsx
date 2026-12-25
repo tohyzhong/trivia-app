@@ -1,5 +1,5 @@
 import React from "react";
-import { pictureSrc } from "../../../utils/pictureSrc";
+import { pictureProps } from "../../../utils/pictureSrc";
 
 interface PlayerAvatarProps {
   username: string;
@@ -15,7 +15,7 @@ const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
 }) => (
   <div className="avatar-wrapper">
     <img
-      src={pictureSrc(picture)}
+      {...pictureProps(picture)}
       alt={username}
       className={`player-avatar ${ready ? "greyscale-avatar" : ""}`}
     />

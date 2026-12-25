@@ -158,6 +158,7 @@ describe("lobbies stored before the server ran the rounds", () => {
       const profile = await profileOf(player);
       expect(profile.currency).toBe(BASE_CURRENCY);
       expect(profile.matchHistory).toEqual(history);
+      await lobby.readyAll();
       expect((await lobby.start()).status).toBe(200);
     }
   );

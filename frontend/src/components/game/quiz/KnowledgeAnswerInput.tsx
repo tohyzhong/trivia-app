@@ -9,7 +9,6 @@ interface KnowledgeAnswerInputProps {
   disabled: boolean;
   // Typed text the server does not hold yet: the Confirm button is live only then.
   canConfirm: boolean;
-  className: string;
 }
 
 /** The typed answer with its suggestions, and the Confirm button that stores it. */
@@ -19,13 +18,11 @@ const KnowledgeAnswerInput: React.FC<KnowledgeAnswerInputProps> = ({
   onSubmit,
   placeholder,
   disabled,
-  canConfirm,
-  className
+  canConfirm
 }) => (
   <div className="knowledge-question-input">
     <AnswerCombobox
       label="Your answer"
-      className={className}
       placeholder={placeholder}
       value={value}
       onChange={onChange}

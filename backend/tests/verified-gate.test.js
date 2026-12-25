@@ -35,6 +35,11 @@ const GATED = [
     "/api/profile/report",
     { reported: "someone", source: "profile", reasons: ["Spam"] }
   ],
+  [
+    "post",
+    "/api/question-reports",
+    { questionId: "000000000000000000000001", reason: "Unclear" }
+  ],
   ["post", "/api/shop/create-checkout-session", { amount: 100 }],
   ["post", "/api/shop/buy-powerup", { powerupName: "Hint Boost" }]
 ];

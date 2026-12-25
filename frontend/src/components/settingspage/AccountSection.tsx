@@ -1,5 +1,5 @@
 import React from "react";
-import { pictureSrc } from "../../utils/pictureSrc";
+import { pictureProps } from "../../utils/pictureSrc";
 import { useCooldown } from "../../hooks/useCooldown";
 import { useRequestAction } from "../../hooks/useRequestAction";
 import ActionButton from "../ActionButton";
@@ -41,7 +41,7 @@ const AccountSection: React.FC<AccountSectionProps> = ({ user, username }) => {
   return (
     <div className="user-info">
       <img
-        src={pictureSrc(user.profilePicture)}
+        {...pictureProps(user.profilePicture)}
         alt={username}
         className="profile-picture"
       />

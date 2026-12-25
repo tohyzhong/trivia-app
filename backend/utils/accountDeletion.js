@@ -3,6 +3,7 @@ import Friend from "../models/Friend.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
+import QuestionReport from "../models/QuestionReport.js";
 import User from "../models/User.js";
 import { leaveAllLobbies } from "../game/leave.js";
 import { audited } from "./audit.js";
@@ -72,6 +73,8 @@ async function removeAccountData(username, session) {
     { $pull: { chatMessages: { sender: username } } },
     { session }
   );
+  // The question keeps its count: the report was made.
+  await QuestionReport.deleteMany({ reporter: username }, { session });
   await anonymiseQuestions(username, session);
   await releasePictures(username, session);
 }
