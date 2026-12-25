@@ -31,3 +31,21 @@ describe("clearLobby", () => {
     });
   });
 });
+
+describe("whether Meme 20 Questions is offered", () => {
+  const checked = setLobby({
+    lobbyId: null,
+    powerups: {},
+    twentyqAvailable: true
+  });
+  const created = setLobby({ lobbyId: "abc", powerups: {} });
+
+  it("is forgotten on leaving, and kept by a lobby created after the next check", () => {
+    let state = reducer(reducer(undefined, checked), clearLobby());
+    expect(state.twentyqAvailable).toBe(false);
+
+    state = reducer(reducer(state, checked), created);
+
+    expect(state.twentyqAvailable).toBe(true);
+  });
+});

@@ -1,0 +1,334 @@
+/* Meme 20 Questions: the hidden meme, the shared log, the two boxes and the reveal. */
+.knowledge-question-details.twentyq {
+  box-sizing: border-box;
+  justify-content: flex-start;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-4) var(--space-5);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* The score list's note on a player's open round, where the answer dots stand otherwise. */
+.player-progress {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.twentyq p {
+  margin: 0;
+}
+
+/* The log takes what the card has left, so the header is only as tall as what it holds. */
+.twentyq .knowledge-question-header {
+  height: auto;
+}
+
+/* An announcer with nothing to say takes no room and stays in the page. */
+.twentyq p:empty {
+  position: absolute;
+}
+
+.twentyq-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+}
+
+.twentyq-status,
+.twentyq-entry,
+.twentyq-log,
+.twentyq-results {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.twentyq-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.twentyq-mystery {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  color: var(--color-outline);
+  font-size: 48px;
+}
+
+.twentyq-count {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  text-align: left;
+}
+
+.twentyq-count strong {
+  font-size: 24px;
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+
+.twentyq-bar {
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-line);
+}
+
+.twentyq-bar div {
+  height: 100%;
+  border-radius: inherit;
+  background: #fff;
+}
+
+/* A long log scrolls inside the question card. */
+.twentyq-log {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 72px;
+  margin: 0;
+  padding: var(--space-5);
+  overflow-y: auto;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-card);
+  list-style: none;
+  text-align: left;
+}
+
+.twentyq-log li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 112px;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.twentyq-question {
+  overflow-wrap: anywhere;
+}
+
+.twentyq-by {
+  overflow-wrap: anywhere;
+  color: var(--color-name);
+}
+
+.twentyq-answer {
+  border-radius: var(--radius-sm);
+  background: var(--color-line);
+  text-align: center;
+}
+
+.twentyq-yes {
+  background: var(--color-green);
+}
+
+.twentyq-no {
+  background: var(--color-red-hover);
+}
+
+.twentyq-log:focus-visible,
+.twentyq-results:focus-visible {
+  outline: 2px solid var(--color-name);
+  outline-offset: -2px;
+}
+
+.twentyq-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+}
+
+.twentyq-entry-label {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  gap: var(--space-4);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.twentyq-entry input {
+  min-width: 0;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--color-bar);
+  font: inherit;
+}
+
+.twentyq-entry button {
+  min-width: 112px;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.twentyq-more {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
+  background: var(--color-line);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.twentyq-mine,
+.twentyq-tries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.twentyq-mine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.twentyq-tries span:first-child {
+  margin-right: var(--space-2);
+}
+
+/* The wide table has its own column for it. */
+.twentyq-tries .twentyq-left {
+  display: none;
+}
+
+.twentyq-ask {
+  background: var(--color-blue);
+}
+
+.twentyq-guess {
+  background: var(--color-green);
+}
+
+.twentyq-entry [aria-disabled="true"],
+.twentyq-entry :disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.twentyq-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.twentyq-answer-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.twentyq-answer-line strong {
+  font-size: 24px;
+  line-height: 32px;
+  overflow-wrap: anywhere;
+}
+
+.twentyq-results {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.twentyq-results table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.twentyq-results :is(th, td) {
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.twentyq-results :is(th, td):nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.twentyq-results tbody th {
+  color: var(--color-name);
+  font-weight: normal;
+}
+
+.twentyq-results td:nth-child(2) {
+  color: var(--color-not-ready);
+}
+
+.twentyq-results .twentyq-solver td:nth-child(2) {
+  color: var(--color-ready);
+}
+
+@media (max-width: 767px) {
+  .knowledge-question-details.twentyq {
+    width: 100%;
+    max-width: 100%;
+    padding: var(--space-3);
+  }
+
+  .twentyq-log {
+    flex: none;
+    max-height: 40vh;
+  }
+
+  .twentyq-log li {
+    grid-template-columns: minmax(0, 1fr) 96px;
+    gap: 0 var(--space-4);
+  }
+
+  .twentyq-by {
+    grid-row: 2;
+  }
+
+  .twentyq-answer {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .twentyq-entry :is(input, button) {
+    min-height: 44px;
+  }
+
+  .twentyq-more {
+    min-height: 44px;
+  }
+
+  .twentyq-results {
+    flex: none;
+  }
+
+  /* The questions left move into the guesses cell; the table stays a table. */
+  .twentyq-results :is(th, td):nth-child(3) {
+    display: none;
+  }
+
+  .twentyq-tries .twentyq-left {
+    display: inline;
+  }
+}
