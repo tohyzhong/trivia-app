@@ -1,18 +1,25 @@
 import React from "react";
-import { pictureProps } from "../../../utils/pictureSrc";
+import PlayerLook from "../../cosmetics/PlayerLook";
+import { badgeIn, type Badge, type Members } from "../../cosmetics/badge";
+import { useIsPhone } from "../../../hooks/useIsPhone";
 import type { MatchResult } from "../../../types/lobby";
 
 const ORDINALS = ["1st", "2nd", "3rd"];
 
-/** Highest score first; players level on score share a place, and the next one is skipped. */
+/**
+ * The places the server sent; without them, highest score first, where players level on score share
+ * a place and the next one is skipped.
+ */
 const ranked = (results: Record<string, MatchResult>) => {
   const players = Object.entries(results).sort(
-    ([, a], [, b]) => b.score - a.score
+    ([, a], [, b]) => (a.place ?? 0) - (b.place ?? 0) || b.score - a.score
   );
   return players.map(([name, result]) => ({
     name,
     ...result,
-    place: 1 + players.filter(([, other]) => other.score > result.score).length
+    place:
+      result.place ??
+      1 + players.filter(([, other]) => other.score > result.score).length
   }));
 };
 
@@ -22,7 +29,13 @@ const percent = ({ correct, played }: MatchResult["accuracy"]) =>
   played ? Math.round((100 * correct) / played) : 0;
 
 /** Every player in one of the top three places, the leader in the middle. */
-const Podium = ({ players }: { players: Player[] }) => {
+const Podium = ({
+  players,
+  members
+}: {
+  players: Player[];
+  members: Members;
+}) => {
   const [first, second, ...rest] = players.filter(({ place }) => place <= 3);
   return (
     <ul className="results-podium" aria-label="Podium">
@@ -30,7 +43,13 @@ const Podium = ({ players }: { players: Player[] }) => {
         .filter(Boolean)
         .map(({ name, score, place }) => (
           <li key={name}>
-            <span className="results-name">{name}</span>
+            <span className="results-name">
+              <PlayerLook
+                name={name}
+                badge={badgeIn(members?.[name])}
+                plate={false}
+              />
+            </span>
             <span className="results-number">{score}</span>
             <span className={`results-step place-${place}`}>
               {ORDINALS[place - 1]}
@@ -46,19 +65,33 @@ const FIGURES = ["Score", "Accuracy", "Best streak", "Coins"];
 /** One player's line. The short labels are only drawn: the column headings name each figure. */
 const StandingRow = ({
   player,
-  picture
+  picture,
+  badge,
+  size
 }: {
   player: Player;
   picture: string;
+  badge: Badge;
+  /** The picture's size; none on a phone, whose lines have no room for one. */
+  size: number | undefined;
 }) => (
   <div className="results-row" role="row">
     <span className="results-place" role="cell">
       {player.place}
     </span>
-    <img {...pictureProps(picture)} alt="" />
     <span className="results-player">
-      <span className="results-name" role="rowheader">
-        {player.name}
+      {/* The label keeps the header to the name: the picture and title say their own. */}
+      <span
+        className="results-who results-name"
+        role="rowheader"
+        aria-label={player.name}
+      >
+        <PlayerLook
+          name={player.name}
+          badge={badge}
+          picture={picture}
+          size={size}
+        />
       </span>
       <span className="results-number results-score" role="cell">
         {player.score}
@@ -91,14 +124,21 @@ const StandingRow = ({
 interface StandingsProps {
   results: Record<string, MatchResult>;
   profilePictures: { [username: string]: string };
+  /** The lobby's members, for what each one wears; one who has left is shown plain. */
+  members: Members;
 }
 
 /** The podium, then one line for each player of the match. */
-const Standings: React.FC<StandingsProps> = ({ results, profilePictures }) => {
+const Standings: React.FC<StandingsProps> = ({
+  results,
+  profilePictures,
+  members
+}) => {
   const players = ranked(results);
+  const size = useIsPhone() ? undefined : 40;
   return (
     <>
-      <Podium players={players} />
+      <Podium players={players} members={members} />
       {/* A grid with table roles: a phone lays each row out as a block of its own. */}
       <div className="results-table" role="table" aria-label="Final standings">
         <div className="results-row results-head" role="row">
@@ -120,6 +160,8 @@ const Standings: React.FC<StandingsProps> = ({ results, profilePictures }) => {
               key={player.name}
               player={player}
               picture={profilePictures[player.name]}
+              badge={badgeIn(members?.[player.name])}
+              size={size}
             />
           ))}
         </div>
