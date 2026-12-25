@@ -13,7 +13,6 @@ export const useReportUser = (
   const [reportSending, setReportSending] = useState(false);
 
   const submit = async (reasons: string[]) => {
-    // TODO: Implement report submission logic for different report types
     setReportSending(true);
     try {
       await api("/api/profile/report", {

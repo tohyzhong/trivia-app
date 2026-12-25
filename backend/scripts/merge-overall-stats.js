@@ -5,10 +5,10 @@
 // Run once the settlement that writes only "overall" is deployed:
 //   node backend/scripts/merge-overall-stats.js [--dry-run]
 // Env: CONNECTION_STRING and NODE_ENV, joined into the database address as the server does.
-import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import Profile from "../models/Profile.js";
+import { isMain } from "./isMain.js";
 
 const COUNTERS = ["correct", "total"];
 
@@ -78,9 +78,12 @@ export async function mergeOverallStats({ dryRun = false } = {}) {
 async function main() {
   dotenv.config();
   const dryRun = process.argv.includes("--dry-run");
-  await mongoose.connect(
-    `${process.env.CONNECTION_STRING}${process.env.NODE_ENV}`
-  );
+  const { CONNECTION_STRING, NODE_ENV } = process.env;
+  if (!CONNECTION_STRING || !NODE_ENV)
+    throw new Error(
+      "Set CONNECTION_STRING and NODE_ENV: together they name the database"
+    );
+  await mongoose.connect(`${CONNECTION_STRING}${NODE_ENV}`);
   try {
     const { scanned, merged } = await mergeOverallStats({ dryRun });
     console.log(
@@ -91,7 +94,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(err.message);
     process.exitCode = 1;

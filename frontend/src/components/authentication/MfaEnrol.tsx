@@ -101,7 +101,8 @@ const SecretForm: React.FC<SecretFormProps> = ({
       <>
         <p className="notice">
           Add this account to an authenticator app by typing the secret, or
-          paste the address into an app that accepts it.
+          paste the address into an app that accepts it. Opening the emailed
+          link again replaces this secret.
         </p>
         <p>Secret</p>
         <code className="mfa-secret">{setup.secret}</code>

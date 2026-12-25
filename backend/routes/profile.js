@@ -37,7 +37,7 @@ router.get(
       const matchingUsers = await User.find({
         username: { $regex: `^${escapeRegex(query)}`, $options: "i" }
       })
-        .select("username")
+        .select("username -_id")
         .lean()
         .limit(10);
 

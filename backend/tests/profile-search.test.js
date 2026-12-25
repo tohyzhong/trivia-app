@@ -28,7 +28,8 @@ describe("GET /search-profiles", () => {
     const res = await search({ query: "ADMIN_" });
 
     expect(res.status).toBe(200);
-    expect(res.body.map((u) => u.username)).toEqual(["admin_user"]);
+    // The name alone: the database id of an account is not for other players.
+    expect(res.body).toEqual([{ username: "admin_user" }]);
   });
 
   it.each(["(", ".*", "[", "\\", "a|b"])(

@@ -37,6 +37,32 @@ describe("GET /api/profile/:username friends", () => {
   });
 });
 
+describe("POST /api/friends/:username/all", () => {
+  it("lists friends and requests for an account that has no profile", async () => {
+    const halfway = await createUser({ username: "halfway" });
+    await createUser({ username: "pal", profile: { profilePicture: "p.jpg" } });
+    await createUser({ username: "admirer" });
+    await Profile.deleteOne({ username: "halfway" });
+    await Friend.insertMany([
+      { from: "halfway", to: "pal" },
+      { from: "pal", to: "halfway" },
+      { from: "admirer", to: "halfway" }
+    ]);
+
+    const res = await request
+      .post("/api/friends/halfway/all")
+      .set("Cookie", halfway.cookie)
+      .send({ mutual: true, incoming: true });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      mutual: [{ username: "pal", profilePicture: "p.jpg" }],
+      incoming: [{ username: "admirer", profilePicture: "" }],
+      message: "Friends fetched."
+    });
+  });
+});
+
 describe("GET /api/profile/manage/:username", () => {
   it("answers staff with the account's moderation fields and picture alone", async () => {
     await createUser({

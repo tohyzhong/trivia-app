@@ -25,10 +25,10 @@ export default defineConfig({
       reporter: ["json-summary", "text"],
       include: sources,
       thresholds: {
-        lines: 58,
-        functions: 45,
-        branches: 66,
-        statements: 58
+        lines: 97,
+        functions: 99,
+        branches: 95,
+        statements: 97
       }
     }
   }
