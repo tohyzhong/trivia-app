@@ -8,7 +8,7 @@ import { useBusy } from "../../../hooks/useBusy";
 import { markCheckoutStarted } from "../../../utils/pendingCheckout";
 import type { powerups, topups } from "./shopItems";
 
-/** The shop's two requests; `busy` covers both, so one in flight blocks every buy button. */
+/** The shop's requests; `run` and `busy` cover all of them, so one in flight blocks every other. */
 export function useShopActions() {
   const dispatch = useDispatch();
   const currency = useSelector((state: RootState) => state.lobby.currency);
@@ -16,8 +16,11 @@ export function useShopActions() {
   // Once sent to checkout the page is leaving: a second click must not open a second session.
   const [leaving, setLeaving] = useState(false);
   const busy = requesting || leaving;
+  const guarded = async (action: () => Promise<void>) => {
+    if (!leaving) await run(action);
+  };
   const handleTopUp = (item: (typeof topups)[number]) =>
-    run(async () => {
+    guarded(async () => {
       try {
         const data = await api<{ url?: string }>(
           "/api/shop/create-checkout-session",
@@ -43,8 +46,12 @@ export function useShopActions() {
       }
     });
 
-  const handlePurchase = (item: (typeof powerups)[number]) =>
-    run(async () => {
+  /** `resync` reads the server's balance again after a purchase that did not come back. */
+  const handlePurchase = (
+    item: (typeof powerups)[number],
+    resync: () => Promise<void>
+  ) =>
+    guarded(async () => {
       try {
         const data = await api<{
           currency: number;
@@ -70,8 +77,10 @@ export function useShopActions() {
             success: false
           })
         );
+        // It may have gone through, or the balance on screen may be why it did not.
+        await resync();
       }
     });
 
-  return { busy, handleTopUp, handlePurchase };
+  return { busy, run: guarded, handleTopUp, handlePurchase };
 }
