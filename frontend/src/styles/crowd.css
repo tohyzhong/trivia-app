@@ -1,0 +1,162 @@
+/* Rare Hunt and Crowd Match: the prompt and its reveal. */
+.game-lobby-full .crowd-prompt {
+  height: auto;
+  margin: 0;
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.game-lobby-full .crowd-status {
+  height: auto;
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.crowd-status span {
+  display: block;
+}
+
+.crowd-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.crowd-count,
+.crowd-hint {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* A long list scrolls inside the question card. */
+.crowd-reveal {
+  box-sizing: border-box;
+  width: 90%;
+  min-height: 0;
+  overflow-y: auto;
+  flex: 0 1 auto;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.crowd-reveal:focus-visible {
+  outline: 2px solid var(--color-name);
+  outline-offset: -2px;
+}
+
+.crowd-reveal ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crowd-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 64px 64px;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.crowd-heading {
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-2);
+}
+
+.crowd-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.crowd-badge {
+  min-width: var(--space-8);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
+  font-weight: bold;
+  text-align: center;
+}
+
+.crowd-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.crowd-points {
+  color: var(--color-ready);
+  font-weight: bold;
+}
+
+.crowd-unlisted .crowd-points {
+  color: var(--color-not-ready);
+}
+
+/* Words for a screen reader: the reveal's heading, and the unit that the column heading says on
+   a wide screen. */
+.crowd-hidden,
+.crowd-unit {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A phone has one row per answer: the tier and the count under the name, the points beside. */
+@media (max-width: 767px) {
+  /* The hint comes after the timer, which the phone layout puts first. */
+  .game-lobby-full .crowd-hint,
+  .game-lobby-full .crowd-count {
+    order: 2;
+  }
+
+  .crowd-reveal {
+    width: 100%;
+  }
+
+  .crowd-heading {
+    display: none;
+  }
+
+  .crowd-row {
+    grid-template-columns: 144px 1fr auto;
+    grid-template-areas:
+      "answer answer points"
+      "tier count points";
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .crowd-answer {
+    grid-area: answer;
+    font-weight: bold;
+  }
+
+  .crowd-tier {
+    grid-area: tier;
+  }
+
+  .crowd-row > .crowd-number {
+    grid-area: count;
+    text-align: left;
+  }
+
+  .crowd-row > .crowd-points {
+    grid-area: points;
+  }
+
+  .crowd-unit {
+    position: static;
+    overflow: visible;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}

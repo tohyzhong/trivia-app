@@ -602,3 +602,110 @@ body {
     margin: var(--space-4) 0 0;
   }
 }
+
+/* The light plain button of the dashboard's lists, its busy look and its spinner. */
+:is(.corpus-signals, .trending) button.action-button.plain {
+  border-color: var(--color-edge);
+  background: #fff;
+  color: var(--color-ink);
+}
+
+:is(.corpus-signals, .trending) button.action-button[aria-busy="true"] {
+  color: transparent;
+}
+
+.admin-approval-dashboard
+  :is(.corpus-signals, .trending)
+  button.plain
+  .loading-icon {
+  color: var(--color-ink);
+}
+
+/* The tabs under the dashboard's title. */
+.admin-approval-dashboard .dashboard-tabs {
+  display: flex;
+  margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-edge);
+}
+
+.admin-approval-dashboard .dashboard-tabs button {
+  justify-content: center;
+  align-items: center;
+  height: 48px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-bottom: 4px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.admin-approval-dashboard .dashboard-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--color-blue);
+  color: var(--color-blue);
+}
+
+.admin-approval-dashboard .dashboard-tabs button:focus-visible {
+  outline: 2px solid var(--color-search);
+  outline-offset: -2px;
+}
+
+@media (max-width: 767px) {
+  div.admin-approval-dashboard .dashboard-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  /* The rule above would otherwise show a tab kept mounted behind another. */
+  div.admin-approval-dashboard .dashboard-panel[hidden] {
+    display: none;
+  }
+
+  div.admin-approval-dashboard .dashboard-tabs button {
+    flex: 1;
+    padding: 0 var(--space-1);
+  }
+
+  div.admin-approval-dashboard .dashboard-tabs {
+    margin: 0;
+  }
+}
+
+/* The title row: the title at its start, the ways to the memes and prompts at its end. These name
+   the dashboard only, so they live with the dashboard and not with the editors they open. */
+.admin-approval-dashboard .admin-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.admin-approval-dashboard .admin-title-row .admin-header {
+  margin: 0;
+  text-align: left;
+}
+
+.admin-approval-dashboard .memes-link {
+  flex: none;
+}
+
+@media (max-width: 767px) {
+  /* A phone has the buttons in their own row under the title. */
+  .admin-approval-dashboard .admin-title-row {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+  }
+
+  div.admin-approval-dashboard .admin-title-row .admin-header {
+    text-align: center;
+  }
+
+  .admin-approval-dashboard .memes-link {
+    min-height: 48px;
+  }
+}
