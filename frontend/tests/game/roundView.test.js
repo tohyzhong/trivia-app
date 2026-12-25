@@ -156,3 +156,20 @@ describe("roundView: the intermission", () => {
     ).toBeNull();
   });
 });
+
+describe("roundView: the reading time on the bar", () => {
+  const percent = (playerStates, extra) =>
+    viewOf(round(playerStates, extra), OPENED).readingPercent;
+
+  it("is its share of the player's own time, which Add Time lengthens", () => {
+    expect(percent({ me: {} }, { readingMs: 2000 })).toBe(20);
+    expect(percent({ me: { extraMs: 5000 } }, { readingMs: 3000 })).toBe(20);
+  });
+
+  it("is nothing once revealed, or in a round with none", () => {
+    expect(percent({ me: {} }, { readingMs: 2000, answerRevealed: true })).toBe(
+      0
+    );
+    expect(percent({ me: {} }, {})).toBe(0);
+  });
+});
