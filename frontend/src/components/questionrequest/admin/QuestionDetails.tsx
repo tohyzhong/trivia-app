@@ -1,13 +1,18 @@
 import React from "react";
 import ActionButton from "../../ActionButton";
 import QuestionPicture from "../../picture/QuestionPicture";
+import "../../../styles/picture.css";
 import ClassicEditor from "./ClassicEditor";
 import KnowledgeEditor from "./KnowledgeEditor";
 import type { Queue } from "./moderationTypes";
 import type { useDetailPanel } from "./useDetailPanel";
 import type { useRemovals } from "./useRemovals";
 import type { makeSaveEdit } from "./makeSaveEdit";
-import type { ClassicQuestion, KnowledgeQuestion } from "../questionTypes";
+import type {
+  ClassicQuestion,
+  KnowledgeQuestion,
+  PictureRights
+} from "../questionTypes";
 
 interface QuestionDetailsProps {
   panel: ReturnType<typeof useDetailPanel>;
@@ -67,6 +72,37 @@ const ClassicView: React.FC<{ question: ClassicQuestion }> = ({ question }) => (
   </>
 );
 
+const dayOf = (at: string) =>
+  new Date(at).toLocaleDateString("en-US", {
+    dateStyle: "medium",
+    timeZone: "UTC"
+  });
+
+// The source came from an uploader: it is a link only when it is a web address.
+const Rights: React.FC<{ rights: PictureRights }> = ({
+  rights: { source, confirmedBy, at }
+}) => (
+  <>
+    <label className="rights-source">
+      <strong>Source:</strong>{" "}
+      {/^https?:\/\//.test(source) ? (
+        <a href={source} target="_blank" rel="noopener noreferrer">
+          {source}
+        </a>
+      ) : (
+        source
+      )}
+    </label>
+    <label>
+      <strong>
+        {confirmedBy ? "Rights confirmed by:" : "Rights confirmed on:"}
+      </strong>{" "}
+      {confirmedBy && `${confirmedBy} on `}
+      {dayOf(at)}
+    </label>
+  </>
+);
+
 const KnowledgeView: React.FC<{ question: KnowledgeQuestion }> = ({
   question
 }) => (
@@ -90,6 +126,13 @@ const KnowledgeView: React.FC<{ question: KnowledgeQuestion }> = ({
         <strong>Contributor:</strong> {question.createdBy}
       </label>
     )}
+    {question.rights?.source ? (
+      <Rights rights={question.rights} />
+    ) : (
+      <label>
+        <strong>Rights:</strong> not recorded
+      </label>
+    )}
   </>
 );
 
@@ -110,8 +153,14 @@ const QuestionDetails: React.FC<QuestionDetailsProps> = ({
   const stopEditing = () => setEditModeQuestionId(null);
 
   return (
-    <div className="question-details-request">
-      <h3>Question Details</h3>
+    <section
+      className="question-details-request"
+      aria-labelledby="question-details"
+    >
+      {/* Focusable: it takes the focus when a reload removes the editor. */}
+      <h3 id="question-details" tabIndex={-1}>
+        Question Details
+      </h3>
       {editing && question.type === "classic" && (
         <ClassicEditor
           key={question._id}
@@ -151,7 +200,7 @@ const QuestionDetails: React.FC<QuestionDetailsProps> = ({
           />
         </>
       )}
-    </div>
+    </section>
   );
 };
 
