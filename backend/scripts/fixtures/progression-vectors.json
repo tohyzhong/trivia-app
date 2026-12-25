@@ -1,0 +1,951 @@
+{
+  "format": "Each case calls fn with args and must give expected; numbers agree to 9 decimal places. null means the function returns nothing (a prestige that is not available). utcDay takes an ISO 8601 instant. day is the XP of args[1] copies of the match args[0] played in one UTC day, the day's question count starting at 0 and growing by the match's total after each match (the i-th copy, counting from 0, has questionsToday i x total). \"refused\" means the call fails with an error (a RangeError in JavaScript) instead of returning anything. A missing field of a stored progress record reads as level 1, xp 0 and prestige 0; every other argument must be present. A gain must also be finite, which no case can write in JSON.",
+  "cases": [
+    {
+      "id": "V1",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 100
+    },
+    {
+      "id": "V2",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 100
+    },
+    {
+      "id": "V3",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 40,
+          "prestige": 0
+        }
+      ],
+      "expected": 50
+    },
+    {
+      "id": "V4",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 50,
+          "prestige": 0
+        }
+      ],
+      "expected": 42.5
+    },
+    {
+      "id": "V5",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 50,
+          "prestige": 0
+        }
+      ],
+      "expected": 42.5
+    },
+    {
+      "id": "V6",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 110,
+          "prestige": 0
+        }
+      ],
+      "expected": 16.0288544140625
+    },
+    {
+      "id": "V7",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 130,
+          "prestige": 0
+        }
+      ],
+      "expected": 11.58084731416015625
+    },
+    {
+      "id": "V8a",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 140,
+          "prestige": 0
+        }
+      ],
+      "expected": 10
+    },
+    {
+      "id": "V8b",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 190,
+          "prestige": 0
+        }
+      ],
+      "expected": 10
+    },
+    {
+      "id": "V9a",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 4,
+          "total": 10,
+          "correct": 4,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 70
+    },
+    {
+      "id": "V9b",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 0,
+          "total": 10,
+          "correct": 0,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 0
+    },
+    {
+      "id": "V9c",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 5,
+          "total": 10,
+          "correct": 3,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 35
+    },
+
+    { "id": "V10a", "fn": "levelCost", "args": [1], "expected": 100 },
+    { "id": "V10b", "fn": "levelCost", "args": [9], "expected": 300 },
+    { "id": "V10c", "fn": "levelCost", "args": [10], "expected": 325 },
+    { "id": "V10d", "fn": "levelCost", "args": [49], "expected": 1300 },
+    {
+      "id": "V10e",
+      "fn": "applyXp",
+      "args": [{ "level": 1, "xp": 0, "prestige": 0 }, 1800],
+      "expected": {
+        "state": { "level": 10, "xp": 0, "prestige": 0 },
+        "rewards": { "coins": 450, "unlocks": ["level-5", "level-10"] }
+      }
+    },
+    {
+      "id": "V11",
+      "fn": "applyXp",
+      "args": [{ "level": 9, "xp": 290, "prestige": 0 }, 100],
+      "expected": {
+        "state": { "level": 10, "xp": 90, "prestige": 0 },
+        "rewards": { "coins": 250, "unlocks": ["level-10"] }
+      }
+    },
+    {
+      "id": "V12",
+      "fn": "applyXp",
+      "args": [{ "level": 1, "xp": 0, "prestige": 0 }, 1000],
+      "expected": {
+        "state": { "level": 7, "xp": 25, "prestige": 0 },
+        "rewards": { "coins": 150, "unlocks": ["level-5"] }
+      }
+    },
+    {
+      "id": "V13a",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 10,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 70
+    },
+    {
+      "id": "V13b",
+      "fn": "applyXp",
+      "args": [{ "level": 49, "xp": 1290, "prestige": 0 }, 70],
+      "expected": {
+        "state": { "level": 50, "xp": 60, "prestige": 0 },
+        "rewards": { "coins": 250, "unlocks": ["level-50"] }
+      }
+    },
+    {
+      "id": "V14",
+      "fn": "applyXp",
+      "args": [{ "level": 1, "xp": 0, "prestige": 0 }, 34300],
+      "expected": {
+        "state": { "level": 50, "xp": 0, "prestige": 0 },
+        "rewards": {
+          "coins": 2350,
+          "unlocks": [
+            "level-5",
+            "level-10",
+            "level-20",
+            "level-30",
+            "level-40",
+            "level-50"
+          ]
+        }
+      }
+    },
+    {
+      "id": "V15a",
+      "fn": "prestige",
+      "args": [{ "level": 50, "xp": 0, "prestige": 0 }],
+      "expected": {
+        "state": { "level": 1, "xp": 0, "prestige": 1 },
+        "rewards": { "coins": 500, "unlocks": ["prestige-1"] }
+      }
+    },
+    {
+      "id": "V15b",
+      "fn": "prestige",
+      "args": [{ "level": 49, "xp": 0, "prestige": 0 }],
+      "expected": null
+    },
+
+    {
+      "id": "V16a",
+      "fn": "utcDay",
+      "args": ["2026-03-01T23:59:59Z"],
+      "expected": "2026-03-01"
+    },
+    {
+      "id": "V16b",
+      "fn": "utcDay",
+      "args": ["2026-03-02T00:00:01Z"],
+      "expected": "2026-03-02"
+    },
+    {
+      "id": "V16c",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 100
+    },
+    {
+      "id": "V17",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 50,
+          "total": 50,
+          "correct": 50,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 400
+    },
+    {
+      "id": "V18",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 50,
+          "total": 50,
+          "correct": 50,
+          "questionsToday": 30,
+          "prestige": 0
+        }
+      ],
+      "expected": 293.06375
+    },
+    {
+      "id": "V19",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 5,
+          "total": 5,
+          "correct": 5,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 85
+    },
+    { "id": "V20a", "fn": "levelCost", "args": [50], "expected": 1325 },
+    { "id": "V20b", "fn": "levelCost", "args": [51], "expected": 1350 },
+    {
+      "id": "V20c",
+      "fn": "applyXp",
+      "args": [{ "level": 50, "xp": 0, "prestige": 0 }, 2700],
+      "expected": {
+        "state": { "level": 52, "xp": 25, "prestige": 0 },
+        "rewards": { "coins": 50, "unlocks": [] }
+      }
+    },
+    {
+      "id": "V21",
+      "fn": "prestige",
+      "args": [{ "level": 50, "xp": 1300, "prestige": 0 }],
+      "expected": {
+        "state": { "level": 8, "xp": 75, "prestige": 1 },
+        "rewards": { "coins": 675, "unlocks": ["prestige-1", "level-5"] }
+      }
+    },
+    { "id": "V22a", "fn": "xpMultiplier", "args": [0], "expected": 1 },
+    { "id": "V22b", "fn": "xpMultiplier", "args": [1], "expected": 1.5 },
+    { "id": "V22c", "fn": "xpMultiplier", "args": [10], "expected": 6 },
+    { "id": "V22d", "fn": "prestigeLevel", "args": [1], "expected": 50 },
+    { "id": "V22e", "fn": "prestigeLevel", "args": [2], "expected": 65 },
+    { "id": "V22f", "fn": "prestigeLevel", "args": [3], "expected": 80 },
+    { "id": "V22g", "fn": "prestigeLevel", "args": [5], "expected": 110 },
+    { "id": "V22h", "fn": "prestigeLevel", "args": [10], "expected": 185 },
+    {
+      "id": "V23a",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 0,
+          "prestige": 1
+        }
+      ],
+      "expected": 150
+    },
+    {
+      "id": "V23b",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 50,
+          "prestige": 1
+        }
+      ],
+      "expected": 63.75
+    },
+    {
+      "id": "V23c",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 0,
+          "prestige": 10
+        }
+      ],
+      "expected": 600
+    },
+    {
+      "id": "V24a",
+      "fn": "prestige",
+      "args": [{ "level": 64, "xp": 0, "prestige": 1 }],
+      "expected": null
+    },
+    {
+      "id": "V24b",
+      "fn": "prestige",
+      "args": [{ "level": 65, "xp": 500, "prestige": 1 }],
+      "expected": {
+        "state": { "level": 4, "xp": 125, "prestige": 2 },
+        "rewards": { "coins": 575, "unlocks": ["prestige-2"] }
+      }
+    },
+    {
+      "id": "V25a",
+      "fn": "prestige",
+      "args": [{ "level": 184, "xp": 0, "prestige": 9 }],
+      "expected": null
+    },
+    {
+      "id": "V25b",
+      "fn": "prestige",
+      "args": [{ "level": 185, "xp": 0, "prestige": 9 }],
+      "expected": {
+        "state": { "level": 1, "xp": 0, "prestige": 10 },
+        "rewards": { "coins": 500, "unlocks": ["prestige-10"] }
+      }
+    },
+    {
+      "id": "V25c",
+      "fn": "prestige",
+      "args": [{ "level": 400, "xp": 0, "prestige": 10 }],
+      "expected": null
+    },
+    {
+      "id": "V26a",
+      "fn": "applyXp",
+      "args": [{ "level": 99, "xp": 2525, "prestige": 10 }, 25],
+      "expected": {
+        "state": { "level": 100, "xp": 0, "prestige": 10 },
+        "rewards": { "coins": 250, "unlocks": ["title-100"] }
+      }
+    },
+    {
+      "id": "V26b",
+      "fn": "applyXp",
+      "args": [{ "level": 99, "xp": 2525, "prestige": 9 }, 25],
+      "expected": {
+        "state": { "level": 100, "xp": 0, "prestige": 9 },
+        "rewards": { "coins": 250, "unlocks": [] }
+      }
+    },
+    {
+      "id": "V27",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 15,
+          "total": 15,
+          "correct": 12,
+          "questionsToday": 50,
+          "prestige": 0
+        }
+      ],
+      "expected": 72.675
+    },
+    {
+      "id": "V28",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 55,
+          "prestige": 0
+        }
+      ],
+      "expected": 36.125
+    },
+    {
+      "id": "V29",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 9,
+          "total": 9,
+          "correct": 9,
+          "questionsToday": 90,
+          "prestige": 0
+        }
+      ],
+      "expected": 27.9534346875
+    },
+    {
+      "id": "V30a",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 0,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 70
+    },
+    {
+      "id": "V30b",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 4,
+          "total": 10,
+          "correct": 0,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 0
+    },
+
+    {
+      "id": "M1",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 7,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 105
+    },
+    {
+      "id": "M2-out",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 4,
+          "total": 10,
+          "correct": 3,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 15
+    },
+    {
+      "id": "M2-survivor",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 7,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 55
+    },
+    {
+      "id": "M2b-survivor",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 5,
+          "total": 5,
+          "correct": 3,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 25
+    },
+    {
+      "id": "M2b-out",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 2,
+          "total": 5,
+          "correct": 1,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 5
+    },
+    {
+      "id": "M3",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 8,
+          "questionsToday": 50,
+          "prestige": 0
+        }
+      ],
+      "expected": 51
+    },
+    {
+      "id": "M4",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 5,
+          "total": 5,
+          "correct": 3,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 75
+    },
+    {
+      "id": "M5a",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 1,
+          "total": 1,
+          "correct": 1,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 57
+    },
+    {
+      "id": "M5b",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 1,
+          "total": 1,
+          "correct": 0,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 2
+    },
+    {
+      "id": "M6",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 20,
+          "prestige": 0
+        }
+      ],
+      "expected": 50
+    },
+    {
+      "id": "M7a",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 10,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 120
+    },
+    {
+      "id": "M7b",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 10,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": 120
+    },
+
+    {
+      "id": "C2a",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 10,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 70
+    },
+    {
+      "id": "C2b",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 50
+    },
+    {
+      "id": "C3",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 10,
+          "questionsToday": 40,
+          "prestige": 0
+        }
+      ],
+      "expected": 70
+    },
+    {
+      "id": "C4a",
+      "fn": "day",
+      "args": [
+        { "answered": 10, "total": 10, "correct": 10, "prestige": 0 },
+        50
+      ],
+      "expected": 1208.79194464099609375
+    },
+    {
+      "id": "C4b",
+      "fn": "day",
+      "args": [
+        { "answered": 50, "total": 50, "correct": 50, "prestige": 0 },
+        10
+      ],
+      "expected": 1208.79194464099609375
+    },
+    {
+      "id": "C5",
+      "fn": "applyXp",
+      "args": [{ "level": 1, "xp": 0, "prestige": 0 }, 1208.79194464099609375],
+      "expected": {
+        "state": { "level": 7, "xp": 233.79194464099609375, "prestige": 0 },
+        "rewards": { "coins": 150, "unlocks": ["level-5"] }
+      }
+    },
+    {
+      "id": "C6a",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 0,
+          "total": 10,
+          "correct": 0,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 0
+    },
+    {
+      "id": "C6b",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 4,
+          "total": 10,
+          "correct": 4,
+          "questionsToday": 10,
+          "prestige": 0
+        }
+      ],
+      "expected": 20
+    },
+    {
+      "id": "R1-answered-above-total",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 60,
+          "total": 10,
+          "correct": 60,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": "refused"
+    },
+    {
+      "id": "R2-correct-above-answered",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 5,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": "refused"
+    },
+    {
+      "id": "R3-negative-correct",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": -10,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": "refused"
+    },
+    {
+      "id": "R4-no-questions",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 0,
+          "total": 0,
+          "correct": 0,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": "refused"
+    },
+    {
+      "id": "R5-negative-day-count",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": -10,
+          "prestige": 0
+        }
+      ],
+      "expected": "refused"
+    },
+    {
+      "id": "R6-part-answer",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 2.5,
+          "questionsToday": 0,
+          "prestige": 0
+        }
+      ],
+      "expected": "refused"
+    },
+    {
+      "id": "R7-missing-correct",
+      "fn": "matchXp",
+      "args": [
+        { "answered": 10, "total": 10, "questionsToday": 0, "prestige": 0 }
+      ],
+      "expected": "refused"
+    },
+    {
+      "id": "R8-prestige-above-last",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 0,
+          "prestige": 11
+        }
+      ],
+      "expected": "refused"
+    },
+    {
+      "id": "R9-negative-prestige",
+      "fn": "matchXp",
+      "args": [
+        {
+          "answered": 10,
+          "total": 10,
+          "correct": 6,
+          "questionsToday": 0,
+          "prestige": -1
+        }
+      ],
+      "expected": "refused"
+    },
+    {
+      "id": "R10-negative-gain",
+      "fn": "applyXp",
+      "args": [{ "level": 1, "xp": 0, "prestige": 0 }, -500],
+      "expected": "refused"
+    },
+    {
+      "id": "R11-missing-gain",
+      "fn": "applyXp",
+      "args": [{ "level": 1, "xp": 0, "prestige": 0 }],
+      "expected": "refused"
+    },
+    {
+      "id": "S1-missing-xp",
+      "fn": "applyXp",
+      "args": [{ "level": 1, "prestige": 0 }, 50],
+      "expected": {
+        "state": { "level": 1, "xp": 50, "prestige": 0 },
+        "rewards": { "coins": 0, "unlocks": [] }
+      }
+    },
+    {
+      "id": "S2-empty-record",
+      "fn": "applyXp",
+      "args": [{}, 50],
+      "expected": {
+        "state": { "level": 1, "xp": 50, "prestige": 0 },
+        "rewards": { "coins": 0, "unlocks": [] }
+      }
+    },
+    {
+      "id": "S3-prestige-missing-fields",
+      "fn": "prestige",
+      "args": [{ "level": 50 }],
+      "expected": {
+        "state": { "level": 1, "xp": 0, "prestige": 1 },
+        "rewards": { "coins": 500, "unlocks": ["prestige-1"] }
+      }
+    }
+  ]
+}

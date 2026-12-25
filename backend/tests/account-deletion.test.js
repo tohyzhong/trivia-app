@@ -2,15 +2,19 @@ import mongoose from "mongoose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AuditLog from "../models/AuditLog.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
+import CrowdAnswer from "../models/CrowdAnswer.js";
 import Friend from "../models/Friend.js";
+import JevUsage from "../models/JevUsage.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Picture from "../models/Picture.js";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
+import Prompt from "../models/Prompt.js";
 import QuestionReport from "../models/QuestionReport.js";
 import User from "../models/User.js";
 import { signLink } from "../utils/links.js";
 import { jpeg, png, storedPicture, upload } from "./helpers/pictures.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser } from "./helpers/users.js";
 
@@ -49,10 +53,12 @@ const submitClassic = (user, question) =>
 const submitKnowledge = async (user, answer) =>
   submit("requestknowledge", user, {
     question: await storedPicture(answer),
-    answer
+    answer,
+    rights: RIGHTS
   });
 
-// Friend rows both ways, an open report on `stays` and a chat line, all under the leaver's name.
+// Friend rows both ways, an open report on `stays`, a chat line and a prompt answer, all under the
+// leaver's name.
 async function leaveTraces() {
   const leaver = await createUser();
   const stays = await createUser({
@@ -80,6 +86,14 @@ async function leaveTraces() {
   });
   await reportQuestion(leaver);
   await reportQuestion(stays);
+  const prompt = new mongoose.Types.ObjectId();
+  await CrowdAnswer.create(
+    [leaver, stays].map(({ username: user }) => ({
+      prompt,
+      user,
+      at: new Date()
+    }))
+  );
   return { leaver, stays };
 }
 
@@ -93,7 +107,7 @@ const chatSenders = async () =>
 afterEach(() => vi.restoreAllMocks());
 
 describe("a deleted account", () => {
-  it("leaves no friend row, open report or chat line under its name", async () => {
+  it("leaves no friend row, open report, chat line or prompt answer under its name", async () => {
     const { leaver, stays } = await leaveTraces();
 
     expect((await deleteAccount(leaver)).status).toBe(200);
@@ -104,11 +118,33 @@ describe("a deleted account", () => {
     ]);
     expect(await chatSenders()).toEqual([stays.username]);
     expect(await QuestionReport.distinct("reporter")).toEqual([stays.username]);
+    expect(await CrowdAnswer.distinct("user")).toEqual([stays.username]);
     const lobby = await Lobby.findOne({ lobbyId: "left-earlier" }).lean();
     expect(lobby.joinRequests).toEqual({});
     expect(await Profile.exists({ username: leaver.username })).toBeNull();
     expect(await AuditLog.find({}, "-_id action target").lean()).toEqual([
       { action: "account_delete", target: leaver.username }
+    ]);
+  });
+
+  it("leaves no count of judge calls under its name", async () => {
+    const leaver = await createUser();
+    const day = "2026-12-19";
+    await JevUsage.create([
+      { day, user: leaver.username, calls: 3 },
+      { day: "2026-12-18", user: leaver.username.toUpperCase(), calls: 1 },
+      { day, user: "someone", calls: 2 },
+      { day, user: null, calls: 5 }
+    ]);
+
+    expect((await deleteAccount(leaver)).status).toBe(200);
+
+    const left = await JevUsage.find({}, "-_id user calls")
+      .sort("calls")
+      .lean();
+    expect(left).toEqual([
+      { user: "someone", calls: 2 },
+      { user: null, calls: 5 }
     ]);
   });
 
@@ -184,6 +220,8 @@ describe("a deleted account", () => {
     const classic = await ClassicQuestion.findOne().lean();
     expect(classic.question).toBe("Which one comes first?");
     expect(classic).not.toHaveProperty("createdBy");
+    // The stamp moved on, so a save from before cannot put the name back.
+    expect(classic.__v).toBe(1);
 
     const knowledge = await KnowledgeQuestion.find()
       .sort({ correctOption: 1 })
@@ -193,7 +231,53 @@ describe("a deleted account", () => {
       ["beta", undefined],
       ["gamma", other.username]
     ]);
+    // The claim on a picture stays, without the name of who made it.
+    expect(
+      knowledge.map((q) => [q.rights.confirmedBy, q.rights.source])
+    ).toEqual([
+      [undefined, RIGHTS.source],
+      [undefined, RIGHTS.source],
+      [other.username, RIGHTS.source]
+    ]);
     expect(await User.countDocuments({ _id: other.id })).toBe(1);
+  });
+
+  it("is not named as confirming the picture of another player's question", async () => {
+    const [leaver, author] = await Promise.all([createUser(), createUser()]);
+    await submitKnowledge(author, "delta");
+    // As after the leaver, a moderator then, replaced the picture.
+    await KnowledgeQuestion.updateOne(
+      {},
+      { $set: { "rights.confirmedBy": leaver.username } }
+    );
+
+    expect((await deleteAccount(leaver)).status).toBe(200);
+
+    const stored = await KnowledgeQuestion.findOne().lean();
+    expect(stored.createdBy).toBe(author.username);
+    expect(stored.rights).not.toHaveProperty("confirmedBy");
+    expect(stored.rights.source).toBe(RIGHTS.source);
+    expect(stored.rights.at).toBeInstanceOf(Date);
+  });
+});
+
+describe("a prompt the deleted account wrote", () => {
+  it("stays without its name", async () => {
+    const leaver = await createUser();
+    await Prompt.create({
+      question: "Name a meme with a cat",
+      answers: ["Maru", "Nyan", "Tard"].map((name) => ({
+        name,
+        tier: "common"
+      })),
+      createdBy: leaver.username
+    });
+
+    expect((await deleteAccount(leaver)).status).toBe(200);
+
+    const prompt = await Prompt.findOne().lean();
+    expect(prompt.answers).toHaveLength(3);
+    expect(prompt).not.toHaveProperty("createdBy");
   });
 });
 

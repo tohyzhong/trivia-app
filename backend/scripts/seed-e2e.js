@@ -12,6 +12,7 @@ import AnswerTally from "../models/AnswerTally.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import TrendSuggestion from "../models/TrendSuggestion.js";
+import Prompt from "../models/Prompt.js";
 import { buildAnswerNames } from "../game/answerNames.js";
 import { dayOf, ensurePuzzle } from "../game/daily.js";
 import DailyAttempt from "../models/DailyAttempt.js";
@@ -21,7 +22,9 @@ import { savePicture } from "../utils/pictures.js";
 import { E2E_STAFF_MFA_SECRET } from "./e2eStaffSecret.js";
 import { isMain } from "./isMain.js";
 import { seedQuestions } from "./seed.js";
-import bankSample from "../tests/fixtures/bank-sample.json" with { type: "json" };
+import bankSample from "./fixtures/bank-sample.json" with { type: "json" };
+// Invented prompts: the database starts with none, and the crowd journey needs some.
+import prompts from "./fixtures/prompts.json" with { type: "json" };
 
 const LOCAL_HOSTS = ["127.0.0.1", "localhost"];
 
@@ -211,6 +214,7 @@ export async function loadQuestions() {
   // The sample stands in for them, for the spec that plays an imported category.
   await seedQuestions({ banks: false });
   await ClassicQuestion.insertMany(bankSample);
+  await Prompt.insertMany(prompts);
   // Suggestions are made of the approved questions' answers only, and the community test questions
   // are unapproved: this one lets a spec pick the community answer "Correct Answer" from the list.
   await KnowledgeQuestion.create({
@@ -264,7 +268,7 @@ async function seedAccounts(password) {
     const ranked = role === "user" && index < 3;
     await Profile.create({
       username,
-      currency: 5000,
+      coins: { earned: 0, bought: 5000 },
       powerups: { hintBoosts: 10, addTimes: 10, doublePoints: 10 },
       matchHistory: ranked ? finishedMatches(username, index + 1) : [],
       leaderboardStats: ranked ? leaderboardStats(index + 1) : undefined,

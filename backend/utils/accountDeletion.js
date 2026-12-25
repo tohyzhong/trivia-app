@@ -1,12 +1,19 @@
 import ClassicQuestion from "../models/ClassicQuestion.js";
+import DailyAttempt from "../models/DailyAttempt.js";
+import { CASE_INSENSITIVE } from "../models/collation.js";
+import CrowdAnswer from "../models/CrowdAnswer.js";
 import Friend from "../models/Friend.js";
+import JevUsage from "../models/JevUsage.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby from "../models/Lobby.js";
 import Profile from "../models/Profile.js";
+import Prompt from "../models/Prompt.js";
 import QuestionReport from "../models/QuestionReport.js";
+import TwentyQMeme from "../models/TwentyQMeme.js";
 import User from "../models/User.js";
 import { leaveAllLobbies } from "../game/leave.js";
 import { audited } from "./audit.js";
+import { BUMP } from "./changeStamp.js";
 import {
   ensureSuperadminGuard,
   otherSuperadminRemains
@@ -42,11 +49,20 @@ async function anonymiseQuestions(username, session) {
     ],
     { session, updatePipeline: true }
   );
+  // The stamp moves on, so a save from an older copy cannot put the name back.
   const nameless = {
-    $unset: { createdBy: "", submissionKey: "", submissionSlot: "" }
+    $unset: { createdBy: "", submissionKey: "", submissionSlot: "" },
+    $inc: BUMP
   };
   await ClassicQuestion.updateMany(authored, nameless, { session });
   await KnowledgeQuestion.updateMany(authored, nameless, { session });
+  await Prompt.updateMany(authored, nameless, { session });
+  // A moderator who replaced a picture is named on another player's question.
+  await KnowledgeQuestion.updateMany(
+    { "rights.confirmedBy": username },
+    { $unset: { "rights.confirmedBy": "" }, $inc: BUMP },
+    { session }
+  );
 }
 
 /**
@@ -73,9 +89,21 @@ async function removeAccountData(username, session) {
     { $pull: { chatMessages: { sender: username } } },
     { session }
   );
+  await JevUsage.deleteMany(
+    { user: username },
+    { session, collation: CASE_INSENSITIVE }
+  );
   // The question keeps its count: the report was made.
   await QuestionReport.deleteMany({ reporter: username }, { session });
+  await DailyAttempt.deleteMany({ user: username }, { session });
+  await CrowdAnswer.deleteMany({ user: username }, { session });
   await anonymiseQuestions(username, session);
+  // A staff member's memes stay in the list without their name.
+  await TwentyQMeme.updateMany(
+    { createdBy: username },
+    { $unset: { createdBy: "" } },
+    { session }
+  );
   await releasePictures(username, session);
 }
 

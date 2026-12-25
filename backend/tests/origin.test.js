@@ -1,6 +1,9 @@
 import mongoose from "mongoose";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { dayOf, ensurePuzzle } from "../game/daily.js";
+import Prompt from "../models/Prompt.js";
 import { apiRouters } from "../server.js";
+import { poolQuestion } from "./helpers/daily.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { png, storedPicture } from "./helpers/pictures.js";
 import { PAGE_ORIGIN, request } from "./helpers/testApp.js";
@@ -9,7 +12,11 @@ import { DEFAULT_PASSWORD, fixtures } from "./helpers/users.js";
 const FOREIGN = "https://evil.example";
 const login = { username: fixtures.basic.username, password: DEFAULT_PASSWORD };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe("writes from a page the API does not serve", () => {
   it.each(["post", "put", "patch", "delete"])(
@@ -228,7 +235,8 @@ const QUERY = {
   "/api/profile/search-profiles": "?query=a",
   "/api/leaderboard/stats": "?gameFormat=classic&mode=overall&category=General",
   "/api/questions/search-:type": "?searchQuery=a",
-  "/api/questions/fetch-:type": "?page=1"
+  "/api/questions/fetch-:type": "?page=1",
+  "/api/admin/corpus/signals": "?type=unplayed&format=classic"
 };
 
 function declaredGetPaths() {
@@ -265,11 +273,26 @@ describe("GET routes", () => {
   });
 
   it("write nothing", async () => {
+    // Noon of the day under way, so that the walk cannot cross midnight and no session has run out.
+    const today = dayOf(Date.now());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${today}T12:00:00.000Z`));
     const lobby = await createLobby({ type: "versus-classic", members: 2 });
     const [player] = lobby.players;
     const cookies = [player.cookie, fixtures.superadmin.cookie];
     const picture = await storedPicture();
     const { code } = await lobby.document();
+    // The daily routes are only reached for a day from the first puzzle on that has its puzzle.
+    vi.stubEnv("DAILY_EPOCH", "2026-01-01");
+    await poolQuestion();
+    await ensurePuzzle(today);
+    const prompt = await Prompt.create({
+      question: "Name a meme with a cat",
+      answers: ["Maru", "Nyan", "Tard"].map((name) => ({
+        name,
+        tier: "common"
+      }))
+    });
     const fill = (path) =>
       path
         .replace("/api/pictures/:file", picture)
@@ -277,6 +300,9 @@ describe("GET routes", () => {
         .replace(/:lobbyId/g, lobby.lobbyId)
         .replace(/:username/g, player.username)
         .replace(/:type/g, "classic")
+        .replace(/:date/g, today)
+        .replace(/:n$/, "1")
+        .replace("/api/prompts/:id", `/api/prompts/${prompt.id}`)
         .replace(/:[A-Za-z]+/g, "x");
 
     await lobby.start();
@@ -297,7 +323,9 @@ describe("GET routes", () => {
       }
       // A 400, 403 or 404 means the request stopped before the handler (a bad query, a role the route
       // refuses, a player who is not in the lobby), so one of the two callers must get past all of
-      // them for the route to count.
+      // them for the route to count. Each daily route must answer in full to both.
+      if (path.startsWith("/api/daily/"))
+        expect({ path, statuses }).toEqual({ path, statuses: [200, 200] });
       const reached = statuses.some((s) => ![400, 403, 404].includes(s));
       expect({ path, statuses, reached }).toMatchObject({ reached: true });
     }

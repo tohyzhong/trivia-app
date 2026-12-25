@@ -1,0 +1,56 @@
+[
+  {
+    "question": "Which planet is often called the Red Planet?",
+    "options": ["Venus", "Mars", "Jupiter", "Saturn"],
+    "correctOption": 2,
+    "explanation": "Iron oxide on its surface makes Mars look red. [Source: Wikipedia](https://en.wikipedia.org/wiki/Mars)",
+    "category": "Bank Sample",
+    "difficulty": 1,
+    "fact": 1
+  },
+  {
+    "question": "Which esports team is the player Faker known for?",
+    "options": ["T1", "Gen.G", "Fnatic", "Cloud9"],
+    "correctOption": 1,
+    "explanation": "Faker is a League of Legends player for T1. [Source: Wikipedia](https://en.wikipedia.org/wiki/Faker_(gamer))",
+    "category": "Bank Sample",
+    "difficulty": 2,
+    "fact": 2
+  },
+  {
+    "question": "How many sides does a hexagon have?",
+    "options": ["Four", "Five", "Six", "Seven"],
+    "correctOption": 3,
+    "explanation": "A hexagon is a six-sided polygon. [Source: Wikipedia](https://en.wikipedia.org/wiki/Hexagon)",
+    "category": "Bank Sample",
+    "difficulty": 1,
+    "fact": 3
+  },
+  {
+    "question": "Which gas do plants take in for photosynthesis?",
+    "options": ["Oxygen", "Nitrogen", "Helium", "Carbon dioxide"],
+    "correctOption": 4,
+    "explanation": "Plants turn carbon dioxide and water into sugar. [Source: Wikipedia](https://en.wikipedia.org/wiki/Photosynthesis)",
+    "category": "Bank Sample",
+    "difficulty": 1,
+    "fact": 4
+  },
+  {
+    "question": "What is the capital city of Japan?",
+    "options": ["Osaka", "Tokyo", "Kyoto", "Nagoya"],
+    "correctOption": 2,
+    "explanation": "Tokyo is the capital of Japan. [Source: Wikipedia](https://en.wikipedia.org/wiki/Tokyo)",
+    "category": "Bank Sample",
+    "difficulty": 1,
+    "fact": 5
+  },
+  {
+    "question": "Which is the largest ocean on Earth?",
+    "options": ["Atlantic", "Indian", "Pacific", "Arctic"],
+    "correctOption": 3,
+    "explanation": "The Pacific is the largest of the oceans. [Source: Wikipedia](https://en.wikipedia.org/wiki/Pacific_Ocean)",
+    "category": "Bank Sample",
+    "difficulty": 1,
+    "fact": 6
+  }
+]

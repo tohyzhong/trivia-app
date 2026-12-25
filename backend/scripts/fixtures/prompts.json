@@ -1,0 +1,113 @@
+[
+  {
+    "question": "Name a meme with a cat",
+    "approved": true,
+    "answers": [
+      { "name": "Grumpy Cat", "aliases": ["grumpycat"], "tier": "common" },
+      { "name": "Nyan Cat", "tier": "uncommon" },
+      { "name": "Keyboard Cat", "tier": "rare" },
+      { "name": "Maru", "tier": "super_rare" },
+      { "name": "Cat Bread", "tier": "krillion" }
+    ]
+  },
+  {
+    "question": "Name a meme with a dog",
+    "approved": true,
+    "answers": [
+      { "name": "Doge", "tier": "common" },
+      { "name": "This Is Fine", "tier": "uncommon" },
+      { "name": "Cheems", "tier": "rare" },
+      { "name": "Moon Moon", "tier": "super_rare" }
+    ]
+  },
+  {
+    "question": "Name a meme about being at work",
+    "approved": true,
+    "answers": [
+      { "name": "This Is Fine", "tier": "common" },
+      { "name": "Office Space", "tier": "uncommon" },
+      { "name": "Stonks", "tier": "rare" }
+    ]
+  },
+  {
+    "question": "Name a meme with a frog",
+    "approved": true,
+    "answers": [
+      { "name": "Pepe", "tier": "common" },
+      { "name": "Kermit Sipping Tea", "tier": "uncommon" },
+      { "name": "Dat Boi", "tier": "rare" }
+    ]
+  },
+  {
+    "question": "Name a meme that is a single face",
+    "approved": true,
+    "answers": [
+      { "name": "Troll Face", "tier": "common" },
+      { "name": "Rage Guy", "tier": "uncommon" },
+      { "name": "Bad Luck Brian", "tier": "rare" }
+    ]
+  },
+  {
+    "question": "Name a dance that became a meme",
+    "approved": true,
+    "answers": [
+      { "name": "Harlem Shake", "tier": "common" },
+      { "name": "Gangnam Style", "tier": "uncommon" },
+      { "name": "Default Dance", "aliases": ["fortnite dance"], "tier": "rare" }
+    ]
+  },
+  {
+    "question": "Name a meme with a celebrity pointing",
+    "approved": true,
+    "answers": [
+      { "name": "Pointing Rick Dalton", "tier": "common" },
+      { "name": "Spider-Man Pointing", "tier": "uncommon" },
+      { "name": "Salt Bae", "tier": "rare" }
+    ]
+  },
+  {
+    "question": "Name a meme about food",
+    "approved": true,
+    "answers": [
+      { "name": "Salt Bae", "tier": "common" },
+      { "name": "Cat Bread", "tier": "uncommon" },
+      { "name": "Pineapple on Pizza", "tier": "rare" }
+    ]
+  },
+  {
+    "question": "Name a meme from a video game",
+    "approved": true,
+    "answers": [
+      { "name": "Leeroy Jenkins", "tier": "common" },
+      { "name": "All Your Base", "tier": "uncommon" },
+      { "name": "Press F", "aliases": ["f to pay respects"], "tier": "rare" }
+    ]
+  },
+  {
+    "question": "Name a meme about maths",
+    "approved": true,
+    "answers": [
+      { "name": "Math Lady", "tier": "common" },
+      { "name": "Stonks", "tier": "uncommon" },
+      { "name": "Galaxy Brain", "tier": "rare" }
+    ]
+  },
+  {
+    "question": "Name a meme that is a catchphrase",
+    "approved": true,
+    "answers": [
+      { "name": "Ok Boomer", "tier": "common" },
+      { "name": "Yeet", "tier": "uncommon" },
+      { "name": "Sheesh", "tier": "rare" }
+    ]
+  },
+  {
+    "question": "Name a meme with a child in it",
+    "approved": true,
+    "answers": [
+      { "name": "Success Kid", "tier": "common" },
+      { "name": "Disaster Girl", "tier": "uncommon" },
+      { "name": "Side Eyeing Chloe", "tier": "rare" }
+    ]
+  }
+]
