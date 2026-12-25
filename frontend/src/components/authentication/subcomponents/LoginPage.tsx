@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import "../../../styles/loginpage.css";
+import "../../../styles/auth-buttons.css";
 import MfaStep from "./MfaStep";
 import LoginForm from "./LoginForm";
 import { useLogin } from "./useLogin";

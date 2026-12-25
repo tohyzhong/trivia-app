@@ -146,6 +146,22 @@ describe("Knowledge question image", () => {
     expect(screen.queryByRole("img", { name: "Question image" })).toBeNull();
   });
 
+  // The reveal offers to report a broken picture, so the player must still see it.
+  it("stays on screen at the reveal, above the correct answer", () => {
+    render(
+      page({
+        answerRevealed: true,
+        knowledgeQuestion: { ...question("meme.jpg"), correctOption: "Doge" }
+      })
+    );
+
+    const image = screen.getByRole("img", { name: "Question image" });
+    const answer = screen.getByRole("region", { name: "Correct answer" });
+    expect(image.compareDocumentPosition(answer)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+
   it("is tried again for the next question", () => {
     const { rerender } = render(page());
     fireEvent.error(screen.getByRole("img", { name: "Question image" }));

@@ -27,6 +27,11 @@ interface ResyncReply {
   gameState?: GameState | null;
   ownSelection?: OwnSelection | null;
   serverNow?: ServerTime;
+  // The roster and the settings: sent only when the player is in a lobby.
+  players?: Players;
+  host?: string;
+  gameSettings?: GameSetting;
+  joinRequests?: Players;
   retryAfter?: number;
   error?: string;
 }
@@ -114,6 +119,11 @@ function useLobbyData() {
       if (typeof v === "number" && v < appliedV.current) return;
       applyState(reply.gameState);
       change({ ownSelection: reply.ownSelection ?? null });
+      // Who is ready or gone, and what was set, may have changed while the connection was down.
+      // shortcut: the roster has no version of its own, so a change in the instant of a reconnect
+      // can be overwritten until the next broadcast; add a counter if that is ever seen.
+      const { players: users, host, gameSettings, joinRequests } = reply;
+      if (users) change({ users, host, gameSettings, joinRequests });
       if (reply.serverNow) change({ serverNow: reply.serverNow });
       // The change of status may be the one the player missed while the connection was down.
       if (reply.status) applyStatus(reply.status);
@@ -151,9 +161,7 @@ function useLobbyEvents(
   socket: Socket | null,
   { change, applyState, applyStatus }: LobbyStore
 ) {
-  const navigate = useNavigate();
   const dispatch = useDispatch();
-  const loggedInUser = useSelector((state: RootState) => state.user.username);
 
   useEffect(() => {
     if (!socket) return;
@@ -186,14 +194,6 @@ function useLobbyEvents(
         (data: { players: Players; host: string }) =>
           change({ users: data.players, host: data.host })
       ],
-      [
-        "updateKick",
-        (kicked: string) => {
-          if (loggedInUser !== kicked) return;
-          dispatch(clearLobby());
-          navigate("/play");
-        }
-      ],
       ["updateJoinRequests", (data: Players) => change({ joinRequests: data })],
       ["updateCurrency", (data: number) => dispatch(setCurrency(data))]
     ];
@@ -201,15 +201,7 @@ function useLobbyEvents(
     return () => {
       listeners.forEach(([event, handler]) => socket.off(event, handler));
     };
-  }, [
-    socket,
-    change,
-    applyState,
-    applyStatus,
-    dispatch,
-    navigate,
-    loggedInUser
-  ]);
+  }, [socket, change, applyState, applyStatus, dispatch]);
 }
 
 /** Fetches the lobby's details once the lobby and the player are known. */
