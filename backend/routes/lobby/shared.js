@@ -12,6 +12,8 @@ import { insertWithCode } from "./code.js";
 // Matches the `gameType` ("<mode>-<format>") of one format, for a Mongo filter.
 export const GAME_TYPE_OF = { classic: /-classic$/, knowledge: /-knowledge$/ };
 
+export const STARTED_MESSAGE = "The game has already started.";
+
 // A guest has no profile: the default picture, no coins and no power-ups.
 const GUEST_PLAYER = { profilePicture: "", currency: 0, powerups: {} };
 

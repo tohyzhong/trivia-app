@@ -100,10 +100,11 @@ describe("The lobby settings draft", () => {
     expect(nameField()).toHaveValue("Quiz night");
   });
 
-  // Name, visibility and three numbers, then one box per category or the community switch.
+  // Name, visibility and three numbers, then versus's teams switch, then one box per category or
+  // the community switch.
   it.each([
     ["coop-classic", 7],
-    ["versus-knowledge", 6]
+    ["versus-knowledge", 7]
   ])("cannot be edited by a guest of a %s lobby", (gameType, inputCount) => {
     const { container } = render(view({ gameType, host: "bob" }));
 
