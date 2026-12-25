@@ -77,9 +77,7 @@ describe("AdminApprovalDashboard queues longer than one page", () => {
 
     await renderWithProviders();
 
-    expect(
-      await screen.findByText("51 waiting for review")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("51 to review")).toBeInTheDocument();
   });
 
   it("loads the next questions when the moderator has cleared the loaded ones", async () => {
@@ -99,7 +97,7 @@ describe("AdminApprovalDashboard queues longer than one page", () => {
       expect.stringContaining("/api/questions/fetch-classic"),
       expect.anything()
     );
-    expect(screen.getByText("1 waiting for review")).toBeInTheDocument();
+    expect(screen.getByText("1 to review")).toBeInTheDocument();
   });
 
   it("says the queue is empty when the last waiting question is cleared", async () => {
@@ -114,7 +112,7 @@ describe("AdminApprovalDashboard queues longer than one page", () => {
     fireEvent.click(await screen.findByTestId("reject-button"));
 
     expect(
-      await screen.findByText("You have no unapproved questions.")
+      await screen.findByText("No questions to review.")
     ).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledTimes(2);
   });
@@ -154,7 +152,7 @@ describe("AdminApprovalDashboard queues longer than one page", () => {
     await act(async () => answers[1]({ ok: true, json: async () => ({}) }));
 
     expect(await screen.findByText("What is 5 + 5?")).toBeInTheDocument();
-    expect(screen.getByText("100 waiting for review")).toBeInTheDocument();
+    expect(screen.getByText("100 to review")).toBeInTheDocument();
     expect(
       global.fetch.mock.calls.filter(([url]) => url.includes("/fetch-classic"))
     ).toHaveLength(2);

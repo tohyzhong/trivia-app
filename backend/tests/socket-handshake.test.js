@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   connectClient,
   newClient,
   startSocketServer,
   waitFor
 } from "./helpers/socketClient.js";
-import { fixtures } from "./helpers/users.js";
+import { createLobby } from "./helpers/lobbyBuilder.js";
+import { request } from "./helpers/testApp.js";
+import { fixtures, guestSession } from "./helpers/users.js";
 
 describe("socket handshake", () => {
   let server;
@@ -21,6 +23,7 @@ describe("socket handshake", () => {
     new Promise((resolve) => client.emit("time", resolve));
 
   afterEach(async () => {
+    vi.useRealTimers();
     clients.splice(0).forEach((client) => client.close());
     await server?.close();
   });
@@ -50,6 +53,42 @@ describe("socket handshake", () => {
       await waitFor(client, "connect_error");
 
       expect(client.connected).toBe(false);
+    });
+  });
+
+  describe("a guest session", () => {
+    it("is put in its own room and its lobby's room", async () => {
+      const lobby = await createLobby({
+        type: "solo-classic",
+        members: 1,
+        guest: true
+      });
+      server = await startSocketServer();
+
+      const client = await connect(lobby.host.cookie);
+      const reply = await new Promise((resolve) =>
+        client.emit("resync", resolve)
+      );
+
+      expect(reply.lobbyId).toBe(lobby.lobbyId);
+      await vi.waitFor(async () => {
+        for (const room of [`user:${lobby.host.username}`, lobby.lobbyId]) {
+          expect(await server.io.in(room).fetchSockets()).toHaveLength(1);
+        }
+      });
+    });
+
+    it("is refused once it has ended", async () => {
+      const guest = await guestSession(request);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(Date.now() + 121 * 60_000));
+      server = await startSocketServer();
+      const client = await newClient(server.url, guest.cookie);
+      clients.push(client);
+
+      const error = await waitFor(client, "connect_error");
+
+      expect(error.message).toBe("Authentication error");
     });
   });
 

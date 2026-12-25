@@ -97,15 +97,15 @@ async function nextQuestion({ hostPage, guestPage, guest2Page }) {
   await hostPage.click("button.advance-lobby-button");
   await guestPage.click("button.advance-lobby-button");
   await guest2Page.click("button.advance-lobby-button");
-  await expect(hostPage.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
-  await expect(guestPage.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
-  await expect(guest2Page.locator("text=Correct Answer")).not.toHaveClass(
-    /correct/
-  );
+  await expect(
+    hostPage.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
+  await expect(
+    guestPage.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
+  await expect(
+    guest2Page.getByRole("button", { name: "Correct Answer" })
+  ).not.toHaveClass(/correct/);
 }
 
 async function playDoublePointsRound(

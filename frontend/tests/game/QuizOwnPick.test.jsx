@@ -152,26 +152,6 @@ describe("Knowledge answers", () => {
     expect(screen.getByText("Submitted: Doge")).toBeInTheDocument();
     expect(screen.getByText("Confirm")).toHaveClass("disabled");
   });
-
-  it("lists each player's answer once the round is revealed", () => {
-    renderWithStore(
-      <Knowledge
-        {...knowledgeProps({
-          knowledgeQuestion: { ...knowledgeQuestion, correctOption: "Doge" },
-          optionSelected: "Doge",
-          answerRevealed: true,
-          inputsDisabled: true,
-          playerStates: {
-            tester: { score: 100, answerHistory: {}, selectedOption: "Doge" },
-            rival: { score: 0, answerHistory: {}, selectedOption: "" }
-          }
-        })}
-      />
-    );
-
-    expect(screen.getAllByText("Doge").length).toBeGreaterThan(0);
-    expect(screen.getByText("(no answer)")).toBeInTheDocument();
-  });
 });
 
 const gameState = (overrides = {}) => ({

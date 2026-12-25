@@ -49,7 +49,7 @@ test.describe("Coop Knowledge", { tag: "@core" }, () => {
     // Simulate mixed answers
     await hostPage
       .locator('input[placeholder="Meme Name"]')
-      .fill("Wrong Answer")
+      .fill("Correct Answr")
       .then(() => hostPage.locator("button.confirm-button").click());
     await lockIn(hostPage);
     await guestPage
@@ -60,11 +60,24 @@ test.describe("Coop Knowledge", { tag: "@core" }, () => {
 
     // Check that correct answer revealed
     await expect(
-      hostPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-    ).toBeVisible();
+      hostPage.getByRole("region", { name: "Correct answer" })
+    ).toContainText("Correct Answer");
     await expect(
-      guestPage.locator('.knowledge-question-answer >> text="Correct Answer"')
-    ).toBeVisible();
+      guestPage.getByRole("region", { name: "Correct answer" })
+    ).toContainText("Correct Answer");
+
+    // A typo of the answer is tagged as close, the answer itself is not
+    for (const page of [hostPage, guestPage]) {
+      const rows = page
+        .getByRole("list", { name: "Answers" })
+        .getByRole("listitem");
+      await expect(rows.filter({ hasText: "Correct Answr" })).toContainText(
+        "≈ Close"
+      );
+      await expect(
+        rows.filter({ hasText: "Correct Answer" })
+      ).not.toContainText("Close");
+    }
 
     // Check Correct Score
     let summaryHost = await hostPage

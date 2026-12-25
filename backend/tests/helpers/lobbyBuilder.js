@@ -3,7 +3,7 @@ import KnowledgeQuestion from "../../models/KnowledgeQuestion.js";
 import { tryTick } from "../../game/clock.js";
 import Lobby from "../../models/Lobby.js";
 import { request } from "./testApp.js";
-import { createUser, loginAs } from "./users.js";
+import { createUser, guestSession, loginAs } from "./users.js";
 
 const DEFAULT_SETTINGS = {
   name: "Test lobby",
@@ -56,6 +56,18 @@ function settingsFor(type, { categories, ...shared }) {
     : { categories, ...shared };
 }
 
+// `members` new accounts, named by `usernames` when given, each signed in.
+async function signedIn(members, usernames) {
+  const players = [];
+  for (let i = 0; i < members; i++) {
+    const { username } = await createUser(
+      usernames ? { username: usernames[i] } : undefined
+    );
+    players.push({ username, cookie: await loginAs(request, { username }) });
+  }
+  return players;
+}
+
 async function addMember(lobbyId, host, member, gameType) {
   expectOk(
     await request
@@ -77,25 +89,22 @@ async function addMember(lobbyId, host, member, gameType) {
  * Creates a lobby of `type` with `members` logged-in players through the real routes: the first
  * player hosts, the rest request to join and are approved, settings are saved and everyone is ready.
  * `usernames` names the players in order, for tests that depend on the names; the default is
- * generated names. Returns the players ({ username, cookie }) and the game actions as calls on the
+ * generated names. With `guest` the one player is a guest session, whatever `members` says. Returns the players ({ username, cookie }) and the game actions as calls on the
  * real routes.
  */
 export async function createLobby({
   type = "versus-classic",
   members = 2,
   usernames,
+  guest = false,
   settings = {}
 } = {}) {
   const gameSettings = { ...DEFAULT_SETTINGS, ...settings };
   await seedQuestions(type, gameSettings.numQuestions);
 
-  const players = [];
-  for (let i = 0; i < members; i++) {
-    const { username } = await createUser(
-      usernames ? { username: usernames[i] } : undefined
-    );
-    players.push({ username, cookie: await loginAs(request, { username }) });
-  }
+  const players = guest
+    ? [await guestSession(request)]
+    : await signedIn(members, usernames);
   const [host, ...guests] = players;
 
   const base = type.includes("knowledge")

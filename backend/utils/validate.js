@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROOM_CODE_PATTERN } from "../game/roomCode.js";
 import { validatePassword } from "./passwordPolicy.js";
 import { BLOCKED_MESSAGE, hasProfanity, isAllowed } from "./textSafety.js";
 
@@ -169,6 +170,9 @@ export const schemas = {
   approve: z.strictObject({
     usernameToApprove: existingUsername,
     gameType: ignoredLegacy
+  }),
+  roomCode: z.object({
+    code: z.string().regex(ROOM_CODE_PATTERN, "Invalid room code.")
   }),
   kick: z.strictObject({
     usernameToKick: existingUsername,
@@ -350,4 +354,8 @@ export const moderationSchemas = {
   })
 };
 
-export const queuePage = z.strictObject({ page: pageNumber });
+// The review queue's page; `reported=1` asks for the reported questions too.
+export const queuePage = z.strictObject({
+  page: pageNumber,
+  reported: z.literal("1", "Invalid reported filter.").optional()
+});
