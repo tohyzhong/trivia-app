@@ -4,6 +4,7 @@ import { emitChat, emitJoinRequests, emitOut, emitUsers } from "./roomEmits.js";
 import { boundedChatPipeline, systemLine } from "./chat.js";
 import { emitState } from "./clock.js";
 import { tryFinishEarly } from "./earlyFinish.js";
+import { outOnLeave } from "./lives.js";
 import { memberOf } from "./membership.js";
 import { PHASE, markLeftResults, writeLobby } from "./transition.js";
 
@@ -32,7 +33,13 @@ async function removePlayer(lobbyId, username) {
           $cond: [
             { $eq: ["$gameState.phase", PHASE.LOBBY] },
             "$$REMOVE",
-            { $mergeObjects: [`$${stateKey}`, { absent: true }] }
+            {
+              $mergeObjects: [
+                `$${stateKey}`,
+                { absent: true },
+                outOnLeave(stateKey)
+              ]
+            }
           ]
         },
         chatMessages: boundedChatPipeline(message),

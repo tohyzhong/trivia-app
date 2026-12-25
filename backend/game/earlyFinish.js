@@ -1,11 +1,13 @@
 import Lobby from "../models/Lobby.js";
 import { closeRound, MAX_ATTEMPTS, openNext } from "./clock.js";
+import { isOut } from "./lives.js";
 import { PHASE } from "./transition.js";
 
 // True when every player still in the lobby passes `check`. A player who left is gone from
-// `players` (only marked absent in `playerStates`), so never counts.
-const everyPresent = ({ players }, check) => {
-  const names = Object.keys(players);
+// `players` (only marked absent in `playerStates`), so never counts, and one who is out of the
+// match is not waited for.
+const everyPresent = (lobby, check) => {
+  const names = Object.keys(lobby.players).filter((n) => !isOut(lobby, n));
   return names.length > 0 && names.every(check);
 };
 
