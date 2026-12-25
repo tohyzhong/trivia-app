@@ -44,7 +44,8 @@ describe("ManageUsers role changes", () => {
           body: JSON.stringify({ role: "admin", mfaCode: CODE }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           },
           method: "PUT"
         })
@@ -81,7 +82,8 @@ describe("ManageUsers role changes", () => {
           body: JSON.stringify({ role: "superadmin", mfaCode: CODE }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           },
           method: "PUT"
         })
@@ -118,7 +120,8 @@ describe("ManageUsers role changes", () => {
           body: JSON.stringify({ role: "admin", mfaCode: CODE }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           },
           method: "PUT"
         })
@@ -155,7 +158,8 @@ describe("ManageUsers role changes", () => {
           body: JSON.stringify({ role: "user", mfaCode: CODE }),
           credentials: "include",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-csrf-token": "test-csrf-token"
           },
           method: "PUT"
         })

@@ -1,12 +1,24 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { purgeRetiredQuestions } from "../game/questionBank.js";
 import AuditLog from "../models/AuditLog.js";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
+import Lobby from "../models/Lobby.js";
 import Picture from "../models/Picture.js";
 import { concurrently } from "./helpers/concurrently.js";
-import { gif, jpeg, png, storedPicture, upload } from "./helpers/pictures.js";
+import { mail } from "./helpers/fakes.js";
+import { createLobby } from "./helpers/lobbyBuilder.js";
+import {
+  expectAttachedPicture,
+  gif,
+  jpeg,
+  png,
+  storedPicture,
+  upload
+} from "./helpers/pictures.js";
 import { request } from "./helpers/testApp.js";
 import { createUser, fixtures } from "./helpers/users.js";
+import { removeUnshown } from "../utils/pictures.js";
 
 // Three files that stay different once cropped to a square: black, grey and red.
 const BLACK = [png(9, 9), "image/png"];
@@ -140,6 +152,80 @@ describe.each([
   });
 });
 
+// A running match reads the questions it drew, one a round, so it needs their pictures to its end.
+describe.each([
+  ["rejected", "reject", false],
+  ["deleted", "delete", true]
+])(
+  "the picture of a %s question a running match holds",
+  (_name, verb, approved) => {
+    // A contributed question that a running match shows in its second round.
+    async function held() {
+      const author = await createUser();
+      const picture = await storedPicture(undefined, {
+        uploader: author.username
+      });
+      const lobby = await createLobby({ type: "versus-knowledge" });
+      await lobby.start();
+      const _id = (await lobby.document()).gameState.questionIds[1];
+      await KnowledgeQuestion.updateOne(
+        { _id },
+        { question: picture, approved, createdBy: author.username }
+      );
+      return { author, picture, lobby, _id };
+    }
+
+    it("stays until no match holds it, and goes with the question", async () => {
+      const { author, picture, lobby, _id } = await held();
+
+      const res = await remove(verb, { _id });
+      await purgeRetiredQuestions();
+
+      expect(res.status).toBe(200);
+      expect(await isStored(picture)).toBe(true);
+      expectAttachedPicture(mail.to(author.email).at(-1));
+
+      await Lobby.deleteOne({ lobbyId: lobby.lobbyId });
+      await purgeRetiredQuestions();
+
+      expect([
+        await isStored(picture),
+        await KnowledgeQuestion.exists({ _id })
+      ]).toEqual([false, null]);
+    });
+
+    // The match can end between the removal's write and its look at whether one still runs.
+    it("goes at once when the match ends during the removal", async () => {
+      const { author, picture, lobby, _id } = await held();
+      const exists = Lobby.exists.bind(Lobby);
+      vi.spyOn(Lobby, "exists").mockImplementationOnce(async (filter) => {
+        await Lobby.deleteOne({ lobbyId: lobby.lobbyId });
+        return exists(filter);
+      });
+
+      const res = await remove(verb, { _id });
+      vi.restoreAllMocks();
+
+      expect(res.status).toBe(200);
+      expectAttachedPicture(mail.to(author.email).at(-1));
+      expect([
+        await isStored(picture),
+        await KnowledgeQuestion.exists({ _id })
+      ]).toEqual([false, null]);
+    });
+
+    it("stays when something else stops showing it meanwhile", async () => {
+      const { author, picture, _id } = await held();
+      await remove(verb, { _id });
+
+      await remove("delete", await question(picture, { approved: true }));
+      await upload("question", author, png(4, 4));
+
+      expect(await isStored(picture)).toBe(true);
+    });
+  }
+);
+
 // A classic question shows its text, whatever that text spells, so it holds no picture.
 describe("a classic question whose text is a picture's path", () => {
   const classic = (text, approved) =>
@@ -264,5 +350,45 @@ describe("a picture two questions show", () => {
     expect(answers.map((res) => res.status)).toEqual([200, 200]);
     expect(await isStored(picture)).toBe(false);
     expect(await AuditLog.countDocuments({})).toBe(2);
+  });
+});
+
+// A picture the open round of a match shows is not taken down: it is marked for the purge,
+// which takes it once the match no longer shows it.
+describe("the picture the open round of a match shows", () => {
+  async function onScreen() {
+    const author = await createUser();
+    const lobby = await createLobby({ type: "versus-knowledge" });
+    await lobby.start();
+    const picture = await storedPicture("on screen", {
+      uploader: author.username
+    });
+    await Lobby.updateOne(
+      { lobbyId: lobby.lobbyId },
+      { $set: { "gameState.question.question": picture } }
+    );
+    return { author, picture };
+  }
+
+  it("is marked for the purge, and no other picture with it", async () => {
+    const bystander = await storedPicture("bystander");
+    const { picture } = await onScreen();
+
+    expect(await removeUnshown(picture)).toBeNull();
+
+    const [marked, other] = await Promise.all([
+      Picture.findById(picture.slice(14, -5)).lean(),
+      Picture.findById(bystander.slice(14, -5)).lean()
+    ]);
+    expect(marked.removalDue).toBe(true);
+    expect(other.removalDue).toBeUndefined();
+  });
+
+  it("is kept when its uploader's next upload cleans up", async () => {
+    const { author, picture } = await onScreen();
+
+    await upload("question", author, png(4, 4));
+
+    expect(await isStored(picture)).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { request } from "./testApp.js";
+import { decryptCookieValue } from "../../utils/session.js";
 import { sendWithStaffCode } from "./users.js";
 
 /**
@@ -7,7 +8,10 @@ import { sendWithStaffCode } from "./users.js";
  * second-factor code those routes need.
  */
 export async function staffRequest(method, path, cookie, body) {
-  const { sub } = jwt.decode(cookie.split("=")[1]);
+  // A session cookie is sealed; a link token passed as a cookie is not.
+  const { sub } = jwt.decode(
+    decryptCookieValue(cookie.split("=")[1]) ?? cookie.split("=")[1]
+  );
   return sendWithStaffCode({ id: sub }, (mfaCode) =>
     request[method](path)
       .set("Cookie", cookie)

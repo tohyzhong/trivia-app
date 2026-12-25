@@ -16,14 +16,12 @@ interface QuestionDetailsProps {
   onSave: ReturnType<typeof makeSaveEdit>;
 }
 
-const ACTIONS_STYLE = { display: "flex", gap: "10px", marginTop: "20px" };
-
 const Actions: React.FC<{
   busy: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }> = ({ busy, onEdit, onDelete }) => (
-  <div className="action-buttons" style={ACTIONS_STYLE}>
+  <div className="action-buttons editor-row">
     <button className="approve-button" onClick={onEdit}>
       ✏️ Edit
     </button>

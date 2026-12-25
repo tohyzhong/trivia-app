@@ -67,7 +67,7 @@ export function useQuestionQueue<
           questions: (C | K)[];
           categories: string[];
           total?: number;
-        }>(`/api/questions/fetch-${mode.toLowerCase()}`, {
+        }>(`/api/questions/fetch-${mode.toLowerCase()}?reported=1`, {
           fallback: LOAD_FAILED
         });
         if (stale) return;

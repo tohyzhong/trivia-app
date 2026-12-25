@@ -1,5 +1,6 @@
 import React from "react";
 import "../../../styles/forgotpassword.css";
+import "../../../styles/auth-buttons.css";
 import { useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useLinkToken } from "../../../hooks/useLinkToken";

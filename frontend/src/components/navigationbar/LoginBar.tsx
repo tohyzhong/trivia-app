@@ -3,6 +3,7 @@ import LogoutButton from "./LogoutButton";
 import "../../styles/loginbar.css";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
+import { useIsGuest } from "../../hooks/useIsGuest";
 import React from "react";
 
 interface LoginBarProps {
@@ -19,6 +20,8 @@ export const LoginBar = ({ authPending = false }: LoginBarProps) => {
     (state: RootState) => state.user.isAuthenticated
   );
 
+  const isGuest = useIsGuest();
+
   if (authPending) {
     return null;
   }
@@ -29,26 +32,28 @@ export const LoginBar = ({ authPending = false }: LoginBarProps) => {
         <div className="logged-in-bar">
           <div className="welcome-text">
             <p>Welcome,&nbsp;</p>
-            <Link to="/profile" className="username">
+            <Link to="/profile" className="username" title={username}>
               {username}
             </Link>
           </div>
           <LogoutButton />
         </div>
       ) : (
-        <div>
+        <div className="signed-out-bar">
           <button
-            className="login-button login-bar-button"
+            className="login-button"
             onClick={() => navigate("/auth/login")}
           >
             Login
           </button>
           <button
-            className="signup-button login-bar-button"
+            className="signup-button"
             onClick={() => navigate("/auth/signup")}
           >
             Sign Up
           </button>
+          {/* A guest session ends the way an account's does; a shared device starts afresh. */}
+          {isGuest && <LogoutButton />}
         </div>
       )}
     </div>

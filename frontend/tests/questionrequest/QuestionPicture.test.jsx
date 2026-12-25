@@ -99,7 +99,10 @@ describe("the picture of a submitted knowledge question", () => {
       await waitFor(() => expect(lastToast()).toBe("Question submitted!"));
       expect(called()).toEqual([UPLOAD, SUBMIT]);
       const [upload, question] = global.fetch.mock.calls.map(([, i]) => i);
-      expect(upload.headers).toEqual({ "Content-Type": "image/jpeg" });
+      expect(upload.headers).toEqual({
+        "Content-Type": "image/jpeg",
+        "x-csrf-token": "test-csrf-token"
+      });
       expect(await textOf(upload.body)).toBe(sentSize);
       const [width, height] = sentSize.split("x").map(Number);
       expect(pictures.drawImage).toHaveBeenCalledWith(

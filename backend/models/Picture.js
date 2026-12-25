@@ -13,6 +13,8 @@ const pictureSchema = new mongoose.Schema({
   forQuestion: { type: Boolean },
   // Counts the checks for a removal; the write is what makes two of them at once conflict.
   removalChecks: { type: Number },
+  // Taken down while the open round of a match showed it: the purge comes back for it.
+  removalDue: { type: Boolean },
   // Who uploaded it first; removed with their account.
   uploader: { type: String }
 });

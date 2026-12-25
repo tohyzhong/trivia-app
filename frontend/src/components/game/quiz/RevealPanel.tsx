@@ -3,6 +3,7 @@ import { useVisibleText } from "../../../hooks/useVisibleText";
 import { pictureProps } from "../../../utils/pictureSrc";
 import type { PlayerState } from "../../../types/lobby";
 import VerdictMark from "./VerdictMark";
+import ReportQuestion from "./ReportQuestion";
 import "./RevealPanel.css";
 
 /** A typed question's correct answer, in full, and who contributed the question. */
@@ -137,4 +138,12 @@ const RevealPanel: React.FC<RevealPanelProps> = ({
   );
 };
 
-export default RevealPanel;
+/** The round's answers, then the way to report its question. */
+const RevealWithReport: React.FC<RevealPanelProps> = (props) => (
+  <>
+    <RevealPanel {...props} />
+    <ReportQuestion />
+  </>
+);
+
+export default RevealWithReport;

@@ -127,9 +127,7 @@ describe("FriendsList after a request", () => {
     global.fetch = vi.fn(() => reply(200, { mutual: [], incoming: [] }));
     renderList("me");
 
-    expect(
-      await screen.findByText("You have no friends yet.")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No friends yet")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Incoming Friend Requests/ })
     ).toBeInTheDocument();
@@ -210,9 +208,7 @@ describe("FriendsList requests and what surrounds them", () => {
     await act(async () => refreshes[1]([]));
     await act(async () => refreshes[0](cards("mate")));
 
-    expect(
-      await screen.findByText("You have no friends yet.")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No friends yet")).toBeInTheDocument();
     expect(screen.queryByText("mate")).not.toBeInTheDocument();
   });
 });

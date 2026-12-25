@@ -93,7 +93,10 @@ describe("changing the profile picture", () => {
     const [url, init] = global.fetch.mock.calls[0];
     expect(url).toBe("http://api.test/api/pictures/profile");
     expect(init.method).toBe("POST");
-    expect(init.headers).toEqual({ "Content-Type": "image/jpeg" });
+    expect(init.headers).toEqual({
+      "Content-Type": "image/jpeg",
+      "x-csrf-token": "test-csrf-token"
+    });
     expect(await textOf(init.body)).toBe("256x256");
     await waitFor(() =>
       expect(screen.getByRole("img", { name: "ann" })).toHaveAttribute(

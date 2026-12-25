@@ -7,6 +7,7 @@ import User from "../../models/User.js";
 import { clearCategoryCache } from "../../utils/categories.js";
 import { encryptSecret } from "../../utils/mfaCrypto.js";
 import {
+  encryptCookieValue,
   mfaCookieName,
   sessionCookieName,
   signSession
@@ -29,7 +30,7 @@ const emptyStats = () => ({
 /** A session cookie for a stored user: the token the login route would issue for them, second factor included for staff. */
 export function cookieFor({ _id, tokenVersion = 0, role = "user" }) {
   const token = signSession({ _id, tokenVersion }, undefined, role !== "user");
-  return `${sessionCookieName()}=${token}`;
+  return `${sessionCookieName()}=${encryptCookieValue(token)}`;
 }
 
 /**
@@ -184,6 +185,16 @@ export const cookieNamed = (res, name) =>
   res.headers["set-cookie"]
     ?.find((cookie) => cookie.startsWith(`${name}=`))
     ?.split(";")[0];
+
+/** Starts a guest session through the real route and returns its name and cookie. */
+export async function guestSession(request) {
+  const res = await request.post("/api/auth/guest");
+  if (res.status !== 200) throw new Error(`guest session: ${res.status}`);
+  return {
+    username: res.body.username,
+    cookie: cookieNamed(res, sessionCookieName())
+  };
+}
 
 /** Logs in through the real routes, the code step included for staff, and returns the session cookie. */
 export async function loginAs(

@@ -9,8 +9,8 @@
   min-height: 100vh;
   background: var(--card-background);
   text-align: center;
-  padding-top: 80px !important;
-  padding-bottom: 30px !important;
+  padding-top: var(--home-padding-top, 80px) !important;
+  padding-bottom: var(--home-padding-bottom, 30px) !important;
   position: relative;
   z-index: 1;
 }
@@ -97,23 +97,6 @@
   background-color: #0056b3;
 }
 
-.home-container .get-started-button {
-  display: inline-block;
-  background-color: #4caf50;
-  color: white;
-  padding: 0.8rem 1.5rem;
-  border-radius: 5px;
-  font-size: 1rem;
-  font-weight: 700;
-  text-decoration: none;
-  transition: background-color 0.3s ease;
-  margin-top: 1rem;
-}
-
-.home-container .get-started-button:hover {
-  background-color: #45a049;
-}
-
 .home-container .progress {
   background-color: var(--secondary-color);
   padding: 2rem;
@@ -160,4 +143,116 @@
 .feature-list li {
   margin-bottom: 0.75rem;
   line-height: 1.5;
+}
+
+/* The header's sentences have no width cap below the content column's, so the page holds them
+   24 px from the screen edge; the modes' inner main then pads no more, for one edge overall. */
+@media (max-width: 1199px) {
+  div.home-container {
+    padding-right: var(--space-5);
+    padding-left: var(--space-5);
+  }
+
+  div.home-container.phone-page main {
+    padding-inline: 0;
+  }
+}
+
+/* A phone stacks the three modes; the large padding leaves the navigation its place. */
+@media (max-width: 767px) {
+  div.home-container {
+    min-height: 100dvh;
+    --home-padding-top: var(--space-8);
+    --home-padding-bottom: var(--space-5);
+  }
+
+  div.home-container :is(header, main, .game-modes, .progress, .modes, .mode) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    margin: 0;
+  }
+
+  div.home-container header {
+    padding-top: var(--space-5);
+  }
+
+  div.home-container .modes {
+    gap: var(--space-5);
+  }
+
+  div.home-container.phone-page main {
+    gap: var(--space-7);
+    padding: var(--space-6) 0;
+  }
+
+  div.home-container .mode,
+  div.home-container .progress {
+    padding: var(--space-5);
+  }
+
+  div.home-container .button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 48px;
+    margin: 0;
+    padding: 0;
+  }
+
+  div.home-container .game-modes h2 {
+    margin: 0;
+    padding: 0;
+  }
+
+  div.home-container footer {
+    margin: 0;
+  }
+}
+
+/* The two ways in: the same size, side by side. */
+.home-container .guest-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.home-container .guest-choice {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 200px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-control);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-container .guest-play {
+  background: var(--color-teal);
+}
+
+.home-container .account-choice {
+  background: var(--color-blue);
+}
+
+.home-container .guest-choice:hover {
+  filter: brightness(0.9);
+}
+
+@media (max-width: 767px) {
+  div.home-container .guest-choices {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  div.home-container .guest-choice {
+    width: auto;
+  }
 }
