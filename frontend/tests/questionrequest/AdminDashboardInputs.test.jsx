@@ -84,7 +84,8 @@ describe("the difficulty box in the waiting grid", () => {
 
     expect(JSON.parse(callsTo("/approve-")[0][1].body)).toEqual({
       category: "General",
-      difficulty: 4
+      difficulty: 4,
+      __v: 0
     });
   });
 });
@@ -251,11 +252,27 @@ describe("saving an edited knowledge question", () => {
       target: { files: [pictureFile()] }
     });
     await screen.findByRole("img", { name: "Preview of the chosen picture" });
+    fireEvent.click(screen.getByLabelText(/I have the right to use it/));
+    fireEvent.change(screen.getByLabelText("Source link"), {
+      target: { value: "HTTPS://Example.com" }
+    });
 
     fireEvent.click(screen.getByText("Save"));
 
     await waitFor(() => expect(callsTo("/update-knowledge/7")).toHaveLength(1));
     const [request] = callsTo("/update-knowledge/7");
-    expect(JSON.parse(request[1].body).question).toBe(saved);
+    const body = JSON.parse(request[1].body);
+    expect(body.question).toBe(saved);
+    expect(body.rights).toEqual({
+      confirmed: true,
+      source: "HTTPS://Example.com"
+    });
+    // The panel shows the claim as the server stored it, without a reload.
+    const link = await screen.findByRole("link", {
+      name: "https://example.com/"
+    });
+    expect(link.closest(".question-details-request")).toHaveTextContent(
+      "Rights confirmed by: testuser on"
+    );
   });
 });

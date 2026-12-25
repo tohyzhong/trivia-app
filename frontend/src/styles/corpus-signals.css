@@ -1,0 +1,241 @@
+/* What play says to look at: a format toggle over one table per kind of suggestion. */
+.corpus-signals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 24px;
+  text-align: left;
+}
+
+.corpus-signals :is(h3, p) {
+  margin: 0;
+  color: var(--color-ink);
+  text-align: left;
+  text-shadow: none;
+}
+
+.corpus-signals h3 {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.corpus-signals .corpus-note {
+  color: var(--color-ink-muted);
+}
+
+.corpus-format {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.admin-approval-dashboard .corpus-format button {
+  justify-content: center;
+  align-items: center;
+  width: 112px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--space-2);
+  background: #fff;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.admin-approval-dashboard .corpus-format button[aria-pressed="true"] {
+  border-color: var(--color-blue);
+  background: var(--color-blue);
+  color: #fff;
+}
+
+.corpus-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.corpus-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.corpus-signals .corpus-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 1px dashed var(--color-edge);
+  border-radius: var(--radius-card);
+}
+
+.corpus-empty p {
+  text-align: center;
+}
+
+.corpus-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.corpus-table :is(th, td) {
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.corpus-table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.corpus-table th {
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-edge);
+  color: var(--color-ink-muted);
+}
+
+.corpus-table td {
+  height: 72px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.corpus-table th:nth-child(2) {
+  width: 104px;
+}
+
+.corpus-table :is(th:nth-child(3), th:nth-child(5)) {
+  width: 96px;
+}
+
+.corpus-table th:nth-child(4) {
+  width: 264px;
+}
+
+.corpus-table th:nth-child(6) {
+  width: 256px;
+}
+
+.corpus-table .corpus-number {
+  text-align: right;
+}
+
+.corpus-question {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.corpus-question img {
+  width: 96px;
+  height: 64px;
+  flex: none;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--space-2);
+  background: #fff;
+  object-fit: cover;
+}
+
+.corpus-question span,
+.corpus-line {
+  display: block;
+}
+
+.corpus-question span,
+.corpus-line + .corpus-line {
+  color: var(--color-ink-muted);
+}
+
+.corpus-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+.corpus-signals button.action-button {
+  min-width: 96px;
+  font-size: 16px;
+}
+
+.corpus-signals button.action-button.wide {
+  min-width: 128px;
+}
+
+.corpus-more {
+  display: flex;
+  justify-content: center;
+}
+
+/* Too narrow for six columns: each suggestion is a block of label and value pairs. */
+@media (max-width: 1099px) {
+  .corpus-table,
+  .corpus-table tbody {
+    display: block;
+  }
+
+  /* The headings stay for screen readers; each value shows its own label. */
+  .corpus-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .corpus-table tr {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-4) 0;
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .corpus-table td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .corpus-table td:first-child {
+    margin-bottom: var(--space-3);
+  }
+
+  .corpus-table td[data-label],
+  .corpus-line {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    text-align: right;
+  }
+
+  .corpus-table td[data-label]::before,
+  .corpus-line::before {
+    content: attr(data-label);
+    color: var(--color-ink-muted);
+    text-align: left;
+  }
+
+  .corpus-line + .corpus-line {
+    margin-top: var(--space-1);
+    color: var(--color-ink);
+  }
+
+  .corpus-aside {
+    display: none;
+  }
+
+  .corpus-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: var(--space-3);
+  }
+}
+
+@media (max-width: 767px) {
+  div.admin-approval-dashboard .corpus-format button {
+    flex: 1;
+    width: auto;
+  }
+}

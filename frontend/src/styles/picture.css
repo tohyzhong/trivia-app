@@ -196,6 +196,61 @@ p.picture-error {
   }
 }
 
+/* The claim of the right to use a question's picture, on a light page. */
+.rights-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-size: 16px;
+}
+
+div.rights-fields label {
+  margin: 0;
+}
+
+div.rights-fields label.rights-confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.rights-confirm input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
+div.rights-fields input[type="text"] {
+  min-height: 40px;
+  font-size: 16px;
+}
+
+div.rights-fields input[aria-invalid="true"] {
+  outline: 2px solid var(--color-badge);
+  outline-offset: 0;
+}
+
+div.rights-fields p {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-panel-settings);
+  text-align: left;
+}
+
+div.rights-fields p.picture-error {
+  color: var(--color-badge);
+}
+
+/* A long source link wraps inside the detail panel. */
+.rights-source {
+  overflow-wrap: anywhere;
+}
+
 /* The knowledge editor's Save and Cancel. */
 .picture-actions {
   display: flex;

@@ -35,6 +35,14 @@ const choose = () =>
 const preview = () =>
   screen.findByRole("img", { name: "Preview of the chosen picture" });
 const save = () => fireEvent.click(screen.getByText("Save"));
+const answer = () => screen.getByRole("textbox", { name: "Answer:" });
+const CLAIM = { confirmed: true, source: "https://example.com/mars" };
+const claim = () => {
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.change(screen.getByLabelText("Source link"), {
+    target: { value: CLAIM.source }
+  });
+};
 
 beforeEach(() => {
   stubPictureApis();
@@ -82,14 +90,16 @@ describe("KnowledgeEditor", () => {
     const { onSave } = show();
     choose();
     await preview();
+    claim();
 
     save();
 
     await waitFor(() =>
-      expect(onSave).toHaveBeenCalledExactlyOnceWith({
-        ...question,
-        question: SAVED
-      })
+      expect(onSave).toHaveBeenCalledExactlyOnceWith(
+        { ...question, question: SAVED },
+        undefined,
+        CLAIM
+      )
     );
     expect(global.fetch.mock.calls[0][0]).toBe(
       "http://api.test/api/pictures/question"
@@ -104,6 +114,7 @@ describe("KnowledgeEditor", () => {
     });
     choose();
     await preview();
+    claim();
 
     save();
 
@@ -111,7 +122,7 @@ describe("KnowledgeEditor", () => {
       "Not a picture."
     );
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByRole("textbox")).toHaveValue("Mars");
+    expect(answer()).toHaveValue("Mars");
     expect(
       screen.getByRole("img", { name: "Preview of the chosen picture" })
     ).toBeInTheDocument();

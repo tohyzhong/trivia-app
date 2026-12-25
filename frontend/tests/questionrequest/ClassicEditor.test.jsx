@@ -168,7 +168,9 @@ describe("the classic question editor", () => {
       correctOption: 2,
       difficulty: 3,
       explanation: "3 + 3 = 6",
-      category: "General"
+      category: "General",
+      // The stamp of the copy the editor opened.
+      __v: 0
     });
   });
 
@@ -204,7 +206,8 @@ describe("approving from the grid", () => {
 
     expect(JSON.parse(callsTo("/approve-classic/2")[0][1].body)).toEqual({
       category: "General",
-      difficulty: 1
+      difficulty: 1,
+      __v: 0
     });
   });
 });
