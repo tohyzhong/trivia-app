@@ -1,4 +1,5 @@
 import ClassicQuestion from "../models/ClassicQuestion.js";
+import { withdrawPuzzles } from "../models/DailyPuzzle.js";
 import KnowledgeQuestion from "../models/KnowledgeQuestion.js";
 import Lobby, { IN_A_MATCH, heldQuestionIds } from "../models/Lobby.js";
 import QuestionReport from "../models/QuestionReport.js";
@@ -91,8 +92,12 @@ export async function removeQuestion(type, filter, req, entry) {
       { returnDocument: "before", session: txn }
     ).lean();
     if (!retired) return null;
-    const takenDown =
-      type === "knowledge" ? await removeUnshown(retired.question, txn) : null;
+    let takenDown = null;
+    // Only a picture question is ever a daily puzzle.
+    if (type === "knowledge") {
+      takenDown = await removeUnshown(retired.question, txn);
+      await withdrawPuzzles({ questionId: retired._id }, txn);
+    }
     await QuestionReport.deleteMany(
       { questionId: retired._id },
       { session: txn }
@@ -152,6 +157,10 @@ export async function purgeRetiredQuestions() {
       { retired: true, _id: { $nin: inUse } },
       "question"
     ).lean();
+    if (type === "knowledge")
+      await withdrawPuzzles({
+        questionId: { $in: gone.map(({ _id }) => _id) }
+      });
     // Pictures go first, so a failure leaves the question for the next run to retry. A classic
     // question's text is no picture, whatever it spells.
     const cleared = type === "knowledge" ? await withoutPictures(gone) : gone;

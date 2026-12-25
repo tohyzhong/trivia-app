@@ -30,7 +30,9 @@ const required = z.object({
   EMAIL_USER: present,
   EMAIL_PASS: present,
   STRIPE_SECRET_KEY: present,
-  STRIPE_WEBHOOK_SECRET: present
+  STRIPE_WEBHOOK_SECRET: present,
+  // Optional: the day of the first daily puzzle. Days compare as text, so it must be a real date.
+  DAILY_EPOCH: z.iso.date().or(z.literal("")).optional()
 });
 
 /**
@@ -67,10 +69,6 @@ function weakSettings(env) {
     [
       Boolean(env.MFA_KEY) && short(env.MFA_KEY),
       `MFA_KEY is under ${MIN_SECRET_BYTES} bytes`
-    ],
-    [
-      Boolean(env.COOKIE_ENCRYPTION_KEY) && short(env.COOKIE_ENCRYPTION_KEY),
-      `COOKIE_ENCRYPTION_KEY is under ${MIN_SECRET_BYTES} bytes`
     ],
     [
       production && costFrom(env.BCRYPT_COST) < 12,

@@ -46,6 +46,10 @@ describe("a complete configuration", () => {
     expect(exit).not.toHaveBeenCalled();
   });
 
+  it.each(["", "2027-03-01"])('accepts DAILY_EPOCH "%s"', (DAILY_EPOCH) => {
+    expect(boot({ DAILY_EPOCH }).exit).not.toHaveBeenCalled();
+  });
+
   it("accepts an https address for FRONTEND_URL", () => {
     const { exit, log } = boot({ FRONTEND_URL: "https://quiz.example.test" });
 
@@ -96,6 +100,16 @@ describe("a missing required variable", () => {
 
       expect(exit).toHaveBeenCalledWith(1);
       expect(log.error.mock.calls.flat().join(" ")).toContain("FRONTEND_URL");
+    }
+  );
+
+  it.each(["2027-1-1", "2027-02-30", "soon"])(
+    "stops the server when DAILY_EPOCH is %s, not a date",
+    (DAILY_EPOCH) => {
+      const { exit, log } = boot({ DAILY_EPOCH });
+
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(log.error.mock.calls.flat().join(" ")).toContain("DAILY_EPOCH");
     }
   );
 
