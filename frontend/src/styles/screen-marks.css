@@ -1,0 +1,58 @@
+/* What the AI screen said of a submission, and the filter for what it rejected. */
+.queue-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* The dashboard's pressed-button toggle, as wide as its label. */
+.admin-approval-dashboard .screen-filter.corpus-format button {
+  display: inline-flex;
+  width: auto;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+}
+
+/* An inline box, so the question cell's underline does not run through it. */
+.screen-mark {
+  display: inline-flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid;
+  border-radius: var(--space-2);
+  font-size: 16px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.screen-hold {
+  border-color: var(--color-hint);
+  background: var(--color-hint-bg);
+  color: var(--color-hint);
+}
+
+.screen-reject {
+  border-color: var(--color-badge);
+  background: var(--color-notice-bg);
+  color: var(--color-badge);
+}
+
+.marked-question {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .screen-filter {
+    width: 100%;
+  }
+
+  .admin-approval-dashboard .screen-filter.corpus-format button {
+    min-height: 44px;
+  }
+}
