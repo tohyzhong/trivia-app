@@ -30,7 +30,8 @@ const newLobbySettings = {
   numQuestions: 10,
   timePerQuestion: 30,
   difficulty: 3,
-  publicVisible: true
+  publicVisible: true,
+  ruleset: "points"
 };
 
 it.each([
@@ -96,7 +97,13 @@ describe.each(routes)("create on $path", (route) => {
 
     const stored = await Lobby.collection.findOne({ host: player.username });
     expect(stored.players).toEqual({
-      [player.username]: { ready: false, profilePicture: "host.png" }
+      [player.username]: {
+        ready: false,
+        profilePicture: "host.png",
+        level: 1,
+        prestige: 0,
+        equipped: {}
+      }
     });
   });
 });

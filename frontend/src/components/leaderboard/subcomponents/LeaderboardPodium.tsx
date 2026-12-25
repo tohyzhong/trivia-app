@@ -1,5 +1,7 @@
 import React from "react";
-import { pictureProps } from "../../../utils/pictureSrc";
+import CosmeticAvatar from "../../cosmetics/CosmeticAvatar";
+import PlayerLook from "../../cosmetics/PlayerLook";
+import { avatarOf } from "../../cosmetics/badge";
 import { Link } from "react-router-dom";
 import type { RowData } from "./useRankedRows";
 
@@ -17,6 +19,9 @@ const DETAILS: Record<string, (data: RowData) => string> = {
   winRate: (data) => `${percent(data.winRate)} Won`,
   score: (data) => data.score.toLocaleString("en-US")
 };
+
+// The picture's size by place.
+const SIZES: Record<number, number> = { 1: 80, 2: 60, 3: 40 };
 
 interface LeaderboardPodiumProps {
   podiumData: RowData[];
@@ -43,12 +48,24 @@ const LeaderboardPodium: React.FC<LeaderboardPodiumProps> = ({
           </div>
           <div className="podium-user-detail podium-username">
             <Link to={`/profile/${data.username}`} className="plain-link">
-              <strong>{data.username}</strong>
+              <strong>
+                <PlayerLook name={data.username} badge={data} plate={false} />
+              </strong>
             </Link>
           </div>
           <div className="podium-stand">
             <Link to={`/profile/${data.username}`} className="plain-link">
-              <img {...pictureProps(data.profilePicture)} alt={data.username} />
+              {/* The link is named by the player and by what the picture says it wears. */}
+              <span className="podium-name">{data.username}</span>
+              <span>
+                <CosmeticAvatar
+                  {...avatarOf(
+                    data.profilePicture,
+                    data,
+                    SIZES[data.rank] ?? 40
+                  )}
+                />
+              </span>
             </Link>
           </div>
         </div>

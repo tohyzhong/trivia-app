@@ -1,3 +1,4 @@
+import { FOLD_STAGES } from "../game/wallet.js";
 import Payment from "../models/Payment.js";
 import PaymentReversal from "../models/PaymentReversal.js";
 import Profile from "../models/Profile.js";
@@ -38,16 +39,17 @@ export const reversalEntry = ({ target, reason, coins, paymentIntent }) => ({
   fields: { reason, paymentIntent, coins }
 });
 
-// Removes the coins of a purchase (never below 0), flags the account and leaves the audit row,
+// Removes the coins of a purchase from the bought ones (never below 0), flags the account and leaves the audit row,
 // inside the caller's transaction.
 async function takeBack(txn, record, payment, paymentIntent, reason) {
   const profile = await Profile.findOneAndUpdate(
     { _id: payment.profile },
     [
+      ...FOLD_STAGES,
       {
         $set: {
-          currency: {
-            $max: [0, { $subtract: ["$currency", payment.coins] }]
+          "coins.bought": {
+            $max: [0, { $subtract: ["$coins.bought", payment.coins] }]
           },
           paymentFlagged: true
         }

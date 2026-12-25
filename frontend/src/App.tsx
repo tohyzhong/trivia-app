@@ -22,6 +22,7 @@ function App() {
   const error = useSelector((state: RootState) => state.error.errorMessage);
   const isSuccess = useSelector((state: RootState) => state.error.success);
   const timestampKey = useSelector((state: RootState) => state.error.timestamp);
+  const inDialog = useSelector((state: RootState) => state.error.inDialog);
 
   useAccountRedirects();
   const outdated = useSocketRefusals();
@@ -37,7 +38,8 @@ function App() {
           </button>
         </div>
       )}
-      {error && (
+      {/* One popup at a time, so one timer: a second would dismiss a message held open. */}
+      {error && !inDialog && (
         <ErrorPopup key={timestampKey} message={error} success={isSuccess} />
       )}
       <NavigationBar authPending={!isAuthChecked} />

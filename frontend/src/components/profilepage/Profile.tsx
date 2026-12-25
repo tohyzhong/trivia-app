@@ -4,12 +4,13 @@ import { useSelector } from "react-redux";
 import { roleLabel } from "./roleLabel";
 import { sameUser } from "./sameUser";
 import { Link, useParams } from "react-router-dom";
-import { pictureProps } from "../../utils/pictureSrc";
 import "../../styles/Profile.css";
 import "../../styles/phone-pages.css";
 import { motion } from "framer-motion";
 import FriendButtons from "./FriendButtons";
 import ProfileModeration from "./ProfileModeration";
+import ProfileCollection from "./ProfileCollection";
+import ProfileProgress from "./ProfileProgress";
 import ProfileSummary from "./ProfileSummary";
 import { useProfile } from "./useProfile";
 import { useProfileActions } from "./useProfileActions";
@@ -42,18 +43,18 @@ const Profile: React.FC = () => {
       transition={{ duration: 0.3 }}
     >
       <div className="profile-container phone-page phone-card">
-        <div className="header-buttons">
-          <div className="profile-header-container">
-            <div className="profile-header">
-              <h1 className="profile-name">{user.username}&apos;s Profile</h1>
-              <img
-                {...pictureProps(user.profilePicture)}
-                alt={`${user.username}'s profile`}
-                className="profile-image"
-              />
-            </div>
-          </div>
+        <ProfileProgress user={user} own={!isOther} refresh={fetchProfile} />
+        {!isOther && (
+          <ProfileCollection
+            // A prestige gives a frame: the collection is fetched anew.
+            key={user.prestige}
+            username={user.username}
+            level={user.level}
+            onWorn={fetchProfile}
+          />
+        )}
 
+        <div className="header-buttons">
           <div className="role-container">
             {user.role && (
               <p className="profile-role">{roleLabel(user.role)}</p>

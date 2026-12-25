@@ -1,10 +1,15 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_CHAT_MESSAGES } from "../game/chat.js";
 import {
   INTERRUPTED_MESSAGE,
   migrateLegacyLobbies
 } from "../game/transition.js";
+import { balanceOf } from "../game/wallet.js";
 import Lobby from "../models/Lobby.js";
+import Profile from "../models/Profile.js";
+import { splitCurrency } from "../scripts/split-currency.js";
 import { CLIENT_VERSION_HEADER } from "../utils/clientVersion.js";
 import {
   BASE_CURRENCY,
@@ -17,8 +22,9 @@ import {
   startSocketServer,
   waitFor
 } from "./helpers/socketClient.js";
+import { balancesOf, setBalances } from "./helpers/balances.js";
 import { request } from "./helpers/testApp.js";
-import { fixtures } from "./helpers/users.js";
+import { createUser, fixtures } from "./helpers/users.js";
 
 const OUTDATED = "A new version is available, please reload";
 const VERSION = CLIENT_VERSION_HEADER;
@@ -156,7 +162,7 @@ describe("lobbies stored before the server ran the rounds", () => {
         message: INTERRUPTED_MESSAGE
       });
       const profile = await profileOf(player);
-      expect(profile.currency).toBe(BASE_CURRENCY);
+      expect(profile.coins).toEqual({ earned: 0, bought: BASE_CURRENCY });
       expect(profile.matchHistory).toEqual(history);
       await lobby.readyAll();
       expect((await lobby.start()).status).toBe(200);
@@ -224,4 +230,68 @@ describe("lobbies stored before the server ran the rounds", () => {
 
     expect(await lobby.document()).toEqual(before);
   });
+});
+
+const SPLIT_SCRIPT = fileURLToPath(
+  new URL("../scripts/split-currency.js", import.meta.url)
+);
+
+describe("balances stored before coins were split into earned and bought", () => {
+  async function playerHolding(balances) {
+    const { username } = await createUser();
+    await setBalances(username, balances);
+    return username;
+  }
+
+  it("moves the old balance to the bought coins, once however often the split runs", async () => {
+    const old = await playerHolding({ currency: 120 });
+    const mixed = await playerHolding({
+      coins: { earned: 7, bought: 3 },
+      currency: 20
+    });
+
+    const first = await splitCurrency();
+    const second = await splitCurrency();
+
+    expect([first.modified, second.modified]).toEqual([2, 0]);
+    expect(await balancesOf(old)).toEqual({
+      coins: { earned: 0, bought: 120 }
+    });
+    expect(await balancesOf(mixed)).toEqual({
+      coins: { earned: 7, bought: 23 }
+    });
+  });
+
+  it("counts what an older server adds after the split, and folds it in on the next run", async () => {
+    const username = await playerHolding({ currency: 100 });
+    await splitCurrency();
+
+    await Profile.collection.updateOne({ username }, { $inc: { currency: 5 } });
+
+    expect(balanceOf(await balancesOf(username))).toBe(105);
+    expect((await splitCurrency()).modified).toBe(1);
+    expect(await balancesOf(username)).toEqual({
+      coins: { earned: 0, bought: 105 }
+    });
+  });
+
+  // An empty value counts as unset, and keeps dotenv from filling it from a file.
+  it.each(["CONNECTION_STRING", "NODE_ENV"])(
+    "stops the split before it connects when %s is unset",
+    (name) => {
+      const child = spawnSync(process.execPath, [SPLIT_SCRIPT], {
+        env: {
+          ...process.env,
+          CONNECTION_STRING: "unused",
+          NODE_ENV: "test",
+          [name]: ""
+        },
+        encoding: "utf8",
+        timeout: 30_000
+      });
+
+      expect(child.status).toBe(1);
+      expect(child.stderr).toContain("CONNECTION_STRING and NODE_ENV");
+    }
+  );
 });

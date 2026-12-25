@@ -40,9 +40,9 @@ describe("settling a finished match", () => {
     expect(results.every((res) => res.status === 200)).toBe(true);
     const winner = await profileOf(host);
     const loser = await profileOf(guest);
-    expect(winner.currency).toBe(BASE_CURRENCY + 2);
+    expect(winner.coins).toEqual({ earned: 2, bought: BASE_CURRENCY });
     expect(winner.matchHistory).toHaveLength(1);
-    expect(loser.currency).toBe(BASE_CURRENCY);
+    expect(loser.coins).toEqual({ earned: 0, bought: BASE_CURRENCY });
     expect(loser.matchHistory).toHaveLength(1);
     expect(winner.leaderboardStats.classic.versus.overall).toMatchObject({
       total: ROUNDS,
@@ -73,9 +73,10 @@ describe("settling a finished match", () => {
 
       expect(late.status).toBe(409);
       expect(late.body.message).toBe("The lobby is not in a match.");
-      expect(winner.currency).toBe(BASE_CURRENCY + 2);
+      // Score coins alone: the match XP stays under a first level-up, which would add coins.
+      expect(winner.coins).toEqual({ earned: 2, bought: BASE_CURRENCY });
       expect(winner.matchHistory).toHaveLength(1);
-      expect(loser.currency).toBe(BASE_CURRENCY);
+      expect(loser.coins).toEqual({ earned: 0, bought: BASE_CURRENCY });
       expect(loser.matchHistory).toHaveLength(1);
     });
 
@@ -85,9 +86,10 @@ describe("settling a finished match", () => {
       });
 
       expect(late.status).toBe(200);
-      expect(winner.currency).toBe(BASE_CURRENCY + 2);
+      // Score coins alone: the match XP stays under a first level-up, which would add coins.
+      expect(winner.coins).toEqual({ earned: 2, bought: BASE_CURRENCY });
       expect(winner.matchHistory).toHaveLength(1);
-      expect(loser.currency).toBe(BASE_CURRENCY);
+      expect(loser.coins).toEqual({ earned: 0, bought: BASE_CURRENCY });
       expect(loser.matchHistory).toHaveLength(1);
     });
   });
@@ -115,7 +117,7 @@ describe("settling a finished match", () => {
 
     expect(retried.status).toBe(200);
     const winner = await profileOf(host);
-    expect(winner.currency).toBe(BASE_CURRENCY + 2);
+    expect(winner.coins).toEqual({ earned: 2, bought: BASE_CURRENCY });
     expect(winner.matchHistory).toHaveLength(1);
     expect((await profileOf(guest)).matchHistory).toHaveLength(1);
     expect((await lobby.document()).status).toBe("waiting");
@@ -148,7 +150,10 @@ describe("settling a match by its roster", () => {
       totalMatches: 1,
       wonMatches: 0
     });
-    expect((await profileOf(host)).currency).toBe(BASE_CURRENCY + 2);
+    expect((await profileOf(host)).coins).toEqual({
+      earned: 2,
+      bought: BASE_CURRENCY
+    });
   });
 
   it("pays again for a second match in the same lobby", async () => {
@@ -162,7 +167,7 @@ describe("settling a match by its roster", () => {
     }
 
     const profile = await profileOf(player);
-    expect(profile.currency).toBe(BASE_CURRENCY + 6);
+    expect(profile.coins).toEqual({ earned: 6, bought: BASE_CURRENCY });
     expect(profile.matchHistory).toHaveLength(2);
   });
 

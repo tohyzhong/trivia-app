@@ -23,9 +23,10 @@ describe("registration", () => {
     }).lean();
     expect(profile).toMatchObject({
       profilePicture: "",
-      currency: 0,
+      coins: { earned: 0, bought: 0 },
       matchHistory: []
     });
+    expect(profile).not.toHaveProperty("currency");
   });
 
   it("answers a plain server error when the account cannot be stored", async () => {

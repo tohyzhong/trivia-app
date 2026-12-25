@@ -20,7 +20,10 @@ let infoLog;
 let errorLog;
 
 beforeEach(async () => {
-  player = await createUser({ username: "buyer", profile: { currency: 10 } });
+  player = await createUser({
+    username: "buyer",
+    profile: { coins: { bought: 10 } }
+  });
   // No purchase is listed for a payment intent unless a test says so.
   vi.spyOn(stripeSessionsApi, "list").mockResolvedValue({ data: [] });
   errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -32,7 +35,7 @@ afterEach(() => {
 });
 
 const profile = () => Profile.findById(player.profile._id);
-const coins = async () => (await profile()).currency;
+const coins = async () => (await profile()).coins.bought;
 
 // Pays for 100 coins and answers the payment intent the later refund or dispute names.
 async function buyHundredCoins() {
@@ -69,7 +72,10 @@ describe.each([
 
   it("never takes the balance below 0 when the coins are already spent", async () => {
     const intent = await buyHundredCoins();
-    await Profile.updateOne({ _id: player.profile._id }, { currency: 30 });
+    await Profile.updateOne(
+      { _id: player.profile._id },
+      { "coins.bought": 30 }
+    );
 
     await deliver(reversalEvent(type, intent));
 
@@ -235,7 +241,7 @@ describe.each([
     beforeEach(async () => {
       await Profile.updateOne(
         { _id: player.profile._id },
-        { currency: 110, stripeSessions: ["cs_test_older"] }
+        { "coins.bought": 110, stripeSessions: ["cs_test_older"] }
       );
       listSessions(listedSession());
     });
@@ -274,7 +280,10 @@ describe.each([
     });
 
     it("takes back the coins the purchase was credited with, not the coins of today's price for what was paid", async () => {
-      await Profile.updateOne({ _id: player.profile._id }, { currency: 70 });
+      await Profile.updateOne(
+        { _id: player.profile._id },
+        { "coins.bought": 70 }
+      );
       // 4900 cents is no price of the shop now; the session says 60 coins were credited.
       listSessions(
         listedSession({

@@ -20,7 +20,7 @@ describe("the payment webhook", () => {
     );
 
     expect(res.status).toBe(200);
-    expect((await profileOf(buyer)).currency).toBe(100);
+    expect((await profileOf(buyer)).coins.bought).toBe(100);
   });
 
   it("acknowledges a paid session that carries no metadata and credits nothing", async () => {
@@ -29,7 +29,7 @@ describe("the payment webhook", () => {
     const res = await deliver(sessionEvent(buyer, { metadata: null }));
 
     expect(res.status).toBe(200);
-    expect((await profileOf(buyer)).currency).toBe(0);
+    expect((await profileOf(buyer)).coins.bought).toBe(0);
   });
 
   it("credits an account stored without a list of credited sessions", async () => {
@@ -42,6 +42,6 @@ describe("the payment webhook", () => {
     const res = await deliver(sessionEvent(buyer));
 
     expect(res.status).toBe(200);
-    expect((await profileOf(buyer)).currency).toBe(100);
+    expect((await profileOf(buyer)).coins.bought).toBe(100);
   });
 });

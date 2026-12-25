@@ -32,7 +32,7 @@ const listSessions = (session) =>
 beforeEach(async () => {
   player = await createUser({
     username: "buyer",
-    profile: { currency: 110, stripeSessions: [SESSION] }
+    profile: { coins: { bought: 110 }, stripeSessions: [SESSION] }
   });
   vi.spyOn(stripeSessionsApi, "list").mockImplementation(async () => ({
     data: [listedSession()]
@@ -45,7 +45,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const coins = async () => (await Profile.findById(player.profile._id)).currency;
+const coins = async () =>
+  (await Profile.findById(player.profile._id)).coins.bought;
 const reversalRows = () =>
   AuditLog.countDocuments({ action: "payment_reversed" });
 

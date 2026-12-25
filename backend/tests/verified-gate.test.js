@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import Lobby from "../models/Lobby.js";
 import { mail } from "./helpers/fakes.js";
+import { RIGHTS } from "./helpers/rights.js";
 import { request } from "./helpers/testApp.js";
 import { createUser } from "./helpers/users.js";
 
@@ -28,7 +29,7 @@ const GATED = [
   [
     "post",
     "/api/questions/requestknowledge",
-    { question: "meme.jpg", answer: "Meme", difficulty: 1 }
+    { question: "meme.jpg", answer: "Meme", difficulty: 1, rights: RIGHTS }
   ],
   [
     "post",
@@ -41,7 +42,10 @@ const GATED = [
     { questionId: "000000000000000000000001", reason: "Unclear" }
   ],
   ["post", "/api/shop/create-checkout-session", { amount: 100 }],
-  ["post", "/api/shop/buy-powerup", { powerupName: "Hint Boost" }]
+  ["post", "/api/shop/buy-powerup", { powerupName: "Hint Boost" }],
+  ["get", "/api/shop/cosmetics", undefined],
+  ["post", "/api/shop/buy-cosmetic", { id: "npc" }],
+  ["post", "/api/shop/equip-cosmetic", { kind: "title", id: null }]
 ];
 
 describe("routes that need a verified email address", () => {

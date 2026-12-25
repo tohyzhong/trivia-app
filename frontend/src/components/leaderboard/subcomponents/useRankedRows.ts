@@ -2,10 +2,14 @@ import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import { setError } from "../../../redux/errorSlice";
 import { api } from "../../../utils/api";
+import type { Equipped } from "../../cosmetics/badge";
 
 export interface RowData {
   username: string;
   profilePicture: string;
+  level?: number;
+  prestige?: number;
+  equipped?: Equipped;
   correctAnswer: number;
   totalAnswer: number;
   correctRate?: number;

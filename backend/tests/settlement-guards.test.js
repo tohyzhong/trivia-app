@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Lobby from "../models/Lobby.js";
+import Profile from "../models/Profile.js";
 import { interleave } from "./helpers/interleave.js";
 import { createLobby } from "./helpers/lobbyBuilder.js";
 import { concurrently } from "./helpers/concurrently.js";
@@ -31,6 +32,42 @@ async function finishedSoloMatch() {
   expect((await lobby.advance(player)).status).toBe(200);
   return { lobby, player };
 }
+
+describe("a roster player whose stored progress the rules refuse", () => {
+  it("is paid without XP while the others are paid in full and the match ends", async () => {
+    const lobby = await createLobby({ type: "versus-classic", members: 2 });
+    const [broken, other] = lobby.players;
+    await givePlayersCurrency(lobby);
+    await playToTheLastAdvance(lobby, lobby.players, {
+      [broken.username]: 250,
+      [other.username]: 90
+    });
+    await Profile.collection.updateOne(
+      { username: broken.username },
+      { $set: { progress: { prestige: 11 } } }
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await lobby.advance(broken);
+    const res = await lobby.advance(other);
+
+    expect(res.status).toBe(200);
+    expect((await lobby.document()).status).toBe("waiting");
+    const skipped = await profileOf(broken);
+    expect(skipped.progress).toEqual({ prestige: 11 });
+    expect(skipped.coins).toEqual({ earned: 2, bought: BASE_CURRENCY });
+    expect(skipped.matchHistory).toHaveLength(1);
+    expect(skipped.settledKeys).toHaveLength(1);
+    // Three of three right on the first match of the day: 20 x 0.3 + 15 + 50.
+    const paid = await profileOf(other);
+    expect(paid.progress).toMatchObject({ xp: 71, questionsToday: 3 });
+    expect(paid.matchHistory).toHaveLength(1);
+    expect(logged).toHaveBeenCalledWith(
+      `No XP for ${broken.username} in match ${skipped.settledKeys[0]}:`,
+      expect.any(RangeError)
+    );
+  });
+});
 
 describe("a lobby that is not in a match", () => {
   it("refuses to be advanced and settles nothing", async () => {
@@ -74,7 +111,7 @@ describe("a finishing request that is late", () => {
     expect(stored.gameState.currentQuestion).toBe(1);
     const profile = await profileOf(player);
     expect(profile.matchHistory).toHaveLength(1);
-    expect(profile.currency).toBe(BASE_CURRENCY + 3);
+    expect(profile.coins).toEqual({ earned: 3, bought: BASE_CURRENCY });
   });
 });
 
@@ -97,7 +134,7 @@ describe("a lobby started before matches carried a roster and a start time", () 
 
     expect(results.every((res) => res.status === 200)).toBe(true);
     const profile = await profileOf(player);
-    expect(profile.currency).toBe(BASE_CURRENCY + 3);
+    expect(profile.coins).toEqual({ earned: 3, bought: BASE_CURRENCY });
     expect(profile.matchHistory).toHaveLength(1);
   });
 });

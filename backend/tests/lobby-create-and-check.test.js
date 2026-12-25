@@ -61,8 +61,10 @@ describe("GET /api/lobby/check reports the caller's own balance", () => {
 
   it("answers the coins and power-ups of the player who asks, not of another profile", async () => {
     const powerups = { hintBoosts: 2, addTimes: 1, doublePoints: 3 };
-    const rich = await createUser({ profile: { currency: 50, powerups } });
-    await createUser({ profile: { currency: 7 } });
+    const rich = await createUser({
+      profile: { coins: { bought: 50 }, powerups }
+    });
+    await createUser({ profile: { coins: { bought: 7 } } });
 
     const res = await check(rich.cookie);
 

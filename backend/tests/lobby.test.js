@@ -112,8 +112,8 @@ describe("the final advance of a versus match", () => {
 
     const winner = await profileOf(host);
     const loser = await profileOf(guest);
-    expect(winner.currency).toBe(BASE_CURRENCY + 3);
-    expect(loser.currency).toBe(BASE_CURRENCY + 1);
+    expect(winner.coins).toEqual({ earned: 3, bought: BASE_CURRENCY });
+    expect(loser.coins).toEqual({ earned: 1, bought: BASE_CURRENCY });
     expect(winner.powerups).toEqual(POWERUPS);
     expect(loser.powerups).toEqual(POWERUPS);
   });

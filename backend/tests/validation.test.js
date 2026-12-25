@@ -1,3 +1,4 @@
+import { balanceOf } from "../game/wallet.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ClassicQuestion from "../models/ClassicQuestion.js";
 import Lobby from "../models/Lobby.js";
@@ -145,7 +146,7 @@ describe("shop", () => {
   it.each(["constructor", "toString", "Hint boost", 3])(
     "rejects power-up %s without charging",
     async (powerupName) => {
-      const user = await createUser({ profile: { currency: 100 } });
+      const user = await createUser({ profile: { coins: { bought: 100 } } });
 
       const res = await post("/api/shop/buy-powerup", user.cookie, {
         powerupName
@@ -153,7 +154,7 @@ describe("shop", () => {
 
       expect(res.status).toBe(400);
       expect(
-        (await Profile.findOne({ username: user.username })).currency
+        balanceOf(await Profile.findOne({ username: user.username }).lean())
       ).toBe(100);
     }
   );
@@ -170,7 +171,7 @@ describe("shop", () => {
   );
 
   it("sells a known power-up for 40 coins", async () => {
-    const user = await createUser({ profile: { currency: 100 } });
+    const user = await createUser({ profile: { coins: { bought: 100 } } });
     const res = await post("/api/shop/buy-powerup", user.cookie, {
       powerupName: "Add Time"
     });
